@@ -26,6 +26,9 @@ const ROLLEN = {
   haus_markise: ["Haus Markise", "Markise (Sturmwarnung)"],
   haus_klingel: ["Haus Klingel", "Klingel-Auslöser"],
   haus_muell: ["Haus Müll", "Kalender der Müllabfuhr"],
+  haus_wasser: ["Haus Wasser", "Wasserzähler (Zählerstand)"],
+  haus_gas: ["Haus Gas", "Gaszähler (Zählerstand)"],
+  haus_hauptventil: ["Haus Hauptventil", "Hauptventil Wasser"],
 };
 
 /* Integrationen (Plattform der Entität), an denen sich Geräte ohne passenden Namen erkennen lassen */
@@ -92,9 +95,10 @@ const energyPrefsReset = () => { _prefs = undefined; _prefsLoading = false; _mem
 const statOf = (x) => (typeof x === "string" && /^sensor\./.test(x) ? x : "");
 /** Aus den Einstellungen des Energie-Dashboards: Zähler und ggf. Leistungssensoren je Quelle. */
 function prefsSources(p) {
-  const out = { solar: [], grid: [], battery: [], rate: {} };
+  const out = { solar: [], grid: [], battery: [], water: [], gas: [], rate: {} };
   for (const s of (p && p.energy_sources) || []) {
     const rate = statOf(s.stat_rate) || statOf(s.power && (Array.isArray(s.power) ? s.power[0] && s.power[0].stat_rate : s.power.stat_rate));
+    if ((s.type === "water" || s.type === "gas") && statOf(s.stat_energy_from)) out[s.type].push(s.stat_energy_from);
     if (s.type === "solar") { if (statOf(s.stat_energy_from)) out.solar.push(s.stat_energy_from); if (rate) out.rate.solar = out.rate.solar || rate; }
     if (s.type === "battery") { [s.stat_energy_from, s.stat_energy_to].filter(statOf).forEach((e) => out.battery.push(e)); if (rate) out.rate.battery = out.rate.battery || rate; }
     if (s.type === "grid") {

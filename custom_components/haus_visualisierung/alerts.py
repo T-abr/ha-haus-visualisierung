@@ -43,6 +43,7 @@ from .erkennung import labelled
 from .maintenance import due_info, due_text
 from .mode import HouseMode
 from .presence import PresenceSimulator
+from .wasser import FlowWatch, water_meters
 from .weather import WeatherWatch
 
 EVENT_NOTIFY_ACTION = "mobile_app_notification_action"
@@ -255,6 +256,7 @@ class AlertMonitor:
         self.appliances = ApplianceTracker(hass, lambda: self.layout, self._schedule)
         self.weather = WeatherWatch(hass, self)
         self.akku = AkkuLader(hass, self._schedule)
+        self.flow = FlowWatch()
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -396,7 +398,8 @@ class AlertMonitor:
                 self._area_of[e] = rooms[aid]
         self.appliances.rebuild()
         self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
-                       | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch())
+                       | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch()
+                       | set(self.sensors("water_flow")))
 
     def _detect(self) -> dict[str, list[str]]:
         """Automatisch erkannte Sensoren je fester Regel (wie detectedSensors in modules/alarmsensoren.js)."""
@@ -417,6 +420,7 @@ class AlertMonitor:
             "presence_away": group("presence"),
             "alarm_panel": list(self._panels),
             "mold": [r.hum_id for r in self._rooms if r.hum_id and r.indoor],
+            "water_flow": water_meters(self.hass, self.layout),
         }
 
     def sensors(self, key: str) -> list[str]:
@@ -646,6 +650,13 @@ class AlertMonitor:
             out.extend(self._mold_alerts(cfg, now))
         else:
             self._mold.clear()
+        if b.get("water_flow", True) and mode_ok("water_flow"):
+            for e, since in self.flow.alerts(self.sensors("water_flow"), get, cfg, now, dt_util.now()):
+                out.append(Alert(f"water_flow:{e}", "warn", f"Dauerfluss · {self._name(e)}",
+                                 "Wasser läuft nachts ohne Pause – Leck oder offener Hahn?", "energie",
+                                 icon="mdi:pipe-leak", eid=e, to="energie", fmt="since", ts=since))
+        else:
+            self.flow.clear()
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)

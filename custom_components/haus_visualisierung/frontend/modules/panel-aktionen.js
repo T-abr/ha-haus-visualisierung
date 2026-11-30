@@ -18,6 +18,7 @@ import { applList } from "./geraete.js";
 import { maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
+import { valveService } from "./wasser.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice } from "./wanddisplay.js";
 
@@ -94,6 +95,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "auto-create": autoCreate(this); return;
       case "wt-done": case "wt-undo": maintCall(this, t.dataset.task, act === "wt-undo"); return;
       case "al-lock": this._call("lock", "lock", { entity_id: t.dataset.eid }); this._toast("Wird verriegelt"); return;
+      case "valve-close": { const [d, s] = valveService(t.dataset.eid); this._call(d, s, { entity_id: t.dataset.eid }); this._toast("Hauptventil wird geschlossen"); return; }
       case "hm-set": {
         const md = t.dataset.mode;
         if (!(await pinOk(this, modeKind(curMode(), md), `Hausmodus „${MODE_NAME[md]}“`))) return;
@@ -179,7 +181,7 @@ const AktionenMixin = (Base) => class extends Base {
         if (!v) return;
         if (!h.states[v]) { this._toast(`Entität ${v} nicht gefunden`); return; }
         // Ein erkannter (vielleicht abgewählter) Sensor wird wieder angewählt statt doppelt ergänzt
-        const auto = !!this._model && (detectedSensors(h, this._model)[t.dataset.k] || []).includes(v);
+        const auto = !!this._model && (detectedSensors(h, this._model, this._draft || this._layout)[t.dataset.k] || []).includes(v);
         setSensor(D, t.dataset.k, v, true, auto);
         break;
       }

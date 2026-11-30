@@ -4,6 +4,15 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Wasser und Gas** (Karte „Wasser & Gas“ auf der Seite „Energie“, Einstellungen → Energie → Wasser und Gas): Verbrauch heute je Stunde, für Woche und Monat je Tag und fürs Jahr je Monat aus der Langzeitstatistik der Zählerstände, Kosten zu festen Preisen (Wasser 4,50 €/m³ mit Abwasser, Gas 11 ct/kWh mit 10,3 kWh/m³, alles einstellbar) und Vergleich zum Schnitt der letzten 4 Wochen (gestrichelte Linie, „Ø am Tag … % zu den letzten 4 Wochen“). Die Zähler werden aus dem Energie-Dashboard, über die neuen Labels „Haus Wasser“ / „Haus Gas“ oder die Geräteklasse erkannt oder lassen sich wählen. Mit Zählern, aber ohne Energiedaten erscheint die Seite „Energie“ nur mit dieser Karte.
+- **Warnregel „Dauerfluss nachts“** (Einstellungen → Alarme → Warnungen): Läuft im Nachtfenster (Vorgabe 0–5 Uhr) mindestens 30 Minuten am Stück Wasser, meldet der Alarmmanager eine Warnung, bis das Wasser wieder steht. Ein Zählerstand gilt als „läuft“, solange er mindestens alle 5 Minuten steigt; Durchflusssensoren (l/min) lassen sich über die Sensorwahl ergänzen. Fenster und Dauer sind unter „Erweitert“ einstellbar, Aktionen können sich auf die Regel beziehen. Ausgewertet im Backend (`wasser.py`).
+- **Hauptventil** (Einstellungen → Energie → Wasser und Gas, oder Label „Haus Hauptventil“): Bei „Dauerfluss“ und ausgelösten Wassermeldern zeigt der Alarmmanager „Hauptventil schließen“ – immer mit Rückfrage, auch wenn die Abfrage beim Schnellzugriff aus ist, und nie automatisch. Ventile (`valve.close_valve`) und Schalter (ausschalten).
+
+### Tests
+- Neue Backend-Tests `test_wasser.py` (Nachtfenster auch über Mitternacht, Dauerfluss mit Zähler und Durchflusssensor, tagsüber und mit Pausen keine Meldung, Bereinigen der Einstellungen).
+- Neue Bedienprüfung `wasser_gas` (Gruppe `wasser`): Karte mit Zeiträumen und Abfragen, Einstellungen, Regel und Sensorwahl, Meldung „Dauerfluss“, Hauptventil mit Rückfrage, Handy. Die Testumgebung liefert mit `?wasser` Zähler, Hauptventil, Wassermelder und Zählerstatistik (Typ „change“).
+
 ### Geändert
 - **README neu gegliedert:** Zusammenfassung aller Funktionen als Tabelle am Anfang mit Inhaltsverzeichnis, danach die Funktionen im Einzelnen nach Bereichen (Übersicht, Räume, Klima, Energie, Technik, Wetter, Sicherheit, Alltag, Wandpanels und Displays, Einstellungen) sowie eine Tabelle der Entitäten, Dienste, Ereignisse und Karten für eigene Automationen. Neu beschrieben sind Gute-Nacht-Check, Strompreis, Rückblick, Vorhersage-Karte, Haushaltsgeräte und Luftfeuchte/Taupunkt; dazu der Abschnitt „Verwandte Projekte“.
 

@@ -61,6 +61,9 @@ def _alerts(raw: dict) -> dict:
     out["contacts_min"] = _int(raw.get("contacts_min"), 0, 240, 0)
     out["mold_hum"] = _int(raw.get("mold_hum"), 50, 90, 65)
     out["mold_min"] = _int(raw.get("mold_min"), 0, 240, 30)
+    out["flow_from"] = _time(raw.get("flow_from"), out["flow_from"])
+    out["flow_to"] = _time(raw.get("flow_to"), out["flow_to"])
+    out["flow_min"] = _int(raw.get("flow_min"), 5, 300, 30)
     if isinstance(raw.get("modes"), dict):
         out["modes"] = {k: _modes(v) for k, v in raw["modes"].items() if k in out["builtin"] and isinstance(v, list)}
     rules = []
@@ -393,6 +396,22 @@ def _price(raw: dict) -> dict:
     return out
 
 
+def _water(raw: dict) -> dict:
+    """Wasser & Gas: Zähler, Preise, Hauptventil."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["water"])
+    if isinstance(raw.get("enabled"), bool):
+        out["enabled"] = raw["enabled"]
+    for key in ("meter", "gas"):
+        e = _entity(raw.get(key))
+        out[key] = e if e.startswith("sensor.") else ""
+    valve = _entity(raw.get("valve"))
+    out["valve"] = valve if valve.split(".")[0] in ("valve", "switch", "input_boolean") else ""
+    out["price_m3"] = _num(raw.get("price_m3"), 0, 50, out["price_m3"])
+    out["gas_ct"] = _num(raw.get("gas_ct"), 0, 100, out["gas_ct"])
+    out["gas_kwh_m3"] = _num(raw.get("gas_kwh_m3"), 1, 20, out["gas_kwh_m3"])
+    return out
+
+
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TASK_ID = re.compile(r"^[a-z0-9_-]{1,24}$")
 
@@ -566,6 +585,8 @@ def sanitize(raw: Any) -> dict:
         result["weather_alerts"] = _weather_alerts(raw["weather_alerts"])
     if isinstance(raw.get("price"), dict):
         result["price"] = _price(raw["price"])
+    if isinstance(raw.get("water"), dict):
+        result["water"] = _water(raw["water"])
     if isinstance(raw.get("termine"), dict):
         result["termine"] = _termine(raw["termine"])
     if isinstance(raw.get("appliances"), dict):

@@ -7,6 +7,7 @@
 Jeder Abschnitt ist eine Funktion mit @gruppe("…") und beginnt mit pg.goto(…), damit er auch allein
 läuft. Welche Gruppen zu geänderten Dateien gehören, wählt tests/changed.py aus.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -943,7 +944,7 @@ def alarm_sensoren():
     pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
     btn = pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]")
     n0 = int(btn.inner_text().strip())
-    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 10 and n0 >= 3
+    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 11 and n0 >= 3
           and pg.locator(f"{P} [data-act=s-sens-open][data-k=appliances]").count() == 0)
     btn.click(); pg.wait_for_timeout(200)
     row = pg.locator(f"{P} .sensrow[data-sens=contacts]")
@@ -979,8 +980,8 @@ def einstellungen_reiter():
     top = pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'), s = {R}.querySelectorAll('.set[data-jump]')[{last}]; return s.getBoundingClientRect().top - m.getBoundingClientRect().top; }})()")
     check("ST: Sprungleiste scrollt zum Abschnitt", pg.evaluate(f"{R}.querySelector('.main').scrollTop") > 0 and 0 <= top < 60)
     stab(pg, "energie")
-    check("ST: Reiter „Energie“ mit Energie, Vorhersage, Strompreis und Wallbox", all(pg.locator(f"{P} .set h2:has-text('{t}')").count() == 1 for t in ("Energie", "PV-Prognose", "Strompreis", "Wallbox"))
-          and pg.locator(f"{P} .sjump [data-act=s-jump]").count() == 4)
+    check("ST: Reiter „Energie“ mit Energie, Vorhersage, Strompreis, Wasser und Gas und Wallbox", all(pg.locator(f"{P} .set h2:has-text('{t}')").count() == 1 for t in ("Energie", "PV-Prognose", "Strompreis", "Wasser und Gas", "Wallbox"))
+          and pg.locator(f"{P} .sjump [data-act=s-jump]").count() == 5)
     stab(pg, "displays")
     check("ST: Wandpanel und Wanddisplays in einem Reiter", pg.locator(f"{P} .set h2:has-text('Wandpanel')").count() == 1 and pg.locator(f"{P} .set h2:has-text('Wanddisplays')").count() == 1)
     stab(pg, "darstellung")
@@ -1051,7 +1052,7 @@ def einstellungen_uebersicht():
     pg.evaluate("localStorage.removeItem('hv-set-open')")
     pg.goto(dense + "?view=einstellungen/energie"); pg.wait_for_timeout(600)
     secs = pg.locator(f"{P} .set[data-sk]")
-    check("SU: anfangs alle Abschnitte zugeklappt", secs.count() == 4 and pg.locator(f"{P} .set.zu").count() == 4
+    check("SU: anfangs alle Abschnitte zugeklappt", secs.count() == 5 and pg.locator(f"{P} .set.zu").count() == 5
           and not pg.locator(f'{P} input[data-set="price.fixed_ct"]').is_visible())
     sp = pg.locator(f"{P} .set[data-sk=strompreis]")
     check("SU: Kurzinfo in der Überschrift", sp.locator(".ssum").inner_text().strip() != "" and pg.locator(f"{P} .set[data-sk=energie] .ssum").inner_text().strip() != "")
@@ -1065,7 +1066,7 @@ def einstellungen_uebersicht():
     alle.click(); pg.wait_for_timeout(150)
     check("SU: „Alle aufklappen“", pg.locator(f"{P} .set.zu").count() == 0 and "zuklappen" in alle.inner_text())
     alle.click(); pg.wait_for_timeout(150)
-    check("SU: „Alle zuklappen“", pg.locator(f"{P} .set.zu").count() == 4 and "aufklappen" in alle.inner_text())
+    check("SU: „Alle zuklappen“", pg.locator(f"{P} .set.zu").count() == 5 and "aufklappen" in alle.inner_text())
     pg.locator(f"{P} .sjump [data-act=s-jump]").nth(3).click(); pg.wait_for_timeout(300)
     check("SU: Sprungleiste klappt das Ziel auf", "zu" not in pg.locator(f"{P} .set[data-jump='3']").get_attribute("class"))
     # Erweitert: selten gebrauchte Zeilen eingeklappt, bleiben nach einem Neuaufbau offen
@@ -3234,6 +3235,82 @@ def allgemein_erkennung():
           and pg.locator(f'{P} [data-set="heating.extra"]').count() == 1)
     stab(pg, "energie")
     check("AL: Lademodi in den Wallbox-Einstellungen", pg.locator(f"{P} [data-wb-mode]").count() == 4)
+
+
+@gruppe("wasser")
+def wasser_gas():
+    # ---------- Wasser & Gas: Karte auf der Energie-Seite, Dauerfluss nachts, Hauptventil ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?wasser&view=energie"); pg.wait_for_timeout(900)
+    card = pg.locator(f"{P} .wcard")
+    t = card.inner_text() if card.count() else ""
+    check("WG: Karte „Wasser & Gas“ auf der Energie-Seite", card.count() == 1 and "wasser & gas" in t.lower())
+    check("WG: heute – Wasser mit Kosten, Gas in m³ mit kWh und Kosten, Schnitt der letzten 4 Wochen",
+          "Wasser heute" in t and "Gas heute" in t and "kWh" in t and t.count("€") >= 4 and t.count("Ø 4 Wochen") == 2)
+    st = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and "sensor.wasserzaehler" in x[2]["ids"]]
+    check("WG: je Zeitraum eine gesammelte Abfrage für beide Zähler, Einheiten m³/kWh",
+          len(st) == 2 and all(sorted(x["ids"]) == ["sensor.gaszaehler", "sensor.wasserzaehler"] and x["units"] == {"volume": "m³", "energy": "kWh"} for x in st)
+          and sorted(x["period"] for x in st) == ["day", "hour"])
+    check("WG: Schnitt 4 Wochen aus dem Mock (rund 250 l Wasser am Tag)", bool(re.search(r"\b2[2-8]\d l\b", t)))
+    pg.locator(f'{P} .wcard [data-act=range][data-r="7"]').click(); pg.wait_for_timeout(500)
+    t = card.inner_text()
+    check("WG: Woche – 7 Balken je Zähler, Ø am Tag mit Vergleich, Linie für den Schnitt",
+          pg.locator(f"{P} .wcard .wmeter.water rect").count() == 7 and pg.locator(f"{P} .wcard .wmeter.gas rect").count() == 7
+          and t.count("Ø am Tag") == 2 and "letzten 4 Wochen" in t and pg.locator(f"{P} .wcard .wref").count() == 2)
+    check("WG: Beschriftung je Wochentag", pg.locator(f"{P} .wcard .wmeter.water .wax span").count() == 7)
+    pg.locator(f'{P} .wcard [data-act=range][data-r="365"]').click(); pg.wait_for_timeout(500)
+    check("WG: Jahr – 12 Monatsbalken", pg.locator(f"{P} .wcard .wmeter.water rect").count() == 12 and "Wasser · Jahr" in card.inner_text())
+    check("WG: Zeitraum wird gemerkt", pg.evaluate("localStorage.getItem('hv-range-wasser')") == "365")
+    pg.locator(f'{P} .wcard [data-act=range][data-r="1"]').click(); pg.wait_for_timeout(300)
+    # ohne Zähler keine Karte
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(700)
+    check("WG: ohne Zähler keine Karte", pg.locator(f"{P} .wcard").count() == 0 and pg.locator(f"{P} .eflow").count() == 1)
+
+    # Einstellungen: Abschnitt im Reiter Energie, Regel unter Alarme
+    pg.goto(dense + "?wasser&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "energie")
+    sec = pg.locator(f"{P} .set[data-sec=water]")
+    check("WG: Einstellungen – Zähler (automatisch erkannt), Preise, Hauptventil", sec.count() == 1
+          and "sensor.wasserzaehler" in pg.locator(f'{P} [data-set="water.meter"]').get_attribute("placeholder")
+          and "sensor.gaszaehler" in pg.locator(f'{P} [data-set="water.gas"]').get_attribute("placeholder")
+          and pg.locator(f'{P} [data-set="water.price_m3"]').input_value() == "4.5" and pg.locator(f'{P} [data-set="water.valve"]').count() == 1)
+    pg.locator(f'{P} [data-set="water.price_m3"]').fill("5"); pg.locator(f'{P} [data-set="water.price_m3"]').dispatch_event("change"); pg.wait_for_timeout(100)
+    check("WG: Wasserpreis landet im Entwurf", pg.evaluate(f"{PP}._draft.water.price_m3") == 5)
+    stab(pg, "alarme")
+    row = pg.locator(f'{P} [data-set="alerts.builtin.water_flow"]')
+    check("WG: feste Regel „Dauerfluss nachts“ mit Nachtfenster und Dauer", row.count() == 1 and row.is_checked()
+          and pg.locator(f'{P} [data-set="alerts.flow_from"]').input_value() == "00:00" and pg.locator(f'{P} [data-set="alerts.flow_min"]').input_value() == "30")
+    check("WG: Regel prüft den erkannten Wasserzähler", pg.locator(f'{P} .sensbtn[data-k="water_flow"]').inner_text().strip() == "1")
+
+    # Dauerfluss: Fenster um die aktuelle Uhrzeit, Lauf 40 Minuten zurückdatiert
+    pg.goto(dense + "?wasser"); pg.wait_for_timeout(700)
+    pg.evaluate(f"""(() => {{ const p = {PP}, d = new Date(), f = (x) => String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0');
+      p._layout = {{ ...p._layout, water: {{ ...p._layout.water, valve: 'valve.hauptventil' }},
+        alerts: {{ ...p._layout.alerts, flow_from: f(new Date(+d - 3600000)), flow_to: f(new Date(+d + 3600000)) }} }}; p._dirty = true; p._flush(); }})()""")
+    pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('sensor.wasserzaehler', '812.355')"); pg.wait_for_timeout(300)
+    check("WG: kurzer Wasserfluss meldet nichts", not [k for k in pg.evaluate("Object.keys(window.__api.alarmSnap.alarms || {})") if k.startswith("water_flow:")])
+    pg.evaluate("(() => { const r = window.__api.flow.get('sensor.wasserzaehler'); r.since -= 40 * 60000; })()"); pg.wait_for_timeout(400)
+    key = "water_flow:sensor.wasserzaehler"
+    al = pg.evaluate(f"(window.__api.alarmSnap.alarms || {{}})['{key}']")
+    check("WG: 40 Minuten am Stück im Nachtfenster → Warnung „Dauerfluss“", bool(al) and al["level"] == "warn" and al["title"] == "Dauerfluss · Wasserzähler" and al.get("to") == "energie")
+    pg.evaluate(f"{PP}._go('alarme')"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.wassermelder_keller', 'on')"); pg.wait_for_timeout(400)
+    sk = "safety:binary_sensor.wassermelder_keller"
+    pg.locator(f'{P} .alrow[data-key="{sk}"]').click(); pg.wait_for_timeout(300)
+    vb = pg.locator(f"{P} .aldetail [data-act=valve-close]")
+    check("WG: Wassermelder ausgelöst → „Hauptventil schließen“ im Alarmmanager", vb.count() == 1)
+    pg.evaluate(f"{PP}._layout.confirm_quick = false")
+    vb.click(); pg.wait_for_timeout(200)
+    check("WG: Hauptventil nur mit Rückfrage (auch ohne Abfrage beim Schnellzugriff)", pg.locator(f"{P} .modal").count() == 1 and "Hauptventil schließen?" in pg.locator(f"{P} .modal").inner_text()
+          and not [x for x in pg.evaluate("window.__api.log") if x[0] == "valve"])
+    pg.locator(f"{P} .modal [data-act=confirm-ok]").click(); pg.wait_for_timeout(300)
+    check("WG: Bestätigt → valve.close_valve, Knopf verschwindet", [x for x in pg.evaluate("window.__api.log") if x[0] == "valve"] == [["valve", "close_valve", {"entity_id": "valve.hauptventil"}]]
+          and pg.evaluate("window.__api.hass.states['valve.hauptventil'].state") == "closed" and pg.locator(f"{P} .aldetail [data-act=valve-close]").count() == 0)
+    pg.locator(f'{P} .alrow[data-key="{key}"]').click(); pg.wait_for_timeout(300)
+    check("WG: Dauerfluss im Alarmmanager mit Sprung zur Energie-Seite", "Dauerfluss" in pg.locator(f"{P} .aldetail .alt").inner_text() and pg.locator(f'{P} .aldetail [data-act=go][data-to="energie"]').count() == 1)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?wasser&view=energie"); mp.wait_for_timeout(900)
+    check("WG: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .wcard").count() == 1 and not mp.evaluate(WIDE))
+    mp.close()
 
 
 def auswahl(args):
