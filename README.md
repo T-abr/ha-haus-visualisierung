@@ -16,18 +16,32 @@ Panel nutzt nur die Zustände, die Home Assistant ohnehin an den Browser schickt
 
 *Bilder aus der Testumgebung mit Beispieldaten.*
 
-## Auf einen Blick
+## Zusammenfassung
 
-- **Baut sich selbst auf:** Etagen und Bereiche aus Home Assistant, Geräte nach Art (Licht, Rollo, Fenster, Klima …).
-  Keine YAML-Karten, kein Zusammenklicken von Dashboards.
-- **Erkennt, statt zu fragen:** Energie aus dem Energie-Dashboard von Home Assistant, Wallboxen über ihre Integration,
-  Klingeln über die Geräteklasse, Müllkalender über die Integration – und was nicht passt, ordnest du mit einem
-  **Label** in Home Assistant zu (siehe unten).
-- **Für den Alltag:** Alarmmanager mit Push und Eskalation, Hausmodus (Zuhause, Nacht, Abwesend, Urlaub),
-  Gute-Nacht-Check, Wetterwarnungen, Müllabfuhr, Familienkalender, Wartungsplaner, Szenen je Raum.
-- **An der Wand:** Wandpanel-Modus mit Bildschirmschoner und eigene Wanddisplays (ESP32-S3 mit ESPHome), im Panel
-  eingerichtet und geflasht.
-- **Oberfläche auf Deutsch.**
+Die Haus Visualisierung ist eine Integration mit eigenem Panel, die Home Assistant um eine fertige Hausansicht
+ergänzt. Sie liest Etagen, Bereiche und Geräte aus Home Assistant, ordnet sie nach Art zu und baut daraus Übersicht,
+Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assistent oder ein Label.
+
+| Bereich | Was die Visualisierung kann |
+| --- | --- |
+| **Haus und Räume** | Übersicht in vier Varianten, Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
+| **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko |
+| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr |
+| **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
+| **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
+| **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Push mit Aktionsknöpfen und Eskalation, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
+| **Alltag** | Müllabfuhr und Termine, Familienkalender, Wartungsplaner, Automationen anlegen und schalten |
+| **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
+| **Einrichtung und Pflege** | Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
+
+Die Oberfläche ist auf Deutsch. Die Visualisierung läuft auf einem Raspberry Pi ohne spürbare Last, denn das Panel
+nutzt nur die Zustände, die Home Assistant ohnehin an den Browser schickt. Regeln, Simulation und Steuerungen laufen
+im Backend weiter, auch wenn gerade kein Panel offen ist.
+
+**Inhalt:** [Installation](#installation) · [Erste Einrichtung](#erste-einrichtung) ·
+[Funktionen im Einzelnen](#funktionen-im-einzelnen) · [Kalender](#kalender) ·
+[Echo Show als Wandpanel](#echo-show-als-wandpanel) · [Verwandte Projekte](#verwandte-projekte) ·
+[Entwicklung](#entwicklung)
 
 ## Installation
 
@@ -90,94 +104,173 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 
 Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
-## Funktionen
+## Funktionen im Einzelnen
 
-- **Übersicht** in vier Varianten (Hausschnitt, Cockpit, Etagen-Spalten, Aktiv-Fokus), automatisch Cockpit am
-  Desktop und Aktiv-Fokus am Handy; Darstellung Kompakt oder Komfort; vier Kopfzeilen.
-- **Raumseiten und Sammelseiten** (Licht, Beschattung, Klima, Sicherheit, Batterien) – Wischen zum Dimmen,
-  langes Drücken für Details; auf Raumseiten Temperatur- und Feuchteverlauf der letzten 24 Stunden, auf der
-  Klimaseite Haus-Durchschnitt und Außentemperatur über 24 Stunden, eine Woche, einen Monat oder ein Jahr
-  sowie ein Verlauf je Raum.
-- **Energie**: Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie und Eigenverbrauch jetzt und heute,
-  Leistung der letzten 24 Stunden, Energie je Tag für Woche und Monat bzw. je Monat fürs Jahr; ein Tipp aufs Dach
-  öffnet die Seite.
-- **Heizung** im Heizungsraum, aus Bausteinen: Speicher mit Schichtung und Ladung, Kamin mit Pumpe, Heizkurve mit
-  Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“) und „Werte“ für beliebige Entitäten,
-  z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
-- **Wallbox** in der Einfahrt: Ladeleistung, Ladestand, Reichweite, Lademodus und Ziel (EVCC, go-e, Easee, KEBA,
-  openWB, OCPP und andere – erkannt über die Integration). Die Lademodi heißen wie bei EVCC oder frei benannt.
-- **Szenen je Raum**: Stimmungen wie Kino oder Essen im Panel anlegen (Lichter mit Helligkeit und Farbe, Rollos mit
+### Übersicht und Bedienung
+
+- **Übersicht** in vier Varianten: Hausschnitt, Cockpit, Etagen-Spalten und Aktiv-Fokus. Ohne Wahl erscheint am
+  Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl.
+- **Kopfzeile** mit Status als Symbol und Zahl (Licht an, offene Fenster, heizende Räume, schwache Batterien,
+  nicht erreichbare Geräte …), Wetter, Müllabfuhr und Terminen; ein Tipp öffnet die passende Seite.
+- **Schnellzugriff** mit Szenen, „Gute Nacht“ und „Ich gehe“.
+- **Bedienung:** Lichter per Wischen dimmen, langes Drücken öffnet die Details. Auf großen Monitoren ist alles
+  aufgeklappt und lange Listen laufen mehrspaltig, am Handy bleibt alles in einer Spalte.
+- **Eingebettete Panels** (z. B. Solar, Protect, eigene Dashboards) mit fester Navigation und Haus-Farben.
+  Verknüpfungen auf Panels, die nicht installiert sind, blendet das Menü aus.
+
+### Räume und Sammelseiten
+
+- **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
+  Feuchteverlauf der letzten 24 Stunden.
+- **Sammelseiten** Licht, Beschattung, Klima, Sicherheit und Batterien, nach Etagen und Räumen gruppiert, mit
+  „Alle aus“, „Etage aus“ und „Auf/Zu“.
+- **Szenen je Raum:** Stimmungen wie Kino oder Essen im Panel anlegen (Lichter mit Helligkeit und Farbe, Rollos mit
   Position, Schalter; Vorlage aus dem aktuellen Zustand) und auf der Raumseite oder im Schnellzugriff mit einem Tipp
-  schalten. Jede Szene ist eine Entität `scene.haus_…` im Raum – auch als Kachel am Wanddisplay und in Automationen.
-- **Wetter und Beschattung**: Vorhersage für fünf Tage auf der Seite Beschattung, „morgen“ im Kopf und im
-  Bildschirmschoner; Hinweise wie „Morgen 30 °C: Südrollos bis 10:30 schließen“ aus Vorhersage, Sonnenstand am
+  schalten. Jede Szene ist eine Entität `scene.haus_…` im Raum, also auch als Kachel am Wanddisplay und in
+  Automationen nutzbar.
+
+### Klima und Raumluft
+
+- **Klimaseite** mit Haus-Durchschnitt und Außentemperatur über 24 Stunden, eine Woche, einen Monat oder ein Jahr
+  sowie einem Verlauf je Raum, umschaltbar zwischen Temperatur und Feuchte.
+- **Luftfeuchte und Taupunkt:** Wohlfühlbereich 40–60 %, feuchtester und trockenster Raum, Taupunkt innen, außen und
+  je Raum.
+- **Warnung „Schimmelrisiko – jetzt lüften“** ab 65 % Raumfeuchte für mindestens 30 Minuten; kurzes Duschen oder
+  Kochen meldet nicht.
+- Die Außentemperatur kommt überall aus derselben Quelle: eingestellter Fühler, sonst ein Außenfühler, sonst die
+  Wetter-Entität.
+
+### Energie, Strompreis und Prognose
+
+- **Energie-Seite:** Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie und Eigenverbrauch jetzt und
+  heute, Leistung der letzten 24 Stunden, Energie je Tag für Woche und Monat bzw. je Monat fürs Jahr. Ein Tipp aufs
+  Dach der Übersicht öffnet die Seite.
+- **Strompreis:** Preis jetzt mit Einordnung (günstig, mittel, teuer), Durchschnitt heute und das günstigste
+  Zeitfenster der nächsten Stunden; bei dynamischen Tarifen Stundenpreise bis morgen als Balken. Ohne Preissensor
+  rechnet die Visualisierung mit einem festen Preis, dazu Einspeisevergütung und Aufschlag für Börsenpreise.
+- **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
+  Autarkie, Stromkosten und Bilanz sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
+- **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
+  („PV heute 18,5 kWh · noch 4,3 · morgen 24,5 kWh“).
+- **Mit der Solar-Visualisierung verzahnt** (falls installiert): leere Energiefelder füllt sie automatisch, und die
+  Energie-Seite springt direkt in ihre Ansichten.
+
+### Heizung, Wallbox und Haushaltsgeräte
+
+- **Heizungskarte** im Heizungsraum, aus Bausteinen: Speicher mit Schichtung und Ladung, Kamin mit Pumpe, Heizkurve
+  mit Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“, rechnet sonst selbst) und „Werte“
+  für beliebige Entitäten, z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
+- **Wallbox** in der Einfahrt: Ladeleistung, Ladestand, Reichweite, Lademodus und Ziel (EVCC, go-e, Easee, KEBA,
+  openWB, OCPP und andere, erkannt über die Integration), dazu „Günstig laden“ und was das Laden gerade kostet.
+- **„Fertig“-Meldungen für Haushaltsgeräte:** Waschmaschine, Trockner und Spülmaschine werden über die Leistung oder
+  einen Programmstatus erkannt. Die Karte „Geräte“ zeigt Laufzeit, Restzeit, Energie und Kosten je Durchgang (mit
+  Anteil eigenem Strom), „Waschmaschine fertig“ kommt auch per Push, und ein Tipp nennt die beste Startzeit nach
+  PV-Überschuss, Tarif oder Solarprognose. Sensor `sensor.haus_geraete` für eigene Automationen.
+
+### Wetter und Beschattung
+
+- **Vorhersage** für fünf Tage auf der Seite Beschattung, „morgen“ in der Kopfzeile und im Bildschirmschoner.
+- **Beschattungshinweise** wie „Morgen 30 °C: Südrollos bis 10:30 schließen“ aus Vorhersage, Sonnenstand am
   Standort und Ausrichtung der Fenster. Geschaltet wird nur auf Tippen, mit Rückfrage.
-- **Wetterwarnungen**: Unwetter vom Deutschen Wetterdienst (Integration „DWD Weather Warnings“), „Regen kommt“ bei
-  offenen Fenstern und Türen (Regensensor, Wetterlage oder stündliche Vorhersage) und „Sturm“ bei ausgefahrener Markise –
-  im Alarmmanager, in Kopfzeile, Schoner, am Wanddisplay und per Push; `sensor.haus_wetter`.
-- **Müllabfuhr und Termine**: „Morgen: Gelbe Tonne“ in der Kopfzeile und im Bildschirmschoner, am Vorabend
-  hervorgehoben, dazu Termine von heute und morgen; aus Kalendern in Home Assistant (z. B. Waste Collection Schedule).
-- **Familienkalender**: Seite „Kalender“ als Monatsraster (mehrtägige Termine als Balken, gewählter Tag mit allen Terminen daneben), Farbe und Name je Kalender
-  (z. B. ein iCloud-Kalender je Familienmitglied), Müllabfuhr mit Tonnenfarbe; Apple-Kalender siehe unten.
-- **Wartungsplaner**: wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall und
-  Fälligkeit auf der Seite „Wartung“, „Erledigt“ für alle Benutzer, fällige Aufgaben als Hinweis in den Meldungen.
-- **Automationen** (nur für Administratoren): alle Automationen von Home Assistant mit Bereich, Beschreibung und
-  „zuletzt ausgelöst“, Suche, Schalter zum Aktivieren/Deaktivieren; neue einfache Automationen (ein Auslöser: Uhrzeit,
-  Sonne oder Zustand; eine Aktion: schalten, Szene, Benachrichtigung) direkt anlegen, alles andere im Editor von Home Assistant.
-- **Wanddisplays** (z. B. 4-Zoll-ESP32-S3 mit ESPHome): das Display ist ein Client der Visualisierung, Seiten und
-  Kacheln stehen in Einstellungen → Wandpanel & Displays. **Einrichten ohne Handarbeit** im selben Reiter: Firmware aus dem
-  Browser flashen (Chrome/Edge über HTTPS, Firmware liegt der Integration bei), WLAN per Improv, Gerät übernehmen
-  und zuordnen, **Firmware-Updates über das Netz** (Update-Entität je Display). Die Inhalte kommen fertig gerechnet per Push ans Gerät (und als `sensor.haus_display_<kennung>`),
-  Tipps über den Dienst `haus_visualisierung.display_tap`. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display),
-  Schnittstelle: [DISPLAY_PROTOKOLL.md](DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0). Neue Alarme füllen den Bildschirm rot, mit „Quittieren“ und „1 h stumm“ am Gerät (Firmware ab 0.8.0).
-- **Wandpanel-Modus** je Gerät (auch per `?wandpanel=1`): Vollbild ohne Seitenleiste, Bildschirmschoner mit Uhr,
-  Wetter, Hausmodus und Meldungen (Elemente, Innentemperatur, Uhrgröße und Nachtzeit einstellbar, gilt auch für die
-  Wanddisplays), automatische Rückkehr zur Startseite; Klingel, Alarme und Bewegung wecken auf.
-- **Fotos im Bildschirmschoner** aus Apple Fotos: geteiltes iCloud-Album mit „Öffentliche Website“, Link unter
-  Einstellungen → Wandpanel & Displays (oder im Assistenten). Die Integration holt die Bilder alle 6 Stunden und
-  speichert sie unter `/config/haus_visualisierung/fotos`; Querformat läuft als Vollbild mit langsamem Zoom,
-  Hochformat im Rahmen vor weichgezeichnetem Hintergrund, Uhr und Infos bleiben darüber. Nachts keine Fotos.
-- **Echo-Modus** für einen Amazon Echo Show im Browser Silk (im Browser Silk von selbst an; sonst Einstellungen →
-  Wandpanel & Displays → „Dieses Gerät ist ein Echo Show“ oder Adresse mit `?echo=1`): hält das Panel offen und lädt bei Hängern neu, siehe
-  [Echo Show als Wandpanel](#echo-show-als-wandpanel).
-- **Verbundene Geräte** (Einstellungen → Wandpanel & Displays): Liste aller Browser, die die Visualisierung geöffnet
-  haben (iPad, Wandpanel, Echo Show, Handy), samt Wanddisplays, mit „verbunden“ bzw. „zuletzt gesehen“. Der Admin legt
-  je Gerät Name, Rolle (normal, Wandpanel, Echo Show), Startseite, Standard-Dashboard und abweichende Wandpanel-Zeiten
-  fest, lädt es neu oder entfernt es; das Gerät übernimmt das sofort, auch ohne eigenen Admin-Zugang. Die Vorgabe
-  gewinnt gegen die Wahl am Gerät und `?wandpanel=` / `?echo=`; ohne Vorgabe bleibt alles wie am Gerät gewählt.
-  Neue Geräte erscheinen von selbst, entfernt werden sie nur von Hand. Die Geräte-ID merkt sich der Browser: Löscht er
-  seine Daten, erscheint er neu (Safari und Companion-App auf demselben iPad sind zwei Geräte).
-- **Akku-Schonladen** für Wandpanels mit Akku, z. B. ein iPad (je Gerät unter „Verbundene Geräte“ → Bearbeiten): lädt
-  nur zwischen zwei Schwellen statt dauernd. Unter „Laden ab“ (Vorgabe 20 %) schaltet die Integration die Steckdose am
-  Netzteil ein, ab „Laden bis“ (Vorgabe 80 %) aus. Den Akkustand liefert die Home-Assistant-App auf dem Gerät
-  (`sensor.<gerät>_battery_level`, Safari meldet keinen); der Sensor wird aus dem Gerätenamen vorgeschlagen, die
-  schaltbare Steckdose wählst du selbst. Ist der Sensor nicht erreichbar oder der Akku unter 10 %, wird immer geladen.
-  Lädt das Gerät trotz eingeschalteter Steckdose 30 Minuten lang nicht (Kabel ab, Netzteil defekt), erscheint eine
-  Warnung. Die Steuerung läuft in Home Assistant, auch wenn am Panel nichts geöffnet ist.
-- **Als Standard-Dashboard** (Einstellungen → Darstellung → „Beim Öffnen von Home Assistant“): Home Assistant öffnet
-  statt der Übersicht die Visualisierung, für den eigenen Benutzer, für alle oder nur auf diesem Gerät.
-- **Einstellungen im Panel** mit Reitern (Räume, Alarme, Meldungen, Energie, Technik, Wandpanel & Displays, Darstellung, Prüfen & Sichern) mit Sprungleiste und Sortieren per Ziehen.
-- **Prüfen & Sichern**: Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
-  Sicherungen der Einstellungen – automatisch vor Updates und täglich vor dem Speichern, wiederherstellen, als Datei
-  herunterladen und einspielen.
-- **PIN für heikle Aktionen**: Tür öffnen, Alarm aus, Abwesend/Urlaub nur mit PIN – an Wandpanels und Wanddisplays oder
-  überall; die PIN bleibt in Home Assistant. Wanddisplays (Firmware ab 0.7.0) fragen sie mit einem Tastenfeld ab.
-- **Eingebettete Panels** (Solar, Protect, Dashboards) mit fester Navigation und Haus-Farben; Verknüpfungen auf
-  Panels, die nicht installiert sind, blendet das Menü aus.
-- **Klingel-Overlay** mit Kamera, Live-Bild und Türöffner (Schalter, Taste, Schloss).
+- **Wetterwarnungen:** Unwetter vom Deutschen Wetterdienst (Integration „DWD Weather Warnings“), „Regen kommt“ bei
+  offenen Fenstern und Türen und „Sturm“ bei ausgefahrener Markise, im Alarmmanager, in Kopfzeile, Schoner, am
+  Wanddisplay und per Push; Sensor `sensor.haus_wetter`.
+
+### Sicherheit und Alarme
+
+- **Alarmmanager:** feste Warnregeln (Fenster und Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor,
+  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Wetter, Haushaltsgeräte)
+  und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
+  Stummschalten, Protokoll, Fehlalarm-Auswertung und Push-Meldungen mit Aktionsknöpfen über die Companion-App.
+- **Eskalation und Aktionen:** KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos) oder Skript, jeweils mit
+  Zurücksetzen.
+- **Hausmodus** Zuhause, Nacht, Abwesend, Urlaub: Automatik nach Personen und Uhrzeit, Kopplung mit Alarmo, Regeln je
+  Modus; Entität `select.hausmodus`.
+- **Gute-Nacht- und Verlassen-Check:** „Gute Nacht“ und „Ich gehe“ zeigen, was noch offen ist (Garage und Tore,
+  Fenster und Türen, Schlösser, Geräte wie Herd oder Bügeleisen, Licht, beim Gehen auch laufende Medien). Jede Zeile
+  hat ihren Knopf, „Alles schließen“ erledigt alles auf einmal; umgeschaltet wird erst nach Bestätigung.
+- **Anwesenheits-Simulation** im Urlaub: Lichter und Rollos schalten nach dem Muster eines echten Tages der letzten
+  Wochen, leicht zufällig verschoben, und hören bei der Rückkehr sofort auf.
+- **PIN für heikle Aktionen:** Tür öffnen, Alarm aus, Abwesend und Urlaub nur mit PIN, an Wandpanels und
+  Wanddisplays oder überall. Die PIN bleibt in Home Assistant.
+- **Klingel-Overlay** mit Kamera, Live-Bild und Türöffner (Schalter, Taste oder Schloss).
 - **Zeitleiste „Was war los?“** auf der Seite Sicherheit: Türen und Schlösser, Klingeln mit Standbild, Bewegung,
   Hausmodus und Alarme der letzten 1–14 Tage, nach Tag gruppiert und filterbar. Klingel-Standbilder bleiben 7 Tage
   (`/config/haus_visualisierung/klingel`, abschaltbar unter Einstellungen → Klingel).
-- **Alarmmanager**: Warnregeln (fest und eigene; Sensoren der festen Regeln abwählbar und ergänzbar), Leitstelle, Quittieren, Stummschalten, Protokoll,
-  Fehlalarm-Auswertung, Push-Meldungen mit Aktionsknöpfen.
-- **Hausmodus** Zuhause, Nacht, Abwesend, Urlaub – Automatik nach Personen und Uhrzeit, Kopplung mit Alarmo,
-  Regeln je Modus.
-- **Anwesenheits-Simulation** im Urlaub: Lichter und Rollos nach dem Muster eines echten Tages der letzten Wochen,
-  leicht zufällig verschoben; endet automatisch bei der Rückkehr.
-- **Eskalation und Aktionen**: KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos), Skript – mit Zurücksetzen.
-- **Entitäten** `select.hausmodus`, `sensor.haus_alarme_aktiv`; Ereignisse `haus_visualisierung_alarm`,
-  `haus_visualisierung_modus`.
-- Karten `custom:haus-raum-card` und `custom:haus-hausschnitt-card` für eigene Dashboards.
+
+### Alltag: Termine, Kalender, Wartung, Automationen
+
+- **Müllabfuhr und Termine:** „Morgen: Gelbe Tonne“ in der Kopfzeile und im Bildschirmschoner, am Vorabend
+  hervorgehoben, dazu Termine von heute und morgen; aus Kalendern in Home Assistant (z. B. Waste Collection Schedule).
+- **Familienkalender:** Seite „Kalender“ als Monatsraster mit mehrtägigen Terminen als Balken und allen Terminen des
+  gewählten Tages daneben, Farbe und Name je Kalender (z. B. ein iCloud-Kalender je Familienmitglied), Müllabfuhr mit
+  Tonnenfarbe. Apple-Kalender einbinden: siehe [Kalender](#kalender).
+- **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
+  und Fälligkeit auf der Seite „Wartung“, „Erledigt“ für alle Benutzer, fällige Aufgaben als Hinweis in den Meldungen.
+- **Automationen** (nur für Administratoren): alle Automationen von Home Assistant mit Bereich, Beschreibung und
+  „zuletzt ausgelöst“, Suche und Schalter zum Aktivieren. Einfache Automationen (ein Auslöser: Uhrzeit, Sonne oder
+  Zustand; eine Aktion: schalten, Szene, Benachrichtigung) direkt anlegen, alles andere im Editor von Home Assistant.
+
+### Wandpanels und Displays
+
+- **Wandpanel-Modus** je Gerät (auch per `?wandpanel=1`): Vollbild ohne Seitenleiste, automatische Rückkehr zur
+  Startseite; Klingel, Alarme und Bewegung wecken auf.
+- **Bildschirmschoner** mit Uhr, Wetter, Hausmodus, Meldungen, Müllabfuhr und Haushaltsgeräten (Elemente,
+  Innentemperatur, Uhrgröße und Nachtzeit einstellbar, gilt auch für die Wanddisplays).
+- **Fotos im Bildschirmschoner** aus Apple Fotos: geteiltes iCloud-Album mit „Öffentliche Website“, Link unter
+  Einstellungen → Wandpanel & Displays (oder im Assistenten). Die Integration holt die Bilder alle 6 Stunden und
+  speichert sie unter `/config/haus_visualisierung/fotos`; Querformat läuft als Vollbild mit langsamem Zoom,
+  Hochformat im Rahmen vor weichgezeichnetem Hintergrund. Nachts keine Fotos.
+- **Echo-Modus** für einen Amazon Echo Show im Browser Silk (dort von selbst an, sonst Schalter in den Einstellungen
+  oder `?echo=1`): hält das Panel offen und lädt bei Hängern neu, siehe
+  [Echo Show als Wandpanel](#echo-show-als-wandpanel).
+- **Verbundene Geräte** (Einstellungen → Wandpanel & Displays): alle Browser, die die Visualisierung geöffnet haben
+  (iPad, Wandpanel, Echo Show, Handy), und die Wanddisplays mit „verbunden“ bzw. „zuletzt gesehen“. Der Admin legt je
+  Gerät Name, Rolle (normal, Wandpanel, Echo Show), Startseite, Standard-Dashboard und abweichende Wandpanel-Zeiten
+  fest, lädt es neu oder entfernt es. Das Gerät übernimmt das sofort, auch ohne eigenen Admin-Zugang; die Vorgabe
+  gewinnt gegen die Wahl am Gerät und `?wandpanel=` / `?echo=`. Die Geräte-ID merkt sich der Browser: Löscht er seine
+  Daten, erscheint er neu (Safari und Companion-App auf demselben iPad sind zwei Geräte). Neue Geräte erscheinen von
+  selbst, entfernt werden sie nur von Hand.
+- **Akku-Schonladen** für Wandpanels mit Akku, z. B. ein iPad (je Gerät unter „Verbundene Geräte“ → Bearbeiten):
+  unter „Laden ab“ (Vorgabe 20 %) schaltet die Integration die Steckdose am Netzteil ein, ab „Laden bis“ (Vorgabe
+  80 %) aus. Den Akkustand liefert die Home-Assistant-App auf dem Gerät (`sensor.<gerät>_battery_level`, Safari meldet
+  keinen). Ohne Sensor oder unter 10 % wird immer geladen; lädt das Gerät trotz eingeschalteter Steckdose 30 Minuten
+  nicht, erscheint eine Warnung. Die Steuerung läuft in Home Assistant, auch wenn am Panel nichts geöffnet ist.
+- **Eigene Wanddisplays** (z. B. 4-Zoll-ESP32-S3 mit ESPHome): Das Display ist ein Client der Visualisierung, Seiten
+  und Kacheln stehen in Einstellungen → Wandpanel & Displays. Einrichten ohne Handarbeit: Firmware aus dem Browser
+  flashen (Chrome/Edge über HTTPS, die Firmware liegt der Integration bei), WLAN per Improv, Gerät übernehmen und
+  zuordnen, Firmware-Updates über das Netz (Update-Entität je Display). Die Inhalte kommen fertig gerechnet per Push
+  ans Gerät; neue Alarme füllen den Bildschirm rot, mit „Quittieren“ und „1 h stumm“ am Gerät, die PIN fragt ein
+  Tastenfeld ab. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
+  [DISPLAY_PROTOKOLL.md](DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0).
+
+### Einstellungen und Pflege
+
+- **Einrichtungsassistent** beim ersten Öffnen und jederzeit über Einstellungen → Assistent (siehe
+  [Erste Einrichtung](#erste-einrichtung)).
+- **Einstellungen im Panel** mit Reitern (Räume, Alarme, Meldungen, Energie, Technik, Wandpanel & Displays,
+  Darstellung, Prüfen & Sichern), Sprungleiste, Suche, klappbaren Abschnitten mit Kurzinfo und Sortieren per Ziehen.
+- **Prüfen & Sichern:** Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
+  Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei
+  herunterladen und einspielen.
+- **Als Standard-Dashboard** (Einstellungen → Darstellung → „Beim Öffnen von Home Assistant“): Home Assistant öffnet
+  statt der Übersicht die Visualisierung, für den eigenen Benutzer, für alle oder nur auf diesem Gerät.
+
+### Für Automationen und eigene Dashboards
+
+| Art | Name | Inhalt |
+| --- | --- | --- |
+| Entität | `select.hausmodus` | Hausmodus lesen und setzen |
+| Entität | `sensor.haus_alarme_aktiv` | Zahl der aktiven Alarme |
+| Entität | `sensor.haus_wetter` | Wetterwarnungen (Anzahl, Regen, Wind als Attribute) |
+| Entität | `sensor.haus_geraete` | Fertige Haushaltsgeräte, Einzelheiten im Attribut `geraete` |
+| Entität | `scene.haus_…` | Szenen je Raum |
+| Entität | `sensor.haus_display_<kennung>`, Update-Entität | Inhalte und Firmware je Wanddisplay |
+| Dienst | `haus_visualisierung.display_tap` | Tipps vom Wanddisplay (Check, Hausmodus, Kacheln, Geräte quittieren) |
+| Ereignis | `haus_visualisierung_alarm` | Änderung eines Alarms (Art, Titel, Stufe, Status) |
+| Ereignis | `haus_visualisierung_modus` | Wechsel des Hausmodus |
+| Karte | `custom:haus-raum-card`, `custom:haus-hausschnitt-card` | Raum bzw. Hausschnitt in eigenen Dashboards |
 
 ## Kalender
 
@@ -235,6 +328,12 @@ Silk wieder öffnen, wenn der Echo neu gestartet hat oder Alexa die Startseite z
 
 Nach Updates von Amazon kann sich das Verhalten von Silk ändern; dann zuerst prüfen, ob die Seite nach dem Tipp
 weiterhin offen bleibt.
+
+## Verwandte Projekte
+
+- [ha-haus-display](https://github.com/T-abr/ha-haus-display): Firmware (ESPHome) für die Wanddisplays.
+- [ha-solar-visualisierung](https://github.com/T-abr/ha-solar-visualisierung): eigene Visualisierung der
+  PV-Anlage; ist sie installiert, übernimmt die Haus Visualisierung ihre Sensoren und bettet ihre Ansichten ein.
 
 ## Entwicklung
 
