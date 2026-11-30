@@ -1,9 +1,10 @@
 /* Haus Visualisierung – Wartungsplaner: wiederkehrende Aufgaben mit Intervall und Fälligkeit, Seite „Wartung“,
  * Hinweise für die Meldungen und der Abschnitt in den Einstellungen (Technik).
- * Die Aufgaben stehen im Layout (maintenance.tasks), wann sie erledigt wurden, schickt das Backend getrennt (MAINT). */
+ * Die Aufgaben stehen im Layout (maintenance.tasks), wann sie erledigt wurden, schickt das Backend getrennt (MAINT).
+ * Batteriewechsel je Gerät (quittiert auf der Batterieseite) stehen in MAINT unter „batt:<entity_id>“. */
 
 import { DOMAIN } from "./version.js";
-import { esc, icon } from "./grundlagen.js";
+import { entName, esc, icon } from "./grundlagen.js";
 import { langCls } from "./bausteine.js";
 
 /** {Aufgaben-ID: {last, by, history}} aus dem Backend (Abo …/subscribe, Feld „maintenance“) */
@@ -44,6 +45,10 @@ function addInterval(s, n, unit) {
 
 /* ---------- Fälligkeit ---------- */
 const maintOn = (L) => !!(L.maintenance && L.maintenance.enabled !== false && (L.maintenance.tasks || []).length);
+const BATT = "batt:";
+const battKeys = () => Object.keys(MAINT).filter((k) => k.startsWith(BATT) && parseDay(MAINT[k].last));
+/** Seite „Wartung“ in der Navigation: Aufgaben vorhanden oder schon ein Batteriewechsel quittiert */
+const maintVisible = (L) => maintOn(L) || (!L.maintenance || L.maintenance.enabled !== false) && battKeys().length > 0;
 /** Zuletzt erledigt: das spätere von „Erledigt“ und dem Datum aus den Einstellungen */
 function lastDone(t) {
   const s = MAINT[t.id] || {}, a = parseDay(s.last) ? s.last : "", b = parseDay(t.since) ? t.since : "";
@@ -86,16 +91,59 @@ function rowHTML(i) {
     <span class="wbtns">${i.undo ? `<button class="pbtn sm" data-act="wt-undo" data-task="${esc(t.id)}" title="Letztes „Erledigt“ zurücknehmen">${icon("mdi:undo")}<span>Rückgängig</span></button>` : ""}
       <button class="pbtn wdone" data-act="wt-done" data-task="${esc(t.id)}">${icon("mdi:check")}<span>Erledigt</span></button></span></div>`;
 }
-function maintPageHTML(L, isAdmin) {
+/* ---------- Batteriewechsel (Batterieseite → Wartung) ---------- */
+const battOf = (eid) => { const s = MAINT[BATT + eid]; return s && parseDay(s.last) ? s : null; };
+/** Dauer zwischen zwei Tagen: „12 Tagen“, „5 Monaten“ (Dativ für „seit …“) bzw. „12 Tage“, „5 Monate“ (acc) */
+function spanTxt(from, to, acc = false) {
+  const d = Math.max(0, dayDiff(to, from)), pl = (n, one, many) => `${String(n).replace(".", ",")} ${n === 1 ? one : many + (acc ? "" : "n")}`;
+  if (d < 60) return pl(d, "Tag", "Tage");
+  const m = Math.round(d / 30.44);
+  return m < 24 ? pl(m, "Monat", "Monate") : pl(Math.round(d / 365.25 * 10) / 10, "Jahr", "Jahre");
+}
+/** Zusatz für die Unterzeile einer Batterie-Kachel */
+function battSub(eid) {
+  const s = battOf(eid);
+  return s ? `gewechselt ${fmtDay(s.last)}` : "";
+}
+/** Knopf in der Batterie-Kachel: „Gewechselt“ (nur bei schwach/kritisch) bzw. heute quittiert → Rückgängig */
+function battBtnHTML(eid, low) {
+  const s = battOf(eid), e = esc(eid);
+  if (s && s.last === today()) return `<button class="btn sm bchg" data-act="batt-undo" data-eid="${e}" title="Batteriewechsel von heute zurücknehmen">${icon("mdi:undo")}</button>`;
+  return low ? `<button class="btn sm bchg" data-act="batt-done" data-eid="${e}" title="Batterie gewechselt – in der Wartung festhalten">${icon("mdi:battery-sync-outline")}</button>` : "";
+}
+/** Batterie-Kachel: Unterzeile mit letztem Wechsel, Knopf „Gewechselt“ bei schwach/kritisch (Wartung) */
+function battOpts(b, room, L) {
+  const w = battSub(b.eid);
+  return { sub: w ? `${room} · ${w}` : room, btn: battBtnHTML(b.eid, b.v !== null && b.v < L.battery_low) };
+}
+function battSectionHTML(h, m) {
+  const now = today();
+  const items = battKeys().map((k) => ({ eid: k.slice(BATT.length), s: MAINT[k] })).sort((a, b) => (b.s.last > a.s.last ? 1 : b.s.last < a.s.last ? -1 : 0));
+  if (!items.length) return "";
+  const rows = items.map(({ eid, s }) => {
+    const area = m && m.eidArea ? m.eidArea.get(eid) : null, hist = (s.history || []).filter((x) => parseDay(x.date));
+    const prev = hist.length > 1 ? `vorige Batterie hielt ${spanTxt(hist[hist.length - 2].date, hist[hist.length - 1].date, true)}` : "";
+    const name = h && h.states[eid] ? entName(h, eid, area) : eid;
+    return `<div class="wrow ok brow" data-batt="${esc(eid)}">
+    <span class="wic">${icon("mdi:battery-sync-outline")}</span>
+    <span class="wtx"><b>${esc(name)}</b><small class="wdue">gewechselt ${fmtDay(s.last)}${s.by ? ` · ${esc(s.by)}` : ""} · ${s.last === now ? "heute" : `seit ${spanTxt(s.last, now)}`}</small>
+      ${area || prev ? `<small>${[area ? esc(area.name) : "", prev].filter(Boolean).join(" · ")}</small>` : ""}</span>
+    <span class="wbtns">${s.last === now ? `<button class="pbtn sm" data-act="batt-undo" data-eid="${esc(eid)}" title="Batteriewechsel von heute zurücknehmen">${icon("mdi:undo")}<span>Rückgängig</span></button>` : ""}</span></div>`;
+  }).join("");
+  return `<div class="section glass wsec batt${langCls(items)}"><div class="shead">${icon("mdi:battery-sync-outline")}<span class="st">Batteriewechsel</span><span class="gc">${items.length}</span><span class="sp"></span><button class="sbtn" data-act="go" data-to="batterien">${icon("mdi:battery-heart-variant")}Batterien</button></div>
+    <div class="wlist">${rows}</div></div>`;
+}
+
+function maintPageHTML(L, isAdmin, h, m) {
   const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/technik">${icon("mdi:pencil")}Aufgaben bearbeiten</button>` : "";
-  const list = maintList(L);
+  const list = maintOn(L) ? maintList(L) : [], batt = battSectionHTML(h, m);
   if (!list.length) return `<div class="ptitle"><h1>Wartung</h1><span class="sp"></span>${edit}</div>
-    <div class="glass empty">${icon("mdi:wrench-clock")}Noch keine Wartungsaufgaben.<br><small>Anlegen unter Einstellungen → Technik → Wartungsplaner, z. B. Lüftungsfilter, Rauchmelder oder Kaminkehrer.</small></div>`;
+    ${batt ? `<div class="wgrid">${batt}</div>` : `<div class="glass empty">${icon("mdi:wrench-clock")}Noch keine Wartungsaufgaben.<br><small>Anlegen unter Einstellungen → Technik → Wartungsplaner, z. B. Lüftungsfilter, Rauchmelder oder Kaminkehrer.</small></div>`}`;
   const due = list.filter((i) => i.status === "due"), soon = list.filter((i) => i.status === "soon"), ok = list.filter((i) => i.status === "ok");
   const sec = (title, ic, items, cls = "") => items.length ? `<div class="section glass wsec ${cls}${langCls(items)}"><div class="shead${cls === "due" ? " alert" : ""}">${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span></div>
     <div class="wlist">${items.map(rowHTML).join("")}</div></div>` : "";
   return `<div class="ptitle"><h1>Wartung</h1><span class="psub">${list.length} ${list.length === 1 ? "Aufgabe" : "Aufgaben"}${due.length ? ` · ${due.length} fällig` : " · nichts fällig"}</span><span class="sp"></span>${edit}</div>
-    <div class="wgrid">${sec("Fällig", "mdi:wrench-clock", due, "due")}${sec("Demnächst", "mdi:calendar-clock", soon, "soon")}${sec("Später", "mdi:calendar-check", ok)}</div>`;
+    <div class="wgrid">${sec("Fällig", "mdi:wrench-clock", due, "due")}${sec("Demnächst", "mdi:calendar-clock", soon, "soon")}${sec("Später", "mdi:calendar-check", ok)}${batt}</div>`;
 }
 
 /** Erledigt (heute) bzw. letztes Erledigt zurücknehmen; das Backend schickt den neuen Stand auch an andere Geräte */
@@ -107,6 +155,17 @@ async function maintCall(p, task, undo) {
     p._dirty = true; p._flush();
     const i = t && taskInfo(t, p._layout);
     p._toast(undo ? `Zurückgenommen: ${t ? t.title : task}` : `Erledigt: ${t ? t.title : task}${i && i.due ? ` · nächstes Mal ${fmtDay(i.due)}` : ""}`);
+  } catch (err) { p._toast(`Nicht gespeichert: ${err && err.message ? err.message : err}`); }
+}
+
+/** Batteriewechsel quittieren bzw. den von heute zurücknehmen (gleicher Befehl, Schlüssel batt:<entity_id>) */
+async function battCall(p, eid, undo) {
+  const name = p._hass.states[eid] ? entName(p._hass, eid, p._model && p._model.eidArea ? p._model.eidArea.get(eid) : null) : eid;
+  try {
+    const r = await p._hass.callWS({ type: `${DOMAIN}/maintenance_done`, task: BATT + eid, ...(undo ? { undo: true } : {}) });
+    setMaint(r && r.maintenance);
+    p._dirty = true; p._flush();
+    p._toast(undo ? `Zurückgenommen: ${name}` : `Batteriewechsel festgehalten: ${name}`);
   } catch (err) { p._toast(`Nicht gespeichert: ${err && err.message ? err.message : err}`); }
 }
 
@@ -142,4 +201,4 @@ function maintSettingsHTML(D) {
       ${TEMPLATES.map(([k, title, ic]) => `<button class="pbtn sm" data-act="s-wt-tpl" data-tpl="${k}">${icon(ic)}${esc(title)}</button>`).join("")}</div></div>`;
 }
 
-export { addInterval, MAINT, maintCall, maintDueCount, maintOn, maintPageHTML, maintSettingsHTML, newTask, setMaint, taskInfo };
+export { addInterval, battCall, battOpts, MAINT, maintCall, maintDueCount, maintOn, maintPageHTML, maintSettingsHTML, maintVisible, newTask, setMaint, taskInfo };

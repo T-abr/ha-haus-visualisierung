@@ -70,11 +70,11 @@ function tileHTML(h, eid, area, opts = {}) {
     case "scene": case "script": case "button": case "input_button":
       return base("scene", `${head()}<span class="tname">${name}</span>${sub}<span class="tstate"></span>`, "run");
     case "sensor":
-      if (c === "battery") return base("sensor batt", `${head(`<span class="tbig tval"></span>`)}<span class="tname">${name}</span>${sub}<span class="bar"><i></i></span>`);
+      if (c === "battery") return base("sensor batt", `${head(`<span class="tbig tval"></span>${opts.btn || ""}`)}<span class="tname">${name}</span>${sub}<span class="bar"><i></i></span>`);
       return base("sensor", `${head(`<span class="tbig tval"></span>`)}<span class="tname">${name}</span>${sub}`);
     case "binary_sensor": {
       const k = CONTACT_DC.has(c) ? "contact" : PRESENCE_DC.has(c) ? "presence" : SAFETY_DC.has(c) ? "safety" : c === "battery" ? "safety" : "bin";
-      return base(`bin ${k}`, `${head()}<span class="tname">${name}</span>${sub}<span class="tstate"></span>`);
+      return base(`bin ${k}`, `${head(c === "battery" && opts.btn ? `<span class="sp"></span>${opts.btn}` : "")}<span class="tname">${name}</span>${sub}<span class="tstate"></span>`);
     }
     default:
       return base("other", `${head()}<span class="tname">${name}</span>${sub}<span class="tstate"></span>`);
@@ -117,13 +117,13 @@ function rowHTML(h, eid, area, opts = {}) {
     case "camera":
       return tileHTML(h, eid, area, opts);
     case "sensor":
-      if (c === "battery") return row("sensor batt", `${ic}${nm}<span class="bar"><i></i></span><span class="tval"></span>`);
+      if (c === "battery") return row("sensor batt", `${ic}${nm}<span class="bar"><i></i></span><span class="tval"></span>${opts.btn ? `<span class="rbtns">${opts.btn}</span>` : ""}`);
       return row("sensor", `${ic}${nm}<span class="tval"></span>`);
     case "scene": case "script": case "button": case "input_button":
       return row("scene", `${ic}${nm}<span class="tstate"></span>`, "run");
     case "binary_sensor": {
       const k = CONTACT_DC.has(c) ? "contact" : PRESENCE_DC.has(c) ? "presence" : "safety";
-      return row(`bin ${k}`, `${ic}${nm}<span class="tstate"></span>`);
+      return row(`bin ${k}`, `${ic}${nm}<span class="tstate"></span>${c === "battery" && opts.btn ? `<span class="rbtns">${opts.btn}</span>` : ""}`);
     }
     default:
       return row("other", `${ic}${nm}<span class="tstate"></span>`);

@@ -6,6 +6,7 @@ import { CTRL_DOMAINS, langCls, rowHTML, rowsSectionHTML, tileHTML, vchipHTML } 
 import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
 import { sparkHTML } from "./klima.js";
+import { battOpts } from "./wartung.js";
 import { pageEmpty } from "./hausschnitt.js";
 import { zlCard } from "./zeitleiste.js";
 import { activeLinks } from "./erkennung.js";
@@ -153,7 +154,7 @@ const KompaktMixin = (Base) => class extends Base {
     const sec = (title, ic, items, collapsed) => {
       if (!items.length) return "";
       collapsed = collapsed && !weit(); // große Monitore: immer offen
-      const rows = `<div class="rows">${items.map((b) => rowHTML(h, b.eid, m.areas.get(b.areaId), { sub: (m.areas.get(b.areaId) || {}).name || "Ohne Bereich" })).join("")}</div>`;
+      const rows = `<div class="rows">${items.map((b) => rowHTML(h, b.eid, m.areas.get(b.areaId), battOpts(b, (m.areas.get(b.areaId) || {}).name || "Ohne Bereich", L))).join("")}</div>`;
       const head = `${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span><span class="sp"></span>${collapsed ? icon("mdi:chevron-down", "chev") : ""}`;
       return collapsed ? `<details class="section glass"><summary class="shead">${head}</summary>${rows}</details>` : `<div class="section glass${langCls(items)}"><div class="shead">${head}</div>${rows}</div>`;
     };

@@ -2714,6 +2714,27 @@ def wartung():
         pg.locator(f"{P} [data-act=s-wt-del]").first.click(); pg.wait_for_timeout(120)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     check("WT: alle Aufgaben gelöscht – keine Seite Wartung mehr", pg.locator(f"{P} .wtask").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
+    # Batteriewechsel auf der Batterieseite quittieren → Abschnitt „Batteriewechsel“ in der Wartung
+    eid = "sensor.schlafzimmer_fenster_batterie"
+    pg.goto(base + "&view=batterien"); pg.wait_for_timeout(500)
+    check("WT: Komfort-Kacheln mit Knopf „Gewechselt“", pg.locator(f'{P} .tile[data-eid="{eid}"] [data-act=batt-done]').count() == 1 and pg.locator(f"{P} [data-act=batt-done]").count() == 2)
+    pg.goto(dense + "?view=batterien"); pg.wait_for_timeout(500)
+    check("WT: Knopf „Gewechselt“ nur bei schwachen und kritischen Batterien", pg.locator(f"{P} [data-act=batt-done]").count() == 2
+          and pg.locator(f'{P} .tile[data-eid="{eid}"] [data-act=batt-done]').count() == 1 and pg.locator(f'{P} .tile[data-eid="sensor.wohnzimmer_rauchmelder_batterie"] .bchg').count() == 0)
+    pg.locator(f'{P} .tile[data-eid="{eid}"] [data-act=batt-done]').click(); pg.wait_for_timeout(300)
+    calls = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "maintenance_done"]
+    check("WT: Wechsel geht als batt:<entity_id> ans Backend", calls and calls[-1]["task"] == f"batt:{eid}" and not calls[-1].get("undo"))
+    tile = pg.locator(f'{P} .tile[data-eid="{eid}"]')
+    check("WT: Kachel zeigt Wechsel und Rückgängig", "gewechselt" in tile.inner_text() and tile.locator("[data-act=batt-undo]").count() == 1)
+    check("WT: Seite Wartung auch ohne Aufgaben in der Navigation", pg.locator(f'{P} .nav[data-to="wartung"]').count() == 1)
+    pg.locator(f'{P} .nav[data-to="wartung"]').click(); pg.wait_for_timeout(300)
+    row = pg.locator(f"{P} .brow")
+    check("WT: Abschnitt Batteriewechsel mit Gerät, Datum und Person", row.count() == 1 and "Fenster" in row.inner_text() and "heute" in row.inner_text() and "Tobias" in row.inner_text())
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+    check("WT: Handy – Batteriewechsel ragt nicht heraus", not pg.evaluate(WIDE))
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    row.locator("[data-act=batt-undo]").click(); pg.wait_for_timeout(300)
+    check("WT: Rückgängig – Abschnitt und Seite verschwinden", pg.locator(f"{P} .brow").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
 
 
 @gruppe("automationen")

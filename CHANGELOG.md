@@ -4,6 +4,12 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Batteriewechsel von der Batterieseite in die Wartung:** Schwache und kritische Batterien haben auf der Seite „Batterien“ einen Knopf „Gewechselt“. Der Wechsel wird je Gerät mit Datum und Person festgehalten (darf jeder Benutzer, am selben Tag rückgängig zu machen), die Kachel zeigt „gewechselt am …“. Die Seite „Wartung“ hat dafür den Abschnitt „Batteriewechsel“ mit Gerät, Raum, Laufzeit seit dem Wechsel und wie lange die vorige Batterie hielt; sie erscheint auch ohne Wartungsaufgaben, sobald ein Wechsel quittiert ist. Die Daten liegen beim Wartungsstand und kommen mit in die Sicherungen.
+
+### Tests
+- Backend: `test_batteriewechsel` (Quittieren, unbekanntes Gerät, bleibt beim Speichern der Aufgaben erhalten, Sicherung, Rückgängig). Bedienprüfung `wartung` um den Ablauf Batterieseite → Wartung erweitert.
+
 ### Geändert
 - **README neu gegliedert:** Zusammenfassung aller Funktionen als Tabelle am Anfang mit Inhaltsverzeichnis, danach die Funktionen im Einzelnen nach Bereichen (Übersicht, Räume, Klima, Energie, Technik, Wetter, Sicherheit, Alltag, Wandpanels und Displays, Einstellungen) sowie eine Tabelle der Entitäten, Dienste, Ereignisse und Karten für eigene Automationen. Neu beschrieben sind Gute-Nacht-Check, Strompreis, Rückblick, Vorhersage-Karte, Haushaltsgeräte und Luftfeuchte/Taupunkt; dazu der Abschnitt „Verwandte Projekte“.
 

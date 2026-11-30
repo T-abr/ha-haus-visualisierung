@@ -80,7 +80,7 @@ vorhandenen Vorhersage: „Heute nicht gießen, morgen 8 mm Regen“ bzw. „3 T
 Ventil mit Laufzeit starten, nur auf Tippen. Gleiche Logik wie die Beschattungshinweise.
 
 ### 7. ~~Wartungsplaner fürs Haus~~ (umgesetzt, siehe CHANGELOG)
-Offen geblieben: Batteriewechsel direkt aus der Batterieseite übernehmen, Aufgaben nach Betriebsstunden.
+Offen geblieben: Aufgaben nach Betriebsstunden. ~~Batteriewechsel direkt aus der Batterieseite übernehmen~~ (umgesetzt: Knopf „Gewechselt“, Abschnitt „Batteriewechsel“).
 
 Liste wiederkehrender Aufgaben mit Fälligkeit: Lüftungsfilter, Heizungswartung, Rauchmelder testen, Kaminkehrer,
 Batteriewechsel (aus der Batterieseite übernommen), Wasserfilter, Auto/Wallbox. Fällige Punkte in den Meldungen,
