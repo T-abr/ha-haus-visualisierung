@@ -4,6 +4,9 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Geändert
+- **README neu gegliedert:** Zusammenfassung aller Funktionen als Tabelle am Anfang mit Inhaltsverzeichnis, danach die Funktionen im Einzelnen nach Bereichen (Übersicht, Räume, Klima, Energie, Technik, Wetter, Sicherheit, Alltag, Wandpanels und Displays, Einstellungen) sowie eine Tabelle der Entitäten, Dienste, Ereignisse und Karten für eigene Automationen. Neu beschrieben sind Gute-Nacht-Check, Strompreis, Rückblick, Vorhersage-Karte, Haushaltsgeräte und Luftfeuchte/Taupunkt; dazu der Abschnitt „Verwandte Projekte“.
+
 ## 2.3.0 – 2026-11-30
 
 ### Neu
