@@ -34,7 +34,8 @@ def test_sanitize() -> None:
     a, b, c = out[:3]
     assert a == {"id": "flur_oben", "name": "Flur Oben", "pages": ["start", "klima", "haus"], "tiles": ["pv_jetzt", "entity:light.flur"],
                  "hint": False, "bright_day": 100, "bright_night": 0, "wake": True, "device": "", "custom": [],
-                 "saver": False, "saver_min": 5, "saver_bright": 20, "bell": True, "alarm": True}
+                 "saver": False, "saver_min": 5, "saver_bright": 20, "bell": True, "alarm": True,
+                 "area": "", "motion": "", "popup": True}
     assert b["id"] == "flur_oben_2" and b["tiles"] == ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"] and b["pages"] == ["start"]
     wz, leer, b3 = b["custom"]
     assert wz["name"] == "Wohnzimmer mit sehr" and wz["icon"] == "sofa" and len(wz["tiles"]) == 6
@@ -256,7 +257,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     assert sent["protokoll"] == str(PROTOCOL) and json.loads(sent["einstellungen"])["name"] == "Flur"
     # leeres Haus ohne Meldungen: ruhige Hinweiszeile statt leerer Fläche
     assert json.loads(sent["hinweis"]) == {"i": "shield-check", "f": "#4fd18b", "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
-    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus"}
+    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup"}
     assert json.loads(sent["schoner"]) is None
     assert json.loads(sent["eigene"]) == []
     assert json.loads(sent["klingel"]) is None
@@ -270,7 +271,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     # „hallo“ nach dem Verbinden → alles neu; Tipp mit Gerätenamen wirkt auf das zugeordnete Display
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "hallo"}, blocking=True)
     await hass.async_block_till_done()
-    assert len(calls) == n + 14
+    assert len(calls) == n + 16
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "modus:abwesend"}, blocking=True)
     await _tick(hass)
     assert monitor.house.mode == "abwesend"
@@ -587,3 +588,120 @@ async def test_display_alarm_vollbild(hass: HomeAssistant) -> None:
     await _tick(hass)
     assert monitor.book.alarms[key]["status"] == "quittiert" and monitor.book.alarms[key]["ack_by"] == "Display Flur"
     assert _attr(hass, "sensor.haus_display_flur", "alarm") is None
+
+
+def test_sanitize_raum_bewegung_popup() -> None:
+    d = sanitize_displays([{"name": "A", "area": "kueche", "motion": "binary_sensor.flur_bewegung", "popup": False},
+                           {"name": "B", "area": "<b>", "motion": "kaputt", "popup": "ja"}])
+    assert (d[0]["area"], d[0]["motion"], d[0]["popup"]) == ("kueche", "binary_sensor.flur_bewegung", False)
+    assert (d[1]["area"], d[1]["motion"], d[1]["popup"]) == ("", "", True)
+
+
+async def test_display_raumseite(hass: HomeAssistant) -> None:
+    """Raum je Display: erste eigene Seite mit Temperatur, Feuchte, Licht und Rollos des Bereichs; Tipps zählen sie mit."""
+    on = async_mock_service(hass, "light", "toggle")
+    areas = ar.async_get(hass)
+    bad = areas.async_create("Bad", icon="mdi:shower").id
+    reg = er.async_get(hass)
+    temp = _ent(hass, reg, bad, "sensor", "bad_temp", "22.5", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    hum = _ent(hass, reg, bad, "sensor", "bad_feuchte", "61", {"device_class": "humidity", "unit_of_measurement": "%"})
+    lights = [_ent(hass, reg, bad, "light", f"bad_licht_{i}", "off", {"friendly_name": f"Bad Licht {i}"}) for i in range(4)]
+    covers = [_ent(hass, reg, bad, "cover", f"bad_rollo_{i}", "open", {"friendly_name": f"Bad Rollo {i}"}) for i in range(3)]
+    await _setup(hass)
+    store = hass.data[DOMAIN]["store"]
+    custom = [{"name": n, "tiles": [{"entity": "light.x"}]} for n in ("Eins", "Zwei", "Drei")]
+    await store.async_save({"displays": [{"name": "Bad", "area": bad, "custom": custom}, {"name": "Flur", "area": "gibtsnicht", "custom": custom}]})
+    await _tick(hass)
+    pages = _attr(hass, "sensor.haus_display_bad", "eigene")
+    assert [p["n"] for p in pages] == ["Bad", "Eins", "Zwei"] and pages[0]["i"] == "shower"
+    k = pages[0]["k"]
+    assert [x["n"] for x in k[:2]] == ["Temperatur", "Feuchte"] and k[0]["v"] == "22,5 °C" and k[1]["v"] == "61 %"
+    assert len(k) == 6 and [x["i"] for x in k[2:]].count("window-shutter") == 2  # zwei Lichter, zwei Rollos
+    # ohne gültigen Raum bleiben die drei eigenen Seiten
+    assert [p["n"] for p in _attr(hass, "sensor.haus_display_flur", "eigene")] == ["Eins", "Zwei", "Drei"]
+    # eigen:0:2 = erstes Licht der Raumseite
+    await hass.services.async_call(DOMAIN, "display_tap", {"display": "bad", "ziel": "eigen:0:2"}, blocking=True)
+    await hass.async_block_till_done()
+    assert [c.data for c in on] == [{"entity_id": [lights[0]]}]
+    assert temp and hum and covers
+
+
+async def test_display_wecken_bewegung(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Bewegungsmelder je Display: Bewegung → Bereich wecken mit neuem n; bleibt er an, alle 30 s neu; aus → null."""
+    calls = async_mock_service(hass, "esphome", "haus_display_a1b2c3_haus_daten")
+    hass.states.async_set("binary_sensor.flur_bewegung", "off", {"device_class": "motion"})
+    monitor = await _setup(hass)
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({"displays": [{"name": "Flur", "device": "haus-display-a1b2c3", "motion": "binary_sensor.flur_bewegung",
+                                          "bright_day": 70, "bright_night": 0}, {"name": "Küche"}]})
+    await _tick(hass)
+    assert _attr(hass, "sensor.haus_display_flur", "wecken") is None
+    hass.states.async_set("binary_sensor.flur_bewegung", "on", {"device_class": "motion"})
+    await _tick(hass)
+    w1 = _attr(hass, "sensor.haus_display_flur", "wecken")
+    assert w1["h"] == 70 and w1["s"] == 60 and _attr(hass, "sensor.haus_display_kueche", "wecken") is None
+    assert json.loads([c.data["daten"] for c in calls if c.data["bereich"] == "wecken"][-1])["n"] == w1["n"]
+    # Melder bleibt an: nach dem 30-s-Takt neues n
+    freezer.tick(timedelta(seconds=31))
+    await _tick(hass, 0)
+    assert _attr(hass, "sensor.haus_display_flur", "wecken")["n"] > w1["n"]
+    hass.states.async_set("binary_sensor.flur_bewegung", "off", {"device_class": "motion"})
+    await _tick(hass)
+    assert _attr(hass, "sensor.haus_display_flur", "wecken") is None
+    # nachts mit der Nacht-Helligkeit, mindestens 10 %
+    monitor.house.set_mode("nacht", "Test", "test")
+    hass.states.async_set("binary_sensor.flur_bewegung", "on", {"device_class": "motion"})
+    await _tick(hass)
+    assert _attr(hass, "sensor.haus_display_flur", "wecken")["h"] == 10
+
+
+async def test_display_popup(hass: HomeAssistant, monkeypatch) -> None:
+    """Popups: neue Warnung bzw. fertiges Gerät → Bereich popup; OK schließt (Gerät quittiert); Bestehendes beim Start nicht."""
+    async_mock_service(hass, "notify", "persistent_notification")
+    ids = await _house_alarm(hass)
+    hass.states.async_set(ids["badfenster"], "on", {"device_class": "window", "friendly_name": "Bad Fenster"})
+    monitor = await _setup(hass)
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({"displays": [{"name": "Flur"}, {"name": "Küche", "popup": False}, {"name": "Bad", "alarm": False}]})
+    await _tick(hass)
+    await _tick(hass)
+    assert _attr(hass, "sensor.haus_display_flur", "popup") is None  # Bad-Fenster war schon offen
+
+    hass.states.async_set(ids["fenster"], "on", {"device_class": "window", "friendly_name": "Schlafzimmer Fenster"})
+    await _tick(hass)
+    await _tick(hass)
+    p = _attr(hass, "sensor.haus_display_flur", "popup")
+    assert p and "Schlafzimmer" in p["t"] and p["mehr"] == 0 and p["wecken"] is True and p["f"] == "#ffc457"
+    assert _attr(hass, "sensor.haus_display_kueche", "popup") is None
+
+    # Alarm: Popup nur am Display ohne Vollbild
+    hass.states.async_set(ids["rauch"], "on", {"device_class": "smoke", "friendly_name": "Wohnzimmer Rauchmelder"})
+    await _tick(hass)
+    await _tick(hass)
+    assert _attr(hass, "sensor.haus_display_flur", "popup")["mehr"] == 0
+    assert _attr(hass, "sensor.haus_display_bad", "popup")["mehr"] == 1
+
+    # OK schließt; falsches n ändert nichts
+    await hass.services.async_call(DOMAIN, "display_tap", {"display": "flur", "ziel": "popup:ok:9999"}, blocking=True)
+    assert _attr(hass, "sensor.haus_display_flur", "popup")["n"] == p["n"]
+    await hass.services.async_call(DOMAIN, "display_tap", {"display": "flur", "ziel": f"popup:ok:{p['n']}"}, blocking=True)
+    await hass.async_block_till_done()
+    assert _attr(hass, "sensor.haus_display_flur", "popup") is None
+
+    # erledigte Meldung verschwindet von selbst
+    hass.states.async_set(ids["fenster"], "off", {"device_class": "window", "friendly_name": "Schlafzimmer Fenster"})
+    await _tick(hass)
+    await _tick(hass)
+    assert "Wohnzimmer" in _attr(hass, "sensor.haus_display_bad", "popup")["t"]
+
+    # fertiges Gerät: OK quittiert es
+    acked = []
+    rows = [{"id": "wash", "name": "Waschmaschine", "icon": "mdi:washing-machine", "state": "fertig"}]
+    monkeypatch.setattr(monitor.appliances, "snapshot", lambda: rows)
+    monkeypatch.setattr(monitor.appliances, "ack", lambda aid: acked.append(aid) or rows.clear() or True)
+    hass.data[DOMAIN]["displays"].update()
+    p = _attr(hass, "sensor.haus_display_flur", "popup")
+    assert p["t"] == "Waschmaschine fertig" and p["i"] == "washing-machine"
+    await hass.services.async_call(DOMAIN, "display_tap", {"display": "flur", "ziel": f"popup:ok:{p['n']}"}, blocking=True)
+    await hass.async_block_till_done()
+    assert acked == ["wash"] and _attr(hass, "sensor.haus_display_flur", "popup") is None
