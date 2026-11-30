@@ -34,6 +34,7 @@ from .const import (
 from .display import SERVICE_TAP, DisplayHub
 from .display_setup import FIRMWARE_DIR, FIRMWARE_URL, firmware_md5, firmware_version
 from .backup import BackupBook
+from .clients import ClientBook
 from .fotos import FotoView, PhotoAlbum
 from .klingel import KlingelBildView, RingBook
 from .maintenance import MaintenanceBook
@@ -79,6 +80,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     backups = BackupBook(hass, store, book)
     await backups.async_load()
     data["backups"] = backups
+    # Verbundene Geräte (iPad, Wandpanel, Echo …): Liste und Vorgaben je Gerät
+    clients = ClientBook(hass)
+    await clients.async_load()
+    data["clients"] = clients
 
     frontend_dir = Path(__file__).parent / "frontend"
     await hass.async_add_executor_job(_drop_stale_gz, frontend_dir)

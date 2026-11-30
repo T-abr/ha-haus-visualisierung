@@ -140,6 +140,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Echo-Modus** für einen Amazon Echo Show im Browser Silk (im Browser Silk von selbst an; sonst Einstellungen →
   Wandpanel & Displays → „Dieses Gerät ist ein Echo Show“ oder Adresse mit `?echo=1`): hält das Panel offen und lädt bei Hängern neu, siehe
   [Echo Show als Wandpanel](#echo-show-als-wandpanel).
+- **Verbundene Geräte** (Einstellungen → Wandpanel & Displays): Liste aller Browser, die die Visualisierung geöffnet
+  haben (iPad, Wandpanel, Echo Show, Handy), samt Wanddisplays, mit „verbunden“ bzw. „zuletzt gesehen“. Der Admin legt
+  je Gerät Name, Rolle (normal, Wandpanel, Echo Show), Startseite, Standard-Dashboard und abweichende Wandpanel-Zeiten
+  fest, lädt es neu oder entfernt es; das Gerät übernimmt das sofort, auch ohne eigenen Admin-Zugang. Die Vorgabe
+  gewinnt gegen die Wahl am Gerät und `?wandpanel=` / `?echo=`; ohne Vorgabe bleibt alles wie am Gerät gewählt.
+  Neue Geräte erscheinen von selbst, entfernt werden sie nur von Hand. Die Geräte-ID merkt sich der Browser: Löscht er
+  seine Daten, erscheint er neu (Safari und Companion-App auf demselben iPad sind zwei Geräte).
 - **Als Standard-Dashboard** (Einstellungen → Darstellung → „Beim Öffnen von Home Assistant“): Home Assistant öffnet
   statt der Übersicht die Visualisierung, für den eigenen Benutzer, für alle oder nur auf diesem Gerät.
 - **Einstellungen im Panel** mit Reitern (Räume, Alarme, Meldungen, Energie, Technik, Wandpanel & Displays, Darstellung, Prüfen & Sichern) mit Sprungleiste und Sortieren per Ziehen.
@@ -199,8 +206,8 @@ Einrichten:
    nicht an deinem Konto hängt.
 2. Am Echo „Alexa, öffne Silk“ sagen und die Adresse öffnen, z. B. `http://homeassistant.local:8123/haus-visualisierung?echo=1`
    (bzw. die eigene Adresse von außen). Anmelden mit „Angemeldet bleiben“. Im Browser Silk sind Wandpanel- und
-   Echo-Modus von selbst an; abschalten bzw. von Hand einschalten in den Einstellungen unter Wandpanel & Displays
-   (die Wahl merkt sich der Browser), `?echo=1` bzw. `?echo=0` geht auch.
+   Echo-Modus von selbst an; ändern lässt sich das vom Admin-Gerät aus unter Einstellungen → Wandpanel & Displays →
+   „Verbundene Geräte“ (Rolle „Echo Show“ bzw. „Normal“), `?echo=1` bzw. `?echo=0` geht auch.
 3. Die Seite in Silk als Lesezeichen speichern und einmal auf den Bildschirm tippen.
 
 Silk wieder öffnen, wenn der Echo neu gestartet hat oder Alexa die Startseite zeigt (Silk öffnet die zuletzt offene Seite):

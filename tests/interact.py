@@ -1280,6 +1280,67 @@ def standard_dashboard():
     check("SD: alte HA-Version → nur „Nur dieses Gerät“", btn("user").count() == 0 and btn("system").count() == 0 and btn("device").count() == 1)
     pg.evaluate("localStorage.removeItem('defaultPanel')")
 
+@gruppe("verbunden")
+def verbundene_geraete():
+    # ---------- Verbundene Geräte: Liste im Reiter „Wandpanel & Displays“, Vorgaben vom Admin gewinnen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/displays"); pg.wait_for_timeout(800); auf(pg)
+    PP = f"document.querySelector('{P}')"
+    ws = lambda k: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == k]
+    sub = ws("client_subscribe")
+    cid = pg.evaluate("localStorage.getItem('hv-client-id')")
+    check("VG: Gerät meldet sich mit gemerkter ID und lokaler Wahl an", len(sub) == 1 and cid and sub[0]["client"] == cid
+          and sub[0]["local"] == {"wall": False, "echo": False, "std": False})
+    sec = pg.locator(f"{P} .set[data-sec=clients]")
+    check("VG: Abschnitt „Verbundene Geräte“ mit diesem Gerät, verbunden", sec.count() == 1 and "dieses Gerät" in sec.inner_text()
+          and "verbunden" in sec.inner_text() and "am Gerät gewählt" in sec.inner_text())
+    check("VG: Kurzinfo in der Überschrift", "1 Gerät · 1 verbunden" in sec.locator("h2").inner_text())
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    ed = sec.locator(".cledit")
+    check("VG: Bearbeiten öffnet Name, Rolle, Startseite, Standard-Dashboard und Wandpanel-Zeiten", ed.count() == 1
+          and all(ed.locator(f"[data-clf='{k}']").count() == 1 for k in ("name", "role", "start", "std", "w.saver_min", "w.night_dim", "w.wake_entity")))
+    ed.locator("[data-clf=name]").fill("Flur-iPad")
+    ed.locator("[data-clf=role]").select_option("wall")
+    ed.locator("[data-clf=start]").select_option("klima")
+    ed.locator("[data-clf=std]").select_option("1")
+    ed.locator("[data-clf='w.saver_min']").fill("1")
+    ed.locator("[data-clf='w.night_dim']").select_option("0")
+    check("VG: Felder des Editors zählen nicht als ungespeicherte Einstellung", not pg.evaluate(f"{PP}._dirtySettings"))
+    sec.locator("[data-act=s-cl-save]").click(); pg.wait_for_timeout(400)
+    m = ws("client_set")[-1]
+    check("VG: Übernehmen schickt client_set mit Name, Rolle und Vorgaben", m["client"] == cid and m["name"] == "Flur-iPad" and m["role"] == "wall"
+          and m["cfg"] == {"start": "klima", "std": True, "wallpanel": {"saver_min": 1, "night_dim": False}})
+    check("VG: Gerät übernimmt sofort: Wandpanel an, Zeiten, Startseite, Standard-Dashboard", pg.evaluate(f"{PP}._wallIsOn()") and pg.evaluate("localStorage.getItem('hv-wallpanel')") == "1"
+          and pg.evaluate(f"{PP}._wallCfg().saver_min") == 1 and pg.evaluate(f"{PP}._wallCfg().night_dim") is False
+          and pg.evaluate("localStorage.getItem('defaultPanel')") == '"haus-visualisierung"')
+    check("VG: Liste zeigt neuen Namen und Rolle als Vorgabe", "Flur-iPad" in sec.inner_text() and "Wandpanel" in sec.inner_text() and "am Gerät gewählt" not in sec.inner_text())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._wallActive = Date.now() - 3 * 60000; p._wallTick(); }})()"); pg.wait_for_timeout(300)
+    check("VG: Rückkehr nach Ruhezeit auf die Startseite des Geräts (Klima)", pg.evaluate(f"{PP}._view") == "klima")
+    # Vorgabe Echo vom Admin (anderes Gerät) kommt über das Abo
+    pg.evaluate(f"window.__api.clientCb({{ config: {{ id: '{cid}', name: 'Flur-iPad', role: 'echo', cfg: {{}} }} }})"); pg.wait_for_timeout(200)
+    check("VG: Vorgabe Echo Show schaltet Echo-Modus ein", pg.evaluate(f"{PP}._echoIsOn()") and pg.evaluate("localStorage.getItem('hv-echo')") == "1")
+    pg.evaluate(f"window.__api.clientCb({{ config: {{ id: '{cid}', name: 'Flur-iPad', role: 'normal', cfg: {{ std: false }} }} }})"); pg.wait_for_timeout(200)
+    check("VG: Vorgabe Normal schaltet Wandpanel und Echo aus, Standard-Dashboard zurück", not pg.evaluate(f"{PP}._wallIsOn()") and not pg.evaluate(f"{PP}._echoIsOn()")
+          and pg.evaluate("localStorage.getItem('defaultPanel')") is None and not pg.evaluate(f"{PP}._wallT"))
+    pg.evaluate(f"window.__api.clientCb({{ config: {{ id: '{cid}', name: 'x', role: null, cfg: {{}} }} }})"); pg.wait_for_timeout(200)
+    check("VG: ohne Vorgabe bleibt die Wahl am Gerät", not pg.evaluate(f"{PP}._wallIsOn()"))
+    # Lokaler Schalter am Admin-Gerät wird zur Vorgabe
+    pg.goto(dense + "?view=einstellungen/displays"); pg.wait_for_timeout(800); auf(pg)
+    check("VG: nach Neuladen dieselbe Geräte-ID", ws("client_subscribe")[-1]["client"] == cid)
+    pg.locator(f"{P} [data-act=s-wall-device]").click(); pg.wait_for_timeout(300)
+    check("VG: Schalter „Dieses Gerät ist ein Wandpanel“ setzt auch die Vorgabe", ws("client_set")[-1].get("role") == "wall")
+    pg.locator(f"{P} [data-act=s-wall-device]").click(); pg.wait_for_timeout(300)
+    # Neu laden und Entfernen (zweistufig)
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    sec.locator("[data-act=s-cl-reload]").click(); pg.wait_for_timeout(200)
+    check("VG: Neu laden schickt client_reload", ws("client_reload") and ws("client_reload")[-1]["client"] == cid)
+    sec.locator("[data-act=s-cl-delete]").click(); pg.wait_for_timeout(200)
+    check("VG: Entfernen fragt erst nach", "Wirklich entfernen?" in sec.inner_text() and not ws("client_delete"))
+    sec.locator("[data-act=s-cl-delete]").click(); pg.wait_for_timeout(300)
+    check("VG: zweites Tippen entfernt das Gerät", ws("client_delete") and "Noch kein Gerät" in sec.inner_text())
+    pg.evaluate("localStorage.removeItem('defaultPanel'); localStorage.setItem('hv-wallpanel', '0'); localStorage.setItem('hv-echo', '0')")
+
+
 @gruppe("wandpanel")
 def wandpanel():
     # ---------- Wandpanel (1.3.0) ----------

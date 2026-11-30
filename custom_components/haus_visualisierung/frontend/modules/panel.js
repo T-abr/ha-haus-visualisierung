@@ -27,6 +27,7 @@ import { GuteNachtMixin } from "./gutenacht.js";
 import { SzenenMixin } from "./szenen.js";
 import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
 import { activeLinks, energyPrefs } from "./erkennung.js";
+import { clientSubscribe, startView } from "./verbunden.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
 const ENTRY_URL = new URL("../haus-visualisierung.js", import.meta.url);
@@ -184,6 +185,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     window.removeEventListener("resize", this._onWinResize);
     if (this._sub) { this._sub.then((un) => un && un()).catch(() => {}); this._sub = null; }
     if (this._alSub) { this._alSub.then((un) => un && un()).catch(() => {}); this._alSub = null; }
+    if (this._clSub) { this._clSub.then((un) => un && un()).catch(() => {}); this._clSub = null; }
     if (window.__hvEmbed && window.__hvEmbed.owner === this) window.__hvEmbed = null;
   }
 
@@ -237,6 +239,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     this._alSub = this._hass.connection
       .subscribeMessage((snap) => this._onAlarms(snap), { type: `${DOMAIN}/alarms_subscribe` })
       .catch((err) => console.warn("Haus Visualisierung: Alarmmanager nicht erreichbar", err));
+    // Verbundene Geräte: anmelden und Vorgaben des Admins übernehmen
+    this._clSub = clientSubscribe(this);
   }
 
   _applyTheme() {
@@ -282,7 +286,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (this._isNarrow === undefined) this._isNarrow = !!this._narrowProp || (this.clientWidth || window.innerWidth) < 760;
     this._isWide = weit();
     const L = this._layout;
-    let view = this._view || L.start_view || "overview";
+    let view = this._view || startView(this);
     const isAdmin = !!(h.user && h.user.is_admin);
     // Erste Einrichtung: Assistent statt Startseite (nur Admins, nicht am Wandpanel)
     if (!this._view && asFirstRun(L, isAdmin) && !this._wallIsOn()) view = "einrichtung";
