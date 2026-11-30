@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.4.0 – 2026-11-30
+
 ### Neu
 - **Batteriewechsel von der Batterieseite in die Wartung:** Schwache und kritische Batterien haben auf der Seite „Batterien“ einen Knopf „Gewechselt“. Der Wechsel wird je Gerät mit Datum und Person festgehalten (darf jeder Benutzer, am selben Tag rückgängig zu machen), die Kachel zeigt „gewechselt am …“. Die Seite „Wartung“ hat dafür den Abschnitt „Batteriewechsel“ mit Gerät, Raum, Laufzeit seit dem Wechsel und wie lange die vorige Batterie hielt; sie erscheint auch ohne Wartungsaufgaben, sobald ein Wechsel quittiert ist. Die Daten liegen beim Wartungsstand und kommen mit in die Sicherungen.
 - **Wanddisplay: Wecken über Bewegungsmelder** (Backlog 26, braucht Firmware 0.9.0): Je Display unter Displays → „Wecken bei Bewegung“ einen Bewegungsmelder wählen (Liste mit Bewegungs-, Belegungs- und Anwesenheitsmeldern). Meldet er Bewegung, wird das Display hell und verlässt den Bildschirmschoner; solange der Melder an bleibt, bleibt es hell, danach nach 60 s wieder wie eingestellt. Im Hausmodus „Nacht“ mit der Nacht-Helligkeit (mindestens 10 %). Neuer Bereich `wecken` im Display-Protokoll.
