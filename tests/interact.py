@@ -2838,9 +2838,20 @@ def displays():
     pg.locator(f"{P} [data-act=s-disp-cust][data-op=page-del][data-p='1']").click(); pg.wait_for_timeout(120)
     check("WD: Seite wieder entfernt", pg.locator(f"{P} .dcp").count() == 1)
     check("WD: Entwurf ungespeichert markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=displays]").get_attribute("class"))
+    # Raum, Bewegungsmelder, Popups (Backlog 26–28)
+    check("WD: Raumliste aus den Bereichen", pg.locator(f"{P} [data-set='displays.0.area'] option[value=wohnzimmer]").count() == 1)
+    check("WD: Bewegungsmelder zur Auswahl", pg.locator(f"{P} #dl-motion option").count() >= 1
+          and all(v.startswith("binary_sensor.") for v in pg.locator(f"{P} #dl-motion option").evaluate_all("os => os.map(o => o.value)")))
+    pg.locator(f"{P} [data-set='displays.0.area']").select_option("wohnzimmer"); pg.wait_for_timeout(150)
+    check("WD: mit Raum nur noch zwei eigene Seiten", pg.locator(f"{P} [data-act=s-disp-cust][data-op=page-add]").is_enabled())
+    mo = pg.locator(f"{P} [data-set='displays.0.motion']")
+    mo.fill("binary_sensor.flur_bewegung"); mo.dispatch_event("change"); pg.wait_for_timeout(150)
+    pg.locator(f"{P} .tgl:has([data-set='displays.0.popup'])").click(); pg.wait_for_timeout(150)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.displays)")
     d = saved[0] if saved else {}
+    check("WD: Raum, Bewegungsmelder und Popups gespeichert", d.get("area") == "wohnzimmer"
+          and d.get("motion") == "binary_sensor.flur_bewegung" and d.get("popup") is False)
     check("WD: gespeichert mit Kennung aus dem Namen, Seiten, Kacheln ohne Lücke", len(saved) == 1 and d["id"] == "kueche_oben" and d["name"] == "Küche Oben"
           and d["pages"] == ["start", "energie", "haus"] and d["tiles"] == ["pv_jetzt", "klima_mittel", "entity:light.kueche"] and d["bright_night"] == 0)
     check("WD: Bildschirmschoner gespeichert", d.get("saver") is True and d.get("saver_min") == 10 and d.get("saver_bright") == 20)
