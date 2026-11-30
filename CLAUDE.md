@@ -29,6 +29,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   (`save` nimmt `changes` = Liste geänderter Pfade, gespeichert per `store.async_patch`)
 - `alerts.py` alle Warnregeln (nur hier, das Frontend zeigt nur an), `alarms.py` Zustand/Protokoll, `actions.py` Eskalation
 - `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation; `appliances.py` + `sensor.py` Haushaltsgeräte
+- `clients.py` Verbundene Geräte (Geräte-ID je Browser, Vorgaben vom Admin per Abo, `.storage/haus_visualisierung.geraete`);
+  Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt in „Wandpanel & Displays“)
 - `automations.py` Seite „Automationen“ (Liste, an/aus; nur Admins); anlegen per HA-Konfigurations-API im Frontend
 - `scenes.py` Szenen je Raum (Bereinigen, Schalten) + `scene.py` Entitäten `scene.haus_<id>`
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung; `pin.py` PIN; `backup.py` Sicherungen

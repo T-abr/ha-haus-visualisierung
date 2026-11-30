@@ -15,6 +15,7 @@ import { applList } from "./geraete.js";
 import { maintSettingsHTML } from "./wartung.js";
 import { assignDevice, displayInput, displaySettingsHTML } from "./wanddisplay.js";
 import { defaultSettingsHTML } from "./standard.js";
+import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
 import { isSilk } from "./echo.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
@@ -163,7 +164,8 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setForecast(D)}
       ${this._setPrice(D)}
       ${this._setTech(D, "wb")}`;
-    else if (tab === "displays") body = `${this._setWall(D)}
+    else if (tab === "displays") body = `${clientsHTML(this, D)}
+      ${this._setWall(D)}
       ${displaySettingsHTML(this, D)}`;
     else if (tab === "system") body = systemSettingsHTML(this, D);
     else if (tab === "meldungen") body = `
@@ -268,9 +270,9 @@ const EinstellungenMixin = (Base) => class extends Base {
     const autoW = ids.find((e) => e.startsWith("weather."));
     return `<div class="set glass"><h2>${icon("mdi:tablet-dashboard")}Wandpanel</h2>
       <p class="hint">Für ein Tablet an der Wand: Vollbild ohne Seitenleiste, Bildschirmschoner mit Uhr, Wetter, Hausmodus und Meldungen, und nach einer Weile ohne Berührung zurück zur Startseite. Klingel, neue Alarme und ein Bewegungsmelder wecken das Panel.</p>
-      <div class="srow walldev${on ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Wandpanel ${instant("sofort, nur dieser Browser")}<small>gilt ohne Speichern; alternativ Adresse mit <code>?wandpanel=1</code> öffnen (z. B. im Kiosk-Browser)</small></span>
+      <div class="srow walldev${on ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Wandpanel ${instant("sofort, ohne Speichern")}<small>gilt ohne Speichern und auch als Vorgabe unter „Verbundene Geräte“; alternativ Adresse mit <code>?wandpanel=1</code> öffnen (z. B. im Kiosk-Browser)</small></span>
         <button class="pbtn${on ? " primary" : ""}" data-act="s-wall-device">${icon(on ? "mdi:check" : "mdi:tablet")}${on ? "Wandpanel an" : "Als Wandpanel nutzen"}</button></div>
-      <div class="srow walldev echodev${echo ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Echo Show ${instant("sofort, nur dieser Browser")}<small>hält das Panel im Browser Silk offen: stumme Audio-Schleife (startet mit dem ersten Tipp), Neuladen bei Hängern, ohne Verbindung und nachts um 3:30; gegen Einbrennen den Bildschirmschoner mit Fotos nutzen. Alternativ Adresse mit <code>?echo=1</code> öffnen. Im Browser Silk von selbst an, bis du hier umschaltest. Anleitung im README unter „Echo Show als Wandpanel“${isSilk() ? ". <b>Dieser Browser ist Silk.</b>" : ""}</small></span>
+      <div class="srow walldev echodev${echo ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Echo Show ${instant("sofort, ohne Speichern")}<small>hält das Panel im Browser Silk offen: stumme Audio-Schleife (startet mit dem ersten Tipp), Neuladen bei Hängern, ohne Verbindung und nachts um 3:30; gegen Einbrennen den Bildschirmschoner mit Fotos nutzen. Alternativ Adresse mit <code>?echo=1</code> öffnen. Im Browser Silk von selbst an, bis du hier umschaltest. Anleitung im README unter „Echo Show als Wandpanel“${isSilk() ? ". <b>Dieser Browser ist Silk.</b>" : ""}</small></span>
         <button class="pbtn${echo ? " primary" : ""}" data-act="s-echo-device">${icon(echo ? "mdi:check" : "mdi:amazon-alexa")}${echo ? "Echo-Modus an" : "Echo-Modus nutzen"}</button></div>
       <div class="fl-title">Zeiten</div>
       ${nm("saver_min", "Bildschirmschoner nach", "Minuten ohne Berührung; 0 = nie", 240)}

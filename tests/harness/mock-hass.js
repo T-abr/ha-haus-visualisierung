@@ -309,6 +309,22 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         Object.assign(d, { flow_id: null, entry_id: d.entry_id || `e-${d.name}`, allowed: true, ready: true, version: "0.2.0", host: "192.168.1.50" });
         return { ok: true, entry_id: d.entry_id, name: d.name };
       }
+      // Verbundene Geräte (wie clients.py): Liste, Vorgaben setzen (gehen an das Abo des Geräts), Neuladen, Entfernen
+      if (/\/client(s|_set|_reload|_delete)$/.test(msg.type)) {
+        api.log.push(["ws", msg.type.split("/")[1], msg]);
+        if (!hass.user.is_admin) { const e = new Error("Unauthorized"); e.code = "unauthorized"; throw e; }
+        const c = api.clients.find((x) => x.id === msg.client);
+        if (!msg.type.endsWith("/clients") && !c) { const e = new Error("Gerät nicht gefunden"); e.code = "not_found"; throw e; }
+        if (msg.type.endsWith("/client_reload")) return { online: !!c.online };
+        if (msg.type.endsWith("/client_delete")) api.clients = api.clients.filter((x) => x !== c);
+        if (msg.type.endsWith("/client_set")) {
+          if (msg.name) c.name = msg.name;
+          if ("role" in msg) c.role = msg.role;
+          if (msg.cfg) c.cfg = msg.cfg;
+          if (api.clientCb && api.clientId === c.id) api.clientCb({ config: { id: c.id, name: c.name, role: c.role, cfg: c.cfg } });
+        }
+        return { clients: structuredClone(api.clients) };
+      }
       // Automationen (wie automations.py): Liste aus den Zuständen, Schalten nur als Administrator
       if (msg.type.endsWith("/automations") || msg.type.endsWith("/automation_set")) {
         api.log.push(["ws", msg.type.split("/")[1], msg]);
@@ -409,11 +425,20 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         api.fcCbs.push(cb); setTimeout(() => cb({ type: msg.forecast_type, forecast: api.forecast }), 0);
         return () => { api.fcCbs = api.fcCbs.filter((c) => c !== cb); };
       }
+      if (msg && msg.type && msg.type.endsWith("/client_subscribe")) {
+        api.log.push(["ws", "client_subscribe", msg]);
+        api.clientCb = cb; api.clientId = msg.client;
+        let c = api.clients.find((x) => x.id === msg.client);
+        if (!c) { c = { id: msg.client, name: "Mac (Chrome)", ua: msg.ua, user: hass.user.name || "", first: Date.now() / 1000, last: Date.now() / 1000, local: msg.local, role: null, cfg: {} }; api.clients.unshift(c); }
+        c.online = true; c.local = msg.local;
+        setTimeout(() => cb({ config: { id: c.id, name: c.name, role: c.role, cfg: c.cfg } }), 0);
+        return () => { api.clientCb = null; c.online = false; };
+      }
       if (msg && msg.type && msg.type.endsWith("/alarms_subscribe")) { api.alarmCb = cb; setTimeout(() => cb(api.alarmSnap), 0); return () => { api.alarmCb = null; }; }
       api.layoutCb = cb; setTimeout(() => cb({ version: window.__HAUS_VIS__.VERSION, options: {}, layout, maintenance: api.maint }), 0); return () => {}; } },
   };
   const api = {
-    hass, log: [], maint: {}, layoutCb: null, pin: "", pinFails: 0, backups: [],
+    hass, log: [], maint: {}, layoutCb: null, clients: [], clientCb: null, clientId: null, pin: "", pinFails: 0, backups: [],
     bkAdd: (reason) => { const it = { id: `s${Date.now().toString(16)}${api.backups.length}`, ts: Date.now() / 1000, reason, note: "", version: "test", layout: structuredClone(layout) }; api.backups.push(it); return it; },
     bkList: () => api.backups.slice().reverse().map((b) => ({ id: b.id, ts: b.ts, reason: b.reason, note: b.note, version: b.version, summary: { raeume: (b.layout.area_order || []).length, regeln: ((b.layout.alerts || {}).rules || []).length } })),
     // Vorhersage (täglich): heute, morgen … – mild; Tests setzen mit fcSet([[hoch, tief, Lage], …]) andere Werte

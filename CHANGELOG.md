@@ -4,6 +4,17 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Verbundene Geräte** (Einstellungen → Wandpanel & Displays): Jeder Browser mit der Visualisierung (iPad, Wandpanel, Echo Show, Handy) meldet sich mit einer eigenen Geräte-ID an und erscheint in der Liste, die Wanddisplays stehen mit drin. Der Admin legt je Gerät Name, Rolle (normal, Wandpanel, Echo Show), Startseite, Standard-Dashboard und abweichende Wandpanel-Zeiten (Schoner, Schwarz, Rückkehr, Nachts dunkler, Bewegungsmelder) fest, lädt es neu oder entfernt es. Das Gerät übernimmt das sofort, auch ohne eigenen Admin-Zugang. Die Vorgabe gewinnt gegen die Wahl am Gerät und `?wandpanel=` / `?echo=`; ohne Vorgabe bleibt alles wie bisher. Neue Geräte erscheinen von selbst, entfernt werden sie nur von Hand. Gespeichert in `.storage/haus_visualisierung.geraete` (nicht in den Sicherungen, die Geräte-IDs gehören zu den Browsern).
+
+### Geändert
+- Die Schalter „Dieses Gerät ist ein Wandpanel“ / „… ein Echo Show“ setzen am Admin-Gerät zugleich die Vorgabe in der Geräteliste.
+- Die PIN-Pflicht „nur Wandpanels“ richtet sich nach der Vorgabe: Ein als Wandpanel festgelegtes Gerät kann sie nicht mehr per `?wandpanel=0` umgehen.
+
+### Tests
+- Neue Backend-Tests `test_clients.py` (Anmelden ohne Admin, Vorgaben, Neuladen, Trennen, Entfernen, Laden nach Neustart, Schutz).
+- Neue Bedienprüfung `verbundene_geraete` (Gruppe `verbunden`): Liste, Editor, Übernahme am Gerät, Vorgaben über das Abo, lokaler Schalter, Neuladen, Entfernen.
+
 ## 2.2.0 – 2026-11-28
 
 ### Neu

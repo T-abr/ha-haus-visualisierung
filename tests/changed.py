@@ -48,6 +48,7 @@ GRUPPEN_FUER = {
     "modules/automationen.js": {"automationen"},
     "modules/wanddisplay.js": {"displays"},
     "modules/standard.js": {"standard"},
+    "modules/verbunden.js": {"verbunden", "wandpanel", "standard"},  # Verbundene Geräte (clients.py)
     "modules/system.js": {"system"},
     "modules/pin.js": {"pin", "klingel", "alarme"},
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},

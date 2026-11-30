@@ -12,6 +12,7 @@ import { headerOf } from "./solar.js";
 import { outdoorTemp } from "./klima.js";
 import { applSaverHint } from "./geraete.js";
 import { isSilk } from "./echo.js";
+import { clientWall, startView } from "./verbunden.js";
 
 /** Liegt die Uhrzeit in der Nachtzeit „von–bis“ (HH:MM, auch über Mitternacht)? */
 const hm = (v, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || "")); return m ? +m[1] * 60 + +m[2] : d; };
@@ -72,7 +73,7 @@ const WandpanelMixin = (Base) => class extends Base {
     this._dirty = true; this._flush();
   }
 
-  _wallCfg() { return { ...DEFAULT_LAYOUT.wallpanel, ...(this._layout.wallpanel || {}) }; }
+  _wallCfg() { return { ...DEFAULT_LAYOUT.wallpanel, ...(this._layout.wallpanel || {}), ...clientWall(this) }; }
 
   _wallStart() {
     if (!this._wallIsOn() || !this._connected) return;
@@ -144,7 +145,7 @@ const WandpanelMixin = (Base) => class extends Base {
     const idle = (now - (this._wallActive || now)) / 60000;
     if (W.return_min > 0 && idle >= W.return_min && !this._wallReturned) {
       this._wallReturned = true;
-      const start = this._layout.start_view && this._layout.start_view !== "overview" ? this._layout.start_view : "";
+      const sv = startView(this), start = sv !== "overview" ? sv : "";
       const here = this._view ? `${this._view}${this._arg ? `/${this._arg}` : ""}` : "";
       const dirtySettings = this._view === "einstellungen" && this._dirtySettings;
       if (here !== start && !dirtySettings && !this._bell) this._go(start);
