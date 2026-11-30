@@ -18,6 +18,7 @@ import { applList } from "./geraete.js";
 import { maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
+import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice } from "./wanddisplay.js";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -164,6 +165,22 @@ const AktionenMixin = (Base) => class extends Base {
         if (!v) return;
         if (!h.states[v]) { this._toast(`Entität ${v} nicht gefunden`); return; }
         if (!D.favorites.includes(v)) D.favorites = [...D.favorites, v];
+        break;
+      }
+      case "s-sens-open": {
+        const o = this._sensOpen = new Set(this._sensOpen || []), k = t.dataset.k;
+        if (o.has(k)) o.delete(k); else o.add(k);
+        this._dirty = true; this._flush();
+        return;
+      }
+      case "s-sens-add": {
+        const inp = this.shadowRoot.querySelector(`[data-sens-input="${CSS.escape(t.dataset.k)}"]`);
+        const v = inp && inp.value.trim();
+        if (!v) return;
+        if (!h.states[v]) { this._toast(`Entität ${v} nicht gefunden`); return; }
+        // Ein erkannter (vielleicht abgewählter) Sensor wird wieder angewählt statt doppelt ergänzt
+        const auto = !!this._model && (detectedSensors(h, this._model)[t.dataset.k] || []).includes(v);
+        setSensor(D, t.dataset.k, v, true, auto);
         break;
       }
       case "s-fav-del": D.favorites = D.favorites.filter((e) => e !== t.dataset.eid); break;

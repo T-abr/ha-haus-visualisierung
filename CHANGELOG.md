@@ -7,6 +7,7 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 ### Neu
 - **Verbundene Geräte** (Einstellungen → Wandpanel & Displays): Jeder Browser mit der Visualisierung (iPad, Wandpanel, Echo Show, Handy) meldet sich mit einer eigenen Geräte-ID an und erscheint in der Liste, die Wanddisplays stehen mit drin. Der Admin legt je Gerät Name, Rolle (normal, Wandpanel, Echo Show), Startseite, Standard-Dashboard und abweichende Wandpanel-Zeiten (Schoner, Schwarz, Rückkehr, Nachts dunkler, Bewegungsmelder) fest, lädt es neu oder entfernt es. Das Gerät übernimmt das sofort, auch ohne eigenen Admin-Zugang. Die Vorgabe gewinnt gegen die Wahl am Gerät und `?wandpanel=` / `?echo=`; ohne Vorgabe bleibt alles wie bisher. Neue Geräte erscheinen von selbst, entfernt werden sie nur von Hand. Gespeichert in `.storage/haus_visualisierung.geraete` (nicht in den Sicherungen, die Geräte-IDs gehören zu den Browsern).
 - **Akku-Schonladen für Wandpanels mit Akku** (z. B. iPad; je Gerät unter „Verbundene Geräte“ → Bearbeiten): Akku-Sensor der Home-Assistant-App und schaltbare Steckdose am Netzteil wählen, dann lädt das Gerät nur zwischen „Laden ab“ (Vorgabe 20 %) und „Laden bis“ (Vorgabe 80 %). Der Akku-Sensor wird aus dem Gerätenamen vorgeschlagen. Ist der Sensor nicht erreichbar oder der Akku unter 10 %, wird immer geladen. Warnung „… lädt nicht“, wenn das Gerät trotz eingeschalteter Steckdose 30 Minuten nicht lädt (Ladezustand der App, ohne ihn: Akkustand steigt nicht). Die Steuerung läuft im Backend (`akku.py`), die Liste zeigt den Akkustand.
+- **Sensoren der festen Warnregeln wählbar** (Einstellungen → Alarme → Warnungen): Jede feste Regel mit Sensoren (Fenster/Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor, Batterien, nicht erreichbar, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko) hat einen Knopf mit der Zahl der geprüften Sensoren. Aufgeklappt stehen dort die automatisch erkannten Sensoren mit Häkchen zum Abwählen; weitere Entitäten lassen sich ergänzen. Neu erkannte Sensoren sind automatisch dabei, ohne Auswahl bleibt alles wie bisher. Gespeichert unter `alerts.sensors` (je Regel `off` und `add`).
 
 ### Geändert
 - Die Schalter „Dieses Gerät ist ein Wandpanel“ / „… ein Echo Show“ setzen am Admin-Gerät zugleich die Vorgabe in der Geräteliste.
@@ -17,6 +18,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 - Neue Backend-Tests `test_akku.py` (Schwellen, Sicherheit bei fehlendem Sensor, Warnung „lädt nicht“ mit und ohne Ladezustand).
 - Neue Bedienprüfung `akku_schonladen` (Gruppe `verbunden`): Vorschlag des Akku-Sensors, Auswahllisten, Übernahme der Schwellen.
 - Neue Bedienprüfung `verbundene_geraete` (Gruppe `verbunden`): Liste, Editor, Übernahme am Gerät, Vorgaben über das Abo, lokaler Schalter, Neuladen, Entfernen.
+- Backend: `test_sensorauswahl` (abwählen, ergänzen, Fenster beim Heizen, Prüfung beim Speichern).
+- Neue Bedienprüfung `alarm_sensoren` (Knopf je Regel, Abwählen, Ergänzen, Auswirkung auf die Meldungen).
 
 ## 2.2.0 – 2026-11-28
 
