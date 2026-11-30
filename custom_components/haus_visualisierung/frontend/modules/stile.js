@@ -1138,6 +1138,14 @@ details[open]>summary.shead{padding-bottom:2px}
 .enprice .trh+.ctstats{margin-bottom:12px}.enprice .cts b{font-size:20px}
 .enprice .cts.plv.billig b,.enprice .cts.saved b{color:var(--hv-ok)}.enprice .cts.plv.teuer b{color:var(--hv-alert)}.enprice .cts.best b{color:var(--hv-ok)}
 .enpbars{position:relative;margin:2px 0 14px;padding-bottom:18px}
+.wcard{padding:12px 16px 14px;margin-bottom:16px;min-width:0}
+.dense .wcard{padding:9px 12px 12px;margin-bottom:12px;border-radius:16px}
+.wmeter+.wmeter{margin-top:14px}.wmeter .cts b{font-size:20px}.wmeter .cts.more b{color:var(--hv-heat)}.wmeter .cts.less b{color:var(--hv-ok)}
+.wmsg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--hv-dim);padding:6px 0}
+.wch{position:relative;margin-top:8px;padding-bottom:16px}.wch svg{display:block;width:100%;height:64px;overflow:visible}
+.wch rect{opacity:.8}.wch rect.water{fill:#63c7ff}.wch rect.gas{fill:#ff9f5a}.wch rect.cur{opacity:1}
+.wref{stroke:var(--hv-dim);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.wax{position:absolute;left:0;right:0;bottom:0;height:14px;font-size:10.5px;color:var(--hv-dim)}.wax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .enpb{position:relative;height:64px;border-bottom:1px solid var(--hv-line)}
 .enpb i{position:absolute;bottom:0;display:block;box-sizing:border-box;border-left:1px solid transparent;border-right:1px solid transparent;background-clip:padding-box;border-radius:2px 2px 0 0;opacity:.55}
 .enpb i.billig{background-color:var(--hv-ok)}.enpb i.mittel{background-color:#9aa6b8}.enpb i.teuer{background-color:var(--hv-alert)}

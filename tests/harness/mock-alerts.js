@@ -53,6 +53,45 @@ function moldAlerts(h, m, c, book, ids) {
   return out;
 }
 
+/* Dauerfluss nachts wie FlowWatch (wasser.py): Lauf je Zähler {since, last, val, hit}; Tests schieben since zurück */
+export const FLOW = new Map();
+const FLOW_GAP = 5 * 60000;
+const hm = (s, d) => { const [a, b] = String(s || d).split(":").map(Number); return [a || 0, b || 0]; };
+function windowStart(now, from, to) {
+  const [sh, sm] = hm(from, "00:00"), [eh, em] = hm(to, "05:00");
+  const s = new Date(now); s.setHours(sh, sm, 0, 0);
+  const e = new Date(now); e.setHours(eh, em, 0, 0);
+  if (+s === +e) return null;
+  if (s < e) return now >= s && now < e ? +s : null;
+  if (now >= s) return +s;
+  return now < e ? +s - 86400000 : null;
+}
+function flowAlerts(h, c, ids, nm) {
+  const now = Date.now(), out = [], ws = windowStart(new Date(now), c.flow_from, c.flow_to), min = Math.max(1, c.flow_min || 30);
+  for (const e of ids) {
+    const st = h.states[e], v = num(st);
+    if (!st || v === null) { FLOW.delete(e); continue; }
+    let r = FLOW.get(e);
+    const flowRate = st.attributes.device_class === "volume_flow_rate" || /\/\s*(s|min|h)$/i.test(st.attributes.unit_of_measurement || "");
+    if (flowRate) {
+      if (v <= 0) { FLOW.delete(e); continue; }
+      if (!r || r.since === null) FLOW.set(e, (r = { since: now, last: now, val: v }));
+      r.last = now;
+    } else {
+      const t = Date.parse(st.last_changed);
+      if (!r) { FLOW.set(e, { since: null, last: null, val: v }); continue; }
+      if (v > r.val) { if (r.last === null || t - r.last > FLOW_GAP) { r.since = t; r.hit = false; } r.last = t; r.val = v; }
+      else if (v < r.val) r.val = v;
+      if (r.last === null || now - r.last > FLOW_GAP) { r.since = null; r.last = null; r.hit = false; continue; }
+    }
+    if (!r.hit && ws !== null && now - Math.max(r.since, ws) >= min * 60000) r.hit = true;
+    if (r.hit) out.push({ key: `water_flow:${e}`, level: "warn", icon: "mdi:pipe-leak", title: `Dauerfluss · ${nm(e)}`,
+      detail: "Wasser läuft nachts ohne Pause – Leck oder offener Hahn?", eid: e, to: "energie", fmt: "since", ts: r.since / 1000 });
+  }
+  for (const e of [...FLOW.keys()]) if (!ids.includes(e)) FLOW.delete(e);
+  return out;
+}
+
 /** Aktive Meldungen im Format von AlarmBook (alarms.py): key, level, title, detail, icon, eid, to, fmt, ts */
 export function evaluate(h, m, L, mode, book) {
   const c = L.alerts || DEFAULT_LAYOUT.alerts, out = [];
@@ -61,7 +100,7 @@ export function evaluate(h, m, L, mode, book) {
   const nm = (e) => { const a = m.eidArea.get(e); return `${a ? `${a.name} · ` : ""}${entName(h, e, a)}`; };
   const heatingArea = (a) => a && a.climates.some((x) => h.states[x] && h.states[x].attributes.hvac_action === "heating");
   const openLong = (e) => isOn(h.states[e]) && sinceMin(h.states[e]) >= (c.contacts_min || 0);
-  const det = detectedSensors(h, m), S = (k) => chosenSensors(det, L, k);
+  const det = detectedSensors(h, m, L), S = (k) => chosenSensors(det, L, k);
   const heatSet = new Set(S("window_heating"));
   if (B.contacts) for (const e of S("contacts")) {
     if (B.window_heating && heatSet.has(e) && heatingArea(m.eidArea.get(e))) continue;
@@ -102,6 +141,8 @@ export function evaluate(h, m, L, mode, book) {
   }
   if (B.mold) out.push(...moldAlerts(h, m, c, book, S("mold")));
   else MOLD.clear();
+  if (B.water_flow) out.push(...flowAlerts(h, c, S("water_flow"), nm));
+  else FLOW.clear();
   if (B.appliances) for (const a of applList(h, L).filter((x) => x.state === "fertig"))
     out.push({ key: `appliance:${a.id}`, level: "info", icon: a.icon || "mdi:check-circle-outline", title: `${a.name} fertig`, eid: a.power || "", fmt: "since", ts: a.end || a.since || 0 });
   if (B.maintenance && maintOn(L)) for (const i of L.maintenance.tasks.map((t) => taskInfo(t, L)).filter((x) => x.status === "due"))

@@ -1,8 +1,8 @@
-import { evaluate as evalAlertRules, MOLD } from "./mock-alerts.js";
+import { evaluate as evalAlertRules, FLOW, MOLD } from "./mock-alerts.js";
 
 // Nachgebautes hass-Objekt mit Registern, Zuständen und Diensten.
 import { withDefaults } from "./modules/grundlagen.js";
-export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false } = {}) {
+export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false } = {}) {
   const states = {}, entities = {}, devices = {}, areas = {}, floors = {};
   const now = new Date().toISOString();
   const floor = (id, name, level) => (floors[id] = { floor_id: id, name, level, icon: null, aliases: [] });
@@ -115,6 +115,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     ent("sensor.netz_leistung", 5532, { friendly_name: "Netz", device_class: "power", unit_of_measurement: "W", state_class: "measurement" }, null, { device_id: "zaehler" });
     // Stromzähler im Energie-Dashboard (energy/get_prefs): Zähler und Leistung am selben Gerät
     ent("sensor.netz_bezug_gesamt", 12345, { friendly_name: "Netz Bezug", device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing" }, null, { device_id: "zaehler" });
+    // Wasser- und Gaszähler nur mit ?wasser (Karte „Wasser & Gas“, Regel „Dauerfluss“), Hauptventil dazu
+    if (wasser) {
+      ent("sensor.wasserzaehler", 812.345, { friendly_name: "Wasserzähler", device_class: "water", unit_of_measurement: "m³", state_class: "total_increasing" });
+      ent("sensor.gaszaehler", 4321.5, { friendly_name: "Gaszähler", device_class: "gas", unit_of_measurement: "m³", state_class: "total_increasing" });
+      ent("valve.hauptventil", "open", { friendly_name: "Hauptventil", device_class: "water" });
+      ent("binary_sensor.wassermelder_keller", "off", { friendly_name: "Wassermelder Keller", device_class: "moisture" }, "flur");
+    }
     ent("sensor.growatt_modbus_battery_power", 800, { friendly_name: "Akku Leistung", device_class: "power", unit_of_measurement: "W", state_class: "measurement" });
     // Dynamischer Strompreis wie Nordpool: Stundenpreise heute und morgen (günstig nachts und mittags 12–15 Uhr)
     {
@@ -360,6 +367,27 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         const t0 = Date.parse(msg.start_time), out = {};
         // 5 Minuten (24 h) wie bisher; Langzeitstatistik stündlich bzw. täglich: Mittel aus mehreren Stützstellen,
         // dazu ein Jahresgang (PV im Sommer mehr), damit Wochen- und Jahresansicht nicht nur Kopien eines Tages zeigen
+        // Zählerstände (Typ „change“): Verbrauch je Stunde, Tag bzw. Monat – Wasser 0,25 m³/Tag, Gas 3 m³/Tag
+        if ((msg.types || []).includes("change")) {
+          const t1 = msg.end_time ? Date.parse(msg.end_time) : Date.now();
+          for (const e of msg.statistic_ids) {
+            const st = hass.states[e];
+            if (!st || !st.attributes.state_class) continue;
+            const perDay = /gas/.test(e) ? 3 : 0.25;
+            out[e] = [];
+            let t = new Date(t0);
+            while (t.getTime() < t1) {
+              const n = new Date(t);
+              if (msg.period === "month") n.setMonth(n.getMonth() + 1); else if (msg.period === "day") n.setDate(n.getDate() + 1); else n.setHours(n.getHours() + 1);
+              const end = Math.min(n.getTime(), t1), days = (end - t.getTime()) / 86400000;
+              if (n.getTime() > Date.now() + 1000 && msg.period === "hour") break; // laufende Stunde fehlt wie in HA
+              const wave = msg.period === "hour" ? (t.getHours() >= 6 && t.getHours() <= 22 ? 1.4 : 0.2) : 1 + 0.1 * Math.sin(t.getDate());
+              out[e].push({ start: t.getTime(), end, change: Math.round(perDay * days * wave * 1000) / 1000 });
+              t = n;
+            }
+          }
+          return out;
+        }
         const step = { hour: 3600000, day: 86400000 }[msg.period] || 300000;
         const season = (e, t) => (step > 300000 && /pv_power/.test(e) ? 0.55 + 0.45 * Math.cos((new Date(t).getMonth() - 5.5) / 12 * 2 * Math.PI) : 1);
         for (const e of msg.statistic_ids) {
@@ -497,6 +525,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     dispFirmware: { version: "0.2.0", manifest: "/haus_visualisierung_static/firmware/1.13.0/manifest.json", bin: "/haus_visualisierung_static/firmware/1.13.0/haus-display.factory.bin" },
     alarmSnap: (() => { try { const s = JSON.parse(sessionStorage.getItem("hv-alarms")); if (s) return s; } catch (e) { /* neu */ } return { rev: 0, alarms: {}, log: [], today: { alarm: 0, warn: 0, info: 0 }, mode: { mode: "zuhause", since: 0, by: "Automatik", panel: null, sync: false, code: false } }; })(),
     mold: MOLD,
+    flow: FLOW,
     /* wie AlertMonitor._process + AlarmBook.sync: Warnregeln (mock-alerts.js) auswerten, aktive Meldungen in den Schnappschuss */
     alarmSync() {
       const P = document.querySelector("haus-visualisierung-panel");
@@ -555,6 +584,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         else if (svc === "set_temperature") api.set(e, st.state, { temperature: data.temperature });
         else if (svc === "unlock") api.set(e, "unlocked");
         else if (svc === "lock") api.set(e, "locked");
+        else if (svc === "close_valve") api.set(e, "closed");
       }
     },
   };

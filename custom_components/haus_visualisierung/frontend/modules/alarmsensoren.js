@@ -4,6 +4,7 @@
 
 import { dc, dom, entName, esc, icon } from "./grundlagen.js";
 import { humRooms } from "./klima.js";
+import { waterMeters } from "./wasser.js";
 
 /** Feste Regeln mit Sensoren und ihr Hinweis zur Erkennung */
 const SENS_RULES = {
@@ -17,10 +18,11 @@ const SENS_RULES = {
   presence_away: "Bewegungs- und Präsenzmelder der Räume",
   alarm_panel: "Alarmanlagen (alarm_control_panel)",
   mold: "Feuchtefühler der Innenräume",
+  water_flow: "Wasserzähler (eingestellter oder alle mit Zählerstand); Durchflusssensoren (l/min) lassen sich ergänzen",
 };
 
-/** Automatisch erkannte Sensoren je Regel (ohne Auswahl) */
-function detectedSensors(h, m) {
+/** Automatisch erkannte Sensoren je Regel (ohne Auswahl); L für den eingestellten Wasserzähler */
+function detectedSensors(h, m, L) {
   const areas = m.visibleAreas, of = (k) => areas.flatMap((a) => a.groups[k] || []);
   return {
     contacts: m.agg.contacts, window_heating: m.agg.contacts,
@@ -31,6 +33,7 @@ function detectedSensors(h, m) {
     presence_away: of("presence"),
     alarm_panel: m._panels || [],
     mold: humRooms(m).map((a) => a.humId),
+    water_flow: waterMeters(h, L),
   };
 }
 

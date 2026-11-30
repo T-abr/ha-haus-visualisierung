@@ -3,6 +3,7 @@
 
 import { DOMAIN } from "./version.js";
 import { dom, entName, esc, HOUSE_MODES, icon, isOn, MODE_ICON, MODE_NAME, UPD } from "./grundlagen.js";
+import { valveFor } from "./wasser.js";
 import { ALARMO_TXT, ALARMS, clockOf, dayOf, durTxt, evalAlertsAll, LEVEL_ICON, LEVEL_TXT, logRow, setAlarms, sinceTs, statusTxt } from "./warnungen.js";
 
 const AlarmseiteMixin = (Base) => class extends Base {
@@ -20,7 +21,8 @@ const AlarmseiteMixin = (Base) => class extends Base {
     const all = evalAlertsAll(h, this._model, this._layout);
     const minute = Math.floor(Date.now() / 60000);
     const sig = JSON.stringify([tab, this._isNarrow, this._alSel, minute, ALARMS && ALARMS.rev, ALARMS && ALARMS.mode, all.map((a) => [a.key, a.status, a.escalated, a.title, a.detail, a.ack_by, a.mute_until, a.level]),
-      tab === "protokoll" ? [this._alLvl, this._alDays, this._alLog && this._alLog.at] : 0]);
+      tab === "protokoll" ? [this._alLvl, this._alDays, this._alLog && this._alLog.at] : 0,
+      this._model.water && this._model.water.valve && (h.states[this._model.water.valve] || {}).state]);
     if (el._sig === sig) return;
     el._sig = sig;
     el.innerHTML = tab === "protokoll" ? this._alProtocolHTML() : this._alLeitstelleHTML(all);
@@ -56,6 +58,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
     const area = a.eid ? this._model.eidArea.get(a.eid) : a.to && a.to.startsWith("raum/") ? this._model.areas.get(a.to.slice(5)) : null;
     const target = a.to ? `data-act="go" data-to="${esc(a.to)}"` : a.eid ? `data-act="more" data-eid="${esc(a.eid)}"` : "";
     const isLock = a.key.startsWith("lock:") && a.eid && isOn(h.states[a.eid]);
+    const valve = valveFor(h, this._model.water, a);
     const btns = a.status === "stumm"
       ? `<button class="pbtn" data-act="al-unmute" data-key="${esc(a.key)}">${icon("mdi:bell-outline")}<span>Stummschaltung aufheben</span></button>`
       : `${a.status === "neu" ? `<button class="pbtn primary" data-act="al-ack" data-key="${esc(a.key)}">${icon("mdi:check")}<span>Quittieren</span></button>` : ""}
@@ -73,7 +76,8 @@ const AlarmseiteMixin = (Base) => class extends Base {
         <div class="alstat st-${a.status}">${icon(a.status === "neu" ? "mdi:bell-ring-outline" : a.status === "quittiert" ? "mdi:check-circle-outline" : "mdi:bell-off-outline")}<span>${esc(a.status === "neu" ? "Noch nicht quittiert" : statusTxt(a))}</span></div></div>
       <div class="albtns">${btns}</div>
       <div class="albtns sec">${target ? `<button class="pbtn" ${target}>${icon("mdi:open-in-app")}<span>${a.to && a.to.startsWith("raum/") ? "Raum öffnen" : a.to ? "Seite öffnen" : "Details"}</span></button>` : ""}
-        ${isLock ? `<button class="pbtn" data-act="al-lock" data-eid="${esc(a.eid)}">${icon("mdi:lock")}<span>Verriegeln</span></button>` : ""}</div>
+        ${isLock ? `<button class="pbtn" data-act="al-lock" data-eid="${esc(a.eid)}">${icon("mdi:lock")}<span>Verriegeln</span></button>` : ""}
+        ${valve ? `<button class="pbtn" data-act="valve-close" data-eid="${esc(valve)}" data-confirm="always">${icon("mdi:valve-closed")}<span>Hauptventil schließen</span></button>` : ""}</div>
       ${hist.length ? `<div class="alsub">Verlauf dieser Meldung</div><div class="lglist">${hist.map((e) => logRow(e, false)).join("")}</div>` : ""}
     </div>`;
   }

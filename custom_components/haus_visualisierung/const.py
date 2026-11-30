@@ -58,6 +58,15 @@ DEFAULT_LAYOUT: dict = {
         "surcharge_ct": 0,             # Aufschlag auf den Sensorpreis (z. B. Netzentgelt, Steuern zum Börsenpreis)
         "window_h": 3,                 # Länge des günstigsten Zeitfensters in Stunden
     },
+    "water": {                 # Wasser & Gas (Karte auf der Energie-Seite, Dauerfluss in wasser.py)
+        "enabled": True,
+        "meter": "",                   # Wasserzähler (m³/L, Summe); leer = automatisch
+        "gas": "",                     # Gaszähler (m³ oder kWh, Summe); leer = automatisch
+        "price_m3": 4.5,               # Wasser €/m³ (Frisch- und Abwasser zusammen)
+        "gas_ct": 11,                  # Gas ct/kWh
+        "gas_kwh_m3": 10.3,            # Gas kWh je m³ (Brennwert × Zustandszahl)
+        "valve": "",                   # Hauptventil (valve/switch); schließen nur auf Tippen mit Rückfrage
+    },
     "links": [                 # Verknüpfungen zu anderen Panels
         {"title": "Solar", "icon": "mdi:solar-power-variant", "path": "/solar-visualisierung", "embed": True, "mode": "theme"},
         {"title": "Kameras", "icon": "mdi:cctv", "path": "/protect-visualisierung", "embed": True, "mode": "theme"},
@@ -86,11 +95,15 @@ DEFAULT_LAYOUT: dict = {
             "appliances": True,        # Haushaltsgerät fertig (Waschmaschine, Trockner, Spülmaschine)
             "maintenance": True,       # Wartungsplaner: Aufgabe fällig
             "weather": True,           # Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise
+            "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden
         "mold_hum": 65,                # Schimmelrisiko ab … % relativer Feuchte (Entwarnung 3 Punkte darunter)
         "mold_min": 30,                # … erst nach … Minuten über der Grenze melden
+        "flow_from": "00:00",          # Dauerfluss: Nachtfenster von …
+        "flow_to": "05:00",            # … bis (auch über Mitternacht)
+        "flow_min": 30,                # … und ab … Minuten Wasserfluss am Stück
         "rules": [],                   # eigene Regeln
         "sensors": {},                 # feste Regeln: {Regel: {"off": [abgewählte erkannte], "add": [ergänzte]}}
     },
@@ -227,7 +240,7 @@ ARM_ACTIONS = ["none", "disarm", "arm_home", "arm_night", "arm_away", "arm_vacat
 # In welchen Hausmodi die festen Regeln gelten, wenn nichts eingestellt ist
 # Feste Warnregeln, deren Sensoren in den Einstellungen wählbar sind (alerts.sensors)
 SENSOR_RULES = ("contacts", "window_heating", "safety", "locks", "garage", "battery", "offline", "presence_away",
-                "alarm_panel", "mold")
+                "alarm_panel", "mold", "water_flow")
 BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"]}
 ACTION_TYPES = ["knx", "switch", "siren", "tts", "script"]
 ACTION_WHEN = ["neu", "eskalation"]

@@ -2,6 +2,7 @@
  * Markierungen in der Überschrift (ungespeichert, Einrichtungs-Check), lange Hinweise kürzen, „Erweitert“ und die Suche
  * über alle Reiter. Arbeitet auf dem fertigen HTML der Reiter: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`. */
 
+import { waterCfg } from "./wasser.js";
 import { esc, icon, NAV } from "./grundlagen.js";
 import { clientsSummary } from "./verbunden.js";
 import { ALARMS } from "./warnungen.js";
@@ -29,6 +30,7 @@ const SEC_DATA = {
   energie: (D) => [D.header, D.energy],
   "vorhersage-und-pv-prognose": (D) => D.forecast,
   strompreis: (D) => D.price,
+  "wasser-und-gas": (D) => D.water,
   wallbox: (D) => D.wallbox,
   heizung: (D) => D.heating,
   haushaltsgeraete: (D) => D.appliances,
@@ -77,6 +79,11 @@ function secSummary(k, p, D, checks) {
       if (P.use_sensor !== false && P.sensor) return "eigener Preissensor";
       if (P.use_sensor !== false && pc && pc.sensor) return "Preissensor automatisch";
       return `fester Preis ${String(P.fixed_ct ?? "").replace(".", ",")} ct/kWh`;
+    }
+    case "wasser-und-gas": {
+      const W = D.water || {}, c = waterCfg(h, { ...D, water: { ...W, enabled: true } });
+      if (W.enabled === false) return "aus";
+      return c && (c.water || c.gas) ? [c.water && "Wasser", c.gas && "Gas", c.valve && "Hauptventil"].filter(Boolean).join(" · ") : "kein Zähler gefunden";
     }
     case "wallbox": case "heizung": {
       const T = p._model && p._model.tech;
