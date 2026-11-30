@@ -935,6 +935,37 @@ def verlauf_raumseiten():
     pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p._layout = {{ ...p._layout, show_trends: false }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(200)
     check("TR: abschaltbar (Darstellung → Verlauf auf Raumseiten)", pg.locator(f"{P} .trend").count() == 0)
 
+@gruppe("alarme")
+def alarm_sensoren():
+    # ---------- Sensoren der festen Regeln wählbar ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.evaluate("sessionStorage.removeItem('hv-alarms')")
+    pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
+    btn = pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]")
+    n0 = int(btn.inner_text().strip())
+    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 10 and n0 >= 3
+          and pg.locator(f"{P} [data-act=s-sens-open][data-k=appliances]").count() == 0)
+    btn.click(); pg.wait_for_timeout(200)
+    row = pg.locator(f"{P} .sensrow[data-sens=contacts]")
+    kf = row.locator('.tchip:has(input[data-eid="binary_sensor.kuche_fenster"])')
+    check("AS: Aufklappen zeigt erkannte Kontakte mit Häkchen", row.locator(".tchip.on").count() == n0 and kf.count() == 1 and "Küche" in kf.inner_text())
+    kf.click(); pg.wait_for_timeout(200)
+    draft = lambda: pg.evaluate(f"document.querySelector('{P}')._draft.alerts.sensors")  # noqa: E731
+    check("AS: Häkchen entfernen wählt den Sensor ab", draft() == {"contacts": {"off": ["binary_sensor.kuche_fenster"], "add": []}}
+          and pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]").inner_text().strip() == str(n0 - 1))
+    pg.locator(f"{P} [data-sens-input=contacts]").fill("switch.kuche_kaffeemaschine")
+    pg.locator(f"{P} [data-act=s-sens-add][data-k=contacts]").click(); pg.wait_for_timeout(200)
+    pg.locator(f"{P} [data-sens-input=contacts]").fill("binary_sensor.kuche_fenster")
+    pg.locator(f"{P} [data-act=s-sens-add][data-k=contacts]").click(); pg.wait_for_timeout(200)
+    pg.locator(f'{P} .sensrow[data-sens=contacts] .tchip:has(input[data-eid="binary_sensor.kuche_fenster"])').click(); pg.wait_for_timeout(200)
+    check("AS: eigene Entität ergänzt; erkannte nicht doppelt", draft() == {"contacts": {"off": ["binary_sensor.kuche_fenster"], "add": ["switch.kuche_kaffeemaschine"]}}
+          and pg.locator(f'{P} .sensrow[data-sens=contacts] input[data-eid="switch.kuche_kaffeemaschine"]:checked').count() == 1)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); pg.wait_for_timeout(400)
+    act = pg.evaluate("window.__api.alarmSnap.active || []")
+    check("AS: abgewählter Kontakt meldet nicht, ergänzte Entität meldet", "contact:binary_sensor.kuche_fenster" not in act
+          and "contact:switch.kuche_kaffeemaschine" in act)
+
 @gruppe("einstellungen")
 def einstellungen_reiter():
     # ---------- Einstellungen mit Reitern und Sortieren per Ziehen (1.1.0) ----------
@@ -1279,6 +1310,101 @@ def standard_dashboard():
     pg.evaluate(f"(() => {{ const h = {{ ...window.__api.hass }}; delete h.systemData; delete h.userData; const p = document.querySelector('{P}'); p.hass = h; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
     check("SD: alte HA-Version → nur „Nur dieses Gerät“", btn("user").count() == 0 and btn("system").count() == 0 and btn("device").count() == 1)
     pg.evaluate("localStorage.removeItem('defaultPanel')")
+
+@gruppe("verbunden")
+def verbundene_geraete():
+    # ---------- Verbundene Geräte: Liste im Reiter „Wandpanel & Displays“, Vorgaben vom Admin gewinnen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/displays"); pg.wait_for_timeout(800); auf(pg)
+    PP = f"document.querySelector('{P}')"
+    ws = lambda k: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == k]
+    sub = ws("client_subscribe")
+    cid = pg.evaluate("localStorage.getItem('hv-client-id')")
+    check("VG: Gerät meldet sich mit gemerkter ID und lokaler Wahl an", len(sub) == 1 and cid and sub[0]["client"] == cid
+          and sub[0]["local"] == {"wall": False, "echo": False, "std": False})
+    sec = pg.locator(f"{P} .set[data-sec=clients]")
+    check("VG: Abschnitt „Verbundene Geräte“ mit diesem Gerät, verbunden", sec.count() == 1 and "dieses Gerät" in sec.inner_text()
+          and "verbunden" in sec.inner_text() and "am Gerät gewählt" in sec.inner_text())
+    check("VG: Kurzinfo in der Überschrift", "1 Gerät · 1 verbunden" in sec.locator("h2").inner_text())
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    ed = sec.locator(".cledit")
+    check("VG: Bearbeiten öffnet Name, Rolle, Startseite, Standard-Dashboard und Wandpanel-Zeiten", ed.count() == 1
+          and all(ed.locator(f"[data-clf='{k}']").count() == 1 for k in ("name", "role", "start", "std", "w.saver_min", "w.night_dim", "w.wake_entity")))
+    ed.locator("[data-clf=name]").fill("Flur-iPad")
+    ed.locator("[data-clf=role]").select_option("wall")
+    ed.locator("[data-clf=start]").select_option("klima")
+    ed.locator("[data-clf=std]").select_option("1")
+    ed.locator("[data-clf='w.saver_min']").fill("1")
+    ed.locator("[data-clf='w.night_dim']").select_option("0")
+    check("VG: Felder des Editors zählen nicht als ungespeicherte Einstellung", not pg.evaluate(f"{PP}._dirtySettings"))
+    sec.locator("[data-act=s-cl-save]").click(); pg.wait_for_timeout(400)
+    m = ws("client_set")[-1]
+    check("VG: Übernehmen schickt client_set mit Name, Rolle und Vorgaben", m["client"] == cid and m["name"] == "Flur-iPad" and m["role"] == "wall"
+          and m["cfg"] == {"start": "klima", "std": True, "wallpanel": {"saver_min": 1, "night_dim": False}})
+    check("VG: Gerät übernimmt sofort: Wandpanel an, Zeiten, Startseite, Standard-Dashboard", pg.evaluate(f"{PP}._wallIsOn()") and pg.evaluate("localStorage.getItem('hv-wallpanel')") == "1"
+          and pg.evaluate(f"{PP}._wallCfg().saver_min") == 1 and pg.evaluate(f"{PP}._wallCfg().night_dim") is False
+          and pg.evaluate("localStorage.getItem('defaultPanel')") == '"haus-visualisierung"')
+    check("VG: Liste zeigt neuen Namen und Rolle als Vorgabe", "Flur-iPad" in sec.inner_text() and "Wandpanel" in sec.inner_text() and "am Gerät gewählt" not in sec.inner_text())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._wallActive = Date.now() - 3 * 60000; p._wallTick(); }})()"); pg.wait_for_timeout(300)
+    check("VG: Rückkehr nach Ruhezeit auf die Startseite des Geräts (Klima)", pg.evaluate(f"{PP}._view") == "klima")
+    # Vorgabe Echo vom Admin (anderes Gerät) kommt über das Abo
+    pg.evaluate(f"window.__api.clientCb({{ config: {{ id: '{cid}', name: 'Flur-iPad', role: 'echo', cfg: {{}} }} }})"); pg.wait_for_timeout(200)
+    check("VG: Vorgabe Echo Show schaltet Echo-Modus ein", pg.evaluate(f"{PP}._echoIsOn()") and pg.evaluate("localStorage.getItem('hv-echo')") == "1")
+    pg.evaluate(f"window.__api.clientCb({{ config: {{ id: '{cid}', name: 'Flur-iPad', role: 'normal', cfg: {{ std: false }} }} }})"); pg.wait_for_timeout(200)
+    check("VG: Vorgabe Normal schaltet Wandpanel und Echo aus, Standard-Dashboard zurück", not pg.evaluate(f"{PP}._wallIsOn()") and not pg.evaluate(f"{PP}._echoIsOn()")
+          and pg.evaluate("localStorage.getItem('defaultPanel')") is None and not pg.evaluate(f"{PP}._wallT"))
+    pg.evaluate(f"window.__api.clientCb({{ config: {{ id: '{cid}', name: 'x', role: null, cfg: {{}} }} }})"); pg.wait_for_timeout(200)
+    check("VG: ohne Vorgabe bleibt die Wahl am Gerät", not pg.evaluate(f"{PP}._wallIsOn()"))
+    # Lokaler Schalter am Admin-Gerät wird zur Vorgabe
+    pg.goto(dense + "?view=einstellungen/displays"); pg.wait_for_timeout(800); auf(pg)
+    check("VG: nach Neuladen dieselbe Geräte-ID", ws("client_subscribe")[-1]["client"] == cid)
+    pg.locator(f"{P} [data-act=s-wall-device]").click(); pg.wait_for_timeout(300)
+    check("VG: Schalter „Dieses Gerät ist ein Wandpanel“ setzt auch die Vorgabe", ws("client_set")[-1].get("role") == "wall")
+    pg.locator(f"{P} [data-act=s-wall-device]").click(); pg.wait_for_timeout(300)
+    # Neu laden und Entfernen (zweistufig)
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    sec.locator("[data-act=s-cl-reload]").click(); pg.wait_for_timeout(200)
+    check("VG: Neu laden schickt client_reload", ws("client_reload") and ws("client_reload")[-1]["client"] == cid)
+    sec.locator("[data-act=s-cl-delete]").click(); pg.wait_for_timeout(200)
+    check("VG: Entfernen fragt erst nach", "Wirklich entfernen?" in sec.inner_text() and not ws("client_delete"))
+    sec.locator("[data-act=s-cl-delete]").click(); pg.wait_for_timeout(300)
+    check("VG: zweites Tippen entfernt das Gerät", ws("client_delete") and "Noch kein Gerät" in sec.inner_text())
+    pg.evaluate("localStorage.removeItem('defaultPanel'); localStorage.setItem('hv-wallpanel', '0'); localStorage.setItem('hv-echo', '0')")
+
+
+@gruppe("verbunden")
+def akku_schonladen():
+    # ---------- Akku-Schonladen je Gerät: Akku-Sensor (Vorschlag aus dem Namen), Steckdose, Schwellen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/displays"); pg.wait_for_timeout(800); auf(pg)
+    ws = lambda k: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == k]
+    cid = pg.evaluate("localStorage.getItem('hv-client-id')")
+    pg.evaluate("""(() => { const a = window.__api, st = a.hass.states;
+      st['sensor.kueche_ipad_battery_level'] = { entity_id: 'sensor.kueche_ipad_battery_level', state: '57', attributes: { friendly_name: 'Küche iPad Battery Level', unit_of_measurement: '%', device_class: 'battery' } };
+      st['sensor.handy_battery_level'] = { entity_id: 'sensor.handy_battery_level', state: '90', attributes: { friendly_name: 'Handy Battery Level', unit_of_measurement: '%', device_class: 'battery' } };
+      st['switch.ipad_netzteil'] = { entity_id: 'switch.ipad_netzteil', state: 'off', attributes: { friendly_name: 'iPad Netzteil' } };
+      a.clients[0].name = 'Küche iPad'; })()""")
+    sec = pg.locator(f"{P} .set[data-sec=clients]")
+    sec.locator("[data-act=s-cl-refresh]").click(); pg.wait_for_timeout(300)
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    ed = sec.locator(".cledit")
+    check("AK: Editor zeigt Akku-Sensor, Ladesteckdose und Schwellen 20/80", all(ed.locator(f"[data-clf='a.{k}']").count() == 1 for k in ("sensor", "switch", "on", "off"))
+          and ed.locator("[data-clf='a.on']").input_value() == "20" and ed.locator("[data-clf='a.off']").input_value() == "80")
+    check("AK: Akku-Sensor aus dem Gerätenamen vorgeschlagen", ed.locator("[data-clf='a.sensor']").input_value() == "sensor.kueche_ipad_battery_level"
+          and "Vorschlag" in ed.inner_text())
+    check("AK: Auswahllisten für Akku-Sensoren und Steckdosen", pg.locator(f"{P} #dl-akku-sensor option[value='sensor.handy_battery_level']").count() == 1
+          and pg.locator(f"{P} #dl-akku-switch option[value='switch.ipad_netzteil']").count() == 1)
+    sec.locator("[data-act=s-cl-save]").click(); pg.wait_for_timeout(300)
+    check("AK: ohne Steckdose kein Akku-Schonladen", "akku" not in ws("client_set")[-1]["cfg"])
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    ed.locator("[data-clf='a.switch']").fill("switch.ipad_netzteil")
+    ed.locator("[data-clf='a.on']").fill("30")
+    ed.locator("[data-clf='a.off']").fill("75")
+    sec.locator("[data-act=s-cl-save]").click(); pg.wait_for_timeout(300)
+    check("AK: Übernehmen schickt Sensor, Steckdose und Schwellen", ws("client_set")[-1]["cfg"].get("akku") == {
+        "sensor": "sensor.kueche_ipad_battery_level", "switch": "switch.ipad_netzteil", "on": 30, "off": 75})
+    check("AK: Liste zeigt den Akkustand", "Akku 57 %" in sec.inner_text())
+
 
 @gruppe("wandpanel")
 def wandpanel():

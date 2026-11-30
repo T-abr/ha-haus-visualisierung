@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from homeassistant.util import dt as dt_util
 
-from . import automations, display_setup
+from . import automations, clients, display_setup
 from .backup import export_doc, parse_doc
 from .pin import PIN_RE, Throttle, make_hash, verify
 from .const import DOMAIN, HOUSE_MODES, VERSION
@@ -52,6 +52,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_fotos_refresh)
     display_setup.async_register(hass)
     automations.async_register(hass)
+    clients.async_register(hass)
 
 
 def _payload(hass: HomeAssistant) -> dict[str, Any]:

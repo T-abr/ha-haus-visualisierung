@@ -15,6 +15,7 @@ import { applList } from "./geraete.js";
 import { maintSettingsHTML } from "./wartung.js";
 import { assignDevice, displayInput, displaySettingsHTML } from "./wanddisplay.js";
 import { defaultSettingsHTML } from "./standard.js";
+import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
 import { isSilk } from "./echo.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
@@ -22,6 +23,7 @@ import { problems, systemFile, systemSettingsHTML } from "./system.js";
 import { advanced, allLabel, markDirty, openSec, searchHTML, sectionize } from "./einstellungen.js";
 import { headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
+import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 
 /* ---------- Einstellungen: Reiter und Sortieren ---------- */
 const SET_TABS = [["raeume", "Räume", "mdi:floor-plan"], ["alarme", "Alarme", "mdi:shield-home-outline"], ["meldungen", "Meldungen", "mdi:cellphone-message"], ["energie", "Energie", "mdi:solar-power-variant"], ["technik", "Technik", "mdi:heat-pump-outline"], ["displays", "Wandpanel & Displays", "mdi:tablet-dashboard"], ["darstellung", "Darstellung", "mdi:tune-variant"], ["system", "Prüfen & Sichern", "mdi:clipboard-check-outline"]];
@@ -163,7 +165,8 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setForecast(D)}
       ${this._setPrice(D)}
       ${this._setTech(D, "wb")}`;
-    else if (tab === "displays") body = `${this._setWall(D)}
+    else if (tab === "displays") body = `${clientsHTML(this, D)}
+      ${this._setWall(D)}
       ${displaySettingsHTML(this, D)}`;
     else if (tab === "system") body = systemSettingsHTML(this, D);
     else if (tab === "meldungen") body = `
@@ -268,9 +271,9 @@ const EinstellungenMixin = (Base) => class extends Base {
     const autoW = ids.find((e) => e.startsWith("weather."));
     return `<div class="set glass"><h2>${icon("mdi:tablet-dashboard")}Wandpanel</h2>
       <p class="hint">Für ein Tablet an der Wand: Vollbild ohne Seitenleiste, Bildschirmschoner mit Uhr, Wetter, Hausmodus und Meldungen, und nach einer Weile ohne Berührung zurück zur Startseite. Klingel, neue Alarme und ein Bewegungsmelder wecken das Panel.</p>
-      <div class="srow walldev${on ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Wandpanel ${instant("sofort, nur dieser Browser")}<small>gilt ohne Speichern; alternativ Adresse mit <code>?wandpanel=1</code> öffnen (z. B. im Kiosk-Browser)</small></span>
+      <div class="srow walldev${on ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Wandpanel ${instant("sofort, ohne Speichern")}<small>gilt ohne Speichern und auch als Vorgabe unter „Verbundene Geräte“; alternativ Adresse mit <code>?wandpanel=1</code> öffnen (z. B. im Kiosk-Browser)</small></span>
         <button class="pbtn${on ? " primary" : ""}" data-act="s-wall-device">${icon(on ? "mdi:check" : "mdi:tablet")}${on ? "Wandpanel an" : "Als Wandpanel nutzen"}</button></div>
-      <div class="srow walldev echodev${echo ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Echo Show ${instant("sofort, nur dieser Browser")}<small>hält das Panel im Browser Silk offen: stumme Audio-Schleife (startet mit dem ersten Tipp), Neuladen bei Hängern, ohne Verbindung und nachts um 3:30; gegen Einbrennen den Bildschirmschoner mit Fotos nutzen. Alternativ Adresse mit <code>?echo=1</code> öffnen. Im Browser Silk von selbst an, bis du hier umschaltest. Anleitung im README unter „Echo Show als Wandpanel“${isSilk() ? ". <b>Dieser Browser ist Silk.</b>" : ""}</small></span>
+      <div class="srow walldev echodev${echo ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Echo Show ${instant("sofort, ohne Speichern")}<small>hält das Panel im Browser Silk offen: stumme Audio-Schleife (startet mit dem ersten Tipp), Neuladen bei Hängern, ohne Verbindung und nachts um 3:30; gegen Einbrennen den Bildschirmschoner mit Fotos nutzen. Alternativ Adresse mit <code>?echo=1</code> öffnen. Im Browser Silk von selbst an, bis du hier umschaltest. Anleitung im README unter „Echo Show als Wandpanel“${isSilk() ? ". <b>Dieser Browser ist Silk.</b>" : ""}</small></span>
         <button class="pbtn${echo ? " primary" : ""}" data-act="s-echo-device">${icon(echo ? "mdi:check" : "mdi:amazon-alexa")}${echo ? "Echo-Modus an" : "Echo-Modus nutzen"}</button></div>
       <div class="fl-title">Zeiten</div>
       ${nm("saver_min", "Bildschirmschoner nach", "Minuten ohne Berührung; 0 = nie", 240)}
@@ -599,6 +602,7 @@ const EinstellungenMixin = (Base) => class extends Base {
   _setAlerts(D) {
     const A = D.alerts;
     const B = A.builtin;
+    const h = this._hass, m = this._model, det = m ? detectedSensors(h, m) : {}, sOpen = this._sensOpen || new Set();
     const bi = [["contacts", "Fenster oder Tür offen", "Warnung"], ["window_heating", "Fenster offen, während der Raum heizt", "Warnung"], ["safety", "Melder ausgelöst (Rauch, Wasser, Gas …)", "Alarm"],
       ["locks", "Schloss entriegelt", "Warnung"], ["garage", "Garagentor oder Tor offen", "Warnung"], ["battery", "Batterien kritisch", "Warnung"], ["offline", "Geräte nicht erreichbar", "Hinweis"],
       ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
@@ -624,9 +628,9 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass"><h2>${icon("mdi:bell-cog-outline")}Warnungen</h2>
       <p class="hint">Aktive Warnungen erscheinen in der Karte „Alles in Ordnung“ (Cockpit, Sicherheit), als Glocke in der Kopfzeile und oberhalb der anderen Übersichten. Stufen: <b>Alarm</b> (rot) vor <b>Warnung</b> (orange) vor <b>Hinweis</b> (blau, nicht in der Kopfzeile).</p>
       <div class="fl-title">Feste Regeln</div>
-      <p class="hint">Die Symbole je Regel legen fest, in welchen Hausmodi sie gilt. Beispiel: Bewegung ist nur bei Abwesend und Urlaub ein Alarm.</p>
+      <p class="hint">Die Symbole je Regel legen fest, in welchen Hausmodi sie gilt. Beispiel: Bewegung ist nur bei Abwesend und Urlaub ein Alarm. Der Knopf mit der Zahl zeigt, wie viele Sensoren die Regel prüft; dort lassen sich erkannte abwählen und weitere ergänzen.</p>
       ${modeLegend("Regel gilt in den markierten Hausmodi")}
-      ${bi.map(([k, t, l]) => `<div class="srow"><span class="lbl">${t}<small>${l}</small></span>${mchips(`alerts.modes.${k}`, bmodes(k))}<label class="tgl"><input type="checkbox" data-set="alerts.builtin.${k}" data-bool="1" ${B[k] ? "checked" : ""}><span></span></label></div>`).join("")}
+      ${bi.map(([k, t, l]) => `<div class="srow"><span class="lbl">${t}<small>${l}</small></span>${mchips(`alerts.modes.${k}`, bmodes(k))}${m ? sensorBtnHTML(h, det, D, k, sOpen.has(k)) : ""}<label class="tgl"><input type="checkbox" data-set="alerts.builtin.${k}" data-bool="1" ${B[k] ? "checked" : ""}><span></span></label></div>${m && sOpen.has(k) && k in SENS_RULES ? sensorListHTML(h, m, det, D, k) : ""}`).join("")}
       ${advanced(`
       <div class="srow"><span class="lbl">Fenster und Türen erst melden nach<small>Minuten offen; 0 = sofort</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.contacts_min" data-num="1" value="${A.contacts_min || 0}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko ab<small>% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter</small></span><input class="inp s" type="number" min="50" max="90" data-set="alerts.mold_hum" data-num="1" value="${A.mold_hum || 65}"></div>
@@ -810,6 +814,12 @@ const EinstellungenMixin = (Base) => class extends Base {
     if (t.dataset && t.dataset.pushTarget && e.type === "change" && this._draft) {
       const sv = t.dataset.pushTarget, P = this._draft.push;
       P.targets = t.checked ? [...new Set([...P.targets, sv])] : P.targets.filter((x) => x !== sv);
+      this._rerenderSettings();
+      return;
+    }
+    if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
+      setSensor(this._draft, t.dataset.sensTgl, t.dataset.eid, t.checked, !!t.dataset.det);
+      this._dirtySettings = true;
       this._rerenderSettings();
       return;
     }

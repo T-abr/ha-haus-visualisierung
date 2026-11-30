@@ -37,6 +37,7 @@ from .appliances import ApplianceTracker
 from .alarms import ACKED, MUTED, AlarmBook
 from homeassistant.util import dt as dt_util
 
+from .akku import AkkuLader
 from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_URL_PATH
 from .erkennung import labelled
 from .maintenance import due_info, due_text
@@ -238,8 +239,9 @@ class AlertMonitor:
         self._batteries: list[str] = []
         self._panels: list[str] = []
         self._all: set[str] = set()
+        self._detected: dict[str, list[str]] = {}  # feste Regel → automatisch erkannte Sensoren
         self._active: dict[str, Alert] = {}
-        self._mold: dict[str, dict] = {}  # area_id → {"since": Zeitpunkt über der Grenze, "on": gemeldet}
+        self._mold: dict[str, dict] = {}  # area_id bzw. ergänzter Fühler → {"since": Zeitpunkt über der Grenze, "on": gemeldet}
         self._outdoor: dict[str, str] = {}
         self._last_sent: dict[str, float] = {}
         self._baseline_done = False
@@ -252,6 +254,7 @@ class AlertMonitor:
         self.sim = PresenceSimulator(hass, self)
         self.appliances = ApplianceTracker(hass, lambda: self.layout, self._schedule)
         self.weather = WeatherWatch(hass, self)
+        self.akku = AkkuLader(hass, self._schedule)
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -261,6 +264,7 @@ class AlertMonitor:
         self.book.mode_info = self.house.status
         self.house.async_start()
         self.sim.async_start()
+        self.akku.async_start()
         self._rebuild()
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
         self._unsubs.append(hass.bus.async_listen(EVENT_NOTIFY_ACTION, self._on_notify_action))
@@ -279,6 +283,7 @@ class AlertMonitor:
     def async_stop(self) -> None:
         self.house.async_stop()
         self.sim.async_stop()
+        self.akku.async_stop()
         for unsub in self._unsubs:
             with contextlib.suppress(Exception):
                 unsub()
@@ -378,9 +383,49 @@ class AlertMonitor:
         self._all = {e for r in self._rooms for lst in r.groups.values() for e in lst}
         rules = layout.get("alerts", {}).get("rules", [])
         self._panels = hass.states.async_entity_ids("alarm_control_panel")
+        self._detected = self._detect()
+        # Ergänzte Sensoren der festen Regeln: Raum über die Registry, damit Name, Ziel und Heizen passen
+        added = {e for c in (layout.get("alerts", {}).get("sensors") or {}).values() if isinstance(c, dict)
+                 for e in (c.get("add") or []) if isinstance(e, str) and e}
+        for e in added - set(self._area_of):
+            entry = ent_reg.async_get(e)
+            aid = entry.area_id if entry else None
+            if not aid and entry and entry.device_id and (dev := dev_reg.async_get(entry.device_id)):
+                aid = dev.area_id
+            if aid in rooms:
+                self._area_of[e] = rooms[aid]
         self.appliances.rebuild()
-        self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values())
+        self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
                        | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch())
+
+    def _detect(self) -> dict[str, list[str]]:
+        """Automatisch erkannte Sensoren je fester Regel (wie detectedSensors in modules/alarmsensoren.js)."""
+        get = self.hass.states.get
+
+        def group(cat: str) -> list[str]:
+            return [e for r in self._rooms for e in r.groups.get(cat, [])]
+
+        contacts = group("contact")
+        return {
+            "contacts": contacts,
+            "window_heating": contacts,
+            "safety": [e for e in group("safety") if not e.startswith("alarm_control_panel.")],
+            "locks": group("lock"),
+            "garage": [e for e in group("cover") if (st := get(e)) and st.attributes.get("device_class") in ("garage", "gate")],
+            "battery": list(self._batteries),
+            "offline": sorted(self._all),
+            "presence_away": group("presence"),
+            "alarm_panel": list(self._panels),
+            "mold": [r.hum_id for r in self._rooms if r.hum_id and r.indoor],
+        }
+
+    def sensors(self, key: str) -> list[str]:
+        """Sensoren, die eine feste Regel prüft: erkannte ohne abgewählte, dazu ergänzte (alerts.sensors)."""
+        c = (self.layout.get("alerts", {}).get("sensors") or {}).get(key) or {}
+        off = set(c.get("off") or [])
+        out = [e for e in self._detected.get(key, []) if e not in off]
+        out += [e for e in (c.get("add") or []) if isinstance(e, str) and e and e not in off]
+        return list(dict.fromkeys(out))
 
     def _room_climate(self, room: _Room, area: Any) -> tuple[str | None, str | None]:
         """Temperatur- und Feuchtefühler des Raums – wie im Panel: Vorgabe des Bereichs, sonst der erste passende."""
@@ -433,33 +478,37 @@ class AlertMonitor:
 
     def _mold_alerts(self, cfg: dict, now: float) -> list[Alert]:
         """Schimmelrisiko: Raumfeuchte ab der Grenze für mindestens … Minuten, Entwarnung 3 Punkte darunter.
-        Bei offenem Fenster im Raum wird schon gelüftet: keine Meldung."""
+        Bei offenem Fenster im Raum wird schon gelüftet: keine Meldung. Geprüft werden die gewählten Feuchtefühler:
+        ein erkannter steht für seinen Raum (Schlüssel = Bereich), ein ergänzter für sich (Schlüssel = Entität)."""
         get = self.hass.states.get
         limit = cfg.get("mold_hum") or 65
         wait = cfg.get("mold_min", 30) * 60
         t_out, rh_out = self._outdoor_now()
         out: list[Alert] = []
         seen: set[str] = set()
-        for r in self._rooms:
-            if not r.hum_id or not r.indoor:
-                continue
-            rh, t = num(get(r.hum_id)), num(get(r.temp_id)) if r.temp_id else None
-            prev = self._mold.get(r.area_id)
+        by_hum = {r.hum_id: r for r in self._rooms if r.hum_id and r.indoor}
+        for hum in self.sensors("mold"):
+            r = by_hum.get(hum) or self._area_of.get(hum)
+            key = r.area_id if hum in by_hum else hum
+            temp_id = r.temp_id if r else None
+            rh, t = num(get(hum)), num(get(temp_id)) if temp_id else None
+            prev = self._mold.get(key)
             active = bool(prev and prev["on"])
             if rh is None or not (rh >= limit or (active and rh > limit - MOLD_HYST)):
                 continue
             since = prev["since"] if prev else now
             on = active or now - since >= wait
-            self._mold[r.area_id] = {"since": since, "on": on}
-            seen.add(r.area_id)
-            if not on or any(is_on(get(e)) for e in r.groups.get("contact", [])):
+            self._mold[key] = {"since": since, "on": on}
+            seen.add(key)
+            if not on or (r and any(is_on(get(e)) for e in r.groups.get("contact", []))):
                 continue
             dp = dew_point(t, rh)
             advice = vent_advice(t, rh, t_out, rh_out) if t is not None else None
             detail = f"{rh:.0f} %" + (f" bei {_de(t, 1)}°" if t is not None else "") + (f" · Taupunkt {_de(dp, 1)}°" if dp is not None else "")
             detail += " – draußen feuchter, besser heizen oder entfeuchten" if advice == "nicht" else " – jetzt lüften"
-            out.append(Alert(f"mold:{r.area_id}", "warn", f"Schimmelrisiko · {r.name}", detail, f"raum/{r.area_id}",
-                             icon="mdi:water-alert", eid=r.hum_id, to=f"raum/{r.area_id}"))
+            path = f"raum/{r.area_id}" if r else ""
+            out.append(Alert(f"mold:{key}", "warn", f"Schimmelrisiko · {r.name if r else self._name(hum)}", detail, path,
+                             icon="mdi:water-alert", eid=hum, to=path))
         for area_id in [k for k in self._mold if k not in seen]:
             del self._mold[area_id]
         return out
@@ -522,62 +571,59 @@ class AlertMonitor:
             st = get(e)
             return is_on(st) and minutes_since(st) >= contacts_min
 
-        contacts = [e for r in self._rooms for e in r.groups.get("contact", [])]
+        heat_contacts = self.sensors("window_heating")
+        heat_set = set(heat_contacts)
         if b.get("contacts", True) and mode_ok("contacts"):
-            for e in contacts:
-                if b.get("window_heating", True) and heating(self._area_of.get(e)):
+            for e in self.sensors("contacts"):
+                if b.get("window_heating", True) and e in heat_set and heating(self._area_of.get(e)):
                     continue
                 if open_long(e):
                     out.append(Alert(f"contact:{e}", "warn", f"{self._name(e)} offen", eid=e, fmt="since"))
         if b.get("window_heating", True) and mode_ok("window_heating"):
             for r in self._rooms:
-                opened = [e for e in r.groups.get("contact", []) if open_long(e)]
+                opened = [e for e in heat_contacts if self._area_of.get(e) is r and open_long(e)]
                 if opened and heating(r):
                     names = ", ".join(self._name(e).split(" · ", 1)[-1] for e in opened)
                     out.append(Alert(f"heat:{r.area_id}", "warn", f"Fenster offen beim Heizen · {r.name}",
                                      f"{names} offen – Heizung läuft dagegen", f"raum/{r.area_id}",
                                      icon="mdi:radiator-disabled", to=f"raum/{r.area_id}"))
         if b.get("safety", True) and mode_ok("safety"):
-            for r in self._rooms:
-                for e in r.groups.get("safety", []):
-                    st = get(e)
-                    if e.startswith("alarm_control_panel."):
-                        continue  # eigene Regel „Alarmanlage ausgelöst“
-                    if is_on(st):
-                        out.append(Alert(f"safety:{e}", "alarm", self._name(e), "ausgelöst", eid=e, fmt="state"))
+            for e in self.sensors("safety"):
+                if e.startswith("alarm_control_panel."):
+                    continue  # eigene Regel „Alarmanlage ausgelöst“
+                if is_on(get(e)):
+                    out.append(Alert(f"safety:{e}", "alarm", self._name(e), "ausgelöst", eid=e, fmt="state"))
         if b.get("alarm_panel", True) and mode_ok("alarm_panel"):
-            for e in self._panels:
+            for e in self.sensors("alarm_panel"):
                 st = get(e)
                 if st and st.state == "triggered":
                     name = st.attributes.get("friendly_name") or e
                     out.append(Alert(f"alarmpanel:{e}", "alarm", f"{name} ausgelöst", "Alarmanlage", "alarme",
                                      icon="mdi:alarm-light", eid=e))
         if b.get("presence_away", True) and mode_ok("presence_away"):
-            for r in self._rooms:
-                for e in r.groups.get("presence", []):
-                    if is_on(get(e)):
-                        nm = self._name(e)
-                        short = nm.split(" · ", 1)[-1].lower()
-                        if any(w in short for w in ("beweg", "präsenz", "praesenz", "motion", "presence", "anwesen")):
-                            nm = r.name
-                        out.append(Alert(f"presence:{e}", "alarm", f"{nm}: Bewegung erkannt",
-                                         f"während Hausmodus {HOUSE_MODE_NAMES.get(mode, mode.capitalize())}", f"raum/{r.area_id}",
-                                         icon="mdi:motion-sensor", eid=e, to=f"raum/{r.area_id}"))
+            for e in self.sensors("presence_away"):
+                if is_on(get(e)):
+                    r = self._area_of.get(e)
+                    nm = self._name(e)
+                    short = nm.split(" · ", 1)[-1].lower()
+                    if r and any(w in short for w in ("beweg", "präsenz", "praesenz", "motion", "presence", "anwesen")):
+                        nm = r.name
+                    path = f"raum/{r.area_id}" if r else ""
+                    out.append(Alert(f"presence:{e}", "alarm", f"{nm}: Bewegung erkannt",
+                                     f"während Hausmodus {HOUSE_MODE_NAMES.get(mode, mode.capitalize())}", path,
+                                     icon="mdi:motion-sensor", eid=e, to=path))
         if b.get("locks", True) and mode_ok("locks"):
-            for r in self._rooms:
-                for e in r.groups.get("lock", []):
-                    if is_on(get(e)):
-                        out.append(Alert(f"lock:{e}", "warn", f"{self._name(e)} entriegelt", icon="mdi:lock-open-variant", eid=e, fmt="ago"))
+            for e in self.sensors("locks"):
+                if is_on(get(e)):
+                    out.append(Alert(f"lock:{e}", "warn", f"{self._name(e)} entriegelt", icon="mdi:lock-open-variant", eid=e, fmt="ago"))
         if b.get("garage", True) and mode_ok("garage"):
-            for r in self._rooms:
-                for e in r.groups.get("cover", []):
-                    st = get(e)
-                    if st and st.attributes.get("device_class") in ("garage", "gate") and is_on(st):
-                        out.append(Alert(f"garage:{e}", "warn", f"{self._name(e)} offen", eid=e, fmt="ago"))
+            for e in self.sensors("garage"):
+                if is_on(get(e)):
+                    out.append(Alert(f"garage:{e}", "warn", f"{self._name(e)} offen", eid=e, fmt="ago"))
         if b.get("battery", False) and mode_ok("battery"):
             limit = layout.get("battery_critical", 15)
             crit = []
-            for e in self._batteries:
+            for e in self.sensors("battery"):
                 st = get(e)
                 if st is None:
                     continue
@@ -593,7 +639,7 @@ class AlertMonitor:
                 out.append(Alert("battery", "warn", f"{len(crit)} Batterien fast leer", f"unter {limit} %", "batterien",
                                  icon=BATT_ICON, to="batterien"))
         if b.get("offline", False) and mode_ok("offline"):
-            n = sum(1 for e in self._all if is_unav(get(e)))
+            n = sum(1 for e in self.sensors("offline") if is_unav(get(e)))
             if n:
                 out.append(Alert("offline", "info", f"{n} {'Gerät' if n == 1 else 'Geräte'} nicht erreichbar", path="", icon="mdi:lan-disconnect"))
         if b.get("mold", True) and mode_ok("mold"):
@@ -606,6 +652,9 @@ class AlertMonitor:
                        for key, title, detail, icon, eid, since in self.appliances.alerts())
         if b.get("maintenance", True) and mode_ok("maintenance"):
             out.extend(self._maint_alerts())
+        if b.get("akku", True):
+            out.extend(Alert(key, "warn", title, detail, "", icon="mdi:battery-alert", eid=eid)
+                       for key, title, detail, eid in self.akku.alerts())
         if mode_ok("weather"):
             out.extend(Alert(key, level, title, detail, path, icon=_mdi(icon) or "mdi:weather-lightning", to=path)
                        for key, level, title, detail, path, icon in self.weather.evaluate())

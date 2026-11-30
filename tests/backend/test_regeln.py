@@ -271,3 +271,45 @@ async def test_nach_neustart(hass: HomeAssistant) -> None:
     await _tick(hass)
     assert f"rule:0:{ids['lampe']}" in monitor.book.alarms
     assert "🏠 Licht an" in _titles(calls)
+
+
+async def test_sensorauswahl(hass: HomeAssistant) -> None:
+    """Sensoren der festen Regeln: erkannte abwählen, eigene ergänzen; ohne Auswahl bleibt alles automatisch."""
+    async_mock_service(hass, "notify", "mobile_app_handy")
+    ids = await _haus(hass)
+    hass.states.async_set("input_boolean.kellerfenster", "off", {"friendly_name": "Kellerfenster"})
+    monitor = await _setup(hass)
+    store = hass.data[DOMAIN]["store"]
+    await _tick(hass)
+    keys = lambda: set(monitor.book.alarms)  # noqa: E731
+    assert ids["tuer"] in monitor.sensors("contacts") and "input_boolean.kellerfenster" not in monitor.sensors("contacts")
+
+    # Abgewählter Kontakt meldet nicht mehr, andere weiter; ergänzter meldet
+    await _alerts(hass, store, sensors={"contacts": {"off": [ids["tuer"]], "add": ["input_boolean.kellerfenster"]}})
+    assert ids["tuer"] not in monitor.sensors("contacts") and "input_boolean.kellerfenster" in monitor.sensors("contacts")
+    for e in (ids["tuer"], ids["fenster"], "input_boolean.kellerfenster"):
+        _set(hass, e, "on")
+    await _tick(hass)
+    assert f"contact:{ids['tuer']}" not in keys()
+    assert {f"contact:{ids['fenster']}", "contact:input_boolean.kellerfenster"} <= keys()
+    assert monitor.book.alarms["contact:input_boolean.kellerfenster"]["title"] == "Kellerfenster offen"
+
+    # Fenster nicht für „beim Heizen“ gewählt: bleibt eine normale Fenster-Meldung statt der Heizungs-Meldung
+    _set(hass, ids["heizung"], "heat", hvac_action="heating")
+    await _tick(hass)
+    heat = [k for k in keys() if k.startswith("heat:")]
+    assert heat and f"contact:{ids['fenster']}" not in keys()
+    await _alerts(hass, store, sensors={"window_heating": {"off": [ids["fenster"]]}})
+    assert not [k for k in keys() if k.startswith("heat:")] and f"contact:{ids['fenster']}" in keys()
+
+    # Melder abgewählt
+    await _alerts(hass, store, sensors={"safety": {"off": [ids["wasser"]]}})
+    _set(hass, ids["wasser"], "on")
+    _set(hass, ids["rauch"], "on")
+    await _tick(hass)
+    assert f"safety:{ids['wasser']}" not in keys() and f"safety:{ids['rauch']}" in keys()
+
+    # Speichern prüft: unbekannte Regeln und ungültige Entitäten fallen weg, leere Einträge auch
+    await _alerts(hass, store, sensors={"gibtsnicht": {"off": ["a.b"]}, "locks": {"off": ["kaputt", 5], "add": []},
+                                        "garage": {"add": ["cover.x", "cover.x"]}})
+    assert store.data["alerts"]["sensors"] == {"garage": {"off": [], "add": ["cover.x"]}}

@@ -88,4 +88,11 @@ async function defaultAction(p, act) {
   return false;
 }
 
-export { defaultAction, defaultSettingsHTML, effectiveDefault };
+/** Standard-Dashboard nur dieses Browsers (Vorgabe aus „Verbundene Geräte“). */
+const deviceDefaultIsMe = (p) => lsGet() === ownPath(p);
+function deviceDefault(p, on) {
+  if (on) lsSet(ownPath(p));
+  else if (deviceDefaultIsMe(p)) lsSet(null);
+}
+
+export { defaultAction, defaultSettingsHTML, deviceDefault, deviceDefaultIsMe, effectiveDefault };

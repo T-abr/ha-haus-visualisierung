@@ -16,6 +16,7 @@ from .const import (
     ARM_ACTIONS,
     DEFAULT_LAYOUT,
     HOUSE_MODES,
+    SENSOR_RULES,
     STORAGE_KEY,
     STORAGE_VERSION,
 )
@@ -79,6 +80,15 @@ def _alerts(raw: dict) -> dict:
             }
         )
     out["rules"] = rules
+    # Sensoren der festen Regeln: abgewählte erkannte (off) und ergänzte (add) Entitäten
+    sens = {}
+    for key, cfg in (raw.get("sensors") or {}).items() if isinstance(raw.get("sensors"), dict) else []:
+        if key not in SENSOR_RULES or not isinstance(cfg, dict):
+            continue
+        c = {k: [e for e in dict.fromkeys(_str_list(cfg.get(k))) if "." in e][:300] for k in ("off", "add")}
+        if c["off"] or c["add"]:
+            sens[key] = c
+    out["sensors"] = sens
     return out
 
 

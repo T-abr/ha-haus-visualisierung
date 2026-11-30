@@ -10,6 +10,7 @@ import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
 import { simAction } from "./anwesenheit.js";
 import { defaultAction } from "./standard.js";
+import { clientAction, clientRoleFromLocal } from "./verbunden.js";
 import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
 import { openSec, settingsNavAction } from "./einstellungen.js";
@@ -17,6 +18,7 @@ import { applList } from "./geraete.js";
 import { maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
+import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice } from "./wanddisplay.js";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -58,8 +60,8 @@ const AktionenMixin = (Base) => class extends Base {
       case "bell-close": case "bell-live": case "bell-protect": case "bell-unlock": this._bellAction(act, t); return;
       case "s-bell-test": this._closeBell(); this._showBell(true, this._draft ? this._draft.doorbell : null); return;
       case "saver": this._saverShow(); return;
-      case "s-wall-device": this._wallSet(!this._wallIsOn()); this._toast(this._wallIsOn() ? "Dieses Gerät ist jetzt ein Wandpanel" : "Wandpanel-Modus aus"); return;
-      case "s-echo-device": this._echoSet(!this._echoIsOn()); this._toast(this._echoIsOn() ? "Echo-Modus an" : "Echo-Modus aus"); return;
+      case "s-wall-device": this._wallSet(!this._wallIsOn()); clientRoleFromLocal(this); this._toast(this._wallIsOn() ? "Dieses Gerät ist jetzt ein Wandpanel" : "Wandpanel-Modus aus"); return;
+      case "s-echo-device": this._echoSet(!this._echoIsOn()); clientRoleFromLocal(this); this._toast(this._echoIsOn() ? "Echo-Modus an" : "Echo-Modus aus"); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }
         this._fotoStatus = { ...(this._fotoStatus || {}), busy: true, error: "" }; this._rerenderSettings();
@@ -120,6 +122,7 @@ const AktionenMixin = (Base) => class extends Base {
     }
     if (act.startsWith("s-sim-") && simAction(this, act, t)) return;
     if (act.startsWith("s-std-") && await defaultAction(this, act)) return;
+    if (act.startsWith("s-cl-") && await clientAction(this, act, t)) return;
     if (!D) return;
     const h = this._hass;
     switch (act) {
@@ -162,6 +165,22 @@ const AktionenMixin = (Base) => class extends Base {
         if (!v) return;
         if (!h.states[v]) { this._toast(`Entität ${v} nicht gefunden`); return; }
         if (!D.favorites.includes(v)) D.favorites = [...D.favorites, v];
+        break;
+      }
+      case "s-sens-open": {
+        const o = this._sensOpen = new Set(this._sensOpen || []), k = t.dataset.k;
+        if (o.has(k)) o.delete(k); else o.add(k);
+        this._dirty = true; this._flush();
+        return;
+      }
+      case "s-sens-add": {
+        const inp = this.shadowRoot.querySelector(`[data-sens-input="${CSS.escape(t.dataset.k)}"]`);
+        const v = inp && inp.value.trim();
+        if (!v) return;
+        if (!h.states[v]) { this._toast(`Entität ${v} nicht gefunden`); return; }
+        // Ein erkannter (vielleicht abgewählter) Sensor wird wieder angewählt statt doppelt ergänzt
+        const auto = !!this._model && (detectedSensors(h, this._model)[t.dataset.k] || []).includes(v);
+        setSensor(D, t.dataset.k, v, true, auto);
         break;
       }
       case "s-fav-del": D.favorites = D.favorites.filter((e) => e !== t.dataset.eid); break;

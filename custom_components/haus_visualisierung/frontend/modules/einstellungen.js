@@ -3,6 +3,7 @@
  * über alle Reiter. Arbeitet auf dem fertigen HTML der Reiter: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`. */
 
 import { esc, icon, NAV } from "./grundlagen.js";
+import { clientsSummary } from "./verbunden.js";
 import { ALARMS } from "./warnungen.js";
 import { termCals } from "./termine.js";
 import { applList } from "./geraete.js";
@@ -115,6 +116,7 @@ function secSummary(k, p, D, checks) {
       if (p._wallIsOn && p._wallIsOn()) return "dieses Gerät ist ein Wandpanel";
       return W.saver_min ? `Bildschirmschoner nach ${W.saver_min} min${W.photos ? " mit Fotos" : ""}` : "ohne Bildschirmschoner";
     }
+    case "verbundene-geraete": return clientsSummary();
     case "wanddisplays": return (D.displays || []).length ? n(D.displays.length, "Display", "Displays") : "keins eingerichtet";
     case "aussehen": return D.density === "komfort" ? "Komfort" : `Kompakt · Übersicht ${OVERVIEW[D.overview_style || "auto"] || ""}`;
     case "startseite-und-inhalte": {

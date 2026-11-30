@@ -1,0 +1,303 @@
+"""Verbundene Geräte: jeder Browser mit dem Panel (iPad, Wandpanel, Echo Show …) meldet sich mit einer Geräte-ID an.
+
+Die Geräte-ID erzeugt der Browser einmal und merkt sie sich (localStorage „hv-client-id“). Die Liste liegt getrennt vom
+Layout in `.storage/haus_visualisierung.geraete`: {id: {name, ua, user, first, last, local, role, cfg}}.
+
+- Anmelden (`client_subscribe`) darf jeder angemeldete Benutzer; das Abo schickt dem Gerät seine Vorgaben und bei
+  Bedarf den Befehl zum Neuladen. Solange das Abo offen ist, gilt das Gerät als verbunden.
+- Ändern, Neuladen und Entfernen (`clients`, `client_set`, `client_reload`, `client_delete`) nur Administratoren.
+- Vorgaben vom Admin gewinnen: `role` None heißt „nicht festgelegt“, dann gilt, was der Browser selbst gewählt hat
+  (`local`, z. B. ?wandpanel=1 oder die Silk-Erkennung). So ändert sich für bestehende Geräte nichts, bis der Admin etwas setzt.
+- Neue Geräte erscheinen von selbst, alte bleiben, bis sie von Hand entfernt werden.
+- „Zuletzt gesehen“ wird nur beim Anmelden und Trennen gespeichert (verzögert), nicht laufend.
+"""
+
+from __future__ import annotations
+
+import copy
+import re
+import time
+from collections.abc import Callable
+from typing import Any
+
+import voluptuous as vol
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+
+from .akku import sanitize_akku
+from .const import DOMAIN
+
+STORAGE_KEY = f"{DOMAIN}.geraete"
+STORAGE_VERSION = 1
+SAVE_DELAY = 30
+MAX_CLIENTS = 100
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+ROLES = ("normal", "wall", "echo")
+VIEWS = ("overview", "licht", "beschattung", "klima", "energie", "sicherheit", "alarme", "batterien", "kalender", "wartung")
+# Abweichungen vom Wandpanel je Gerät (fehlt = wie für alle Wandpanels eingestellt)
+WALL_NUM = {"saver_min": 240, "black_min": 600, "return_min": 240}
+WALL_BOOL = ("night_dim",)
+WALL_STR = ("wake_entity",)
+
+
+def guess_name(ua: str) -> str:
+    """Kurzer Name aus der Kennung des Browsers, z. B. „iPad (Safari)“ oder „Echo Show (Silk)“."""
+    ua = ua or ""
+    if "Silk/" in ua:
+        return "Echo Show (Silk)"
+    if "Home Assistant/" in ua or "HomeAssistant/" in ua:
+        app = "Companion-App"
+    elif "Edg/" in ua:
+        app = "Edge"
+    elif "Firefox/" in ua:
+        app = "Firefox"
+    elif "Fully" in ua:
+        app = "Fully Kiosk"
+    elif "Chrome/" in ua or "CriOS/" in ua:
+        app = "Chrome"
+    elif "Safari/" in ua or "AppleWebKit/" in ua:
+        app = "Safari"
+    else:
+        app = "Browser"
+    for key, dev in (("iPad", "iPad"), ("iPhone", "iPhone"), ("Android", "Android"), ("Macintosh", "Mac"),
+                     ("Windows", "Windows-PC"), ("Linux", "Linux-PC")):
+        if key in ua:
+            # iPadOS meldet sich als Mac; Touch erkennt erst der Browser selbst (siehe Frontend „tablet“)
+            return f"{dev} ({app})"
+    return app
+
+
+def sanitize_cfg(raw: Any) -> dict:
+    """Vorgaben eines Geräts: Startseite, Standard-Dashboard, Abweichungen vom Wandpanel und Akku-Schonladen (akku.py)."""
+    raw = raw if isinstance(raw, dict) else {}
+    out: dict[str, Any] = {}
+    if raw.get("start") in VIEWS:
+        out["start"] = raw["start"]
+    if isinstance(raw.get("std"), bool):
+        out["std"] = raw["std"]
+    w_raw = raw.get("wallpanel") if isinstance(raw.get("wallpanel"), dict) else {}
+    wall: dict[str, Any] = {}
+    for key, mx in WALL_NUM.items():
+        v = w_raw.get(key)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            wall[key] = max(0, min(mx, int(v)))
+    for key in WALL_BOOL:
+        if isinstance(w_raw.get(key), bool):
+            wall[key] = w_raw[key]
+    for key in WALL_STR:
+        v = w_raw.get(key)
+        if isinstance(v, str) and v.strip() and re.match(r"^[a-z_]+\.[a-z0-9_]+$", v.strip()):
+            wall[key] = v.strip()
+    if wall:
+        out["wallpanel"] = wall
+    if akku := sanitize_akku(raw.get("akku")):
+        out["akku"] = akku
+    return out
+
+
+def _local(raw: Any) -> dict:
+    raw = raw if isinstance(raw, dict) else {}
+    return {"wall": bool(raw.get("wall")), "echo": bool(raw.get("echo")), "std": bool(raw.get("std"))}
+
+
+class ClientBook:
+    """Liste der Geräte, wer gerade verbunden ist, und Abos (je Gerät für die Vorgaben, Admins für die Liste)."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self._store: Store[dict] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.data: dict[str, dict] = {}
+        self._online: dict[str, int] = {}
+        self._subs: dict[str, set[Callable[[dict], None]]] = {}
+        self._listeners: list[Callable[[], None]] = []
+
+    def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
+        """Bei geänderten Vorgaben benachrichtigen (z. B. Akku-Schonladen)."""
+        self._listeners.append(cb)
+        return lambda: self._listeners.remove(cb) if cb in self._listeners else None
+
+    def _notify(self) -> None:
+        for cb in list(self._listeners):
+            cb()
+
+    async def async_load(self) -> None:
+        raw = await self._store.async_load() or {}
+        items = raw.get("clients") if isinstance(raw.get("clients"), dict) else {}
+        for cid, c in items.items():
+            if not (isinstance(cid, str) and ID_RE.match(cid) and isinstance(c, dict)):
+                continue
+            self.data[cid] = {
+                "name": str(c.get("name") or "")[:60], "ua": str(c.get("ua") or "")[:300],
+                "user": str(c.get("user") or "")[:60], "first": float(c.get("first") or 0), "last": float(c.get("last") or 0),
+                "local": _local(c.get("local")), "role": c.get("role") if c.get("role") in ROLES else None,
+                "cfg": sanitize_cfg(c.get("cfg")),
+            }
+
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: {"clients": self.data}, SAVE_DELAY)
+
+    def listing(self) -> list[dict]:
+        """Für die Einstellungen: alle Geräte, verbundene zuerst, dann zuletzt gesehen."""
+        out = [{"id": cid, **copy.deepcopy(c), "online": self._online.get(cid, 0) > 0} for cid, c in self.data.items()]
+        out.sort(key=lambda c: (not c["online"], -c["last"]))
+        return out
+
+    def config(self, cid: str) -> dict:
+        """Was das Gerät übernimmt: Rolle (None = selbst gewählt), Name und Vorgaben."""
+        c = self.data.get(cid) or {}
+        return {"id": cid, "name": c.get("name", ""), "role": c.get("role"), "cfg": copy.deepcopy(c.get("cfg") or {})}
+
+    @callback
+    def connect(self, cid: str, ua: str, user: str, local: Any, cb: Callable[[dict], None]) -> Callable[[], None]:
+        now = time.time()
+        c = self.data.get(cid)
+        if c is None:
+            if len(self.data) >= MAX_CLIENTS:
+                # Ältestes nicht verbundenes Gerät weicht (Schutz gegen eine endlos wachsende Liste)
+                old = min((k for k in self.data if not self._online.get(k)), key=lambda k: self.data[k]["last"], default=None)
+                if old:
+                    self.data.pop(old)
+            c = self.data[cid] = {"name": guess_name(ua), "ua": "", "user": "", "first": now, "last": now,
+                                  "local": {}, "role": None, "cfg": {}}
+        c.update(ua=(ua or "")[:300], user=(user or "")[:60], last=now, local=_local(local))
+        self._online[cid] = self._online.get(cid, 0) + 1
+        self._subs.setdefault(cid, set()).add(cb)
+        self._save()
+
+        @callback
+        def _gone() -> None:
+            self._online[cid] = max(0, self._online.get(cid, 1) - 1)
+            subs = self._subs.get(cid)
+            if subs:
+                subs.discard(cb)
+            if cid in self.data:
+                self.data[cid]["last"] = time.time()
+                self._save()
+
+        return _gone
+
+    def _push(self, cid: str, msg: dict) -> None:
+        for cb in list(self._subs.get(cid, ())):
+            cb(msg)
+
+    @callback
+    def update(self, cid: str, *, name: str | None = None, role: Any = ..., cfg: Any = None) -> bool:
+        c = self.data.get(cid)
+        if c is None:
+            return False
+        if name is not None:
+            c["name"] = name.strip()[:60] or c["name"]
+        if role is not ...:
+            c["role"] = role if role in ROLES else None
+        if cfg is not None:
+            c["cfg"] = sanitize_cfg(cfg)
+        self._save()
+        self._push(cid, {"config": self.config(cid)})
+        self._notify()
+        return True
+
+    @callback
+    def reload(self, cid: str) -> bool:
+        if cid not in self.data:
+            return False
+        self._push(cid, {"reload": True})
+        return bool(self._online.get(cid))
+
+    @callback
+    def delete(self, cid: str) -> bool:
+        if self.data.pop(cid, None) is None:
+            return False
+        self._save()
+        self._notify()
+        # Ein noch verbundenes Gerät meldet sich beim nächsten Laden neu an (dann ohne Vorgaben)
+        self._push(cid, {"config": {"id": cid, "name": "", "role": None, "cfg": {}}})
+        return True
+
+
+# ---------- Websocket ----------
+
+def async_register(hass: HomeAssistant) -> None:
+    websocket_api.async_register_command(hass, ws_client_subscribe)
+    websocket_api.async_register_command(hass, ws_clients)
+    websocket_api.async_register_command(hass, ws_client_set)
+    websocket_api.async_register_command(hass, ws_client_reload)
+    websocket_api.async_register_command(hass, ws_client_delete)
+
+
+def _book(hass: HomeAssistant) -> ClientBook | None:
+    return hass.data.get(DOMAIN, {}).get("clients")
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/client_subscribe",
+    vol.Required("client"): vol.All(str, vol.Match(ID_RE)),
+    vol.Optional("ua", default=""): vol.All(str, vol.Length(max=500)),
+    vol.Optional("local", default={}): dict,
+})
+@callback
+def ws_client_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Gerät anmelden; schickt sofort und bei jeder Änderung {config}, auf Wunsch des Admins {reload}."""
+    book = _book(hass)
+    if book is None:
+        connection.send_error(msg["id"], "not_ready", "Geräteliste nicht geladen")
+        return
+    msg_id, cid = msg["id"], msg["client"]
+
+    @callback
+    def _forward(data: dict) -> None:
+        connection.send_message(websocket_api.event_message(msg_id, data))
+
+    user = connection.user.name if connection.user else ""
+    connection.subscriptions[msg_id] = book.connect(cid, msg["ua"], user or "", msg["local"], _forward)
+    connection.send_result(msg_id)
+    _forward({"config": book.config(cid)})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/clients"})
+@callback
+def ws_clients(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    book = _book(hass)
+    connection.send_result(msg["id"], {"clients": book.listing() if book else []})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/client_set",
+    vol.Required("client"): str,
+    vol.Optional("name"): vol.All(str, vol.Length(max=60)),
+    vol.Optional("role"): vol.Any(None, vol.In(ROLES)),
+    vol.Optional("cfg"): dict,
+})
+@callback
+def ws_client_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Name, Rolle (None = das Gerät entscheidet selbst) und Vorgaben eines Geräts setzen; wirkt sofort am Gerät."""
+    book = _book(hass)
+    if book is None or not book.update(msg["client"], name=msg.get("name"), role=msg["role"] if "role" in msg else ...,
+                                       cfg=msg.get("cfg")):
+        connection.send_error(msg["id"], "not_found", "Gerät nicht gefunden")
+        return
+    connection.send_result(msg["id"], {"clients": book.listing()})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/client_reload", vol.Required("client"): str})
+@callback
+def ws_client_reload(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    book = _book(hass)
+    if book is None or msg["client"] not in book.data:
+        connection.send_error(msg["id"], "not_found", "Gerät nicht gefunden")
+        return
+    connection.send_result(msg["id"], {"online": book.reload(msg["client"])})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/client_delete", vol.Required("client"): str})
+@callback
+def ws_client_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    book = _book(hass)
+    if book is None or not book.delete(msg["client"]):
+        connection.send_error(msg["id"], "not_found", "Gerät nicht gefunden")
+        return
+    connection.send_result(msg["id"], {"clients": book.listing()})
