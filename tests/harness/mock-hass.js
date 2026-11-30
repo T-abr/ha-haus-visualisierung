@@ -317,12 +317,14 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { ok: true, entry_id: d.entry_id, name: d.name };
       }
       // Verbundene Geräte (wie clients.py): Liste, Vorgaben setzen (gehen an das Abo des Geräts), Neuladen, Entfernen
-      if (/\/client(s|_set|_reload|_delete)$/.test(msg.type)) {
+      if (/\/client(s|_set|_reload|_delete|_log|_log_clear)$/.test(msg.type)) {
         api.log.push(["ws", msg.type.split("/")[1], msg]);
-        if (!hass.user.is_admin) { const e = new Error("Unauthorized"); e.code = "unauthorized"; throw e; }
+        if (!hass.user.is_admin && !msg.type.endsWith("/client_log")) { const e = new Error("Unauthorized"); e.code = "unauthorized"; throw e; }
         const c = api.clients.find((x) => x.id === msg.client);
         if (!msg.type.endsWith("/clients") && !c) { const e = new Error("Gerät nicht gefunden"); e.code = "not_found"; throw e; }
         if (msg.type.endsWith("/client_reload")) return { online: !!c.online };
+        if (msg.type.endsWith("/client_log")) { c.log = (c.log || []).concat(msg.events).slice(-80); return null; }
+        if (msg.type.endsWith("/client_log_clear")) c.log = [];
         if (msg.type.endsWith("/client_delete")) api.clients = api.clients.filter((x) => x !== c);
         if (msg.type.endsWith("/client_set")) {
           if (msg.name) c.name = msg.name;

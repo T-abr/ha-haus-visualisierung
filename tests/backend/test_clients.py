@@ -91,3 +91,40 @@ async def test_liste_bleibt_nach_neustart(hass: HomeAssistant, hass_ws_client, h
     items = (await admin.receive_json())["result"]["clients"]
     assert [c["name"] for c in items] == ["Küche"]
     assert items[0]["role"] == "wall" and items[0]["cfg"] == {"start": "licht"} and not items[0]["online"]
+
+
+async def test_diagnose_protokoll(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    await _setup(hass)
+    silk = "Mozilla/5.0 (Linux; Android 9; AEOTH) AppleWebKit/537.36 Silk/126.1.1 Chrome/126 Safari/537.36"
+    dev = await hass_ws_client(hass, hass_read_only_access_token)
+    # Unbekanntes Gerät: abgewiesen
+    await dev.send_json({"id": 1, "type": f"{DOMAIN}/client_log", "client": CID, "events": []})
+    assert (await dev.receive_json())["error"]["code"] == "not_found"
+    await dev.send_json({"id": 2, "type": f"{DOMAIN}/client_subscribe", "client": CID, "ua": silk, "local": {"wall": True, "echo": True}})
+    assert (await dev.receive_json())["success"]
+    await dev.receive_json()
+    # Echo meldet (auch ohne Admin-Zugang); unbekannte Arten fallen weg, Text wird gekürzt
+    await dev.send_json({"id": 3, "type": f"{DOMAIN}/client_log", "client": CID, "events": [
+        {"ts": 1000.0, "kind": "start", "text": "Silk neu geöffnet"}, {"ts": 1001, "kind": "boese", "text": "x"},
+        {"ts": 1002, "kind": "verdeckt", "text": "y" * 500}]})
+    assert (await dev.receive_json())["success"]
+    await dev.send_json({"id": 4, "type": f"{DOMAIN}/client_log_clear", "client": CID})
+    assert (await dev.receive_json())["error"]["code"] == "unauthorized"
+    await dev.send_json({"id": 9, "type": "unsubscribe_events", "subscription": 2})
+    await dev.receive_json()
+
+    admin = await hass_ws_client(hass)
+    await admin.send_json({"id": 1, "type": f"{DOMAIN}/clients"})
+    log = (await admin.receive_json())["result"]["clients"][0]["log"]
+    assert [e["kind"] for e in log] == ["verbunden", "start", "verdeckt", "getrennt"]
+    assert log[1] == {"ts": 1000.0, "kind": "start", "text": "Silk neu geöffnet"} and len(log[2]["text"]) == 300
+    # Normales Gerät: kein Protokoll
+    await admin.send_json({"id": 2, "type": f"{DOMAIN}/client_set", "client": CID, "role": "wall"})
+    assert (await admin.receive_json())["success"]
+    await admin.send_json({"id": 3, "type": f"{DOMAIN}/client_log", "client": CID, "events": [{"ts": 5, "kind": "info", "text": "z"}]})
+    assert (await admin.receive_json())["success"]
+    await admin.send_json({"id": 4, "type": f"{DOMAIN}/clients"})
+    assert len((await admin.receive_json())["result"]["clients"][0]["log"]) == 4
+    await admin.send_json({"id": 6, "type": f"{DOMAIN}/client_log_clear", "client": CID})
+    res = await admin.receive_json()
+    assert res["success"] and res["result"]["clients"][0]["log"] == []

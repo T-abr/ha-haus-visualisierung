@@ -2,7 +2,8 @@
  * Jeder Browser mit dem Panel erzeugt einmal eine Geräte-ID (localStorage „hv-client-id“) und meldet sich damit an.
  * Das Abo liefert die Vorgaben des Admins: Rolle (normal / Wandpanel / Echo Show), Startseite, Standard-Dashboard und
  * Abweichungen vom Wandpanel, außerdem das Akku-Schonladen (Backend: akku.py). Vorgaben gewinnen; ohne Vorgabe (Rolle null) gilt weiter, was der Browser selbst gewählt hat.
- * In den Einstellungen (nur Admins) listet der Abschnitt „Verbundene Geräte“ alle Geräte samt Wanddisplays. */
+ * In den Einstellungen (nur Admins) listet der Abschnitt „Verbundene Geräte“ alle Geräte samt Wanddisplays.
+ * Echo Show: beim Bearbeiten zeigt das Diagnose-Protokoll Starts, Neuladen, Trennen und verdeckte Zeiten (aus echo.js). */
 
 import { DOMAIN } from "./version.js";
 import { esc, icon, instant, NAV, relTime } from "./grundlagen.js";
@@ -152,10 +153,25 @@ function clientEditor(h, c) {
     <div class="srow"><span class="lbl">Ladesteckdose<small>schaltbare Steckdose am Netzteil</small></span><input class="inp w" list="dl-akku-switch" data-clf="a.switch" value="${esc(A.switch || "")}" placeholder="switch.…"></div>
     <div class="srow"><span class="lbl">Laden ab<small>Prozent; einschalten darunter</small></span><input class="inp s" type="number" min="10" max="90" data-clf="a.on" value="${A.on ?? AKKU_ON}"></div>
     <div class="srow"><span class="lbl">Laden bis<small>Prozent; ausschalten ab hier</small></span><input class="inp s" type="number" min="15" max="100" data-clf="a.off" value="${A.off ?? AKKU_OFF}"></div>
+    ${logHTML(c)}
     <div class="srow clbtns"><button class="pbtn primary" data-act="s-cl-save" data-cl="${esc(c.id)}">${icon("mdi:check")}Übernehmen</button>
       <button class="pbtn" data-act="s-cl-reload" data-cl="${esc(c.id)}"${c.online ? "" : " disabled"}>${icon("mdi:refresh")}Neu laden</button>
       <button class="pbtn${CL.sure === c.id ? " danger" : ""}" data-act="s-cl-delete" data-cl="${esc(c.id)}">${icon("mdi:delete-outline")}${CL.sure === c.id ? "Wirklich entfernen?" : "Entfernen"}</button></div>
   </div>`;
+}
+
+const LOG_ICON = { start: "mdi:restart", verbunden: "mdi:lan-connect", getrennt: "mdi:lan-disconnect", verdeckt: "mdi:eye-off-outline", audio: "mdi:music-note", info: "mdi:information-outline" };
+const logTime = (ts) => new Date(ts * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+/** Diagnose-Protokoll (nur Echo Show), neueste zuerst. */
+function logHTML(c) {
+  const log = c.log || [];
+  if (!log.length && roleOf(c) !== "echo") return "";
+  const rows = log.slice().reverse().map((e) => `<li class="cllog-${esc(e.kind)}">${icon(LOG_ICON[e.kind] || LOG_ICON.info)}<b>${esc(logTime(e.ts))}</b> ${esc(e.kind === "verbunden" ? "Verbunden" : e.kind === "getrennt" ? "Verbindung getrennt" : e.text)}</li>`).join("");
+  return `<div class="fl-title">Diagnose-Protokoll (Echo Show)</div>
+    <p class="hint">Hilft, wenn sich Silk beendet: „Silk neu geöffnet“ heißt, der Browser war zu; dahinter steht, was die Seite zuletzt davor tat.</p>
+    ${rows ? `<ul class="cllog">${rows}</ul>` : `<p class="hint">Noch keine Einträge.</p>`}
+    ${rows ? `<div class="srow"><button class="pbtn" data-act="s-cl-logclear" data-cl="${esc(c.id)}">${icon("mdi:broom")}Protokoll leeren</button></div>` : ""}`;
 }
 
 /** Abschnitt im Reiter „Wandpanel & Displays“. */
@@ -169,7 +185,7 @@ function clientsHTML(p, D) {
     : items.length ? items.map((c) => clientRow(h, c, me)).join("") : `<p class="hint">Noch kein Gerät angemeldet.</p>`;
   return `<div class="set glass" data-sec="clients"><h2>${icon("mdi:devices")}Verbundene Geräte ${instant("sofort, ohne Speichern")}</h2>
     <p class="hint">Alle Browser, die die Visualisierung geöffnet haben (iPad, Wandpanel, Echo Show, Handy), auch ohne Administrator-Zugang. Hier legst du fest, was ein Gerät ist und wie es sich verhält; das Gerät übernimmt es sofort. Neue Geräte erscheinen von selbst, alte bleiben, bis du sie entfernst. Löscht ein Browser seine Daten, erscheint er als neues Gerät.</p>
-    <style>.cledit{margin:0 0 12px 14px;padding-left:12px;border-left:2px solid rgba(127,127,127,.35)}.clbtns{flex-wrap:wrap;gap:8px}</style>
+    <style>.cledit{margin:0 0 12px 14px;padding-left:12px;border-left:2px solid rgba(127,127,127,.35)}.clbtns{flex-wrap:wrap;gap:8px}.cllog{list-style:none;margin:4px 0 8px;padding:0;max-height:320px;overflow:auto;font-size:13px}.cllog li{display:flex;gap:6px;align-items:flex-start;padding:3px 0;border-bottom:1px solid rgba(127,127,127,.15)}.cllog ha-icon{--mdc-icon-size:16px;flex:none;opacity:.7}.cllog b{flex:none;font-weight:600}.cllog-start{color:var(--hv-accent,#8fd0ff)}</style>
     <div class="cllist">${list}${disp}</div>${dl}
     <div class="srow"><button class="pbtn" data-act="s-cl-refresh">${icon("mdi:refresh")}Liste aktualisieren</button></div></div>`;
 }
@@ -212,6 +228,10 @@ async function clientAction(p, act, t) {
       const r = await h.callWS({ type: `${DOMAIN}/client_set`, client: id, name: v.name, role: v.role, cfg: v.cfg });
       CL.items = r.clients; CL.at = Date.now(); CL.open = null;
       p._toast("Übernommen"); redraw(); return true;
+    }
+    if (act === "s-cl-logclear") {
+      const r = await h.callWS({ type: `${DOMAIN}/client_log_clear`, client: id });
+      CL.items = r.clients; CL.at = Date.now(); redraw(); return true;
     }
     if (act === "s-cl-reload") {
       const r = await h.callWS({ type: `${DOMAIN}/client_reload`, client: id });
