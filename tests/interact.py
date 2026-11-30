@@ -1612,6 +1612,24 @@ def wandpanel_echo():
     check("EC: über 2 Minuten ohne Verbindung → neu laden", pg.evaluate("window.__rl.length") == 2)
     nr = pg.evaluate("(async () => { const m = await import('/modules/echo.js'); const d = (h, mi) => new Date(2026, 0, 1, h, mi); return [d(3, 29), d(3, 30), d(3, 39), d(3, 40), d(15, 30)].map(m.inNightReload); })()")
     check("EC: nächtliches Neuladen 3:30–3:40", nr == [False, True, True, False, False])
+    # Diagnose-Protokoll: Start mit Grund und letztem Zustand, verdeckte Zeit, Anzeige beim Gerät
+    logs = lambda: pg.evaluate("window.__api.log.filter(l => l[1] === 'client_log').flatMap(l => l[2].events)")
+    check("EC: Diagnose – erster Start als „Silk neu geöffnet“ gemeldet", any(e["kind"] == "start" and e["text"].startswith("Silk neu geöffnet") for e in logs()))
+    pg.evaluate(f"(() => {{ const p = {PP}; delete p._echoReloadFn; p._echoAlive(); localStorage.setItem('hv-echo-why', 'Seite hing'); }})()")
+    pg.reload(); pg.wait_for_timeout(700)
+    st = [e["text"] for e in logs() if e["kind"] == "start"]
+    check("EC: Diagnose – Neuladen mit Grund und Zustand davor", len(st) == 1 and st[0].startswith("Neu geladen vom Echo-Modus (Seite hing); davor zuletzt aktiv") and "Audio" in st[0]
+          and pg.evaluate("localStorage.getItem('hv-echo-why')") is None)
+    pg.evaluate("(() => { let h = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange'));"
+                f" {PP}._echoHiddenAt -= 70e3; h = false; document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }})()"); pg.wait_for_timeout(300)
+    check("EC: Diagnose – verdeckte Zeit gemeldet", any(e["kind"] == "verdeckt" and "70 s verdeckt" in e["text"] for e in logs()))
+    pg.evaluate(f"{PP}._go('einstellungen/displays')"); pg.wait_for_timeout(400); auf(pg)
+    pg.locator(f"{P} [data-cl-row] [data-act=s-cl-edit]").first.click(); pg.wait_for_timeout(300)
+    check("EC: Diagnose-Protokoll beim Gerät, neueste zuerst", "Silk war 70 s verdeckt" in pg.locator(f"{P} .cllog li").first.inner_text()
+          and "Neu geladen vom Echo-Modus" in pg.locator(f"{P} .cllog").inner_text())
+    pg.locator(f"{P} [data-act=s-cl-logclear]").click(); pg.wait_for_timeout(300)
+    check("EC: Protokoll leeren", pg.locator(f"{P} .cllog").count() == 0)
+    pg.locator(f"{P} [data-cl-row] [data-act=s-cl-edit]").first.click(); pg.wait_for_timeout(200)
     # Einstellungen: Schalter je Gerät
     pg.evaluate(f"{PP}._go('einstellungen/displays')"); pg.wait_for_timeout(400); auf(pg)
     btn = pg.locator(f"{P} [data-act=s-echo-device]")

@@ -312,6 +312,10 @@ Alexa-Startseite zurück; der Echo-Modus hält Silk offen:
 - **Neuladen:** wenn die Verbindung zu Home Assistant über 2 Minuten fehlt, wenn die Seite hing (eingefroren oder im
   Hintergrund) und einmal nachts zwischen 3:30 und 3:40 Uhr, höchstens alle 5 Minuten.
 - **Einbrennen:** dafür sorgt der Bildschirmschoner, am besten mit Fotos (siehe oben).
+- **Diagnose-Protokoll:** Beendet sich Silk ab und zu, zeigt Einstellungen → Wandpanel & Displays → „Verbundene
+  Geräte“ → Echo → Bearbeiten, was passiert ist: jeder Start („Silk neu geöffnet“ = der Browser war zu, oder „Neu
+  geladen“ samt Grund) mit dem letzten Zustand davor (Ansicht bzw. Bildschirmschoner, Audio-Schleife, Speicher),
+  verdeckte Zeiten (z. B. durch eine Alexa-Meldung), angehaltene Audio-Schleife sowie Verbinden und Trennen.
 
 Einrichten:
 

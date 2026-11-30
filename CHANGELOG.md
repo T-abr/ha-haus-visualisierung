@@ -4,6 +4,12 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Diagnose-Protokoll für den Echo Show** (Einstellungen → Wandpanel & Displays → Verbundene Geräte → Echo → Bearbeiten), um herauszufinden, warum sich Silk ab und zu beendet: Der Echo meldet jeden Start, ob Silk neu geöffnet wurde (der Browser war zu) oder neu geladen hat (mit Grund: Seite hing, keine Verbindung, nachts, von Hand), und was die Seite zuletzt davor tat (Ansicht bzw. Bildschirmschoner mit Fotos, ob die Audio-Schleife lief, Speicher, ggf. seit wann verdeckt). Dazu verdeckte Zeiten (z. B. durch eine Alexa-Meldung), angehaltene bzw. wieder laufende Audio-Schleife und, vom Backend, Verbinden und Trennen. Die letzten 80 Einträge bleiben gespeichert, „Protokoll leeren“ setzt zurück. Nur für Geräte mit Echo-Modus.
+
+### Tests
+- Backend: Diagnose-Protokoll (nur Echo-Geräte, Kürzen, Leeren nur für Admins). Bedienprüfungen: Start mit Grund und letztem Zustand, verdeckte Zeit, Anzeige und Leeren beim Gerät.
+
 ## 2.4.0 – 2026-11-30
 
 ### Neu
