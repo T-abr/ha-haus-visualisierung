@@ -147,6 +147,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   gewinnt gegen die Wahl am Gerät und `?wandpanel=` / `?echo=`; ohne Vorgabe bleibt alles wie am Gerät gewählt.
   Neue Geräte erscheinen von selbst, entfernt werden sie nur von Hand. Die Geräte-ID merkt sich der Browser: Löscht er
   seine Daten, erscheint er neu (Safari und Companion-App auf demselben iPad sind zwei Geräte).
+- **Akku-Schonladen** für Wandpanels mit Akku, z. B. ein iPad (je Gerät unter „Verbundene Geräte“ → Bearbeiten): lädt
+  nur zwischen zwei Schwellen statt dauernd. Unter „Laden ab“ (Vorgabe 20 %) schaltet die Integration die Steckdose am
+  Netzteil ein, ab „Laden bis“ (Vorgabe 80 %) aus. Den Akkustand liefert die Home-Assistant-App auf dem Gerät
+  (`sensor.<gerät>_battery_level`, Safari meldet keinen); der Sensor wird aus dem Gerätenamen vorgeschlagen, die
+  schaltbare Steckdose wählst du selbst. Ist der Sensor nicht erreichbar oder der Akku unter 10 %, wird immer geladen.
+  Lädt das Gerät trotz eingeschalteter Steckdose 30 Minuten lang nicht (Kabel ab, Netzteil defekt), erscheint eine
+  Warnung. Die Steuerung läuft in Home Assistant, auch wenn am Panel nichts geöffnet ist.
 - **Als Standard-Dashboard** (Einstellungen → Darstellung → „Beim Öffnen von Home Assistant“): Home Assistant öffnet
   statt der Übersicht die Visualisierung, für den eigenen Benutzer, für alle oder nur auf diesem Gerät.
 - **Einstellungen im Panel** mit Reitern (Räume, Alarme, Meldungen, Energie, Technik, Wandpanel & Displays, Darstellung, Prüfen & Sichern) mit Sprungleiste und Sortieren per Ziehen.

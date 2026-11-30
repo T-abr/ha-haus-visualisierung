@@ -1341,6 +1341,40 @@ def verbundene_geraete():
     pg.evaluate("localStorage.removeItem('defaultPanel'); localStorage.setItem('hv-wallpanel', '0'); localStorage.setItem('hv-echo', '0')")
 
 
+@gruppe("verbunden")
+def akku_schonladen():
+    # ---------- Akku-Schonladen je Gerät: Akku-Sensor (Vorschlag aus dem Namen), Steckdose, Schwellen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/displays"); pg.wait_for_timeout(800); auf(pg)
+    ws = lambda k: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == k]
+    cid = pg.evaluate("localStorage.getItem('hv-client-id')")
+    pg.evaluate("""(() => { const a = window.__api, st = a.hass.states;
+      st['sensor.kueche_ipad_battery_level'] = { entity_id: 'sensor.kueche_ipad_battery_level', state: '57', attributes: { friendly_name: 'Küche iPad Battery Level', unit_of_measurement: '%', device_class: 'battery' } };
+      st['sensor.handy_battery_level'] = { entity_id: 'sensor.handy_battery_level', state: '90', attributes: { friendly_name: 'Handy Battery Level', unit_of_measurement: '%', device_class: 'battery' } };
+      st['switch.ipad_netzteil'] = { entity_id: 'switch.ipad_netzteil', state: 'off', attributes: { friendly_name: 'iPad Netzteil' } };
+      a.clients[0].name = 'Küche iPad'; })()""")
+    sec = pg.locator(f"{P} .set[data-sec=clients]")
+    sec.locator("[data-act=s-cl-refresh]").click(); pg.wait_for_timeout(300)
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    ed = sec.locator(".cledit")
+    check("AK: Editor zeigt Akku-Sensor, Ladesteckdose und Schwellen 20/80", all(ed.locator(f"[data-clf='a.{k}']").count() == 1 for k in ("sensor", "switch", "on", "off"))
+          and ed.locator("[data-clf='a.on']").input_value() == "20" and ed.locator("[data-clf='a.off']").input_value() == "80")
+    check("AK: Akku-Sensor aus dem Gerätenamen vorgeschlagen", ed.locator("[data-clf='a.sensor']").input_value() == "sensor.kueche_ipad_battery_level"
+          and "Vorschlag" in ed.inner_text())
+    check("AK: Auswahllisten für Akku-Sensoren und Steckdosen", pg.locator(f"{P} #dl-akku-sensor option[value='sensor.handy_battery_level']").count() == 1
+          and pg.locator(f"{P} #dl-akku-switch option[value='switch.ipad_netzteil']").count() == 1)
+    sec.locator("[data-act=s-cl-save]").click(); pg.wait_for_timeout(300)
+    check("AK: ohne Steckdose kein Akku-Schonladen", "akku" not in ws("client_set")[-1]["cfg"])
+    sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
+    ed.locator("[data-clf='a.switch']").fill("switch.ipad_netzteil")
+    ed.locator("[data-clf='a.on']").fill("30")
+    ed.locator("[data-clf='a.off']").fill("75")
+    sec.locator("[data-act=s-cl-save]").click(); pg.wait_for_timeout(300)
+    check("AK: Übernehmen schickt Sensor, Steckdose und Schwellen", ws("client_set")[-1]["cfg"].get("akku") == {
+        "sensor": "sensor.kueche_ipad_battery_level", "switch": "switch.ipad_netzteil", "on": 30, "off": 75})
+    check("AK: Liste zeigt den Akkustand", "Akku 57 %" in sec.inner_text())
+
+
 @gruppe("wandpanel")
 def wandpanel():
     # ---------- Wandpanel (1.3.0) ----------

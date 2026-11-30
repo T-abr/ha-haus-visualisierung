@@ -25,6 +25,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
+from .akku import sanitize_akku
 from .const import DOMAIN
 
 STORAGE_KEY = f"{DOMAIN}.geraete"
@@ -68,7 +69,7 @@ def guess_name(ua: str) -> str:
 
 
 def sanitize_cfg(raw: Any) -> dict:
-    """Vorgaben eines Geräts: Startseite, Standard-Dashboard und Abweichungen vom Wandpanel."""
+    """Vorgaben eines Geräts: Startseite, Standard-Dashboard, Abweichungen vom Wandpanel und Akku-Schonladen (akku.py)."""
     raw = raw if isinstance(raw, dict) else {}
     out: dict[str, Any] = {}
     if raw.get("start") in VIEWS:
@@ -90,6 +91,8 @@ def sanitize_cfg(raw: Any) -> dict:
             wall[key] = v.strip()
     if wall:
         out["wallpanel"] = wall
+    if akku := sanitize_akku(raw.get("akku")):
+        out["akku"] = akku
     return out
 
 
@@ -107,6 +110,16 @@ class ClientBook:
         self.data: dict[str, dict] = {}
         self._online: dict[str, int] = {}
         self._subs: dict[str, set[Callable[[dict], None]]] = {}
+        self._listeners: list[Callable[[], None]] = []
+
+    def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
+        """Bei geänderten Vorgaben benachrichtigen (z. B. Akku-Schonladen)."""
+        self._listeners.append(cb)
+        return lambda: self._listeners.remove(cb) if cb in self._listeners else None
+
+    def _notify(self) -> None:
+        for cb in list(self._listeners):
+            cb()
 
     async def async_load(self) -> None:
         raw = await self._store.async_load() or {}
@@ -181,6 +194,7 @@ class ClientBook:
             c["cfg"] = sanitize_cfg(cfg)
         self._save()
         self._push(cid, {"config": self.config(cid)})
+        self._notify()
         return True
 
     @callback
@@ -195,6 +209,7 @@ class ClientBook:
         if self.data.pop(cid, None) is None:
             return False
         self._save()
+        self._notify()
         # Ein noch verbundenes Gerät meldet sich beim nächsten Laden neu an (dann ohne Vorgaben)
         self._push(cid, {"config": {"id": cid, "name": "", "role": None, "cfg": {}}})
         return True
