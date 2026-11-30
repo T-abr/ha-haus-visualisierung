@@ -13,7 +13,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und im `CHANGELOG.md` beschreiben.
 | 2 | ~~Müll und Termine im Kopf und im Schoner~~ | hoch | S | umgesetzt |
 | 3 | ~~„Fertig“-Meldungen für Haushaltsgeräte~~ | hoch | M | umgesetzt |
 | 4 | Wasser und Gas mit Leck-Erkennung | hoch | M | neu |
-| 5 | Heizung je Raum: Sollwert und Wochenplan | mittel | M | neu |
+| 5 | Heizung je Raum: Sollwert und Wochenplan | niedrig | M–L | vorgemerkt |
 | 6 | Garten und Bewässerung mit Regenvorhersage | mittel | M | neu |
 | 7 | ~~Wartungsplaner fürs Haus~~ | mittel | M | umgesetzt |
 | 8 | ~~Rückblick und Vorjahresvergleich~~ | mittel | M | umgesetzt (Rest offen) |
@@ -40,6 +40,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und im `CHANGELOG.md` beschreiben.
 | 29 | Display: Wetter-/PV-Seite mit Stundenverlauf | niedrig | M | neu |
 | 30 | ~~Display-Speicher: Schriften, gemeinsame Stile~~, interner Puffer | später | M–L | teilweise umgesetzt |
 | 31 | ~~Display-Firmware in kleinere Dateien aufteilen~~ | mittel | M | umgesetzt |
+| 32 | „Jetzt lüften“-Hinweis aus innen/außen Feuchte | mittel | S–M | neu |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
@@ -73,6 +74,9 @@ optional mit Hauptventil schließen (nur mit Rückfrage). Wassermelder fließen 
 Auf Raum- und Klimaseite die Solltemperatur der Thermostate (`climate.*`) direkt ändern, Abweichung Ist/Soll
 anzeigen und einen einfachen Wochenplan je Raum (Komfort/Absenkung nach Uhrzeit) pflegen. Kopplung an den
 Hausmodus: Abwesend/Urlaub senkt ab, Fenster offen pausiert. Der Plan läuft im Backend, nicht im Browser.
+
+**Vorgemerkt (Tobias, 2026-11-30):** Bei Fußbodenheizung bringt eine Steuerung je Raum wenig (träge, kaum
+Absenkung möglich). Erst angehen, wenn sich das ändert, oder nur als Anzeige Ist/Soll.
 
 ### 6. Garten und Bewässerung mit Regenvorhersage
 Bodenfeuchte, Ventile und Regen der letzten Tage auf einer Karte (Raum „Garten“), dazu ein Hinweis aus der
@@ -167,6 +171,12 @@ etwa 20 KB fällt oder das Display spürbar träge wird. Die Ursache langer Loop
 (z. B. Seiten, Kacheln, Kopfzeile, Schoner, Einrichtung, Sensoren) per ESPHome-`packages`/`!include` müssen Threads
 nur den passenden Teil lesen; das spart Verlauf und Nutzung. Verhalten und Firmware bleiben gleich; Aufbau-Abschnitt
 im README des Display-Repos nachziehen.
+
+### 32. „Jetzt lüften“-Hinweis aus innen/außen Feuchte
+Aus Temperatur und Feuchte innen und außen die absolute Feuchte berechnen (baut auf Taupunkt und Schimmelrisiko
+der Klimaseite auf): lohnt Lüften gerade, weil die Außenluft trockener ist, zeigt der Raum „Jetzt lüften, ca.
+10 min“; ist das Fenster lange offen und der Raum kühlt aus, „Fenster schließen“. Hinweis auf Raum- und Klimaseite,
+optional in den Meldungen. Regel im Backend (`alerts.py`), passt auch ohne Heizungssteuerung je Raum (siehe 5).
 
 ## Vorgemerkt (früher vorgeschlagen)
 
