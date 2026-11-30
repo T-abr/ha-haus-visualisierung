@@ -4,11 +4,16 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.4.1 – 2026-11-30
+
 ### Neu
 - **Diagnose-Protokoll für den Echo Show** (Einstellungen → Wandpanel & Displays → Verbundene Geräte → Echo → Bearbeiten), um herauszufinden, warum sich Silk ab und zu beendet: Der Echo meldet jeden Start, ob Silk neu geöffnet wurde (der Browser war zu) oder neu geladen hat (mit Grund: Seite hing, keine Verbindung, nachts, von Hand), und was die Seite zuletzt davor tat (Ansicht bzw. Bildschirmschoner mit Fotos, ob die Audio-Schleife lief, Speicher, ggf. seit wann verdeckt). Dazu verdeckte Zeiten (z. B. durch eine Alexa-Meldung), angehaltene bzw. wieder laufende Audio-Schleife und, vom Backend, Verbinden und Trennen. Die letzten 80 Einträge bleiben gespeichert, „Protokoll leeren“ setzt zurück. Nur für Geräte mit Echo-Modus.
 
 ### Tests
 - Backend: Diagnose-Protokoll (nur Echo-Geräte, Kürzen, Leeren nur für Admins). Bedienprüfungen: Start mit Grund und letztem Zustand, verdeckte Zeit, Anzeige und Leeren beim Gerät.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 16–19 ms, Raumseite 15 ms, Licht 25 ms, Klima 29 ms, Energie 59 ms, Alarme 6 ms; hass-Setter Übersicht 25–29 µs, Unterseiten 0,4–19 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 2.4.0 gleich; Energie schwankt im Container (±50 %), das Diagnose-Protokoll betrifft die Seite nicht.
 
 ## 2.4.0 – 2026-11-30
 
