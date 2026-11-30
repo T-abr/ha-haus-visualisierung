@@ -10,6 +10,9 @@ Layout in `.storage/haus_visualisierung.geraete`: {id: {name, ua, user, first, l
   (`local`, z. B. ?wandpanel=1 oder die Silk-Erkennung). So ändert sich für bestehende Geräte nichts, bis der Admin etwas setzt.
 - Neue Geräte erscheinen von selbst, alte bleiben, bis sie von Hand entfernt werden.
 - „Zuletzt gesehen“ wird nur beim Anmelden und Trennen gespeichert (verzögert), nicht laufend.
+- Diagnose-Protokoll (`log`, nur Echo Show): das Gerät meldet Starts (neu geöffnet / neu geladen samt Grund und
+  letztem Zustand vorher), verdeckte Zeiten und angehaltene Audio-Schleife (`client_log`), das Backend ergänzt
+  Anmelden und Trennen. Die letzten LOG_MAX Einträge bleiben, angezeigt in den Einstellungen beim Gerät.
 """
 
 from __future__ import annotations
@@ -38,6 +41,8 @@ VIEWS = ("overview", "licht", "beschattung", "klima", "energie", "sicherheit", "
 # Abweichungen vom Wandpanel je Gerät (fehlt = wie für alle Wandpanels eingestellt)
 WALL_NUM = {"saver_min": 240, "black_min": 600, "return_min": 240}
 WALL_BOOL = ("night_dim",)
+LOG_MAX = 80                   # Einträge im Diagnose-Protokoll je Gerät
+LOG_KINDS = ("start", "verbunden", "getrennt", "verdeckt", "audio", "info")
 WALL_STR = ("wake_entity",)
 
 
@@ -96,6 +101,20 @@ def sanitize_cfg(raw: Any) -> dict:
     return out
 
 
+def sanitize_log(raw: Any) -> list[dict]:
+    """Diagnose-Protokoll: [{ts, kind, text}], älteste zuerst, höchstens LOG_MAX."""
+    out = []
+    for e in raw if isinstance(raw, list) else []:
+        if not isinstance(e, dict) or e.get("kind") not in LOG_KINDS:
+            continue
+        try:
+            ts = float(e.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        out.append({"ts": ts, "kind": e["kind"], "text": str(e.get("text") or "")[:300]})
+    return out[-LOG_MAX:]
+
+
 def _local(raw: Any) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     return {"wall": bool(raw.get("wall")), "echo": bool(raw.get("echo")), "std": bool(raw.get("std"))}
@@ -131,7 +150,7 @@ class ClientBook:
                 "name": str(c.get("name") or "")[:60], "ua": str(c.get("ua") or "")[:300],
                 "user": str(c.get("user") or "")[:60], "first": float(c.get("first") or 0), "last": float(c.get("last") or 0),
                 "local": _local(c.get("local")), "role": c.get("role") if c.get("role") in ROLES else None,
-                "cfg": sanitize_cfg(c.get("cfg")),
+                "cfg": sanitize_cfg(c.get("cfg")), "log": sanitize_log(c.get("log")),
             }
 
     def _save(self) -> None:
@@ -159,8 +178,9 @@ class ClientBook:
                 if old:
                     self.data.pop(old)
             c = self.data[cid] = {"name": guess_name(ua), "ua": "", "user": "", "first": now, "last": now,
-                                  "local": {}, "role": None, "cfg": {}}
+                                  "local": {}, "role": None, "cfg": {}, "log": []}
         c.update(ua=(ua or "")[:300], user=(user or "")[:60], last=now, local=_local(local))
+        self._diag(cid, "verbunden", "")
         self._online[cid] = self._online.get(cid, 0) + 1
         self._subs.setdefault(cid, set()).add(cb)
         self._save()
@@ -173,9 +193,43 @@ class ClientBook:
                 subs.discard(cb)
             if cid in self.data:
                 self.data[cid]["last"] = time.time()
+                self._diag(cid, "getrennt", "")
                 self._save()
 
         return _gone
+
+    def _is_echo(self, cid: str) -> bool:
+        c = self.data.get(cid) or {}
+        return c.get("role") == "echo" or (c.get("role") is None and bool((c.get("local") or {}).get("echo")))
+
+    def _diag(self, cid: str, kind: str, text: str, ts: float | None = None) -> None:
+        """Eintrag ins Diagnose-Protokoll, nur für Echo-Geräte (Anmelden/Trennen sonst nicht mitschreiben)."""
+        c = self.data.get(cid)
+        if c is None or not self._is_echo(cid):
+            return
+        log = c.setdefault("log", [])
+        log.append({"ts": ts or time.time(), "kind": kind, "text": text[:300]})
+        del log[:-LOG_MAX]
+
+    @callback
+    def add_log(self, cid: str, events: list[dict]) -> bool:
+        """Einträge vom Gerät selbst (Zeitpunkt vom Gerät, höchstens 10 min in der Zukunft)."""
+        if cid not in self.data:
+            return False
+        now = time.time()
+        for e in sanitize_log(events):
+            self._diag(cid, e["kind"], e["text"], min(e["ts"] or now, now + 600))
+        self._save()
+        return True
+
+    @callback
+    def clear_log(self, cid: str) -> bool:
+        c = self.data.get(cid)
+        if c is None:
+            return False
+        c["log"] = []
+        self._save()
+        return True
 
     def _push(self, cid: str, msg: dict) -> None:
         for cb in list(self._subs.get(cid, ())):
@@ -223,6 +277,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_client_set)
     websocket_api.async_register_command(hass, ws_client_reload)
     websocket_api.async_register_command(hass, ws_client_delete)
+    websocket_api.async_register_command(hass, ws_client_log)
+    websocket_api.async_register_command(hass, ws_client_log_clear)
 
 
 def _book(hass: HomeAssistant) -> ClientBook | None:
@@ -298,6 +354,32 @@ def ws_client_reload(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 def ws_client_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     book = _book(hass)
     if book is None or not book.delete(msg["client"]):
+        connection.send_error(msg["id"], "not_found", "Gerät nicht gefunden")
+        return
+    connection.send_result(msg["id"], {"clients": book.listing()})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/client_log",
+    vol.Required("client"): vol.All(str, vol.Match(ID_RE)),
+    vol.Required("events"): vol.All(list, vol.Length(max=20)),
+})
+@callback
+def ws_client_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Diagnose-Einträge vom Gerät (jeder angemeldete Benutzer, wie client_subscribe)."""
+    book = _book(hass)
+    if book is None or not book.add_log(msg["client"], msg["events"]):
+        connection.send_error(msg["id"], "not_found", "Gerät nicht gefunden")
+        return
+    connection.send_result(msg["id"])
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/client_log_clear", vol.Required("client"): str})
+@callback
+def ws_client_log_clear(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    book = _book(hass)
+    if book is None or not book.clear_log(msg["client"]):
         connection.send_error(msg["id"], "not_found", "Gerät nicht gefunden")
         return
     connection.send_result(msg["id"], {"clients": book.listing()})
