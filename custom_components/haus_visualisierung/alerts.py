@@ -37,6 +37,7 @@ from .appliances import ApplianceTracker
 from .alarms import ACKED, MUTED, AlarmBook
 from homeassistant.util import dt as dt_util
 
+from .akku import AkkuLader
 from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_URL_PATH
 from .erkennung import labelled
 from .maintenance import due_info, due_text
@@ -252,6 +253,7 @@ class AlertMonitor:
         self.sim = PresenceSimulator(hass, self)
         self.appliances = ApplianceTracker(hass, lambda: self.layout, self._schedule)
         self.weather = WeatherWatch(hass, self)
+        self.akku = AkkuLader(hass, self._schedule)
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -261,6 +263,7 @@ class AlertMonitor:
         self.book.mode_info = self.house.status
         self.house.async_start()
         self.sim.async_start()
+        self.akku.async_start()
         self._rebuild()
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
         self._unsubs.append(hass.bus.async_listen(EVENT_NOTIFY_ACTION, self._on_notify_action))
@@ -279,6 +282,7 @@ class AlertMonitor:
     def async_stop(self) -> None:
         self.house.async_stop()
         self.sim.async_stop()
+        self.akku.async_stop()
         for unsub in self._unsubs:
             with contextlib.suppress(Exception):
                 unsub()
@@ -606,6 +610,9 @@ class AlertMonitor:
                        for key, title, detail, icon, eid, since in self.appliances.alerts())
         if b.get("maintenance", True) and mode_ok("maintenance"):
             out.extend(self._maint_alerts())
+        if b.get("akku", True):
+            out.extend(Alert(key, "warn", title, detail, "", icon="mdi:battery-alert", eid=eid)
+                       for key, title, detail, eid in self.akku.alerts())
         if mode_ok("weather"):
             out.extend(Alert(key, level, title, detail, path, icon=_mdi(icon) or "mdi:weather-lightning", to=path)
                        for key, level, title, detail, path, icon in self.weather.evaluate())

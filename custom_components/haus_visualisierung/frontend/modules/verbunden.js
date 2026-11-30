@@ -1,7 +1,7 @@
 /* Haus Visualisierung – Verbundene Geräte (Backend: clients.py).
  * Jeder Browser mit dem Panel erzeugt einmal eine Geräte-ID (localStorage „hv-client-id“) und meldet sich damit an.
  * Das Abo liefert die Vorgaben des Admins: Rolle (normal / Wandpanel / Echo Show), Startseite, Standard-Dashboard und
- * Abweichungen vom Wandpanel. Vorgaben gewinnen; ohne Vorgabe (Rolle null) gilt weiter, was der Browser selbst gewählt hat.
+ * Abweichungen vom Wandpanel, außerdem das Akku-Schonladen (Backend: akku.py). Vorgaben gewinnen; ohne Vorgabe (Rolle null) gilt weiter, was der Browser selbst gewählt hat.
  * In den Einstellungen (nur Admins) listet der Abschnitt „Verbundene Geräte“ alle Geräte samt Wanddisplays. */
 
 import { DOMAIN } from "./version.js";
@@ -93,17 +93,42 @@ function clientsLoad(p, force) {
 }
 
 const roleOf = (c) => c.role || (c.local && c.local.echo ? "echo" : c.local && c.local.wall ? "wall" : "normal");
+/* ---------- Akku-Schonladen: Vorschlag des Akku-Sensors aus dem Gerätenamen ---------- */
+const AKKU_ON = 20, AKKU_OFF = 80;
+const GENERIC = new Set(["safari", "chrome", "firefox", "edge", "silk", "fully", "kiosk", "companion", "app", "browser", "pc", "mac", "gerät", "geraet"]);
+const norm = (t) => String(t || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+/** Akku-Sensoren (Companion App: sensor.<gerät>_battery_level, sonst Klasse battery in %). */
+const akkuSensors = (h) => Object.keys((h && h.states) || {}).filter((e) => e.startsWith("sensor.") && (e.endsWith("_battery_level")
+  || ((h.states[e].attributes || {}).device_class === "battery" && (h.states[e].attributes || {}).unit_of_measurement === "%")));
+/** Bester Akku-Sensor zum Gerätenamen (Wörter im Namen gegen Entität und Anzeigenamen), sonst "". */
+function akkuSuggest(h, name) {
+  const words = norm(name).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !GENERIC.has(w));
+  if (!words.length) return "";
+  let best = "", score = 0;
+  for (const e of akkuSensors(h)) {
+    const hay = `${norm(e)} ${norm((h.states[e].attributes || {}).friendly_name)}`;
+    const s = words.filter((w) => hay.includes(w)).length * 2 + (e.endsWith("_battery_level") ? 1 : 0);
+    if (words.some((w) => hay.includes(w)) && s > score) { best = e; score = s; }
+  }
+  return best;
+}
+const akkuLevel = (h, c) => {
+  const a = c.cfg && c.cfg.akku, st = a && h && h.states && h.states[a.sensor];
+  const v = st ? parseFloat(st.state) : NaN;
+  return Number.isFinite(v) ? `Akku ${Math.round(v)} %` : "";
+};
+
 const seen = (c) => (c.online ? "verbunden" : c.last ? `zuletzt ${relTime(new Date(c.last * 1000).toISOString())}` : "");
 
-function clientRow(c, me) {
+function clientRow(h, c, me) {
   const r = roleOf(c), on = CL.open === c.id;
-  const sub = [seen(c), c.user, `${ROLE_TXT[r]}${c.role ? "" : " (am Gerät gewählt)"}`].filter(Boolean).map(esc).join(" · ");
+  const sub = [seen(c), c.user, `${ROLE_TXT[r]}${c.role ? "" : " (am Gerät gewählt)"}`, akkuLevel(h, c)].filter(Boolean).map(esc).join(" · ");
   return `<div class="srow walldev cl${c.online ? " on" : ""}" data-cl-row="${esc(c.id)}"><span class="lbl">${icon(ROLE_ICON[r])} ${esc(c.name || "Gerät")}${c.id === me ? " <b>· dieses Gerät</b>" : ""}<small>${sub}</small></span>
-    <button class="pbtn${on ? " primary" : ""}" data-act="s-cl-edit" data-cl="${esc(c.id)}">${icon(on ? "mdi:chevron-up" : "mdi:pencil")}${on ? "Schließen" : "Bearbeiten"}</button></div>${on ? clientEditor(c) : ""}`;
+    <button class="pbtn${on ? " primary" : ""}" data-act="s-cl-edit" data-cl="${esc(c.id)}">${icon(on ? "mdi:chevron-up" : "mdi:pencil")}${on ? "Schließen" : "Bearbeiten"}</button></div>${on ? clientEditor(h, c) : ""}`;
 }
 
-function clientEditor(c) {
-  const C = c.cfg || {}, W = C.wallpanel || {}, local = ROLE_TXT[roleOf({ local: c.local })];
+function clientEditor(h, c) {
+  const C = c.cfg || {}, W = C.wallpanel || {}, A = C.akku || {}, sug = A.sensor ? "" : akkuSuggest(h, c.name), local = ROLE_TXT[roleOf({ local: c.local })];
   const opt = (v, t, cur) => `<option value="${esc(v)}" ${cur === v ? "selected" : ""}>${esc(t)}</option>`;
   const num = (k, label, hint) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><input class="inp s" type="number" min="0" data-clf="w.${k}" value="${W[k] ?? ""}" placeholder="wie alle"></div>`;
   const std = C.std === true ? "1" : C.std === false ? "0" : "";
@@ -121,6 +146,12 @@ function clientEditor(c) {
     ${num("return_min", "Zurück zur Startseite nach", "Minuten; 0 = nie")}
     <div class="srow"><span class="lbl">Nachts dunkler</span><select class="inp" data-clf="w.night_dim">${opt("", "Wie für alle", nd)}${opt("1", "An", nd)}${opt("0", "Aus", nd)}</select></div>
     <div class="srow"><span class="lbl">Bewegungsmelder am Gerät<small>leer = wie für alle</small></span><input class="inp w" list="dl-motion" data-clf="w.wake_entity" value="${esc(W.wake_entity || "")}" placeholder="binary_sensor.…"></div>
+    <div class="fl-title">Akku-Schonladen (Gerät mit Akku, z. B. iPad)</div>
+    <p class="hint">Lädt nur zwischen den Schwellen statt dauernd: unter „Laden ab“ schaltet die Steckdose ein, ab „Laden bis“ aus. Ist der Akku-Sensor nicht erreichbar oder der Akku unter 10 %, wird immer geladen. Den Akkustand liefert die Home-Assistant-App auf dem Gerät (Safari kennt ihn nicht). Leer = aus.</p>
+    <div class="srow"><span class="lbl">Akku-Sensor<small>${sug ? "Vorschlag aus dem Gerätenamen" : "z. B. sensor.ipad_battery_level"}</small></span><input class="inp w" list="dl-akku-sensor" data-clf="a.sensor" value="${esc(A.sensor || sug)}" placeholder="sensor.…_battery_level"></div>
+    <div class="srow"><span class="lbl">Ladesteckdose<small>schaltbare Steckdose am Netzteil</small></span><input class="inp w" list="dl-akku-switch" data-clf="a.switch" value="${esc(A.switch || "")}" placeholder="switch.…"></div>
+    <div class="srow"><span class="lbl">Laden ab<small>Prozent; einschalten darunter</small></span><input class="inp s" type="number" min="10" max="90" data-clf="a.on" value="${A.on ?? AKKU_ON}"></div>
+    <div class="srow"><span class="lbl">Laden bis<small>Prozent; ausschalten ab hier</small></span><input class="inp s" type="number" min="15" max="100" data-clf="a.off" value="${A.off ?? AKKU_OFF}"></div>
     <div class="srow clbtns"><button class="pbtn primary" data-act="s-cl-save" data-cl="${esc(c.id)}">${icon("mdi:check")}Übernehmen</button>
       <button class="pbtn" data-act="s-cl-reload" data-cl="${esc(c.id)}"${c.online ? "" : " disabled"}>${icon("mdi:refresh")}Neu laden</button>
       <button class="pbtn${CL.sure === c.id ? " danger" : ""}" data-act="s-cl-delete" data-cl="${esc(c.id)}">${icon("mdi:delete-outline")}${CL.sure === c.id ? "Wirklich entfernen?" : "Entfernen"}</button></div>
@@ -130,14 +161,16 @@ function clientEditor(c) {
 /** Abschnitt im Reiter „Wandpanel & Displays“. */
 function clientsHTML(p, D) {
   clientsLoad(p);
-  const me = clientId(), items = CL.items;
+  const me = clientId(), items = CL.items, h = p._hass;
+  const opts = (list) => list.map((e) => `<option value="${esc(e)}">`).join("");
+  const dl = CL.open ? `<datalist id="dl-akku-sensor">${opts(akkuSensors(h))}</datalist><datalist id="dl-akku-switch">${opts(Object.keys((h && h.states) || {}).filter((e) => e.startsWith("switch.")))}</datalist>` : "";
   const disp = (D.displays || []).map((d) => `<div class="srow walldev cl"><span class="lbl">${icon("mdi:tablet")} ${esc(d.name || d.id)}<small>ESP32-Wanddisplay · einstellen unter „Wanddisplays“</small></span></div>`).join("");
   const list = items === null ? `<p class="hint">Lädt …</p>`
-    : items.length ? items.map((c) => clientRow(c, me)).join("") : `<p class="hint">Noch kein Gerät angemeldet.</p>`;
+    : items.length ? items.map((c) => clientRow(h, c, me)).join("") : `<p class="hint">Noch kein Gerät angemeldet.</p>`;
   return `<div class="set glass" data-sec="clients"><h2>${icon("mdi:devices")}Verbundene Geräte ${instant("sofort, ohne Speichern")}</h2>
     <p class="hint">Alle Browser, die die Visualisierung geöffnet haben (iPad, Wandpanel, Echo Show, Handy), auch ohne Administrator-Zugang. Hier legst du fest, was ein Gerät ist und wie es sich verhält; das Gerät übernimmt es sofort. Neue Geräte erscheinen von selbst, alte bleiben, bis du sie entfernst. Löscht ein Browser seine Daten, erscheint er als neues Gerät.</p>
     <style>.cledit{margin:0 0 12px 14px;padding-left:12px;border-left:2px solid rgba(127,127,127,.35)}.clbtns{flex-wrap:wrap;gap:8px}</style>
-    <div class="cllist">${list}${disp}</div>
+    <div class="cllist">${list}${disp}</div>${dl}
     <div class="srow"><button class="pbtn" data-act="s-cl-refresh">${icon("mdi:refresh")}Liste aktualisieren</button></div></div>`;
 }
 
@@ -157,7 +190,12 @@ function readEditor(root, id) {
   for (const k of ["saver_min", "black_min", "return_min"]) { const v = val(`w.${k}`); if (v !== "" && Number.isFinite(Number(v))) wall[k] = Math.max(0, Math.round(Number(v))); }
   if (val("w.night_dim")) wall.night_dim = val("w.night_dim") === "1";
   if (val("w.wake_entity")) wall.wake_entity = val("w.wake_entity");
-  const cfg = { ...(val("start") ? { start: val("start") } : {}), ...(val("std") ? { std: val("std") === "1" } : {}), ...(Object.keys(wall).length ? { wallpanel: wall } : {}) };
+  const akku = {};
+  if (val("a.sensor") && val("a.switch")) {
+    akku.sensor = val("a.sensor"); akku.switch = val("a.switch");
+    for (const k of ["on", "off"]) { const v = val(`a.${k}`); if (v !== "" && Number.isFinite(Number(v))) akku[k] = Math.round(Number(v)); }
+  }
+  const cfg = { ...(val("start") ? { start: val("start") } : {}), ...(val("std") ? { std: val("std") === "1" } : {}), ...(Object.keys(wall).length ? { wallpanel: wall } : {}), ...(akku.sensor ? { akku } : {}) };
   return { name: val("name"), role: val("role") || null, cfg };
 }
 

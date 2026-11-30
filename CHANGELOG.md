@@ -6,6 +6,7 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ### Neu
 - **Verbundene Geräte** (Einstellungen → Wandpanel & Displays): Jeder Browser mit der Visualisierung (iPad, Wandpanel, Echo Show, Handy) meldet sich mit einer eigenen Geräte-ID an und erscheint in der Liste, die Wanddisplays stehen mit drin. Der Admin legt je Gerät Name, Rolle (normal, Wandpanel, Echo Show), Startseite, Standard-Dashboard und abweichende Wandpanel-Zeiten (Schoner, Schwarz, Rückkehr, Nachts dunkler, Bewegungsmelder) fest, lädt es neu oder entfernt es. Das Gerät übernimmt das sofort, auch ohne eigenen Admin-Zugang. Die Vorgabe gewinnt gegen die Wahl am Gerät und `?wandpanel=` / `?echo=`; ohne Vorgabe bleibt alles wie bisher. Neue Geräte erscheinen von selbst, entfernt werden sie nur von Hand. Gespeichert in `.storage/haus_visualisierung.geraete` (nicht in den Sicherungen, die Geräte-IDs gehören zu den Browsern).
+- **Akku-Schonladen für Wandpanels mit Akku** (z. B. iPad; je Gerät unter „Verbundene Geräte“ → Bearbeiten): Akku-Sensor der Home-Assistant-App und schaltbare Steckdose am Netzteil wählen, dann lädt das Gerät nur zwischen „Laden ab“ (Vorgabe 20 %) und „Laden bis“ (Vorgabe 80 %). Der Akku-Sensor wird aus dem Gerätenamen vorgeschlagen. Ist der Sensor nicht erreichbar oder der Akku unter 10 %, wird immer geladen. Warnung „… lädt nicht“, wenn das Gerät trotz eingeschalteter Steckdose 30 Minuten nicht lädt (Ladezustand der App, ohne ihn: Akkustand steigt nicht). Die Steuerung läuft im Backend (`akku.py`), die Liste zeigt den Akkustand.
 
 ### Geändert
 - Die Schalter „Dieses Gerät ist ein Wandpanel“ / „… ein Echo Show“ setzen am Admin-Gerät zugleich die Vorgabe in der Geräteliste.
@@ -13,6 +14,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ### Tests
 - Neue Backend-Tests `test_clients.py` (Anmelden ohne Admin, Vorgaben, Neuladen, Trennen, Entfernen, Laden nach Neustart, Schutz).
+- Neue Backend-Tests `test_akku.py` (Schwellen, Sicherheit bei fehlendem Sensor, Warnung „lädt nicht“ mit und ohne Ladezustand).
+- Neue Bedienprüfung `akku_schonladen` (Gruppe `verbunden`): Vorschlag des Akku-Sensors, Auswahllisten, Übernahme der Schwellen.
 - Neue Bedienprüfung `verbundene_geraete` (Gruppe `verbunden`): Liste, Editor, Übernahme am Gerät, Vorgaben über das Abo, lokaler Schalter, Neuladen, Entfernen.
 
 ## 2.2.0 – 2026-11-28
