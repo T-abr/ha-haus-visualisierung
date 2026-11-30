@@ -28,7 +28,8 @@ function newDisplay(list) {
   let id = "flur", n = 2;
   while (ids.has(id)) id = `flur_${n++}`;
   return { id, name: n > 2 ? `Flur ${n - 1}` : "Flur", pages: ["start", "energie", "klima", "haus"], tiles: [...DEFAULT_TILES],
-    hint: true, bright_day: 80, bright_night: 10, wake: true, device: "", custom: [], saver: false, saver_min: 5, saver_bright: 20, bell: true, alarm: true };
+    hint: true, bright_day: 80, bright_night: 10, wake: true, device: "", custom: [], saver: false, saver_min: 5, saver_bright: 20, bell: true, alarm: true,
+    area: "", motion: "", popup: true };
 }
 
 /** Seite ein- bzw. ausschalten (Start bleibt immer), Reihenfolge wie DISPLAY_PAGES */
@@ -64,6 +65,7 @@ function displaySettingsHTML(ctx, D) {
   const iconSel = (key, v, auto) => `<span class="dico">${icon(`mdi:${v || auto}`)}</span><select class="inp s" data-set="${key}" title="Symbol">
       ${auto ? `<option value="" ${!v ? "selected" : ""}>automatisch</option>` : ""}${CUSTOM_ICONS.map((n) => `<option value="${n}" ${n === v ? "selected" : ""}>${n}</option>`).join("")}</select>`;
   const customHTML = (d, i) => {
+    const maxPages = CUSTOM_PAGES - (d.area ? 1 : 0);  // die Raumseite belegt die erste eigene Seite
     const pages = (d.custom || []).map((pg, p) => {
       const base = `displays.${i}.custom.${p}`;
       const tiles = (pg.tiles || []).map((t, k) => `<div class="dct">
@@ -80,9 +82,12 @@ function displaySettingsHTML(ctx, D) {
         ${tiles}
         <button class="pbtn sm" data-act="s-disp-cust" data-op="tile-add" data-i="${i}" data-p="${p}" ${(pg.tiles || []).length >= CUSTOM_TILES ? "disabled" : ""}>${icon("mdi:plus")}Entität</button></div>`;
     }).join("");
-    return `<div class="srow dcust"><span class="lbl">Eigene Seiten<small>bis zu ${CUSTOM_PAGES} Seiten mit je ${CUSTOM_TILES} Entitäten, im Dock nach den festen Seiten. Antippen schaltet Licht, Schalter, Lüfter, Rollo, Klima und Schloss bzw. löst Szene, Skript oder Taster aus; Sensoren zeigen ihren Wert. Neue Symbole brauchen eine neue Firmware.</small></span>
-      <div class="dcps">${pages}<button class="pbtn sm" data-act="s-disp-cust" data-op="page-add" data-i="${i}" ${(d.custom || []).length >= CUSTOM_PAGES ? "disabled" : ""}>${icon("mdi:plus")}Seite hinzufügen</button></div></div>`;
+    return `<div class="srow dcust"><span class="lbl">Eigene Seiten<small>bis zu ${CUSTOM_PAGES} Seiten (mit Raum ${CUSTOM_PAGES - 1}) mit je ${CUSTOM_TILES} Entitäten, im Dock nach den festen Seiten. Antippen schaltet Licht, Schalter, Lüfter, Rollo, Klima und Schloss bzw. löst Szene, Skript oder Taster aus; Sensoren zeigen ihren Wert. Neue Symbole brauchen eine neue Firmware.</small></span>
+      <div class="dcps">${pages}<button class="pbtn sm" data-act="s-disp-cust" data-op="page-add" data-i="${i}" ${(d.custom || []).length >= maxPages ? "disabled" : ""}>${icon("mdi:plus")}Seite hinzufügen</button></div></div>`;
   };
+  const areaList = Object.values(h.areas || {}).map((a) => [a.area_id, a.name || a.area_id]).sort((a, b) => a[1].localeCompare(b[1], "de"));
+  const areaOpts = (v) => areaList.map(([id, n]) => `<option value="${esc(id)}" ${id === v ? "selected" : ""}>${esc(n)}</option>`).join("")
+    + (v && !areaList.some(([id]) => id === v) ? `<option value="${esc(v)}" selected>${esc(v)} (fehlt)</option>` : "");
   const rows = list.map((d, i) => {
     const eid = `sensor.haus_display_${d.id}`, st = h.states[eid];
     const status = (!saved.has(d.id) ? "noch nicht gespeichert" : st ? `${eid} · Protokoll ${esc(st.state)}` : `${eid} fehlt`)
@@ -112,10 +117,19 @@ function displaySettingsHTML(ctx, D) {
         <label class="tgl"><input type="checkbox" data-set="displays.${i}.alarm" data-bool="1" ${d.alarm !== false ? "checked" : ""}><span></span></label></div>
       <div class="srow"><span class="lbl">Aufwecken bei Alarm<small>neue Alarm-Meldung schaltet das Display hell</small></span>
         <label class="tgl"><input type="checkbox" data-set="displays.${i}.wake" data-bool="1" ${d.wake !== false ? "checked" : ""}><span></span></label></div>
+      <div class="srow"><span class="lbl">Raum<small>eigene Seite mit Temperatur, Feuchte, Licht und Rollos dieses Bereichs, ohne Kacheln von Hand; steht im Dock vor den eigenen Seiten</small></span>
+        <select class="inp" data-set="displays.${i}.area"><option value="">– kein Raum –</option>${areaOpts(d.area)}</select></div>
+      <div class="srow"><span class="lbl">Wecken bei Bewegung<small>Bewegungsmelder im Raum: erkennt er jemanden, wird das Display hell und verlässt den Bildschirmschoner (nachts mit der Nacht-Helligkeit); ab Firmware 0.9.0</small></span>
+        <input class="inp w" list="dl-motion" data-set="displays.${i}.motion" value="${esc(d.motion || "")}" placeholder="binary_sensor.flur_bewegung"></div>
+      <div class="srow"><span class="lbl">Kurze Meldungen als Popup<small>neue Warnungen und fertige Haushaltsgeräte erscheinen als kleines Fenster mit „OK“ (OK quittiert ein fertiges Gerät); ab Firmware 0.9.0</small></span>
+        <label class="tgl"><input type="checkbox" data-set="displays.${i}.popup" data-bool="1" ${d.popup !== false ? "checked" : ""}><span></span></label></div>
     </div>`;
   }).join("");
+  const motions = Object.keys(h.states).filter((e) => e.startsWith("binary_sensor.")
+    && ["motion", "occupancy", "presence"].includes((h.states[e].attributes || {}).device_class)).sort();
   const ents = Object.keys(h.states).filter((e) => /^(light|switch|cover|lock|fan|input_boolean|sensor|binary_sensor|scene|script|button|input_button|climate|media_player)\./.test(e)).sort();
   return `<style>${DISPLAY_CSS}</style><datalist id="dl-all">${ents.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
+    <datalist id="dl-motion">${motions.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
     ${wizardHTML(ctx, D)}
     <div class="set glass"><h2>${icon("mdi:tablet-dashboard")}Wanddisplays</h2>
       <p class="hint">Kleine Displays an der Wand, z. B. ein 4-Zoll-ESP32-S3 (480 × 480) mit ESPHome. Das Display zeigt die Inhalte der Visualisierung im gleichen Stil; Seiten, Kacheln und Helligkeit wirken nach dem Speichern sofort, ohne neu zu flashen. Je Display gibt es die Entität <code>sensor.haus_display_&lt;kennung&gt;</code> (Protokoll ${DISPLAY_PROTOCOL}). Firmware und Hintergründe: Repository <a href="${FIRMWARE_URL}" target="_blank" rel="noreferrer">ha-haus-display</a>.</p>

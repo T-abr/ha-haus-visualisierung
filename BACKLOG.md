@@ -34,9 +34,9 @@ Wenn ein Punkt umgesetzt wird: hier streichen und im `CHANGELOG.md` beschreiben.
 | 23 | ~~Szenen je Raum (auch als Display-Kachel)~~ | mittel | M | umgesetzt |
 | 24 | ~~Display: Alarm-Vollbild mit Quittieren~~ | mittel | M | umgesetzt |
 | 25 | Display: Relais als Lichtschalter | niedrig | M | neu |
-| 26 | Display: Wecken über Bewegungsmelder im Raum | mittel | S | neu |
-| 27 | Display: kurze Meldungen als Popup | mittel | S–M | neu |
-| 28 | Display: Raumbezug je Display | mittel | M | neu |
+| 26 | ~~Display: Wecken über Bewegungsmelder im Raum~~ | mittel | S | umgesetzt |
+| 27 | ~~Display: kurze Meldungen als Popup~~ | mittel | S–M | umgesetzt |
+| 28 | ~~Display: Raumbezug je Display~~ | mittel | M | umgesetzt |
 | 29 | Display: Wetter-/PV-Seite mit Stundenverlauf | niedrig | M | neu |
 | 30 | ~~Display-Speicher: Schriften, gemeinsame Stile~~, interner Puffer | später | M–L | teilweise umgesetzt |
 | 31 | ~~Display-Firmware in kleinere Dateien aufteilen~~ | mittel | M | umgesetzt |
@@ -133,15 +133,15 @@ weiter nutzbar.
 Die Guition-Variante mit Relais macht das Display zum echten Wandschalter: Relais je Kanal einer Kachel zuordnen,
 schaltet auch ohne WLAN bzw. ohne Home Assistant. Braucht neue Firmware und die Relais-Hardware.
 
-### 26. Display: Wecken über Bewegungsmelder im Raum
+### 26. ~~Display: Wecken über Bewegungsmelder im Raum~~ (umgesetzt, siehe CHANGELOG)
 Je Display einen Bewegungsmelder wählen: erkennt er Bewegung, wird das Display hell bzw. verlässt den
 Bildschirmschoner, wie das Wandpanel. Läuft fast ganz über die Integration (Wecken wie bei neuem Alarm).
 
-### 27. Display: kurze Meldungen als Popup
+### 27. ~~Display: kurze Meldungen als Popup~~ (umgesetzt, siehe CHANGELOG)
 Ereignisse wie „Waschmaschine fertig“ oder „Fenster Bad offen, es regnet“ erscheinen als kleines Popup mit „OK“
 statt nur in der Hinweiszeile. Braucht neue Firmware.
 
-### 28. Display: Raumbezug je Display
+### 28. ~~Display: Raumbezug je Display~~ (umgesetzt, siehe CHANGELOG)
 Ein Display bekommt einen Bereich (Raum): eine Seite zeigt Temperatur, Feuchte, Licht und Rollos dieses Raums
 automatisch, ohne Kacheln von Hand einzurichten. Firmware nur, wenn die Seite eigene Darstellung braucht.
 

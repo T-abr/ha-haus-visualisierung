@@ -28,6 +28,7 @@ from typing import Any
 
 from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, ServiceCall, State, callback
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
@@ -51,6 +52,9 @@ LOCKED_NOTE_S = 8            # so lange zeigt ein Display „Mit PIN geschützt�
 PIN_ASK_S = 60               # so lange wartet ein Display-Tastenfeld auf die PIN (Firmware ab 0.7.0)
 PIN_UNLOCK_S = 30            # nach richtiger PIN bleibt das Display so lange entsperrt (wie das Panel)
 PIN_KEY_LEN = 8              # Länge des Einmalschlüssels = größte PIN-Länge
+WAKE_S = 60                  # so lange bleibt ein Display nach Bewegung hell (Firmware ab 0.9.0); solange der Melder an ist, länger
+POPUP_S = 300                # so lange bleibt ein Popup ohne „OK“ stehen (Firmware ab 0.9.0)
+POPUP_MAX = 5                # höchstens so viele Popups warten je Display
 DEVICE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 # Kacheln der Startseite (Schlüssel im Layout → Name in den Einstellungen)
@@ -221,6 +225,7 @@ DOMAIN_ICON = {"light": "lightbulb", "switch": "toggle-switch", "fan": "fan", "c
                "button": "gesture-tap-button", "input_button": "gesture-tap-button", "input_boolean": "toggle-switch",
                "binary_sensor": "eye", "sensor": "gauge", "siren": "bell", "humidifier": "water-percent"}
 CUSTOM_PAGES, CUSTOM_TILES = 3, 6
+AREA_RE = re.compile(r"^[a-z0-9_]{1,64}$")
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 
 
@@ -301,6 +306,12 @@ def sanitize_displays(raw: Any) -> list[dict]:
             "saver_bright": _int("saver_bright", 0, 100, 20),
             "bell": d.get("bell", True) is not False,
             "alarm": d.get("alarm", True) is not False,
+            # Raumbezug: Seite mit Klima, Licht und Rollos dieses Bereichs (belegt die erste eigene Seite)
+            "area": d["area"] if isinstance(d.get("area"), str) and AREA_RE.match(d["area"]) else "",
+            # Wecken über Bewegungsmelder (Firmware ab 0.9.0)
+            "motion": d["motion"] if isinstance(d.get("motion"), str) and ENTITY_RE.match(d["motion"]) else "",
+            # Kurze Meldungen als Popup mit „OK“ (Firmware ab 0.9.0)
+            "popup": d.get("popup", True) is not False,
         })
     return out
 
@@ -342,6 +353,13 @@ class DisplayHub:
         self._pin_n = 0
         self._unlocked: dict[str, float] = {}
         self._pin_throttle = Throttle()
+        # Wecken über Bewegungsmelder: je Display {"n": zählt jedes Wecken, "h": Helligkeit, "s": Sekunden}, solange der Melder an ist
+        self._wake: dict[str, dict[str, int]] = {}
+        self._wake_n = 0
+        # Popups: bekannte Quellen (Meldungen, fertige Geräte), wartende Popups je Display
+        self._popup_seen: set[str] | None = None
+        self._popups: dict[str, list[dict[str, Any]]] = {}
+        self._popup_n = 0
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -396,6 +414,10 @@ class DisplayHub:
         if eid == self._bell_eid and is_ring(event.data.get("old_state"), event.data.get("new_state")):
             self.start_ring()
             return
+        if any(d.get("motion") == eid for d in self.displays):
+            if is_on(event.data.get("new_state")) != is_on(event.data.get("old_state")):
+                self._motion(eid, is_on(event.data.get("new_state")))
+            return
         if eid in self._watched or eid.startswith(("weather.", "calendar.")):
             # Messwerte (Leistung, Temperatur …) ändern sich ständig: höchstens alle SENSOR_DELAY s schicken,
             # Schaltzustände (Licht, Rollo …) sofort, damit die Rückmeldung am Display flott bleibt
@@ -417,13 +439,118 @@ class DisplayHub:
         ents |= set(self.monitor._all)
         ents |= {e for k, e in self.monitor._outdoor.items() if k == "temperature"}
         ents |= {e for d in self.displays for t in d["tiles"] if t.startswith("entity:") for e in [t[7:]]}
-        ents |= {t["entity"] for d in self.displays for pg in d.get("custom", []) for t in pg["tiles"]}
+        ents |= {t["entity"] for d in self.displays for pg in self.pages(d) for t in pg["tiles"]}
         return ents
 
     @callback
     def _on_tick(self, _now: Any) -> None:
         self._integrate()
+        # Melder meldet weiter Bewegung: neu wecken, damit das Display hell bleibt (ein Wecken hält WAKE_S)
+        for d in self.displays:
+            if d.get("motion") and is_on(self.hass.states.get(d["motion"])):
+                self._wake_display(d)
         self.update()
+
+    # ---------- Wecken über Bewegungsmelder (Backlog 26) ----------
+    def _wake_display(self, d: dict) -> None:
+        self._wake_n += 1
+        # nachts die Nacht-Helligkeit (mindestens 10 %, sonst bliebe es dunkel), sonst die Tag-Helligkeit
+        h = max(d["bright_night"], 10) if self._mode() == "nacht" else d["bright_day"]
+        self._wake[d["id"]] = {"n": self._wake_n, "h": h, "s": WAKE_S}
+
+    @callback
+    def _motion(self, eid: str, on: bool) -> None:
+        for d in self.displays:
+            if d.get("motion") != eid:
+                continue
+            if on:
+                self._wake_display(d)
+            else:
+                self._wake.pop(d["id"], None)
+        self.schedule(0)
+
+    def wecken(self, d: dict) -> dict | None:
+        """Bereich `wecken`: solange der Bewegungsmelder an ist; ein neues `n` weckt das Display."""
+        if not d.get("motion") or not is_on(self.hass.states.get(d["motion"])):
+            self._wake.pop(d["id"], None)
+            return None
+        if d["id"] not in self._wake:
+            self._wake_display(d)
+        return self._wake[d["id"]]
+
+    # ---------- Raumbezug (Backlog 28): Seite eines Bereichs als erste eigene Seite ----------
+    def room_page(self, d: dict) -> dict | None:
+        """Temperatur, Feuchte, Licht und Rollos des Bereichs, ohne Kacheln von Hand (höchstens sechs Kacheln)."""
+        aid = d.get("area")
+        r = next((r for r in self.monitor._rooms if r.area_id == aid), None) if aid else None
+        if r is None:
+            return None
+        tiles = [{"entity": e, "name": n, "icon": i} for e, n, i in
+                 ((r.temp_id, "Temperatur", "thermometer"), (r.hum_id, "Feuchte", "water-percent")) if e]
+        lights, covers = r.groups.get("light", []), r.groups.get("cover", [])
+        free = CUSTOM_TILES - len(tiles)
+        nc = min(len(covers), free // 2)       # Rollos höchstens die Hälfte, wenn es genug Lichter gibt
+        nl = min(len(lights), free - nc)
+        nc = min(len(covers), free - nl)
+        tiles += [{"entity": e, "name": "", "icon": ""} for e in lights[:nl] + covers[:nc]]
+        area = ar.async_get(self.hass).async_get_area(aid)
+        ic = str((area.icon if area else "") or "").removeprefix("mdi:")
+        return {"name": r.name[:20], "icon": ic if ic in DISPLAY_ICONS else "home-variant", "tiles": tiles}
+
+    def pages(self, d: dict) -> list[dict]:
+        """Eigene Seiten am Gerät: zuerst die Raumseite (wenn eingestellt), dann die eigenen, zusammen höchstens drei."""
+        rp = self.room_page(d)
+        return ([rp] if rp else []) + list(d.get("custom", []))[:CUSTOM_PAGES - (1 if rp else 0)]
+
+    # ---------- Popups (Backlog 27): kurze Meldungen mit „OK“ ----------
+    def _popup_sources(self) -> dict[str, dict[str, Any]]:
+        """Was als Popup erscheinen darf: neue Meldungen (Alarme nur ohne Vollbild) und fertige Haushaltsgeräte."""
+        out: dict[str, dict[str, Any]] = {}
+        for a in self._alerts():
+            lvl = a.get("level")
+            if a.get("status") != "neu" or lvl not in ("alarm", "warn", "info"):
+                continue
+            ic = str(a.get("icon") or "").removeprefix("mdi:")
+            out[f"m:{a['key']}"] = {"lvl": lvl, "i": ic if ic in DISPLAY_ICONS else ("alarm-light" if lvl == "alarm" else "bell-alert"),
+                                    "f": C_ALERT if lvl == "alarm" else C_WARM if lvl == "warn" else C_ACCENT,
+                                    "t": str(a.get("title", "")), "s": str(a.get("detail") or "")}
+        for r in self.monitor.appliances.snapshot():
+            if r.get("state") == "fertig":
+                ic = str(r.get("icon") or "").removeprefix("mdi:")
+                out[f"g:{r['id']}"] = {"lvl": "geraet", "i": ic if ic in DISPLAY_ICONS else "check-circle-outline", "f": C_OK,
+                                       "t": f"{r['name']} fertig", "s": ""}
+        return out
+
+    def _update_popups(self) -> None:
+        src = self._popup_sources()
+        now = time.time()
+        if self._popup_seen is None:  # nach dem Start: Bestehendes nicht als Popup zeigen
+            self._popup_seen = set(src)
+            return
+        new = [k for k in src if k not in self._popup_seen]
+        self._popup_seen = set(src)
+        for d in self.displays:
+            if not d.get("popup", True):
+                self._popups.pop(d["id"], None)
+                continue
+            # erledigte (Meldung weg, Gerät quittiert) und zu alte Popups fallen weg
+            q = [p for p in self._popups.get(d["id"], []) if p["key"] in src and now - p["at"] < POPUP_S]
+            for k in new:
+                if src[k]["lvl"] == "alarm" and d["alarm"]:
+                    continue  # Alarme zeigt das Vollbild
+                self._popup_n += 1
+                q.append({"key": k, "at": now, "n": self._popup_n, **{x: src[k][x] for x in ("i", "f", "t", "s")}})
+            self._popups[d["id"]] = q[-POPUP_MAX:]
+
+    def popup(self, d: dict) -> dict | None:
+        """Bereich `popup`: ältestes wartendes Popup; ein neues `n` zeigt es (und weckt außer nachts)."""
+        q = self._popups.get(d["id"]) or []
+        if not q:
+            return None
+        p = q[0]
+        when = dt_util.as_local(dt_util.utc_from_timestamp(p["at"])).strftime("%H:%M")
+        return {"n": p["n"], "i": p["i"], "f": p["f"], "t": p["t"], "s": " · ".join(x for x in (p["s"], when) if x),
+                "mehr": len(q) - 1, "wecken": self._mode() != "nacht"}
 
     # ---------- Klingel (Einstellungen → Klingel, wie das Overlay im Panel) ----------
     def bell_entity(self) -> str | None:
@@ -1010,7 +1137,9 @@ class DisplayHub:
             "schoner": _dumps(self.schoner() if d["saver"] else None),
             "klingel": _dumps(self.klingel() if d["bell"] else None),
             "alarm": _dumps(self.alarm() if d["alarm"] else None),
-            "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]]} for pg in d["custom"]]),
+            "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]]} for pg in self.pages(d)]),
+            "wecken": _dumps(self.wecken(d)),
+            "popup": _dumps(self.popup(d) if d["popup"] else None),
             "haus": _dumps({"modus": mode, "modi": [[k, nm, ic] for k, nm, ic, _f in MODES],
                             "meldungen": [{"l": a.get("level"), "t": a.get("title", "")} for a in self._alerts()[:4]],
                             "geraete": [f"{x} fertig" for x in self._done_appliances()[:3]]}),
@@ -1027,6 +1156,7 @@ class DisplayHub:
         self._ensure_async()
         self._bell_eid = self.bell_entity()
         self._watched = self._watch()
+        self._update_popups()
         new = {}
         for d in self.displays:
             try:
@@ -1090,7 +1220,7 @@ class DisplayHub:
                 eid = key[7:] if key.startswith("entity:") else ""
             elif ziel.startswith("eigen:"):
                 _p, pi, ki = ziel.split(":")
-                eid = d["custom"][int(pi)]["tiles"][int(ki)]["entity"]
+                eid = self.pages(d)[int(pi)]["tiles"][int(ki)]["entity"]
         except (ValueError, IndexError, KeyError):
             return None
         if eid.startswith("lock.") and (st := self.hass.states.get(eid)) is not None and st.state == "locked":
@@ -1234,7 +1364,7 @@ class DisplayHub:
         elif ziel.startswith("eigen:"):
             try:
                 _p, pi, ki = ziel.split(":")
-                eid = d["custom"][int(pi)]["tiles"][int(ki)]["entity"]
+                eid = self.pages(d)[int(pi)]["tiles"][int(ki)]["entity"]
             except (ValueError, IndexError, KeyError):
                 return
             if svc := tap_service(eid, self.hass.states.get(eid)):
@@ -1252,7 +1382,7 @@ class DisplayHub:
                     eid = key[7:] if key.startswith("entity:") else ""
                 else:
                     _p, pi, ki = inner.split(":")
-                    eid = d["custom"][int(pi)]["tiles"][int(ki)]["entity"]
+                    eid = self.pages(d)[int(pi)]["tiles"][int(ki)]["entity"]
             except (ValueError, IndexError, KeyError):
                 return
             info = stell_info(self.hass.states.get(eid))
@@ -1281,6 +1411,17 @@ class DisplayHub:
             act, key = ziel[6:].split(":", 1)
             if self.monitor.book.alarms.get(key) is not None:
                 self.monitor.async_action(key, "ack" if act == "ok" else "mute", f"Display {d['name']}", 60 if act == "stumm" else None)
+        elif ziel.startswith("popup:ok:"):
+            # Popup mit „OK“ geschlossen: nächstes zeigen; ein fertiges Gerät quittieren wie „OK“ in der Hinweiszeile
+            q = self._popups.get(d["id"]) or []
+            hit = next((p for p in q if str(p["n"]) == ziel[9:]), None)
+            if hit is None:
+                return
+            q.remove(hit)
+            if hit["key"].startswith("g:"):
+                self.monitor.appliances.ack(hit["key"][2:])
+            self.update()
+            return
         elif ziel == "geraet_ok":
             for r in self.monitor.appliances.snapshot():
                 if r.get("state") == "fertig":

@@ -121,6 +121,36 @@ sonst `alarm-light`), `mehr` = weitere offene Alarme. Knöpfe „Quittieren“ (
 (`alarm:stumm:<k>`); danach schickt die Integration den nächsten Alarm oder `null`. Am Display lässt sich das
 Vollbild nicht anders schließen. Es liegt über Seiten und Schoner, aber unter Klingel und PIN-Tastenfeld.
 
+### `wecken`
+
+Wecken über einen Bewegungsmelder im Raum (Firmware ab 0.9.0; je Display unter Displays → „Wecken bei Bewegung“).
+`null`, solange der Melder nichts meldet (oder keiner gewählt ist), sonst:
+
+```json
+{"n": 12, "h": 80, "s": 60}
+```
+
+Ein neues `n` weckt das Display: Bildschirmschoner aus, Helligkeit `h` in % (tagsüber „Helligkeit Tag“, im Hausmodus
+„Nacht“ die Nacht-Helligkeit, mindestens 10 %), nach `s` Sekunden zurück zur eingestellten Helligkeit. Das Wecken
+zählt wie eine Berührung (der Schoner beginnt danach neu zu zählen). Solange der Melder an bleibt, schickt die
+Integration alle 30 s ein neues `n`, damit das Display hell bleibt.
+
+### `popup`
+
+Kurze Meldung als kleines Fenster mit „OK“ (Firmware ab 0.9.0; je Display unter Displays → „Kurze Meldungen als
+Popup“). `null`, solange nichts wartet:
+
+```json
+{"n": 4, "i": "washing-machine", "f": "#4fd18b", "t": "Waschmaschine fertig", "s": "14:32", "mehr": 0, "wecken": true}
+```
+
+Popups gibt es für neue Meldungen (Warnung, Info; Alarme nur, wenn das Alarm-Vollbild aus ist) und fertige
+Haushaltsgeräte; was beim Start der Integration schon offen ist, kommt nicht als Popup. `n` zählt jedes Popup: Ein
+neues `n` zeigt das Fenster (über Seiten und Schoner, unter Alarm, Klingel und PIN), bei `wecken` = `true` (nicht im
+Hausmodus „Nacht“) auch hell. `s` Details und Uhrzeit, `mehr` = weitere wartende Popups. „OK“ schließt es am Gerät
+sofort und schickt `popup:ok:<n>`; die Integration schickt dann das nächste oder `null`. Ein Popup verschwindet auch
+von selbst, wenn die Meldung erledigt bzw. das Gerät quittiert ist, spätestens nach 5 Minuten. Höchstens 5 warten.
+
 ### `pin`
 
 PIN-Tastenfeld (Firmware ab 0.7.0), `null`, solange nichts abgefragt wird. Tippt man am Display eine Aktion, die laut
@@ -152,6 +182,11 @@ jede Seite im Dock nach den festen Seiten; `[]` blendet alle aus.
 ```
 
 Kacheln eigener Seiten haben auch `a`, `w` und `wa` wie bei `kacheln`.
+
+Hat das Display einen **Raum** (Displays → „Raum“, ab 2.4.0), ist die erste Seite die Raumseite: Name und Symbol des
+Bereichs, Temperatur, Feuchte und dahinter Lichter und Rollos des Raums (zusammen höchstens sechs, Rollos höchstens
+die Hälfte der freien Plätze). Die eigenen Seiten folgen, zusammen bleiben es höchstens drei. Die Ziele `eigen:<seite>:…`
+und `wert:eigen:…` zählen die Raumseite als Seite 0 mit. Keine neue Firmware nötig.
 `i` ist immer ein Symbol, das die Firmware kennt (`tools/icons.txt` im Firmware-Repository, `DISPLAY_ICONS` in
 `display.py`); sonst nimmt die Integration eines passend zur Domäne. Felder der Kacheln wie bei `kacheln`.
 
@@ -245,6 +280,7 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `klingel:tuer` | „Tür öffnen“ im Klingel-Overlay (nur während es klingelt): Türöffner aus Einstellungen → Klingel auslösen wie im Panel (Schloss öffnen, Schalter mit Impuls, Taste, Skript) |
 | `alarm:ok:<k>`, `alarm:stumm:<k>` | Alarm-Vollbild: Meldung `k` quittieren bzw. 1 h stummschalten wie im Panel (Benutzer im Protokoll: „Display <Name>“); ist `k` nicht mehr aktiv, passiert nichts |
 | `pin:<ziffern>` | Eingabe im PIN-Tastenfeld, verschleiert mit `k` aus dem Bereich `pin`; `pin:` = abgebrochen |
+| `popup:ok:<n>` | Popup `n` mit „OK“ geschlossen: nächstes Popup schicken; bei „… fertig“ das Gerät quittieren |
 | `geraet_ok` | fertige Haushaltsgeräte quittieren |
 | `hallo` | Gerät ist (neu) verbunden: alle Bereiche neu schicken; nicht zugeordnetes Gerät bekommt `protokoll` = `""` |
 
@@ -257,6 +293,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Wecken über Bewegungsmelder, Popups, Raumseite) | ab 2.4.0 | ab 0.9.0 (Raumseite: jede ab 0.4.0) |
 | 1 (Alarm-Vollbild) | ab 1.22.0 | ab 0.8.0 |
 | 1 (PIN-Tastenfeld) | ab 1.20.0 | ab 0.7.0 |
 | 1 (Stellen per langem Tippen, Rückmeldung beim Tippen, Wischen, Verbindungsanzeige) | ab 1.18.0 | ab 0.6.0 |
