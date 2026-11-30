@@ -23,6 +23,7 @@ import { problems, systemFile, systemSettingsHTML } from "./system.js";
 import { advanced, allLabel, markDirty, openSec, searchHTML, sectionize } from "./einstellungen.js";
 import { headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
+import { waterCfg } from "./wasser.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 
 /* ---------- Einstellungen: Reiter und Sortieren ---------- */
@@ -164,6 +165,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
       ${this._setPrice(D)}
+      ${this._setWater(D)}
       ${this._setTech(D, "wb")}`;
     else if (tab === "displays") body = `${clientsHTML(this, D)}
       ${this._setWall(D)}
@@ -261,6 +263,22 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${advanced(`
         ${ct("feed_in_ct", "Einspeisevergütung", "für die Bilanz heute", 0, 100)}
         <div class="srow"><span class="lbl">Günstiges Zeitfenster<small>Länge in Stunden, z. B. für eine Ladung des Autos</small></span><input class="inp s" type="number" min="1" max="12" data-set="price.window_h" data-num="1" value="${P.window_h}"><span class="rl">h</span></div>`)}</div>`;
+  }
+
+  _setWater(D) {
+    const W = D.water || {}, h = this._hass, c = waterCfg(h, { ...D, water: { ...W, enabled: true, meter: "", gas: "", valve: "" } }) || {};
+    const ent = (key, label, hint, auto, list = "dl-sensor") => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>
+      <input class="inp w" list="${list}" data-set="water.${key}" value="${esc(W[key] || "")}" placeholder="${auto ? `leer = automatisch: ${esc(auto)}` : "leer = automatisch (keiner erkannt)"}"></div>`;
+    const nm = (key, label, hint, unit, min, max, step) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><input class="inp s" type="number" min="${min}" max="${max}" step="${step}" data-set="water.${key}" data-num="1" value="${esc(String(W[key] ?? ""))}"><span class="rl">${unit}</span></div>`;
+    return `<div class="set glass" data-sec="water"><h2>${icon("mdi:water-pump")}Wasser und Gas</h2>
+        <p class="hint">Karte „Wasser &amp; Gas“ auf der Seite „Energie“: Verbrauch heute, je Woche, Monat und Jahr mit Kosten und dem Vergleich zum Schnitt der letzten 4 Wochen. Zähler werden über das Energie-Dashboard, die Labels „Haus Wasser“ bzw. „Haus Gas“ oder die Geräteklasse (Wasser, Gas mit Zählerstand) erkannt. Die Warnregel „Dauerfluss nachts“ steht unter Alarme → Warnungen.</p>
+        <div class="srow"><span class="lbl">Wasser und Gas zeigen<small>Karte auf der Seite „Energie“ und Hauptventil an Leck-Meldungen</small></span><label class="tgl"><input type="checkbox" data-set="water.enabled" data-bool="1" ${W.enabled !== false ? "checked" : ""}><span></span></label></div>
+        ${ent("meter", "Wasserzähler", "Zählerstand in m³ oder l (state_class total_increasing)", c.water)}
+        ${nm("price_m3", "Wasserpreis", "Frisch- und Abwasser zusammen", "€/m³", 0, 50, 0.01)}
+        ${ent("gas", "Gaszähler", "Zählerstand in m³ oder kWh", c.gas)}
+        ${nm("gas_ct", "Gaspreis", "Arbeitspreis", "ct/kWh", 0, 100, 0.1)}
+        ${ent("valve", "Hauptventil", "an Meldungen „Dauerfluss“ und ausgelösten Wassermeldern: „Hauptventil schließen“, immer mit Rückfrage", c.valve, "dl-all")}
+        ${advanced(nm("gas_kwh_m3", "Gas: kWh je m³", "Brennwert × Zustandszahl von der Gasrechnung; nur bei Zählern in m³", "kWh/m³", 1, 20, 0.01))}</div>`;
   }
 
   _setWall(D) {
@@ -548,7 +566,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const types = [["knx", "KNX-Telegramm"], ["switch", "Schalter / Licht"], ["siren", "Sirene"], ["tts", "Durchsage (z. B. Sonos)"], ["script", "Skript"]];
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
-      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"]];
+      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
@@ -602,12 +620,13 @@ const EinstellungenMixin = (Base) => class extends Base {
   _setAlerts(D) {
     const A = D.alerts;
     const B = A.builtin;
-    const h = this._hass, m = this._model, det = m ? detectedSensors(h, m) : {}, sOpen = this._sensOpen || new Set();
+    const h = this._hass, m = this._model, det = m ? detectedSensors(h, m, D) : {}, sOpen = this._sensOpen || new Set();
     const bi = [["contacts", "Fenster oder Tür offen", "Warnung"], ["window_heating", "Fenster offen, während der Raum heizt", "Warnung"], ["safety", "Melder ausgelöst (Rauch, Wasser, Gas …)", "Alarm"],
       ["locks", "Schloss entriegelt", "Warnung"], ["garage", "Garagentor oder Tor offen", "Warnung"], ["battery", "Batterien kritisch", "Warnung"], ["offline", "Geräte nicht erreichbar", "Hinweis"],
       ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
       ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Haushaltsgerät fertig (Waschmaschine, Trockner, Spülmaschine)", "Hinweis"], ["maintenance", "Wartung fällig (Wartungsplaner)", "Hinweis"],
-      ["weather", "Wetter: Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise (Einstellungen unter Technik)", "Warnung"]];
+      ["weather", "Wetter: Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise (Einstellungen unter Technik)", "Warnung"],
+      ["water_flow", "Dauerfluss nachts: Wasser läuft lange am Stück (Leck, offener Hahn)", "Warnung"]];
     const allM = HOUSE_MODES.map((x) => x[0]);
     const mchips = (path, cur) => modeChips(path, cur, "gilt in diesen Hausmodi");
     const bmodes = (k) => (A.modes && A.modes[k] && A.modes[k].length ? A.modes[k] : BUILTIN_MODES[k] || allM);
@@ -634,6 +653,8 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${advanced(`
       <div class="srow"><span class="lbl">Fenster und Türen erst melden nach<small>Minuten offen; 0 = sofort</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.contacts_min" data-num="1" value="${A.contacts_min || 0}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko ab<small>% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter</small></span><input class="inp s" type="number" min="50" max="90" data-set="alerts.mold_hum" data-num="1" value="${A.mold_hum || 65}"></div>
+      <div class="srow"><span class="lbl">Dauerfluss: Nachtfenster<small>von – bis, auch über Mitternacht; nur in dieser Zeit wird gezählt</small></span><input class="inp s" type="time" data-set="alerts.flow_from" value="${esc(A.flow_from || "00:00")}"><input class="inp s" type="time" data-set="alerts.flow_to" value="${esc(A.flow_to || "05:00")}"></div>
+      <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>`)}
       <div class="fl-title">Eigene Regeln</div>
       ${rules ? modeLegend("Regel gilt in den markierten Hausmodi") : ""}

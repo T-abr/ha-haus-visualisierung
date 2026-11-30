@@ -34,6 +34,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `akku.py` Akku-Schonladen je Gerät (`cfg.akku`: Sensor, Steckdose, Schwellen; Warnung „lädt nicht“ über alerts.py)
 - `automations.py` Seite „Automationen“ (Liste, an/aus; nur Admins); anlegen per HA-Konfigurations-API im Frontend
 - `scenes.py` Szenen je Raum (Bereinigen, Schalten) + `scene.py` Entitäten `scene.haus_<id>`
+- `wasser.py` Regel „Dauerfluss nachts“ und Wasserzähler (Layout `water`); Frontend `modules/wasser.js` (Karte Wasser & Gas, Hauptventil)
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung; `pin.py` PIN; `backup.py` Sicherungen
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)

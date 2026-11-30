@@ -4,17 +4,27 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.4.0 – 2026-11-30
+
 ### Neu
 - **Batteriewechsel von der Batterieseite in die Wartung:** Schwache und kritische Batterien haben auf der Seite „Batterien“ einen Knopf „Gewechselt“. Der Wechsel wird je Gerät mit Datum und Person festgehalten (darf jeder Benutzer, am selben Tag rückgängig zu machen), die Kachel zeigt „gewechselt am …“. Die Seite „Wartung“ hat dafür den Abschnitt „Batteriewechsel“ mit Gerät, Raum, Laufzeit seit dem Wechsel und wie lange die vorige Batterie hielt; sie erscheint auch ohne Wartungsaufgaben, sobald ein Wechsel quittiert ist. Die Daten liegen beim Wartungsstand und kommen mit in die Sicherungen.
-
-### Tests
-- Backend: `test_batteriewechsel` (Quittieren, unbekanntes Gerät, bleibt beim Speichern der Aufgaben erhalten, Sicherung, Rückgängig). Bedienprüfung `wartung` um den Ablauf Batterieseite → Wartung erweitert.
 - **Wanddisplay: Wecken über Bewegungsmelder** (Backlog 26, braucht Firmware 0.9.0): Je Display unter Displays → „Wecken bei Bewegung“ einen Bewegungsmelder wählen (Liste mit Bewegungs-, Belegungs- und Anwesenheitsmeldern). Meldet er Bewegung, wird das Display hell und verlässt den Bildschirmschoner; solange der Melder an bleibt, bleibt es hell, danach nach 60 s wieder wie eingestellt. Im Hausmodus „Nacht“ mit der Nacht-Helligkeit (mindestens 10 %). Neuer Bereich `wecken` im Display-Protokoll.
 - **Wanddisplay: kurze Meldungen als Popup** (Backlog 27, braucht Firmware 0.9.0): Neue Warnungen und Infos (z. B. „Fenster Bad offen, es regnet“) und fertige Haushaltsgeräte erscheinen als kleines Fenster mit „OK“ statt nur in der Hinweiszeile; „OK“ bei „Waschmaschine fertig“ quittiert das Gerät. Mehrere warten hintereinander (höchstens 5), erledigte verschwinden von selbst, spätestens nach 5 Minuten. Nachts erscheint das Popup, ohne das Display hell zu schalten. Je Display abschaltbar („Kurze Meldungen als Popup“, Standard an). Neuer Bereich `popup` und Ziel `popup:ok:<n>`.
 - **Wanddisplay: Raumbezug** (Backlog 28): Je Display einen Raum wählen; die erste eigene Seite zeigt dann Temperatur, Feuchte, Lichter und Rollos dieses Bereichs automatisch (höchstens sechs Kacheln, Antippen schaltet, langes Tippen stellt Helligkeit bzw. Position). Funktioniert mit der vorhandenen Firmware (ab 0.4.0); daneben bleiben zwei eigene Seiten.
+- **Wasser und Gas** (Karte „Wasser & Gas“ auf der Seite „Energie“, Einstellungen → Energie → Wasser und Gas): Verbrauch heute je Stunde, für Woche und Monat je Tag und fürs Jahr je Monat aus der Langzeitstatistik der Zählerstände, Kosten zu festen Preisen (Wasser 4,50 €/m³ mit Abwasser, Gas 11 ct/kWh mit 10,3 kWh/m³, alles einstellbar) und Vergleich zum Schnitt der letzten 4 Wochen (gestrichelte Linie, „Ø am Tag … % zu den letzten 4 Wochen“). Die Zähler werden aus dem Energie-Dashboard, über die neuen Labels „Haus Wasser“ / „Haus Gas“ oder die Geräteklasse erkannt oder lassen sich wählen. Mit Zählern, aber ohne Energiedaten erscheint die Seite „Energie“ nur mit dieser Karte.
+- **Warnregel „Dauerfluss nachts“** (Einstellungen → Alarme → Warnungen): Läuft im Nachtfenster (Vorgabe 0–5 Uhr) mindestens 30 Minuten am Stück Wasser, meldet der Alarmmanager eine Warnung, bis das Wasser wieder steht. Ein Zählerstand gilt als „läuft“, solange er mindestens alle 5 Minuten steigt; Durchflusssensoren (l/min) lassen sich über die Sensorwahl ergänzen. Fenster und Dauer sind unter „Erweitert“ einstellbar, Aktionen können sich auf die Regel beziehen. Ausgewertet im Backend (`wasser.py`).
+- **Hauptventil** (Einstellungen → Energie → Wasser und Gas, oder Label „Haus Hauptventil“): Bei „Dauerfluss“ und ausgelösten Wassermeldern zeigt der Alarmmanager „Hauptventil schließen“ – immer mit Rückfrage, auch wenn die Abfrage beim Schnellzugriff aus ist, und nie automatisch. Ventile (`valve.close_valve`) und Schalter (ausschalten).
+
+### Tests
+- Backend: `test_batteriewechsel` (Quittieren, unbekanntes Gerät, bleibt beim Speichern der Aufgaben erhalten, Sicherung, Rückgängig). Bedienprüfung `wartung` um den Ablauf Batterieseite → Wartung erweitert.
+- Neue Backend-Tests `test_wasser.py` (Nachtfenster auch über Mitternacht, Dauerfluss mit Zähler und Durchflusssensor, tagsüber und mit Pausen keine Meldung, Bereinigen der Einstellungen).
+- Neue Bedienprüfung `wasser_gas` (Gruppe `wasser`): Karte mit Zeiträumen und Abfragen, Einstellungen, Regel und Sensorwahl, Meldung „Dauerfluss“, Hauptventil mit Rückfrage, Handy. Die Testumgebung liefert mit `?wasser` Zähler, Hauptventil, Wassermelder und Zählerstatistik (Typ „change“).
 
 ### Geändert
+- **Firmware 0.9.0 liegt bei** (Wecken bei Bewegung, Popups für kurze Meldungen): Flashen aus dem Browser und Update über das Netz bieten sie an.
 - **README neu gegliedert:** Zusammenfassung aller Funktionen als Tabelle am Anfang mit Inhaltsverzeichnis, danach die Funktionen im Einzelnen nach Bereichen (Übersicht, Räume, Klima, Energie, Technik, Wetter, Sicherheit, Alltag, Wandpanels und Displays, Einstellungen) sowie eine Tabelle der Entitäten, Dienste, Ereignisse und Karten für eigene Automationen. Neu beschrieben sind Gute-Nacht-Check, Strompreis, Rückblick, Vorhersage-Karte, Haushaltsgeräte und Luftfeuchte/Taupunkt; dazu der Abschnitt „Verwandte Projekte“.
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 16–17 ms, Raumseite 13 ms, Licht 35 ms, Klima 30 ms, Energie 26 ms, Alarme 7 ms; hass-Setter Übersicht 20–31 µs, Unterseiten 0,4–17 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 2.3.0 (Übersicht 19–24 ms, Setter 37–50 µs) im Rahmen der Messschwankung gleich. Neu im Frontend sind die Karte „Wasser & Gas“ (nur auf der Seite Energie) und der Abschnitt Batteriewechsel auf der Wartungsseite.
 
 ## 2.3.0 – 2026-11-30
 

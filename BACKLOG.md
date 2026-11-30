@@ -12,7 +12,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und im `CHANGELOG.md` beschreiben.
 | 1 | ~~Gute-Nacht- und Verlassen-Check~~ | hoch | S | umgesetzt |
 | 2 | ~~Müll und Termine im Kopf und im Schoner~~ | hoch | S | umgesetzt |
 | 3 | ~~„Fertig“-Meldungen für Haushaltsgeräte~~ | hoch | M | umgesetzt |
-| 4 | Wasser und Gas mit Leck-Erkennung | hoch | M | neu |
+| 4 | ~~Wasser und Gas mit Leck-Erkennung~~ | hoch | M | umgesetzt |
 | 5 | Heizung je Raum: Sollwert und Wochenplan | niedrig | M–L | vorgemerkt |
 | 6 | Garten und Bewässerung mit Regenvorhersage | mittel | M | neu |
 | 7 | ~~Wartungsplaner fürs Haus~~ | mittel | M | umgesetzt |
@@ -65,7 +65,7 @@ läuft seit, Restzeit, „fertig seit 12 min“, Energie und Kosten je Durchgang
 Kleine Karte auf der Übersicht, Hinweis im Schoner, Meldung bei „fertig“, Quittieren durch Tippen oder Tür auf.
 Dazu Tipp „jetzt starten, PV-Überschuss“ bzw. günstiges Zeitfenster.
 
-### 4. Wasser und Gas mit Leck-Erkennung
+### 4. ~~Wasser und Gas mit Leck-Erkennung~~ (umgesetzt, siehe CHANGELOG)
 Verbrauch je Tag/Woche/Monat für Wasser und Gas (gleiche Zeitraum-Umschalter wie Energie), Kosten, Vergleich zum
 Schnitt. Warnregel „Dauerfluss“: läuft nachts über längere Zeit Wasser, gibt es eine Warnung im Alarmmanager,
 optional mit Hauptventil schließen (nur mit Rückfrage). Wassermelder fließen mit ein.
@@ -93,7 +93,7 @@ Batteriewechsel (aus der Batterieseite übernommen), Wasserfilter, Auto/Wallbox.
 ### 8. ~~Rückblick und Vorjahresvergleich~~
 Umgesetzt als Karte „Rückblick“ auf der Energie-Seite (siehe `CHANGELOG.md`): Monat gegen Vormonat und Vorjahresmonat
 für PV, Verbrauch, Bezug, Einspeisung, Autarkie, Kosten, Temperaturen und Heizgradtage, dazu Rekorde des Jahres.
-Offen: Heizenergie mit Heizgradtagen bereinigt (braucht einen Wärme- bzw. Gaszähler) und Wasser (kommt mit Idee 4).
+Offen: Heizenergie mit Heizgradtagen bereinigt (braucht einen Wärme- bzw. Gaszähler) und Wasser im Rückblick (die Zähler gibt es seit Idee 4, Layout `water`).
 
 ### 9. Grundriss-Ansicht je Etage
 Eigenes Bild oder SVG des Grundrisses je Etage hochladen, Räume als Flächen markieren. Darauf Temperatur als

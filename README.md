@@ -1,4 +1,4 @@
-# Haus Visualisierung 2.3.0
+# Haus Visualisierung 2.4.0
 
 Ein eigenes Panel für Home Assistant, das das ganze Haus auf einen Blick zeigt: Räume, Licht, Rollos, Klima,
 Energie, Sicherheit und Alarme – mit eigenem Design, Alarmmanager und Hausmodus. Es baut sich wie eine
@@ -26,10 +26,10 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | --- | --- |
 | **Haus und Räume** | Übersicht in vier Varianten, Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko |
-| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr |
+| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
-| **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Push mit Aktionsknöpfen und Eskalation, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
+| **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push mit Aktionsknöpfen und Eskalation, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
 | **Alltag** | Müllabfuhr und Termine, Familienkalender, Wartungsplaner, Automationen anlegen und schalten |
 | **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
 | **Einrichtung und Pflege** | Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
@@ -101,6 +101,9 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Markise | `haus_markise` | Markise (Sturmwarnung) |
 | Haus Klingel | `haus_klingel` | Klingel-Auslöser |
 | Haus Müll | `haus_muell` | Kalender der Müllabfuhr |
+| Haus Wasser | `haus_wasser` | Wasserzähler (Zählerstand) |
+| Haus Gas | `haus_gas` | Gaszähler (Zählerstand) |
+| Haus Hauptventil | `haus_hauptventil` | Hauptventil Wasser (`valve`, Schalter) |
 
 Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
@@ -148,6 +151,10 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Strompreis:** Preis jetzt mit Einordnung (günstig, mittel, teuer), Durchschnitt heute und das günstigste
   Zeitfenster der nächsten Stunden; bei dynamischen Tarifen Stundenpreise bis morgen als Balken. Ohne Preissensor
   rechnet die Visualisierung mit einem festen Preis, dazu Einspeisevergütung und Aufschlag für Börsenpreise.
+- **Wasser und Gas:** Karte auf der Energie-Seite mit dem Verbrauch heute (je Stunde), je Tag für Woche und Monat
+  bzw. je Monat fürs Jahr, Kosten zu festen Preisen (Wasser in €/m³ mit Abwasser, Gas in ct/kWh mit Umrechnung
+  m³ → kWh) und dem Vergleich zum Schnitt der letzten 4 Wochen. Die Zähler kommen aus dem Energie-Dashboard, über
+  die Labels oder die Geräteklasse (Wasser, Gas mit Zählerstand); die Werte aus der Langzeitstatistik.
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
   Autarkie, Stromkosten und Bilanz sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
 - **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
@@ -179,9 +186,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Sicherheit und Alarme
 
 - **Alarmmanager:** feste Warnregeln (Fenster und Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor,
-  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Wetter, Haushaltsgeräte)
-  und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
+  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Wetter, Haushaltsgeräte,
+  Dauerfluss nachts) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
   Stummschalten, Protokoll, Fehlalarm-Auswertung und Push-Meldungen mit Aktionsknöpfen über die Companion-App.
+- **Leck-Warnung „Dauerfluss nachts“:** läuft im Nachtfenster (Standard 0–5 Uhr) mindestens 30 Minuten am Stück
+  Wasser (Zählerstand steigt mindestens alle 5 Minuten bzw. Durchfluss über 0), gibt es eine Warnung. Mit
+  eingestelltem Hauptventil bieten Dauerfluss und ausgelöste Wassermelder im Alarmmanager „Hauptventil schließen“
+  an, immer mit Rückfrage und nie automatisch.
 - **Eskalation und Aktionen:** KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos) oder Skript, jeweils mit
   Zurücksetzen.
 - **Hausmodus** Zuhause, Nacht, Abwesend, Urlaub: Automatik nach Personen und Uhrzeit, Kopplung mit Alarmo, Regeln je

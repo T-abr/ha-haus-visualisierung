@@ -16,10 +16,12 @@ import { updateRback } from "./rueckblick.js";
 import { updateZl } from "./zeitleiste.js";
 import { headerOf } from "./solar.js";
 import { autoWatch, updateAuto, updateAutoSum } from "./automationen.js";
+import { updateWater, waterWatch } from "./wasser.js";
 
 Object.assign(UPD, {
   alerts: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlerts },
-  alarmpage: { watch: (el, c) => alertWatch(c._model, c._layout), run: (el, c) => c._renderAlarmPage(el) },
+  // Hauptventil dazu: „Hauptventil schließen“ verschwindet, sobald es zu ist
+  alarmpage: { watch: (el, c) => [...alertWatch(c._model, c._layout), ...(c._model.water && c._model.water.valve ? [c._model.water.valve] : [])], run: (el, c) => c._renderAlarmPage(el) },
   navbadge: { watch: (el, c) => alertWatch(c._model, c._layout), run: navBadge },
   hmode: { watch: () => [], run: (el) => { const md = curMode(); el.dataset.mode = md; setIcon(el, "ha-icon", MODE_ICON[md]); setText(el, ".hml", MODE_NAME[md]); el.title = `Hausmodus: ${MODE_NAME[md]}`; } },
   kchip: { watch: chipWatch, run: updateKChip },
@@ -46,6 +48,7 @@ Object.assign(UPD, {
   enday: { watch: (el, c) => energyIds(c._model.energy), run: updateEnDay },
   entrend: { watch: (el, c) => energyIds(c._model.energy), run: updateEnTrend },
   enprice: { watch: (el, c) => [...new Set([...energyIds(c._model.energy), ...priceWatch(c._model.price)])], run: updateEnPriceCard },
+  water: { watch: (el, c) => waterWatch(c._model.water), run: updateWater },
   // Rückblick: keine Bindung an Messwerte, gezeichnet beim Aufbau, nach dem Laden und beim Blättern
   rback: { watch: () => [], run: updateRback },
   // Zeitleiste: ebenso ohne Bindung (Abfrage beim Aufbau, beim Filtern und per „Neu laden“)

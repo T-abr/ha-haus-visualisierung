@@ -14,6 +14,7 @@ import { fcastCardHTML } from "./prognose.js";
 import { terminBtnHTML } from "./termine.js";
 import { applCardHTML } from "./geraete.js";
 import { enDayHTML, energyFlowHTML, enPriceCard, enTrendHTML } from "./energie.js";
+import { waterCardHTML } from "./wasser.js";
 import { rbCard } from "./rueckblick.js";
 import { zlCard } from "./zeitleiste.js";
 import { headerOf, svJumpsHTML } from "./solar.js";
@@ -230,7 +231,8 @@ const AnsichtenMixin = (Base) => class extends Base {
 
   /* ---------- Energie ---------- */
   _vEnergy() {
-    const c = this._model.energy;
+    const c = this._model.energy, wc = waterCardHTML(this._model.water);
+    if (!c && wc) return `<div class="ptitle"><h1>Energie</h1></div>${wc}`;
     if (!c) return pageEmpty("Energie", "mdi:lightning-bolt-outline", "Keine Energiedaten gefunden. Unter Einstellungen → Energie PV-Leistung, Netz, Hausverbrauch oder Speicher eintragen.");
     const L = this._layout, T = this._model.tech || {};
     const solar = activeLinks(this._hass, L).find((l) => l.path && /(solar|pv|energ)/i.test(`${l.path} ${l.title}`));
@@ -240,6 +242,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <div class="engrid">${energyFlowHTML(c)}${enDayHTML(tr)}</div>
       ${enPriceCard(c, this._model.price)}
       ${tr ? enTrendHTML(c) : ""}
+      ${wc}
       ${tr ? rbCard(this) : ""}
       ${T.wb ? wbCardHTML(this._model.areas.get(T.wb.area) || { id: "" }) : ""}`;
   }

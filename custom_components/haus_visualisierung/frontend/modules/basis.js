@@ -196,7 +196,8 @@ class HvBase extends HTMLElement {
     const t = e.target.closest("[data-act]");
     if (!t || t.dataset.act === "noop") return;
     if (t.dataset.act === "confirm-ok" || t.dataset.act === "confirm-cancel") { this._closeConfirm(t.dataset.act === "confirm-ok"); return; }
-    if (t.dataset.confirm && this._layout.confirm_quick !== false) { this._askConfirm(t); return; }
+    // „always“: Rückfrage auch ohne Abfrage beim Schnellzugriff (z. B. Hauptventil schließen)
+    if (t.dataset.confirm && (this._layout.confirm_quick !== false || t.dataset.confirm === "always")) { this._askConfirm(t); return; }
     this._action(t.dataset.act, t, e);
   }
 
@@ -218,6 +219,8 @@ class HvBase extends HTMLElement {
       const md = t.dataset.mode, arm = (this._layout.house_mode.arm || {})[md];
       title = `Hausmodus „${MODE_NAME[md]}“?`; ok = "Umschalten"; ic = MODE_ICON[md];
       text = { arm_away: "Die Alarmanlage wird scharf geschaltet (abwesend).", arm_night: "Die Alarmanlage wird scharf geschaltet (Nacht).", arm_vacation: "Die Alarmanlage wird scharf geschaltet (Urlaub).", arm_home: "Die Alarmanlage wird scharf geschaltet (zuhause)." }[arm] || "";
+    } else if (act === "valve-close") {
+      title = "Hauptventil schließen?"; text = `${entName(h, t.dataset.eid)} sperrt das Wasser im ganzen Haus, bis es wieder geöffnet wird.`; ok = "Schließen"; ic = "mdi:valve-closed";
     } else if (act === "run") {
       const script = dom(t.dataset.eid) === "script";
       title = `${script ? "Skript" : "Szene"} „${entName(h, t.dataset.eid)}“ ausführen?`; ok = "Ausführen"; ic = script ? "mdi:script-text-play" : "mdi:palette";
