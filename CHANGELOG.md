@@ -19,6 +19,7 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 - Neue Bedienprüfung `wasser_gas` (Gruppe `wasser`): Karte mit Zeiträumen und Abfragen, Einstellungen, Regel und Sensorwahl, Meldung „Dauerfluss“, Hauptventil mit Rückfrage, Handy. Die Testumgebung liefert mit `?wasser` Zähler, Hauptventil, Wassermelder und Zählerstatistik (Typ „change“).
 
 ### Geändert
+- **Firmware 0.9.0 liegt bei** (Wecken bei Bewegung, Popups für kurze Meldungen): Flashen aus dem Browser und Update über das Netz bieten sie an.
 - **README neu gegliedert:** Zusammenfassung aller Funktionen als Tabelle am Anfang mit Inhaltsverzeichnis, danach die Funktionen im Einzelnen nach Bereichen (Übersicht, Räume, Klima, Energie, Technik, Wetter, Sicherheit, Alltag, Wandpanels und Displays, Einstellungen) sowie eine Tabelle der Entitäten, Dienste, Ereignisse und Karten für eigene Automationen. Neu beschrieben sind Gute-Nacht-Check, Strompreis, Rückblick, Vorhersage-Karte, Haushaltsgeräte und Luftfeuchte/Taupunkt; dazu der Abschnitt „Verwandte Projekte“.
 
 ## 2.3.0 – 2026-11-30
