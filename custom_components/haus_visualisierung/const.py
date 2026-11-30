@@ -92,6 +92,7 @@ DEFAULT_LAYOUT: dict = {
         "mold_hum": 65,                # Schimmelrisiko ab … % relativer Feuchte (Entwarnung 3 Punkte darunter)
         "mold_min": 30,                # … erst nach … Minuten über der Grenze melden
         "rules": [],                   # eigene Regeln
+        "sensors": {},                 # feste Regeln: {Regel: {"off": [abgewählte erkannte], "add": [ergänzte]}}
     },
     "push": {                      # Push-Benachrichtigungen über die Companion-App
         "enabled": True,
@@ -224,6 +225,9 @@ HOUSE_MODES = ["zuhause", "nacht", "abwesend", "urlaub"]
 HOUSE_MODE_NAMES = {"zuhause": "Zuhause", "nacht": "Nacht", "abwesend": "Abwesend", "urlaub": "Urlaub"}
 ARM_ACTIONS = ["none", "disarm", "arm_home", "arm_night", "arm_away", "arm_vacation"]
 # In welchen Hausmodi die festen Regeln gelten, wenn nichts eingestellt ist
+# Feste Warnregeln, deren Sensoren in den Einstellungen wählbar sind (alerts.sensors)
+SENSOR_RULES = ("contacts", "window_heating", "safety", "locks", "garage", "battery", "offline", "presence_away",
+                "alarm_panel", "mold")
 BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"]}
 ACTION_TYPES = ["knx", "switch", "siren", "tts", "script"]
 ACTION_WHEN = ["neu", "eskalation"]

@@ -4,6 +4,13 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Sensoren der festen Warnregeln wählbar** (Einstellungen → Alarme → Warnungen): Jede feste Regel mit Sensoren (Fenster/Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor, Batterien, nicht erreichbar, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko) hat einen Knopf mit der Zahl der geprüften Sensoren. Aufgeklappt stehen dort die automatisch erkannten Sensoren mit Häkchen zum Abwählen; weitere Entitäten lassen sich ergänzen. Neu erkannte Sensoren sind automatisch dabei, ohne Auswahl bleibt alles wie bisher. Gespeichert unter `alerts.sensors` (je Regel `off` und `add`).
+
+### Tests
+- Backend: `test_sensorauswahl` (abwählen, ergänzen, Fenster beim Heizen, Prüfung beim Speichern).
+- Neue Bedienprüfung `alarm_sensoren` (Knopf je Regel, Abwählen, Ergänzen, Auswirkung auf die Meldungen).
+
 ## 2.2.0 – 2026-11-28
 
 ### Neu

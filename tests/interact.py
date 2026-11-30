@@ -935,6 +935,37 @@ def verlauf_raumseiten():
     pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p._layout = {{ ...p._layout, show_trends: false }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(200)
     check("TR: abschaltbar (Darstellung → Verlauf auf Raumseiten)", pg.locator(f"{P} .trend").count() == 0)
 
+@gruppe("alarme")
+def alarm_sensoren():
+    # ---------- Sensoren der festen Regeln wählbar ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.evaluate("sessionStorage.removeItem('hv-alarms')")
+    pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
+    btn = pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]")
+    n0 = int(btn.inner_text().strip())
+    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 10 and n0 >= 3
+          and pg.locator(f"{P} [data-act=s-sens-open][data-k=appliances]").count() == 0)
+    btn.click(); pg.wait_for_timeout(200)
+    row = pg.locator(f"{P} .sensrow[data-sens=contacts]")
+    kf = row.locator('.tchip:has(input[data-eid="binary_sensor.kuche_fenster"])')
+    check("AS: Aufklappen zeigt erkannte Kontakte mit Häkchen", row.locator(".tchip.on").count() == n0 and kf.count() == 1 and "Küche" in kf.inner_text())
+    kf.click(); pg.wait_for_timeout(200)
+    draft = lambda: pg.evaluate(f"document.querySelector('{P}')._draft.alerts.sensors")  # noqa: E731
+    check("AS: Häkchen entfernen wählt den Sensor ab", draft() == {"contacts": {"off": ["binary_sensor.kuche_fenster"], "add": []}}
+          and pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]").inner_text().strip() == str(n0 - 1))
+    pg.locator(f"{P} [data-sens-input=contacts]").fill("switch.kuche_kaffeemaschine")
+    pg.locator(f"{P} [data-act=s-sens-add][data-k=contacts]").click(); pg.wait_for_timeout(200)
+    pg.locator(f"{P} [data-sens-input=contacts]").fill("binary_sensor.kuche_fenster")
+    pg.locator(f"{P} [data-act=s-sens-add][data-k=contacts]").click(); pg.wait_for_timeout(200)
+    pg.locator(f'{P} .sensrow[data-sens=contacts] .tchip:has(input[data-eid="binary_sensor.kuche_fenster"])').click(); pg.wait_for_timeout(200)
+    check("AS: eigene Entität ergänzt; erkannte nicht doppelt", draft() == {"contacts": {"off": ["binary_sensor.kuche_fenster"], "add": ["switch.kuche_kaffeemaschine"]}}
+          and pg.locator(f'{P} .sensrow[data-sens=contacts] input[data-eid="switch.kuche_kaffeemaschine"]:checked').count() == 1)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); pg.wait_for_timeout(400)
+    act = pg.evaluate("window.__api.alarmSnap.active || []")
+    check("AS: abgewählter Kontakt meldet nicht, ergänzte Entität meldet", "contact:binary_sensor.kuche_fenster" not in act
+          and "contact:switch.kuche_kaffeemaschine" in act)
+
 @gruppe("einstellungen")
 def einstellungen_reiter():
     # ---------- Einstellungen mit Reitern und Sortieren per Ziehen (1.1.0) ----------

@@ -2,10 +2,11 @@
    Das Panel rechnet keine Warnungen mehr selbst; das Mock-Backend wertet nach jeder Zustandsänderung aus
    und legt die aktiven Meldungen wie AlarmBook.sync (alarms.py) in den Alarm-Schnappschuss. */
 
-import { BUILTIN_MODES, dc, DEFAULT_LAYOUT, dom, entName, HOUSE_MODES, isOn, isUnav, MODE_NAME, NF0, NF1, num, UNAV } from "./modules/grundlagen.js";
+import { BUILTIN_MODES, DEFAULT_LAYOUT, dom, entName, HOUSE_MODES, isOn, isUnav, MODE_NAME, NF0, NF1, num, UNAV } from "./modules/grundlagen.js";
 import { dewPoint, humRooms, MOLD_HYST, outdoorClim, ventAdvice } from "./modules/klima.js";
 import { applList } from "./modules/geraete.js";
 import { maintOn, taskInfo } from "./modules/wartung.js";
+import { chosenSensors, detectedSensors } from "./modules/alarmsensoren.js";
 
 const LEVELS = { alarm: 3, warn: 2, info: 1 };
 const WETTER = "sensor.haus_wetter";
@@ -30,10 +31,13 @@ function ruleMatch(st, r) {
 
 /* Schimmelrisiko wie _mold_alerts: Zeitpunkt über der Grenze je Raum (Tests schieben ihn zurück) */
 export const MOLD = new Map();
-function moldAlerts(h, m, c, book) {
+function moldAlerts(h, m, c, book, ids) {
   const now = Date.now(), limit = c.mold_hum || 65, wait = (c.mold_min ?? 30) * 60000, out = [];
-  const o = outdoorClim(h, m), seen = new Set();
-  for (const a of humRooms(m)) {
+  const o = outdoorClim(h, m), seen = new Set(), rooms = new Map(humRooms(m).map((a) => [a.humId, a]));
+  for (const hum of ids) {
+    // erkannter Feuchtefühler: Raum wie bisher; ergänzter: Raum der Entität, falls vorhanden
+    const room = rooms.get(hum) || m.eidArea.get(hum), id = rooms.has(hum) ? room.id : hum;
+    const a = { id, humId: hum, tempId: room && room.tempId, name: room ? room.name : entName(h, hum), contacts: room ? room.contacts : [] };
     const key = `mold:${a.id}`, rh = num(h.states[a.humId]), t = num(h.states[a.tempId]);
     const prev = MOLD.get(a.id), active = (prev && prev.on) || !!book[key];
     if (rh === null || !(rh >= limit || (active && rh > limit - MOLD_HYST))) continue;
@@ -43,7 +47,7 @@ function moldAlerts(h, m, c, book) {
     const dp = dewPoint(t, rh), adv = t !== null ? ventAdvice(t, rh, o.t, o.rh) : null;
     out.push({ key, level: "warn", icon: "mdi:water-alert", title: `Schimmelrisiko · ${a.name}`,
       detail: `${NF0.format(rh)} %${t !== null ? ` bei ${NF1.format(t)}°` : ""}${dp !== null ? ` · Taupunkt ${NF1.format(dp)}°` : ""} – ${adv && adv.k === "nicht" ? "draußen feuchter, besser heizen oder entfeuchten" : "jetzt lüften"}`,
-      eid: a.humId, to: `raum/${a.id}` });
+      eid: a.humId, to: room ? `raum/${room.id}` : "" });
   }
   for (const id of [...MOLD.keys()]) if (!seen.has(id)) MOLD.delete(id);
   return out;
@@ -57,43 +61,46 @@ export function evaluate(h, m, L, mode, book) {
   const nm = (e) => { const a = m.eidArea.get(e); return `${a ? `${a.name} · ` : ""}${entName(h, e, a)}`; };
   const heatingArea = (a) => a && a.climates.some((x) => h.states[x] && h.states[x].attributes.hvac_action === "heating");
   const openLong = (e) => isOn(h.states[e]) && sinceMin(h.states[e]) >= (c.contacts_min || 0);
-  if (B.contacts) for (const e of m.agg.contacts) {
-    if (B.window_heating && heatingArea(m.eidArea.get(e))) continue;
+  const det = detectedSensors(h, m), S = (k) => chosenSensors(det, L, k);
+  const heatSet = new Set(S("window_heating"));
+  if (B.contacts) for (const e of S("contacts")) {
+    if (B.window_heating && heatSet.has(e) && heatingArea(m.eidArea.get(e))) continue;
     if (openLong(e)) out.push({ key: `contact:${e}`, level: "warn", title: `${nm(e)} offen`, eid: e, fmt: "since" });
   }
   if (B.window_heating) for (const a of m.visibleAreas) {
-    if (a.contacts.some(openLong) && heatingArea(a))
-      out.push({ key: `heat:${a.id}`, level: "warn", icon: "mdi:radiator-disabled", title: `Fenster offen beim Heizen · ${a.name}`, detail: `${a.contacts.filter(openLong).map((e) => entName(h, e, a)).join(", ")} offen – Heizung läuft dagegen`, to: `raum/${a.id}` });
+    const opened = [...heatSet].filter((e) => m.eidArea.get(e) === a && openLong(e));
+    if (opened.length && heatingArea(a))
+      out.push({ key: `heat:${a.id}`, level: "warn", icon: "mdi:radiator-disabled", title: `Fenster offen beim Heizen · ${a.name}`, detail: `${opened.map((e) => entName(h, e, a)).join(", ")} offen – Heizung läuft dagegen`, to: `raum/${a.id}` });
   }
-  if (B.safety) for (const e of m.agg.safety) {
+  if (B.safety) for (const e of S("safety")) {
     if (dom(e) === "alarm_control_panel") continue;
     if (isOn(h.states[e])) out.push({ key: `safety:${e}`, level: "alarm", title: nm(e), detail: "ausgelöst", eid: e, fmt: "state" });
   }
-  if (B.alarm_panel) for (const e of m._panels || []) {
+  if (B.alarm_panel) for (const e of S("alarm_panel")) {
     const st = h.states[e];
     if (st && st.state === "triggered") out.push({ key: `alarmpanel:${e}`, level: "alarm", icon: "mdi:alarm-light", title: `${st.attributes.friendly_name || e} ausgelöst`, detail: "Alarmanlage", eid: e });
   }
-  if (B.presence_away) for (const a of m.visibleAreas) for (const e of a.presence) {
-    if (isOn(h.states[e])) out.push({ key: `presence:${e}`, level: "alarm", icon: "mdi:motion-sensor", title: `${/beweg|präsenz|praesenz|motion|presence|anwesen/i.test(entName(h, e, a)) ? a.name : nm(e)}: Bewegung erkannt`, detail: `während Hausmodus ${MODE_NAME[mode]}`, eid: e, to: `raum/${a.id}` });
+  if (B.presence_away) for (const e of S("presence_away")) {
+    const a = m.eidArea.get(e);
+    if (isOn(h.states[e])) out.push({ key: `presence:${e}`, level: "alarm", icon: "mdi:motion-sensor", title: `${a && /beweg|präsenz|praesenz|motion|presence|anwesen/i.test(entName(h, e, a)) ? a.name : nm(e)}: Bewegung erkannt`, detail: `während Hausmodus ${MODE_NAME[mode]}`, eid: e, to: a ? `raum/${a.id}` : "" });
   }
-  if (B.locks) for (const a of m.visibleAreas) for (const e of a.groups.lock || []) {
+  if (B.locks) for (const e of S("locks")) {
     if (isOn(h.states[e])) out.push({ key: `lock:${e}`, level: "warn", icon: "mdi:lock-open-variant", title: `${nm(e)} entriegelt`, eid: e, fmt: "ago" });
   }
-  if (B.garage) for (const a of m.visibleAreas) for (const e of a.covers) {
-    const st = h.states[e];
-    if (["garage", "gate"].includes(dc(st)) && isOn(st)) out.push({ key: `garage:${e}`, level: "warn", title: `${nm(e)} offen`, eid: e, fmt: "ago" });
+  if (B.garage) for (const e of S("garage")) {
+    if (isOn(h.states[e])) out.push({ key: `garage:${e}`, level: "warn", title: `${nm(e)} offen`, eid: e, fmt: "ago" });
   }
   if (B.battery) {
-    const crit = m.agg.batteries.filter((e) => { const st = h.states[e]; if (dom(e) === "binary_sensor") return isOn(st); const v = num(st); return v !== null && v < L.battery_critical; });
+    const crit = S("battery").filter((e) => { const st = h.states[e]; if (dom(e) === "binary_sensor") return isOn(st); const v = num(st); return v !== null && v < L.battery_critical; });
     const base = { key: "battery", level: "warn", icon: "mdi:battery-alert-variant-outline", to: "batterien" };
     if (crit.length === 1) out.push({ ...base, title: `${nm(crit[0])} fast leer`, detail: fmt(h.states[crit[0]]) });
     else if (crit.length) out.push({ ...base, title: `${crit.length} Batterien fast leer`, detail: `unter ${L.battery_critical} %` });
   }
   if (B.offline) {
-    const n = m.agg.unavailable.filter((e) => isUnav(h.states[e])).length;
+    const n = S("offline").filter((e) => isUnav(h.states[e])).length;
     if (n) out.push({ key: "offline", level: "info", icon: "mdi:lan-disconnect", title: `${n} ${n === 1 ? "Gerät" : "Geräte"} nicht erreichbar` });
   }
-  if (B.mold) out.push(...moldAlerts(h, m, c, book));
+  if (B.mold) out.push(...moldAlerts(h, m, c, book, S("mold")));
   else MOLD.clear();
   if (B.appliances) for (const a of applList(h, L).filter((x) => x.state === "fertig"))
     out.push({ key: `appliance:${a.id}`, level: "info", icon: a.icon || "mdi:check-circle-outline", title: `${a.name} fertig`, eid: a.power || "", fmt: "since", ts: a.end || a.since || 0 });
