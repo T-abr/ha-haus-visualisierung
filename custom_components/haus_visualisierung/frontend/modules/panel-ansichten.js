@@ -17,6 +17,7 @@ import { enDayHTML, energyFlowHTML, enPriceCard, enTrendHTML } from "./energie.j
 import { rbCard } from "./rueckblick.js";
 import { zlCard } from "./zeitleiste.js";
 import { headerOf, svJumpsHTML } from "./solar.js";
+import { battOpts } from "./wartung.js";
 import { energyPills, houseHTML, pageEmpty, sectionHTML } from "./hausschnitt.js";
 import { activeLinks } from "./erkennung.js";
 
@@ -272,7 +273,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     const low = list.filter((b) => b.v !== null && b.v >= L.battery_critical && b.v < L.battery_low);
     const ok = list.filter((b) => b.v === null || b.v >= L.battery_low);
     const sec = (title, ic, items) => items.length ? `<div class="section glass${langCls(items)}"><div class="shead">${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span></div>
-      <div class="tiles">${items.map((b) => tileHTML(h, b.eid, m.areas.get(b.areaId), { sub: (m.areas.get(b.areaId) || {}).name || "Ohne Bereich" })).join("")}</div></div>` : "";
+      <div class="tiles">${items.map((b) => tileHTML(h, b.eid, m.areas.get(b.areaId), battOpts(b, (m.areas.get(b.areaId) || {}).name || "Ohne Bereich", L))).join("")}</div></div>` : "";
     return `<div class="ptitle"><h1>Batterien</h1><span class="psub">${list.length} Geräte · kritisch unter ${L.battery_critical} %, schwach unter ${L.battery_low} %</span></div>
       <div class="sgrid">${sec("Kritisch", "mdi:battery-alert-variant-outline", crit)}${sec("Schwach", "mdi:battery-30", low)}${sec("In Ordnung", "mdi:battery-check", ok)}</div>`;
   }

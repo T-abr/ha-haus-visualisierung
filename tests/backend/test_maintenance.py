@@ -113,3 +113,29 @@ async def test_erledigt_ohne_admin(hass: HomeAssistant, hass_ws_client, hass_rea
     await client.send_json({"id": 1, "type": f"{DOMAIN}/maintenance_done", "task": "kamin"})
     msg = await client.receive_json()
     assert msg["success"] and msg["result"]["maintenance"]["kamin"]["last"] == dt_util.now().date().isoformat()
+
+
+async def test_batteriewechsel(hass: HomeAssistant, hass_ws_client) -> None:
+    """Batterieseite: Wechsel je Gerät quittieren (batt:<entity_id>), bleibt beim Aufräumen der Aufgaben erhalten."""
+    from custom_components.haus_visualisierung.backup import clean_maintenance
+
+    await _setup(hass)
+    hass.states.async_set("sensor.kueche_fenster_batterie", "12", {"device_class": "battery", "unit_of_measurement": "%"})
+    client = await hass_ws_client(hass)
+    today = dt_util.now().date().isoformat()
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/maintenance_done", "task": "batt:sensor.kueche_fenster_batterie"})
+    msg = await client.receive_json()
+    assert msg["success"] and msg["result"]["maintenance"]["batt:sensor.kueche_fenster_batterie"]["last"] == today
+    # unbekanntes Gerät → Fehler
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/maintenance_done", "task": "batt:sensor.gibtsnicht"})
+    assert (await client.receive_json())["error"]["code"] == "not_found"
+    # Aufgaben speichern verwirft den Batteriewechsel nicht
+    await hass.data[DOMAIN]["store"].async_save({"maintenance": {"tasks": [{"id": "kamin", "title": "Kaminkehrer", "interval": 1, "unit": "jahre"}]}})
+    await hass.async_block_till_done()
+    assert "batt:sensor.kueche_fenster_batterie" in hass.data[DOMAIN]["maintenance"].data
+    # Sicherung: langer Schlüssel bleibt vollständig
+    key = "batt:sensor." + "x" * 60
+    assert key in clean_maintenance({key: {"history": [{"date": today, "by": "Tobias"}]}})
+    # Rückgängig
+    await client.send_json({"id": 3, "type": f"{DOMAIN}/maintenance_done", "task": "batt:sensor.kueche_fenster_batterie", "undo": True})
+    assert (await client.receive_json())["result"]["maintenance"] == {}

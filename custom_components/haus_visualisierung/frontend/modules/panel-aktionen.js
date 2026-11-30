@@ -15,7 +15,7 @@ import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
 import { openSec, settingsNavAction } from "./einstellungen.js";
 import { applList } from "./geraete.js";
-import { maintCall, newTask } from "./wartung.js";
+import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
@@ -93,6 +93,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "auto-form": autoForm(this, t.dataset.open === "1"); return;
       case "auto-create": autoCreate(this); return;
       case "wt-done": case "wt-undo": maintCall(this, t.dataset.task, act === "wt-undo"); return;
+      case "batt-done": case "batt-undo": battCall(this, t.dataset.eid, act === "batt-undo"); return;
       case "al-lock": this._call("lock", "lock", { entity_id: t.dataset.eid }); this._toast("Wird verriegelt"); return;
       case "hm-set": {
         const md = t.dataset.mode;

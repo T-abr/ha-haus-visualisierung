@@ -15,7 +15,7 @@ from . import automations, clients, display_setup
 from .backup import export_doc, parse_doc
 from .pin import PIN_RE, Throttle, make_hash, verify
 from .const import DOMAIN, HOUSE_MODES, VERSION
-from .maintenance import parse_date
+from .maintenance import BATT, parse_date
 from .scenes import async_apply, sanitize_scenes
 from .fotos import IMG_URL as FOTO_URL
 from .klingel import IMG_URL
@@ -306,12 +306,13 @@ def ws_appliance_ack(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @callback
 def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     """Wartungsaufgabe als erledigt markieren (heute oder an einem Datum) bzw. das letzte „Erledigt“ zurücknehmen.
-    Darf jeder Benutzer, nicht nur Administratoren."""
+    `task` = `batt:<entity_id>` quittiert einen Batteriewechsel (Batterieseite). Darf jeder Benutzer, nicht nur Administratoren."""
     data = hass.data[DOMAIN]
     book = data.get("maintenance")
     task = msg["task"]
     tasks = {t["id"] for t in data["store"].data.get("maintenance", {}).get("tasks", [])}
-    if book is None or task not in tasks:
+    batt = task.startswith(BATT) and hass.states.get(task[len(BATT):]) is not None
+    if book is None or (task not in tasks and not batt):
         connection.send_error(msg["id"], "not_found", "Aufgabe nicht gefunden")
         return
     if msg["undo"]:

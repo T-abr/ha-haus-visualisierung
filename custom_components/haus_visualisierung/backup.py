@@ -22,6 +22,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_LAYOUT, DOMAIN, VERSION
+from .maintenance import BATT
 
 STORAGE_KEY = f"{DOMAIN}.sicherungen"
 STORAGE_VERSION = 1
@@ -77,9 +78,9 @@ def parse_doc(raw: Any) -> tuple[dict, dict | None] | None:
 
 
 def clean_maintenance(raw: dict) -> dict:
-    """Wartungsstand aus einer Datei: nur {id: {last, by, history: [{date, by}]}}."""
+    """Wartungsstand aus einer Datei: nur {id: {last, by, history: [{date, by}]}} (id auch `batt:<entity_id>`)."""
     out: dict[str, dict] = {}
-    for k, v in list(raw.items())[:100] if isinstance(raw, dict) else []:
+    for k, v in list(raw.items())[:500] if isinstance(raw, dict) else []:
         if not isinstance(k, str) or not isinstance(v, dict):
             continue
         hist = [{"date": str(h.get("date"))[:10], "by": (str(h["by"])[:60] if h.get("by") else None)}
@@ -87,7 +88,7 @@ def clean_maintenance(raw: dict) -> dict:
         if not hist:
             continue
         hist.sort(key=lambda h: h["date"])
-        out[k[:24]] = {"history": hist, "last": hist[-1]["date"], "by": hist[-1]["by"]}
+        out[k[:260] if k.startswith(BATT) else k[:24]] = {"history": hist, "last": hist[-1]["date"], "by": hist[-1]["by"]}
     return out
 
 

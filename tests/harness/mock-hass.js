@@ -343,7 +343,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         // Wartungsplaner: wie websocket.py – heute erledigt bzw. letztes Erledigt zurücknehmen, Stand an das Abo
         api.log.push(["ws", "maintenance_done", msg]);
         const tasks = ((layout.maintenance || {}).tasks || []).map((t) => t.id);
-        if (!tasks.includes(msg.task)) { const e = new Error("Aufgabe nicht gefunden"); e.code = "not_found"; throw e; }
+        const batt = msg.task.startsWith("batt:") && !!hass.states[msg.task.slice(5)];  // Batteriewechsel je Gerät
+        if (!tasks.includes(msg.task) && !batt) { const e = new Error("Aufgabe nicht gefunden"); e.code = "not_found"; throw e; }
         const M = api.maint, d = new Date(), day = msg.date || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         const e = M[msg.task] = M[msg.task] || { history: [] };
         if (msg.undo) e.history = e.history.slice(0, -1); else e.history = [...e.history, { date: day, by: "Tobias" }];

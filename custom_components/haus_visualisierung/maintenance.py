@@ -3,6 +3,7 @@
 Die Aufgaben selbst (Titel, Intervall, Startdatum) stehen im Layout und werden in den Einstellungen gepflegt.
 Wann eine Aufgabe zuletzt erledigt wurde, liegt getrennt davon in `.storage/haus_visualisierung.wartung`:
 „Erledigt“ darf jeder Benutzer drücken, und ein offener Entwurf in den Einstellungen überschreibt es nicht.
+Im selben Speicher stehen Batteriewechsel je Gerät (Schlüssel `batt:<entity_id>`), quittiert auf der Batterieseite.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ STORAGE_KEY = f"{DOMAIN}.wartung"
 STORAGE_VERSION = 1
 UNITS = ("tage", "wochen", "monate", "jahre")
 HISTORY = 10  # so viele Erledigt-Einträge je Aufgabe aufheben
+BATT = "batt:"  # Schlüssel-Präfix für Batteriewechsel je Gerät (keine Aufgabe im Layout)
 
 
 def parse_date(raw: Any) -> date | None:
@@ -131,8 +133,8 @@ class MaintenanceBook:
 
     @callback
     def prune(self, ids: set[str]) -> None:
-        """Einträge gelöschter Aufgaben verwerfen."""
-        gone = [k for k in self.data if k not in ids]
+        """Einträge gelöschter Aufgaben verwerfen (Batteriewechsel bleiben)."""
+        gone = [k for k in self.data if k not in ids and not k.startswith(BATT)]
         for k in gone:
             del self.data[k]
         if gone:
