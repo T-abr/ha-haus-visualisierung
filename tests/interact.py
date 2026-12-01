@@ -1612,10 +1612,23 @@ def wandpanel_echo():
     check("EC: Seite hing über 1 Minute → neu laden", pg.evaluate("window.__rl.length") == 1)
     pg.evaluate(f"(() => {{ const p = {PP}; p._echoBeat = Date.now() - 90e3; p._echoTick(); }})()")
     check("EC: nicht öfter als alle 5 Minuten", pg.evaluate("window.__rl.length") == 1)
-    pg.evaluate(f"(() => {{ const p = {PP}; localStorage.removeItem('hv-echo-reload'); p._hass.connected = false; p._echoTick(); }})()")
-    check("EC: kurz ohne Verbindung → nicht neu laden", pg.evaluate("window.__rl.length") == 1)
-    pg.evaluate(f"(() => {{ const p = {PP}; p._echoOff = Date.now() - 130e3; p._echoTick(); p._hass.connected = true; }})()")
-    check("EC: über 2 Minuten ohne Verbindung → neu laden", pg.evaluate("window.__rl.length") == 2)
+    # Neuverbinden nach Neustart/Update von Home Assistant: erst nachfragen, dann neu laden
+    pg.evaluate(f"(() => {{ const p = {PP}; window.__up = false; p._probeFn = async () => window.__up; localStorage.removeItem('hv-echo-reload'); p._hass.connected = false; p._reconnectTick(); }})()")
+    check("RC: kurz ohne Verbindung → noch keine Nachfrage, nicht neu laden", pg.evaluate("window.__rl.length") == 1 and pg.evaluate(f"{PP}._rcOff > 0 && !{PP}._rcBusy"))
+    gaps = []
+    for _ in range(5):
+        pg.evaluate(f"(() => {{ const p = {PP}; p._rcNext = 0; p._rcOff = Date.now() - 600e3; p._reconnectTick(); }})()"); pg.wait_for_timeout(50)
+        gaps.append(pg.evaluate(f"{PP}._rcGap"))
+    check("RC: Home Assistant antwortet nicht → nicht neu laden, Nachfrage seltener (bis 60 s)", gaps == [10e3, 20e3, 40e3, 60e3, 60e3] and pg.evaluate("window.__rl.length") == 1)
+    pg.evaluate(f"(() => {{ const p = {PP}; window.__up = true; p._rcNext = 0; p._reconnectTick(); }})()"); pg.wait_for_timeout(50)
+    check("RC: antwortet wieder → erst 30 s auf eigenes Verbinden warten", pg.evaluate("window.__rl.length") == 1 and pg.evaluate(f"{PP}._rcUp > 0"))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._rcUp = Date.now() - 31e3; p._rcNext = 0; p._reconnectTick(); }})()"); pg.wait_for_timeout(50)
+    check("RC: antwortet, aber nach 30 s nicht verbunden → neu laden", pg.evaluate("window.__rl.length") == 2 and pg.evaluate("localStorage.getItem('hv-echo-why')") == "keine Verbindung")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._rcOff = Date.now(); p._hass.connected = true; p._reconnectTick(); }})()")
+    check("RC: wieder verbunden → Überwachung zurückgesetzt", pg.evaluate(f"{PP}._rcOff") == 0)
+    pg.evaluate(f"(() => {{ const p = {PP}; localStorage.removeItem('hv-echo-reload'); localStorage.removeItem('hv-reload-version'); p._serverVersion = '9.9.9'; p._reconnectTick(); localStorage.removeItem('hv-echo-reload'); p._reconnectTick(); }})()")
+    check("RC: neue Version der Integration → einmal neu laden", pg.evaluate("window.__rl.length") == 3 and pg.evaluate("localStorage.getItem('hv-reload-version')") == "9.9.9")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._serverVersion = null; delete p._probeFn; localStorage.removeItem('hv-reload-version'); localStorage.removeItem('hv-echo-why'); }})()")
     nr = pg.evaluate("(async () => { const m = await import('/modules/echo.js'); const d = (h, mi) => new Date(2026, 0, 1, h, mi); return [d(3, 29), d(3, 30), d(3, 39), d(3, 40), d(15, 30)].map(m.inNightReload); })()")
     check("EC: nächtliches Neuladen 3:30–3:40", nr == [False, True, True, False, False])
     # Diagnose-Protokoll: Start mit Grund und letztem Zustand, verdeckte Zeit, Anzeige beim Gerät
@@ -1639,6 +1652,9 @@ def wandpanel_echo():
     pg.evaluate(f"{PP}._echoSet(false)"); pg.wait_for_timeout(300)
     check("EC: ausschalten – Schleife gestoppt, Wandpanel bleibt", not pg.evaluate(f"!!{PP}._echoAudio")
           and pg.evaluate("localStorage.getItem('hv-echo')") == "0" and pg.evaluate(f"{PP}._wallIsOn()"))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._probeFn = async () => false; p._hass.connected = false; p._wallTick(); }})()")
+    check("RC: Neuverbinden gilt auch fürs Wandpanel ohne Echo-Modus", pg.evaluate(f"{PP}._rcOff > 0"))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._hass.connected = true; p._reconnectTick(); delete p._probeFn; }})()")
     pg.evaluate("localStorage.setItem('hv-wallpanel', '0'); localStorage.setItem('hv-echo', '0')")
     # Erkennung über den Browser Silk (Echo Show): ohne eigene Wahl von selbst an, der Schalter gewinnt
     silk = "Mozilla/5.0 (Linux; Android 9; AEOTH) AppleWebKit/537.36 (KHTML, like Gecko) Silk/126.1.1 like Chrome/126.0.6478.50 Safari/537.36"
