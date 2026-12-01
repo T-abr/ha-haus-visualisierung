@@ -4,12 +4,17 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.5.1 – 2026-12-01
+
 ### Behoben
 - **Echo Show und Wandpanels verbinden sich nach einem Neustart oder Update von Home Assistant wieder von selbst.** Bisher lud der Echo nach 2 Minuten ohne Verbindung neu; lief Home Assistant da noch nicht (Updates dauern oft länger), blieb Silk auf seiner Fehlerseite „Webseite nicht verfügbar“ stehen, wo nichts mehr einen neuen Versuch macht. Jetzt fragt das Wandpanel ohne Verbindung mit wachsendem Abstand (5 s, 10 s, … höchstens 60 s) bei Home Assistant nach und lädt erst neu, wenn es wieder antwortet und sich die Seite nicht binnen 30 s von selbst verbunden hat. Gilt für alle Geräte im Wandpanel-Modus, nicht nur den Echo.
 - **Neue Version nach einem Update:** Wandpanels laden eine neue Version der Integration von selbst (einmal je Version, nicht während Klingel oder ungespeicherter Einstellungen) statt nur den Hinweis „bitte neu laden“ zu zeigen.
 
 ### Tests
 - Bedienprüfungen Neuverbinden (Nachfrage mit wachsendem Abstand, Neuladen erst bei erreichbarem Home Assistant, neue Version einmal laden, auch ohne Echo-Modus).
+
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 15–23 ms, Raumseite 11 ms, Licht 23 ms, Klima 34 ms, Energie 17 ms, Alarme 7 ms; hass-Setter Übersicht 22–29 µs, Unterseiten 0,5–26 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 2.5.0 im Rahmen der Messschwankung gleich; das Neuverbinden prüft nur im Wandpanel-Takt und ohne Verbindung.
 
 ## 2.5.0 – 2026-12-01
 
