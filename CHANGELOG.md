@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.5.0 – 2026-12-01
+
 ### Geändert
 - **Einstellungen übersichtlicher:** sechs statt acht Reiter, nach Aufgaben geordnet: *Haus* (Etagen & Bereiche, Favoriten, Verknüpfungen), *Sicherheit* (Hausmodus, PIN, Gute-Nacht-Check, Anwesenheits-Simulation, Warnungen), *Benachrichtigen* (Push, Eskalation und Aktionen, Klingel), *Energie & Technik* (Energie, Vorhersage, Strompreis, Wallbox, Heizung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetterwarnungen, Wartung), *Geräte* (Verbundene Geräte, Wandpanel, Wanddisplays) und *Darstellung & System* (Beim Öffnen, Aussehen, Startseite, Müll und Termine, Einrichtungs-Check, Sicherungen). Alte Adressen wie `einstellungen/technik` oder `einstellungen/system` führen zum neuen Reiter.
 - **Hinweise als ⓘ statt Fließtext:** Erklärungen unter den Einstellungen und Einführungen der Abschnitte stehen hinter einem ⓘ-Symbol (Tippen zeigt sie, am Computer auch als Tooltip); kurze Angaben wie Einheiten und Statuszeilen bleiben sichtbar. Sichtbarer Hinweistext sinkt von rund 20.000 auf rund 1.500 Zeichen.
@@ -16,6 +18,9 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ### Tests
 - Bedienprüfungen an die neuen Reiter und ⓘ-Hinweise angepasst; Backend: Übernahme des früheren Schalters der Regel „Wetter“.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 18–29 ms, Raumseite 18 ms, Licht 25 ms, Klima 41 ms, Energie 26 ms, Alarme 9 ms; hass-Setter Übersicht 20–31 µs, Unterseiten 0,7–22 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 2.4.1 im Rahmen der Messschwankung im Container gleich; der Umbau betrifft nur die Einstellungsseite.
 
 ## 2.4.1 – 2026-11-30
 
