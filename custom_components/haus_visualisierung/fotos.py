@@ -10,7 +10,7 @@ liest es regelmäßig über dieselbe Schnittstelle wie die Album-Webseite, legt 
 - alt (``https://www.icloud.com/sharedalbum/#<Token>``): sharedstreams, ``webstream`` liefert die Fotos,
   ``webasseturls`` die Download-Adressen.
 
-Link: Einstellungen → Wandpanel & Displays → Bildschirmschoner → „Fotos aus iCloud-Album“ (``wallpanel.photos``).
+Link: Einstellungen → Geräte → Wandpanel → Bildschirmschoner → „Fotos aus iCloud-Album“ (``wallpanel.photos``).
 """
 
 from __future__ import annotations

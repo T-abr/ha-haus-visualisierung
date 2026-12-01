@@ -27,7 +27,7 @@ function wxAutoName(h, S, ids, dwd) {
   return { dwd, rain, awnings };
 }
 
-function wxSettingsHTML(h, D) {
+function wxSettingsHTML(h, D, modesRow = "") {
   const W = D.weather_alerts || {}, A = wxAuto(h), wid = weatherIdOf(h, D);
   const st = h.states["sensor.haus_wetter"], n = st ? Number(st.state) || 0 : null;
   const tg = (k, on) => `<label class="tgl"><input type="checkbox" data-set="weather_alerts.${k}" data-bool="1" ${on ? "checked" : ""}><span></span></label>`;
@@ -35,7 +35,8 @@ function wxSettingsHTML(h, D) {
   const list = (l) => (l.length ? l.map(esc).join(", ") : "keine gefunden");
   return `<div class="set glass" data-sec="wetterwarnung"><h2>${icon("mdi:weather-lightning-rainy")}Wetterwarnungen</h2>
     <p class="hint">Meldungen im Alarmmanager, in der Kopfzeile, im Bildschirmschoner, am Wanddisplay und per Push: amtliche Warnungen des Deutschen Wetterdienstes, „Regen kommt“ bzw. „Es regnet“ bei offenen Fenstern und Türen und „Sturm“ bei ausgefahrener Markise. Geschaltet wird nichts.${n !== null ? ` Gerade aktiv: ${NF0.format(n)}.` : ""}</p>
-    <div class="srow"><span class="lbl">Wetterwarnungen<small>feste Regel „Wetter“ unter Alarme → Warnungen legt die Hausmodi fest</small></span>${tg("enabled", W.enabled !== false)}</div>
+    <div class="srow"><span class="lbl">Wetterwarnungen</span>${tg("enabled", W.enabled !== false)}</div>
+    ${modesRow}
     <div class="fl-title">Deutscher Wetterdienst</div>
     <div class="srow"><span class="lbl">Warnsensoren<small>Integration „DWD Weather Warnings“; leer = automatisch (${list(A.dwd)})</small></span>
       <input class="inp w" list="dl-all" data-set="weather_alerts.dwd" data-csv="1" value="${esc((W.dwd || []).join(", "))}" placeholder="sensor.…_aktuelle_warnstufe"></div>

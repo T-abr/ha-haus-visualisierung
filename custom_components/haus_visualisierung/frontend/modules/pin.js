@@ -98,7 +98,7 @@ function showPad(p, kind, title, resolve) {
 }
 
 /** Abschnitt „PIN für heikle Aktionen“ im Reiter Alarme. */
-function pinSettingsHTML(D) {
+function pinSettingsHTML(D, extra = "") {
   const P = D.pin || {}, set = pinIsSet();
   const tg = (k, label, hint) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><label class="tgl"><input type="checkbox" data-set="pin.${k}" data-bool="1" ${P[k] ? "checked" : ""}><span></span></label></div>`;
   return `<div class="set glass" data-sec="pin"><h2>${icon("mdi:dialpad")}PIN für heikle Aktionen</h2>
@@ -110,6 +110,7 @@ function pinSettingsHTML(D) {
     ${tg("arm", "Abwesend und Urlaub einschalten", "Nacht fragt nie nach, damit „Gute Nacht“ immer geht")}
     <div class="srow"><span class="lbl">Gilt für<small>Wanddisplays haben kein Tastenfeld: dort sind geschützte Aktionen gesperrt und gehen nur am Panel oder Handy</small></span>
       <select class="inp" data-set="pin.scope"><option value="wall" ${P.scope !== "all" ? "selected" : ""}>Wandpanels und Wanddisplays</option><option value="all" ${P.scope === "all" ? "selected" : ""}>alle Geräte (auch Handy und PC)</option></select></div>
+    ${extra}
   </div>`;
 }
 

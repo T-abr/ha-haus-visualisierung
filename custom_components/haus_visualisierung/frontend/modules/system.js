@@ -1,4 +1,4 @@
-/* Haus Visualisierung – Reiter „Prüfen & Sichern“: Einrichtungs-Check (was fehlt oder nicht passt) und Sicherungen
+/* Haus Visualisierung – Einrichtungs-Check (was fehlt oder nicht passt) und Sicherungen (Reiter „Darstellung & System“)
  * der Einstellungen (backup.py: automatisch vor Updates und täglich vor dem Speichern, von Hand, Export/Import). */
 
 import { DOMAIN } from "./version.js";
@@ -24,15 +24,15 @@ function layoutRefs(L) {
   add((L.wallpanel || {}).weather, "Wandpanel · Wetter", "displays");
   add((L.wallpanel || {}).wake_entity, "Wandpanel · Aufwecken", "displays");
   const HE = L.heating || {};
-  ["stove", "stove_pump", "curve", "mixer", "flow", "outdoor"].forEach((k) => add(HE[k], `Heizung · ${k}`, "technik"));
-  (HE.tank || []).forEach((e) => add(e, "Heizung · Speicher", "technik"));
+  ["stove", "stove_pump", "curve", "mixer", "flow", "outdoor"].forEach((k) => add(HE[k], `Heizung · ${k}`, "energie"));
+  (HE.tank || []).forEach((e) => add(e, "Heizung · Speicher", "energie"));
   const WB = L.wallbox || {};
   ["power", "mode", "soc", "limit", "energy", "connected", "charging", "range"].forEach((k) => add(WB[k], `Wallbox · ${k}`, "energie"));
-  (((L.appliances || {}).items) || []).forEach((a) => ["power", "energy", "status", "door", "remaining"].forEach((k) => add(a[k], `Haushaltsgerät ${a.name || a.id} · ${k}`, "technik")));
+  (((L.appliances || {}).items) || []).forEach((a) => ["power", "energy", "status", "door", "remaining"].forEach((k) => add(a[k], `Haushaltsgerät ${a.name || a.id} · ${k}`, "energie")));
   const WX = L.weather_alerts || {};
-  (WX.dwd || []).forEach((e) => add(e, "Wetterwarnungen · DWD", "technik"));
-  add(WX.rain_sensor, "Wetterwarnungen · Regensensor", "technik");
-  (WX.awnings || []).forEach((e) => add(e, "Wetterwarnungen · Markise", "technik"));
+  (WX.dwd || []).forEach((e) => add(e, "Wetterwarnungen · DWD", "energie"));
+  add(WX.rain_sensor, "Wetterwarnungen · Regensensor", "energie");
+  (WX.awnings || []).forEach((e) => add(e, "Wetterwarnungen · Markise", "energie"));
   const DB = L.doorbell || {};
   add(DB.entity, "Klingel · Auslöser", "meldungen"); add(DB.camera, "Klingel · Kamera", "meldungen"); add(DB.lock, "Klingel · Türöffner", "meldungen");
   const HM = L.house_mode || {};
@@ -91,14 +91,14 @@ function setupChecks(h, L) {
   const wid = weatherIdOf(h, L);
   if (!wid) push("warn", "mdi:weather-cloudy-alert", "Keine Wetter-Entität", "Ohne Wetter gibt es keine Vorhersage, keine Beschattungs- und keine Regenhinweise (z. B. Integration „Met.no“ oder „DWD“ einrichten)", "displays", "wandpanel");
   else if (L.weather_alerts && L.weather_alerts.rain !== false && !(Number(S[wid].attributes.supported_features) & 2) && !wxAuto(h).rain && !(L.weather_alerts.rain_sensor))
-    push("info", "mdi:weather-pouring", "Regenhinweis nur nach aktueller Wetterlage", `${wid} liefert keine stündliche Vorhersage und es gibt keinen Regensensor – „Regen kommt“ geht erst mit einem von beiden`, "technik", "wetterwarnungen");
+    push("info", "mdi:weather-pouring", "Regenhinweis nur nach aktueller Wetterlage", `${wid} liefert keine stündliche Vorhersage und es gibt keinen Regensensor – „Regen kommt“ geht erst mit einem von beiden`, "energie", "wetterwarnungen");
   if (L.weather_alerts && L.weather_alerts.enabled !== false && !wxAuto(h).dwd.length && !(L.weather_alerts.dwd || []).length)
-    push("info", "mdi:alert-outline", "Keine DWD-Warnungen eingerichtet", "Amtliche Unwetterwarnungen kommen mit der Integration „Deutscher Wetterdienst (DWD) Weather Warnings“ (Region wählen)", "technik", "wetterwarnungen");
+    push("info", "mdi:alert-outline", "Keine DWD-Warnungen eingerichtet", "Amtliche Unwetterwarnungen kommen mit der Integration „Deutscher Wetterdienst (DWD) Weather Warnings“ (Region wählen)", "energie", "wetterwarnungen");
   if (L.shading && L.shading.enabled !== false) {
     const covers = (m.agg.covers || []).filter((e) => !["garage", "gate", "awning"].includes(S[e] && S[e].attributes.device_class));
     const noFace = covers.filter((e) => !coverFace(h, L, e) && ((L.shading.facing || {})[e] !== "-"));
-    if (covers.length && noFace.length) push("info", "mdi:compass-off-outline", `${noFace.length} ${noFace.length === 1 ? "Rollo ohne" : "Rollos ohne"} Ausrichtung`, `${short(noFace.map((e) => (S[e] && S[e].attributes.friendly_name) || e))} – bekommen keine Beschattungshinweise; Himmelsrichtung oder „keine“ wählen`, "technik", "beschattung");
-    if (covers.length && !homeLoc(h)) push("warn", "mdi:map-marker-off", "Standort fehlt", "Für den Sonnenstand braucht Home Assistant den Standort (Einstellungen → System → Allgemein)", "technik", "beschattung");
+    if (covers.length && noFace.length) push("info", "mdi:compass-off-outline", `${noFace.length} ${noFace.length === 1 ? "Rollo ohne" : "Rollos ohne"} Ausrichtung`, `${short(noFace.map((e) => (S[e] && S[e].attributes.friendly_name) || e))} – bekommen keine Beschattungshinweise; Himmelsrichtung oder „keine“ wählen`, "energie", "beschattung");
+    if (covers.length && !homeLoc(h)) push("warn", "mdi:map-marker-off", "Standort fehlt", "Für den Sonnenstand braucht Home Assistant den Standort (Einstellungen → System → Allgemein)", "energie", "beschattung");
   }
 
   // Termine
@@ -124,22 +124,22 @@ function setupChecks(h, L) {
   // PIN
   const PN = L.pin || {}, M = (ALARMS && ALARMS.mode) || {};
   if ((L.displays || []).length && !M.pin && (PN.door || PN.disarm || PN.arm))
-    push("info", "mdi:dialpad", "Keine PIN gesetzt", "Am Wandpanel und Display kann jeder die Tür öffnen und den Alarm ausschalten – PIN unter Alarme setzen", "alarme", "pin-fuer-heikle-aktionen");
+    push("info", "mdi:dialpad", "Keine PIN gesetzt", "Am Wandpanel und Display kann jeder die Tür öffnen und den Alarm ausschalten – PIN unter Sicherheit setzen", "alarme", "pin-fuer-heikle-aktionen");
 
   // Displays
   const noDev = (L.displays || []).filter((d) => !d.device);
-  if (noDev.length) push("info", "mdi:tablet-dashboard", `${noDev.length} ${noDev.length === 1 ? "Display ohne" : "Displays ohne"} Gerät`, `${short(noDev.map((d) => d.name || d.id))} – im Reiter „Wandpanel & Displays“ ein Gerät zuordnen`, "displays", "wanddisplays");
+  if (noDev.length) push("info", "mdi:tablet-dashboard", `${noDev.length} ${noDev.length === 1 ? "Display ohne" : "Displays ohne"} Gerät`, `${short(noDev.map((d) => d.name || d.id))} – im Reiter „Geräte“ ein Gerät zuordnen`, "displays", "wanddisplays");
 
   return out.sort((a, b) => (a.lvl === b.lvl ? 0 : a.lvl === "warn" ? -1 : 1));
 }
 
-const TAB_NAME = { raeume: "Räume", alarme: "Alarme", meldungen: "Meldungen", energie: "Energie", technik: "Technik", displays: "Wandpanel & Displays", darstellung: "Darstellung" };
+const TAB_NAME = { raeume: "Haus", alarme: "Sicherheit", meldungen: "Benachrichtigen", energie: "Energie & Technik", displays: "Geräte", darstellung: "Darstellung & System" };
 const REASON = { update: "vor dem Update", taeglich: "automatisch", wiederherstellen: "vor dem Wiederherstellen", manuell: "von Hand", import: "vor dem Import" };
 const dt = (ts) => new Date(ts * 1000).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function checkHTML(h, L) {
   const list = setupChecks(h, L), warns = list.filter((x) => x.lvl === "warn").length;
-  const rows = list.map((x) => `<div class="srow chk ${x.lvl}">${icon(x.icon)}<span class="lbl">${esc(x.title)}<small>${esc(x.detail)}</small></span>
+  const rows = list.map((x) => `<div class="srow chk ${x.lvl}">${icon(x.icon)}<span class="lbl">${esc(x.title)}<small class="st">${esc(x.detail)}</small></span>
       ${x.tab ? `<button class="pbtn sm" data-act="s-tab" data-tab="${x.tab}">${icon("mdi:arrow-right")}${TAB_NAME[x.tab] || "Öffnen"}</button>` : ""}</div>`).join("");
   return `<div class="set glass" data-sec="check"><h2>${icon("mdi:clipboard-check-outline")}Einrichtungs-Check</h2>
     <p class="hint">Was fehlt oder nicht mehr passt – z. B. gelöschte Entitäten in den Einstellungen, Räume ohne Fühler, Rollos ohne Ausrichtung. Geprüft wird der gespeicherte Stand; der Knopf führt zum passenden Reiter.</p>
@@ -153,7 +153,7 @@ function backupHTML(p) {
   const items = (B && B.items) || [];
   const sum = (s) => [s.raeume && `${s.raeume} Räume`, s.regeln && `${s.regeln} Regeln`, s.aktionen && `${s.aktionen} Aktionen`, s.displays && `${s.displays} Displays`, s.wartung && `${s.wartung} Wartungsaufgaben`, s.geraete && `${s.geraete} Geräte`].filter(Boolean).join(" · ");
   const rows = !B ? '<p class="hint">Lade …</p>' : items.length ? items.map((i) => `<div class="srow bk">${icon(i.reason === "manuell" ? "mdi:content-save-outline" : i.reason === "update" ? "mdi:update" : "mdi:history")}
-      <span class="lbl">${esc(dt(i.ts))}<small>${esc(REASON[i.reason] || i.reason)}${i.note ? ` (${esc(i.note)})` : ""} · Version ${esc(i.version)}${sum(i.summary || {}) ? ` · ${esc(sum(i.summary || {}))}` : ""}</small></span>
+      <span class="lbl">${esc(dt(i.ts))}<small class="st">${esc(REASON[i.reason] || i.reason)}${i.note ? ` (${esc(i.note)})` : ""} · Version ${esc(i.version)}${sum(i.summary || {}) ? ` · ${esc(sum(i.summary || {}))}` : ""}</small></span>
       <button class="sbtn" data-act="s-bk-dl" data-id="${esc(i.id)}" title="Herunterladen">${icon("mdi:download")}</button>
       <button class="pbtn sm" data-act="s-bk-restore" data-id="${esc(i.id)}">${icon("mdi:backup-restore")}Wiederherstellen</button>
       <button class="sbtn danger" data-act="s-bk-del" data-id="${esc(i.id)}" title="Löschen">${icon("mdi:delete-outline")}</button></div>`).join("")

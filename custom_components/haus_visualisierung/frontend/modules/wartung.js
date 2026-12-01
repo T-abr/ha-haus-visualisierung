@@ -1,5 +1,5 @@
 /* Haus Visualisierung – Wartungsplaner: wiederkehrende Aufgaben mit Intervall und Fälligkeit, Seite „Wartung“,
- * Hinweise für die Meldungen und der Abschnitt in den Einstellungen (Technik).
+ * Hinweise für die Meldungen und der Abschnitt in den Einstellungen (Energie & Technik).
  * Die Aufgaben stehen im Layout (maintenance.tasks), wann sie erledigt wurden, schickt das Backend getrennt (MAINT).
  * Batteriewechsel je Gerät (quittiert auf der Batterieseite) stehen in MAINT unter „batt:<entity_id>“. */
 
@@ -135,7 +135,7 @@ function battSectionHTML(h, m) {
 }
 
 function maintPageHTML(L, isAdmin, h, m) {
-  const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/technik">${icon("mdi:pencil")}Aufgaben bearbeiten</button>` : "";
+  const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/energie">${icon("mdi:pencil")}Aufgaben bearbeiten</button>` : "";
   const list = maintOn(L) ? maintList(L) : [], batt = battSectionHTML(h, m);
   if (!list.length) return `<div class="ptitle"><h1>Wartung</h1><span class="sp"></span>${edit}</div>
     ${batt ? `<div class="wgrid">${batt}</div>` : `<div class="glass empty">${icon("mdi:wrench-clock")}Noch keine Wartungsaufgaben.<br><small>Anlegen unter Einstellungen → Technik → Wartungsplaner, z. B. Lüftungsfilter, Rauchmelder oder Kaminkehrer.</small></div>`}`;
@@ -175,7 +175,7 @@ function newTask(tpl) {
   // Startdatum heute: eine neue Aufgabe ist nicht sofort fällig; das Datum lässt sich anpassen
   return { id: `w${Date.now().toString(36)}`, title: T ? T[1] : "", icon: T ? T[2] : "mdi:wrench-clock", interval: T ? T[3] : 12, unit: T ? T[4] : "monate", since: today(), note: "" };
 }
-function maintSettingsHTML(D) {
+function maintSettingsHTML(D, ruleRow = "") {
   const M = D.maintenance || { enabled: true, lead_days: 14, tasks: [] };
   const rows = (M.tasks || []).map((t, i) => {
     const p = `maintenance.tasks.${i}`, s = MAINT[t.id] || {};
@@ -191,8 +191,9 @@ function maintSettingsHTML(D) {
       <input class="inp" style="flex:3 1 240px" data-set="${p}.note" value="${esc(t.note || "")}" placeholder="Notiz, z. B. Filter F7, 2 Stück, Firma Müller"></div>`;
   }).join("");
   return `<div class="set glass"><h2>${icon("mdi:wrench-clock")}Wartungsplaner</h2>
-    <p class="hint">Wiederkehrende Aufgaben wie Lüftungsfilter, Rauchmelder testen, Kaminkehrer oder Heizungswartung. Die Seite „Wartung“ zeigt, was fällig ist; „Erledigt“ setzt das nächste Datum und darf jeder Benutzer drücken. Fällige Aufgaben erscheinen als <b>Hinweis</b> in den Meldungen (Alarme → Feste Regeln → „Wartung fällig“) und, wenn eingestellt, als Push.</p>
+    <p class="hint">Wiederkehrende Aufgaben wie Lüftungsfilter, Rauchmelder testen, Kaminkehrer oder Heizungswartung. Die Seite „Wartung“ zeigt, was fällig ist; „Erledigt“ setzt das nächste Datum und darf jeder Benutzer drücken. Fällige Aufgaben erscheinen als <b>Hinweis</b> in den Meldungen (Schalter „Fällige Wartung melden“) und, wenn eingestellt, als Push.</p>
     <div class="srow"><span class="lbl">Wartungsplaner<small>Seite „Wartung“ in der Navigation, sobald es Aufgaben gibt</small></span><label class="tgl"><input type="checkbox" data-set="maintenance.enabled" data-bool="1" ${M.enabled !== false ? "checked" : ""}><span></span></label></div>
+    ${ruleRow}
     <div class="srow"><span class="lbl">Demnächst<small>Tage vor der Fälligkeit, ab denen eine Aufgabe oben unter „Demnächst“ steht</small></span><input class="inp s" type="number" min="0" max="90" data-set="maintenance.lead_days" data-num="1" value="${M.lead_days ?? 14}"></div>
     <div class="fl-title">Aufgaben</div>
     ${rows || '<p class="hint">Noch keine Aufgaben. Eine Vorlage wählen oder eine eigene Aufgabe anlegen.</p>'}

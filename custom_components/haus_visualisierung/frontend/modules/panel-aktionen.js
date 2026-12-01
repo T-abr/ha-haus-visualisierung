@@ -10,7 +10,7 @@ import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
 import { simAction } from "./anwesenheit.js";
 import { defaultAction } from "./standard.js";
-import { clientAction, clientRoleFromLocal } from "./verbunden.js";
+import { clientAction } from "./verbunden.js";
 import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
 import { openSec, settingsNavAction } from "./einstellungen.js";
@@ -61,8 +61,6 @@ const AktionenMixin = (Base) => class extends Base {
       case "bell-close": case "bell-live": case "bell-protect": case "bell-unlock": this._bellAction(act, t); return;
       case "s-bell-test": this._closeBell(); this._showBell(true, this._draft ? this._draft.doorbell : null); return;
       case "saver": this._saverShow(); return;
-      case "s-wall-device": this._wallSet(!this._wallIsOn()); clientRoleFromLocal(this); this._toast(this._wallIsOn() ? "Dieses Gerät ist jetzt ein Wandpanel" : "Wandpanel-Modus aus"); return;
-      case "s-echo-device": this._echoSet(!this._echoIsOn()); clientRoleFromLocal(this); this._toast(this._echoIsOn() ? "Echo-Modus an" : "Echo-Modus aus"); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }
         this._fotoStatus = { ...(this._fotoStatus || {}), busy: true, error: "" }; this._rerenderSettings();
@@ -262,6 +260,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-appl-del": D.appliances.items = D.appliances.items.filter((_, i) => i !== Number(t.dataset.i)); break;
       case "s-wt-add": case "s-wt-tpl": D.maintenance.tasks = [...(D.maintenance.tasks || []), newTask(t.dataset.tpl)]; break;
       case "s-wt-del": D.maintenance.tasks = D.maintenance.tasks.filter((_, i) => i !== Number(t.dataset.i)); break;
+      case "s-disp-wiz": { const d = t.closest("details"); if (this._dw && d) this._dw.open = !d.open; return; }
       case "s-disp-add": D.displays = [...(D.displays || []), newDisplay(D.displays)]; break;
       case "s-disp-del": D.displays = D.displays.filter((_, i) => i !== Number(t.dataset.i)); break;
       case "s-disp-cust": customAction(D, t); break;
@@ -285,7 +284,7 @@ const AktionenMixin = (Base) => class extends Base {
         if (sec) { openSec(this, sec); sec.scrollIntoView({ behavior: "smooth", block: "start" }); }
         return;
       }
-      case "s-sec": case "s-all": case "s-adv": case "s-more": case "s-find": settingsNavAction(this, act, t); return;
+      case "s-sec": case "s-all": case "s-adv": case "s-info": case "s-find": settingsNavAction(this, act, t); return;
       case "s-reset": this._draft = null; this._dirtySettings = false; this._dirty = true; this._flush(); return;
       case "s-save": {
         try {

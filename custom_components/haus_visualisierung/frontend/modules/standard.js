@@ -32,12 +32,12 @@ function panelTitle(p, h, path) {
   return (h.localize && h.localize(`panel.${pn.title}`)) || pn.title || (path === "lovelace" || path === "home" ? "Übersicht" : path);
 }
 
-/** Abschnitt „Beim Öffnen von Home Assistant“ im Reiter „Darstellung“. */
+/** Abschnitt „Beim Öffnen von Home Assistant“ im Reiter „Darstellung & System“. */
 function defaultSettingsHTML(p) {
   const h = p._hass, me = ownPath(p), srv = serverSupport(h);
   const user = srv && h.userData ? h.userData.default_panel : undefined;
   const sys = srv && h.systemData ? h.systemData.default_panel : undefined;
-  const dev = lsGet(), admin = !!(h.user && h.user.is_admin);
+  const admin = !!(h.user && h.user.is_admin);
   const eff = effectiveDefault(h), isMe = eff === me;
   const other = (v) => (v && v !== me ? ` (bisher: ${esc(panelTitle(p, h, v))})` : "");
   const row = (act, on, label, hint, disabled) => `<div class="srow walldev${on ? " on" : ""}"><span class="lbl">${label}<small>${hint}</small></span>
@@ -48,11 +48,10 @@ function defaultSettingsHTML(p) {
     row("s-std-system", sys === me, "Für alle Benutzer",
       `${admin ? "" : "nur für Administratoren · "}gilt für jeden, der im Profil nichts anderes gewählt hat${other(sys)}${p._panel && p._panel.require_admin ? "; die Visualisierung ist auf Administratoren beschränkt, alle anderen sehen weiter die Übersicht" : ""}`, !admin),
   ] : [];
-  rows.push(row("s-std-device", dev === me, "Nur dieses Gerät",
-    srv ? `nur dieser Browser; greift erst, wenn oben nichts festgelegt ist${other(dev)}` : `nur dieser Browser${other(dev)}`));
+  // Nur dieses Gerät: im Reiter „Geräte“ beim Gerät („Beim Öffnen von Home Assistant“)
   return `<div class="set glass" data-sec="default-panel"><h2>${icon("mdi:home-import-outline")}Beim Öffnen von Home Assistant ${instant()}</h2>
       <p class="hint">Die Haus Visualisierung statt der Übersicht zeigen, sobald Home Assistant geöffnet wird (Browser, Companion-App, Wandpanel). Das Profil und die Dashboard-Liste von Home Assistant bieten eigene Panels nicht zur Auswahl an, deshalb geht das hier. Wirkt sofort, ohne Speichern; zurück zur Übersicht mit demselben Knopf.${srv ? "" : " Diese Home-Assistant-Version merkt sich das Standard-Dashboard nur im Browser; ab einer neueren Version geht es auch je Benutzer und für alle."}</p>
-      <div class="srow"><span class="lbl">Auf diesem Gerät öffnet Home Assistant<small>${isMe ? "die Haus Visualisierung" : esc(panelTitle(p, h, eff))}</small></span>${icon(isMe ? "mdi:check-circle" : "mdi:circle-outline")}</div>
+      <div class="srow"><span class="lbl">Auf diesem Gerät öffnet Home Assistant<small class="st">${isMe ? "die Haus Visualisierung" : esc(panelTitle(p, h, eff))}</small></span>${icon(isMe ? "mdi:check-circle" : "mdi:circle-outline")}</div>
       ${rows.join("")}</div>`;
 }
 
@@ -61,12 +60,6 @@ async function defaultAction(p, act) {
   const h = p._hass, me = ownPath(p);
   const done = (msg) => { p._toast(msg); p._dirty = true; p._flush(); };
   try {
-    if (act === "s-std-device") {
-      const on = lsGet() === me;
-      lsSet(on ? null : me);
-      done(on ? "Dieses Gerät öffnet wieder die Übersicht" : "Dieses Gerät öffnet jetzt die Haus Visualisierung");
-      return true;
-    }
     if (act === "s-std-user" || act === "s-std-system") {
       if (!serverSupport(h)) return true;
       const sysWide = act === "s-std-system";

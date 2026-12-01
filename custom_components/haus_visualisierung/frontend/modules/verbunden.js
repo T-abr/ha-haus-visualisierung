@@ -70,16 +70,6 @@ const startView = (p) => (p._client && p._client.cfg && p._client.cfg.start) || 
 /** Abweichungen vom Wandpanel für dieses Gerät. */
 const clientWall = (p) => (p._client && p._client.cfg && p._client.cfg.wallpanel) || {};
 
-/** Lokaler Schalter am Admin-Gerät: als Vorgabe übernehmen, damit Liste und Gerät übereinstimmen. */
-function clientRoleFromLocal(p) {
-  const h = p._hass;
-  if (!h || !h.user || !h.user.is_admin) return;
-  const role = p._echoIsOn() ? "echo" : p._wallIsOn() ? "wall" : "normal";
-  h.callWS({ type: `${DOMAIN}/client_set`, client: clientId(), role })
-    .then((r) => { CL.items = r.clients; CL.at = Date.now(); })
-    .catch(() => { /* noch nicht angemeldet: zählt die lokale Wahl */ });
-}
-
 /* ---------- Einstellungen: Abschnitt „Verbundene Geräte“ ---------- */
 const CL = { items: null, at: 0, loading: false, open: null, sure: null };
 
@@ -124,7 +114,7 @@ const seen = (c) => (c.online ? "verbunden" : c.last ? `zuletzt ${relTime(new Da
 function clientRow(h, c, me) {
   const r = roleOf(c), on = CL.open === c.id;
   const sub = [seen(c), c.user, `${ROLE_TXT[r]}${c.role ? "" : " (am Gerät gewählt)"}`, akkuLevel(h, c)].filter(Boolean).map(esc).join(" · ");
-  return `<div class="srow walldev cl${c.online ? " on" : ""}" data-cl-row="${esc(c.id)}"><span class="lbl">${icon(ROLE_ICON[r])} ${esc(c.name || "Gerät")}${c.id === me ? " <b>· dieses Gerät</b>" : ""}<small>${sub}</small></span>
+  return `<div class="srow walldev cl${c.online ? " on" : ""}" data-cl-row="${esc(c.id)}"><span class="lbl">${icon(ROLE_ICON[r])} ${esc(c.name || "Gerät")}${c.id === me ? " <b>· dieses Gerät</b>" : ""}<small class="st">${sub}</small></span>
     <button class="pbtn${on ? " primary" : ""}" data-act="s-cl-edit" data-cl="${esc(c.id)}">${icon(on ? "mdi:chevron-up" : "mdi:pencil")}${on ? "Schließen" : "Bearbeiten"}</button></div>${on ? clientEditor(h, c) : ""}`;
 }
 
@@ -174,7 +164,7 @@ function logHTML(c) {
     ${rows ? `<div class="srow"><button class="pbtn" data-act="s-cl-logclear" data-cl="${esc(c.id)}">${icon("mdi:broom")}Protokoll leeren</button></div>` : ""}`;
 }
 
-/** Abschnitt im Reiter „Wandpanel & Displays“. */
+/** Abschnitt im Reiter „Geräte“. */
 function clientsHTML(p, D) {
   clientsLoad(p);
   const me = clientId(), items = CL.items, h = p._hass;
@@ -250,4 +240,4 @@ async function clientAction(p, act, t) {
   return false;
 }
 
-export { applyClient, clientAction, clientId, clientRoleFromLocal, clientsHTML, clientsSummary, clientSubscribe, clientWall, startView };
+export { applyClient, clientAction, clientId, clientsHTML, clientsSummary, clientSubscribe, clientWall, startView };

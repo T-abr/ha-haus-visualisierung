@@ -130,12 +130,12 @@ function displaySettingsHTML(ctx, D) {
   const ents = Object.keys(h.states).filter((e) => /^(light|switch|cover|lock|fan|input_boolean|sensor|binary_sensor|scene|script|button|input_button|climate|media_player)\./.test(e)).sort();
   return `<style>${DISPLAY_CSS}</style><datalist id="dl-all">${ents.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
     <datalist id="dl-motion">${motions.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
-    ${wizardHTML(ctx, D)}
     <div class="set glass"><h2>${icon("mdi:tablet-dashboard")}Wanddisplays</h2>
       <p class="hint">Kleine Displays an der Wand, z. B. ein 4-Zoll-ESP32-S3 (480 × 480) mit ESPHome. Das Display zeigt die Inhalte der Visualisierung im gleichen Stil; Seiten, Kacheln und Helligkeit wirken nach dem Speichern sofort, ohne neu zu flashen. Je Display gibt es die Entität <code>sensor.haus_display_&lt;kennung&gt;</code> (Protokoll ${DISPLAY_PROTOCOL}). Firmware und Hintergründe: Repository <a href="${FIRMWARE_URL}" target="_blank" rel="noreferrer">ha-haus-display</a>.</p>
       ${rows || '<p class="hint">Noch kein Display eingerichtet.</p>'}
       <div class="srow"><button class="pbtn" data-act="s-disp-add" ${list.length >= 6 ? "disabled" : ""}>${icon("mdi:plus")}Display hinzufügen</button>
         ${list.some((d) => d.device && d.bell !== false) ? `<button class="pbtn" data-act="s-disp-bell">${icon("mdi:bell-ring-outline")}Klingel testen</button>` : ""}</div>
+      ${wizardHTML(ctx, D)}
     </div>`;
 }
 
@@ -199,7 +199,9 @@ function devicesHTML(ctx, D) {
 function wizardHTML(ctx, D) {
   const W = wiz(ctx);
   setTimeout(() => wizardStart(ctx), 0);
-  return `<div class="set glass dwiz"><h2>${icon("mdi:auto-fix")}Neues Gerät einrichten</h2>
+  // im Abschnitt „Wanddisplays“, aufgeklappt, solange es noch kein Display gibt
+  if (W.open === undefined) W.open = !(D.displays || []).length;  // bleibt offen, auch wenn gerade ein Display dazukam
+  return `<details class="sadv dwiz"${W.open ? " open" : ""}><summary data-act="s-disp-wiz">${icon("mdi:auto-fix")}Neues Display einrichten${icon("mdi:chevron-down", "chev")}</summary>
     <div class="dstep"><span class="dnum">1</span><div class="dbody"><b>Firmware aufspielen</b>
       <small>Display per USB-C an diesen Computer anschließen, „Firmware installieren“ wählen und den Anschluss aussuchen (meist „USB Serial“ oder „CH340“). Für alle Displays gleich, nichts anzupassen.</small>
       <div class="dw-flash">${flashHTML(W)}</div></div></div>
@@ -209,7 +211,7 @@ function wizardHTML(ctx, D) {
       <small>Home Assistant findet das Gerät im Netz. „Übernehmen“ fügt es zu ESPHome hinzu und erlaubt ihm, Aktionen auszuführen (für Tipps wie Gute Nacht); danach einem Display zuordnen – das speichert sofort (mit allen offenen Änderungen) ${instant()} und die Inhalte kommen gleich.</small>
       <div class="ddevs">${devicesHTML(ctx, D)}</div>
       <div class="srow dhost"><input class="inp" data-disp-host="1" placeholder="IP-Adresse, z. B. 192.168.1.50"><button class="pbtn sm" data-act="s-disp-ip" ${W.busy ? "disabled" : ""}>${icon("mdi:ip-network-outline")}Per IP hinzufügen</button></div></div></div>
-  </div>`;
+  </details>`;
 }
 
 /** Nach dem Zeichnen: ESP Web Tools laden und Geräte abfragen, solange der Reiter offen ist */
