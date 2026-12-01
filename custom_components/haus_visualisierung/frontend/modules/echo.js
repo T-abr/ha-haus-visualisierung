@@ -1,7 +1,12 @@
 /* Haus Visualisierung – Echo-Modus: hält das Panel im Browser Silk eines Amazon Echo Show offen.
  * Der Echo kehrt sonst nach einer Weile zur Alexa-Startseite zurück. Gegenmittel, alle nur auf Geräten mit Echo-Modus:
  * - stumme Audio-Schleife (Silk bleibt im Vordergrund, solange „Musik“ läuft; startet erst nach einer Berührung),
- * - Neuladen, wenn die Verbindung zu Home Assistant über 2 Minuten fehlt oder die Seite hing, und einmal nachts.
+ * - Neuladen, wenn die Seite hing, und einmal nachts.
+ * Für jedes Wandpanel (auch ohne Echo-Modus) gilt das Neuverbinden nach einem Neustart oder Update von Home Assistant
+ * (_reconnectTick): ohne Verbindung fragt die Seite mit wachsendem Abstand (5 s … 60 s) bei Home Assistant nach und
+ * lädt erst neu, wenn es wieder antwortet, die Seite sich aber nicht binnen 30 s von selbst verbunden hat. So landet
+ * der Browser nie auf seiner Fehlerseite (dort liefe kein Code mehr, der es erneut versucht). Meldet Home Assistant
+ * eine neue Version der Integration, lädt das Wandpanel sie von selbst (einmal je Version).
  * Gegen Einbrennen sorgt der Bildschirmschoner (mit Fotos), daher keine eigene Pixelverschiebung.
  * Ob ein Gerät ein Echo ist, gilt je Browser (localStorage „hv-echo“, auch per Adresse ?echo=1 bzw. =0). Ohne eigene
  * Wahl gilt der Browser Silk (Amazon) als Echo: Echo- und Wandpanel-Modus sind dort von selbst an, der Schalter wirkt weiter.
@@ -9,12 +14,14 @@
  * wie die Seite startete (neu geöffnet oder neu geladen samt Grund) und was es zuletzt davor tat (Takt alle 5 s in
  * localStorage „hv-echo-alive“), dazu verdeckte Zeiten und angehaltene Audio-Schleife. */
 
-import { DOMAIN } from "./version.js";
+import { DOMAIN, VERSION } from "./version.js";
 import { clientId } from "./verbunden.js";
 import { NAV } from "./grundlagen.js";
 
-const KEY = "hv-echo", RELOAD_KEY = "hv-echo-reload", ALIVE_KEY = "hv-echo-alive", WHY_KEY = "hv-echo-why";
-const OFFLINE_MS = 120e3;      // so lange ohne Verbindung, dann neu laden
+const KEY = "hv-echo", RELOAD_KEY = "hv-echo-reload", ALIVE_KEY = "hv-echo-alive", WHY_KEY = "hv-echo-why", VER_KEY = "hv-reload-version";
+const UP_WAIT_MS = 30e3;       // Home Assistant antwortet wieder, Seite seit so langer Zeit nicht verbunden: neu laden
+const PROBE_MS = [5e3, 60e3];  // Abstand der Nachfrage bei Home Assistant: von 5 s verdoppelt bis höchstens 60 s
+const PROBE_TIMEOUT_MS = 8e3;
 const STALL_MS = 60e3;         // so lange kein Takt (Seite eingefroren), dann neu laden
 const MIN_GAP_MS = 300e3;      // höchstens alle 5 Minuten neu laden (keine Schleife bei dauerhaft fehlendem Netz)
 const NIGHT = [3 * 60 + 30, 3 * 60 + 40]; // nächtliches Neuladen 3:30–3:40 (einmal je Nacht)
@@ -55,6 +62,17 @@ function silentWav() {
 
 /** Liegt die Uhrzeit im Fenster fürs nächtliche Neuladen? */
 const inNightReload = (d) => { const t = d.getHours() * 60 + d.getMinutes(); return t >= NIGHT[0] && t < NIGHT[1]; };
+
+/** Antwortet Home Assistant? Jede HTTP-Antwort unter 500 zählt (/api/ ohne Anmeldung gibt 401), Netzfehler
+ *  oder 5xx (Proxy vor dem noch startenden Home Assistant) nicht. */
+async function haErreichbar() {
+  const ctl = typeof AbortController === "function" ? new AbortController() : null;
+  const t = ctl && setTimeout(() => ctl.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const r = await fetch(`/api/?hv=${Date.now()}`, { cache: "no-store", credentials: "omit", signal: ctl ? ctl.signal : undefined });
+    return r.status < 500;
+  } catch (err) { return false; } finally { clearTimeout(t); }
+}
 
 /* ---------- Diagnose ---------- */
 const VIEW_TXT = { "": "Übersicht", ...Object.fromEntries(NAV) };
@@ -195,7 +213,7 @@ const EchoMixin = (Base) => class extends Base {
     return true;
   }
 
-  /** Aus _wallTick (alle 5 s, nur bei sichtbarem Tab): Hänger, Verbindung, Nacht.
+  /** Aus _wallTick (alle 5 s, nur bei sichtbarem Tab): Hänger und Nacht (Verbindung: _reconnectTick).
    *  Ein langer Abstand seit dem letzten Takt heißt: die Seite war eingefroren oder lag im Hintergrund. */
   _echoTick() {
     if (!this._echoIsOn()) return;
@@ -206,19 +224,54 @@ const EchoMixin = (Base) => class extends Base {
     const gap = now - (this._echoBeat || now);
     this._echoBeat = now;
     if (gap > STALL_MS && this._echoReload("Seite hing")) return;
-    // Verbindung zu Home Assistant weg
-    const off = this._hass && this._hass.connected === false;
-    if (!off) this._echoOff = 0;
-    else if (!this._echoOff) this._echoOff = now;
-    else if (now - this._echoOff > OFFLINE_MS && this._echoReload("keine Verbindung")) return;
     // einmal je Nacht (nicht während Klingel oder ungespeicherter Einstellungen)
-    if (inNightReload(d) && !this._bell && !(this._view === "einstellungen" && this._dirtySettings)) {
+    if (inNightReload(d) && this._reloadOk()) {
       let last = 0;
       try { last = Number(localStorage.getItem(RELOAD_KEY)) || 0; } catch (err) { /* egal */ }
       if (now - last > 3600e3 && this._echoReload("nachts")) return;
     }
     this._echoPlay();
   }
+
+  /** Neuladen stört gerade nicht (keine Klingel, keine ungespeicherten Einstellungen)? */
+  _reloadOk() { return !this._bell && !(this._view === "einstellungen" && this._dirtySettings); }
+
+  /** Aus _wallTick (alle 5 s, jedes Wandpanel): nach Neustart/Update von Home Assistant wieder verbinden, neue Version laden. */
+  _reconnectTick() {
+    const h = this._hass, now = Date.now();
+    if (!h) return;
+    if (h.connected !== false) {
+      if (this._rcOff) this._rcReset();
+      // Integration aktualisiert: neue Version einmal laden (gemerkt, damit ein hängender Zwischenspeicher keine Schleife macht)
+      const sv = this._serverVersion;
+      if (sv && sv !== VERSION && lsGet(VER_KEY) !== sv && this._reloadOk()) {
+        if (this._echoReload(`neue Version ${sv}`)) lsSet(VER_KEY, sv);
+      }
+      return;
+    }
+    if (!this._rcOff) { this._rcOff = now; this._rcNext = now + PROBE_MS[0]; this._rcGap = PROBE_MS[0]; }
+    if (this._rcBusy || now < this._rcNext) return;
+    this._rcBusy = true;
+    const off = this._rcOff;
+    (this._probeFn || haErreichbar)().then((up) => {
+      this._rcBusy = false;
+      if (this._rcOff !== off) return; // inzwischen wieder verbunden
+      const t = Date.now();
+      if (!up) {
+        // Home Assistant startet noch: seltener nachfragen, nicht neu laden (sonst Fehlerseite des Browsers)
+        this._rcUp = 0;
+        this._rcGap = Math.min(PROBE_MS[1], this._rcGap * 2);
+        this._rcNext = t + this._rcGap;
+        return;
+      }
+      this._rcUp = this._rcUp || t;
+      this._rcNext = t + PROBE_MS[0];
+      // antwortet wieder, verbindet sich aber nicht von selbst: neu laden (unmittelbar vorher noch einmal geprüft)
+      if (t - this._rcUp >= UP_WAIT_MS && t - off >= UP_WAIT_MS && this._echoReload("keine Verbindung")) this._rcReset();
+    });
+  }
+
+  _rcReset() { this._rcOff = 0; this._rcUp = 0; this._rcNext = 0; this._rcGap = 0; }
 };
 
 export { EchoMixin, inNightReload, isSilk, silentWav, startText };

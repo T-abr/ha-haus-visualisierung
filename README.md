@@ -226,7 +226,10 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Wandpanels und Displays
 
 - **Wandpanel-Modus** je Gerät (auch per `?wandpanel=1`): Vollbild ohne Seitenleiste, automatische Rückkehr zur
-  Startseite; Klingel, Alarme und Bewegung wecken auf.
+  Startseite; Klingel, Alarme und Bewegung wecken auf. Nach einem Neustart oder Update von Home Assistant verbindet
+  sich das Wandpanel von selbst wieder: Es fragt mit wachsendem Abstand (5 s bis 60 s) nach, ob Home Assistant wieder
+  antwortet, und lädt erst dann neu, wenn es sich nicht binnen 30 s von selbst verbunden hat (so landet der Browser
+  nicht auf seiner Fehlerseite). Eine neue Version der Integration lädt es ebenfalls von selbst.
 - **Bildschirmschoner** mit Uhr, Wetter, Hausmodus, Meldungen, Müllabfuhr und Haushaltsgeräten (Elemente,
   Innentemperatur, Uhrgröße und Nachtzeit einstellbar, gilt auch für die Wanddisplays).
 - **Fotos im Bildschirmschoner** aus Apple Fotos: geteiltes iCloud-Album mit „Öffentliche Website“, Link unter
@@ -312,8 +315,9 @@ Alexa-Startseite zurück; der Echo-Modus hält Silk offen:
 
 - **Wachhalten:** eine stumme Audio-Schleife läuft im Hintergrund, solange Silk „Musik spielt“, bleibt die Seite vorn.
   Browser erlauben Ton erst nach einer Berührung: nach jedem Laden startet der erste Tipp die Schleife (ohne Hinweis).
-- **Neuladen:** wenn die Verbindung zu Home Assistant über 2 Minuten fehlt, wenn die Seite hing (eingefroren oder im
-  Hintergrund) und einmal nachts zwischen 3:30 und 3:40 Uhr, höchstens alle 5 Minuten.
+- **Neuladen:** wenn die Seite hing (eingefroren oder im Hintergrund) und einmal nachts zwischen 3:30 und 3:40 Uhr,
+  höchstens alle 5 Minuten. Nach einem Neustart oder Update von Home Assistant verbindet sich der Echo wie jedes
+  Wandpanel von selbst wieder (siehe Wandpanel-Modus).
 - **Einbrennen:** dafür sorgt der Bildschirmschoner, am besten mit Fotos (siehe oben).
 - **Diagnose-Protokoll:** Beendet sich Silk ab und zu, zeigt Einstellungen → Geräte → „Verbundene
   Geräte“ → Echo → Bearbeiten, was passiert ist: jeder Start („Silk neu geöffnet“ = der Browser war zu, oder „Neu
