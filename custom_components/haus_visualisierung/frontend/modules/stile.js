@@ -262,8 +262,13 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .sadv>summary::-webkit-details-marker{display:none}
 .sadv>summary ha-icon{--mdc-icon-size:16px}
 .sadv>.srow:first-of-type{border-top:1px solid var(--hv-line)}
-.hint.hlong .hrest{display:none}.hint.hlong.open .hrest{display:inline}
-.hmore{all:unset;cursor:pointer;color:var(--hv-accent);white-space:nowrap}.hmore:focus-visible{outline:2px solid var(--hv-accent)}
+.ibtn,.hbtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--hv-faint);border-radius:50%;vertical-align:middle}
+.ibtn{margin-left:4px;padding:2px}.ibtn ha-icon,.hbtn ha-icon{--mdc-icon-size:16px}.set h2 .ibtn ha-icon{--mdc-icon-size:18px;color:inherit}
+.ibtn:hover,.hbtn:hover,.ibtn[aria-expanded=true],.hbtn[aria-expanded=true]{color:var(--hv-accent)}.ibtn:focus-visible,.hbtn:focus-visible{outline:2px solid var(--hv-accent)}
+.hbtn{border-radius:6px;font-size:12.5px}
+.srow .lbl small.itip{display:none}.srow .lbl.iopen small.itip{display:block}
+.hint.hinfo .htxt{display:none}.hint.hinfo.iopen .htxt{display:inline}
+.set>.hint.hinfo.intro{display:none}.set.hopen>.hint.hinfo.intro{display:block}
 .stools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
 .ssearch{flex:1;min-width:200px;display:flex;align-items:center;position:relative}
 .ssearch ha-icon{position:absolute;left:10px;--mdc-icon-size:18px;color:var(--hv-faint);pointer-events:none}

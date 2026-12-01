@@ -30,7 +30,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `alerts.py` alle Warnregeln (nur hier, das Frontend zeigt nur an), `alarms.py` Zustand/Protokoll, `actions.py` Eskalation
 - `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation; `appliances.py` + `sensor.py` Haushaltsgeräte
 - `clients.py` Verbundene Geräte (Geräte-ID je Browser, Vorgaben vom Admin per Abo, `.storage/haus_visualisierung.geraete`);
-  Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt in „Wandpanel & Displays“);
+  Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt im Reiter „Geräte“);
   `akku.py` Akku-Schonladen je Gerät (`cfg.akku`: Sensor, Steckdose, Schwellen; Warnung „lädt nicht“ über alerts.py)
 - `automations.py` Seite „Automationen“ (Liste, an/aus; nur Admins); anlegen per HA-Konfigurations-API im Frontend
 - `scenes.py` Szenen je Raum (Bereinigen, Schalten) + `scene.py` Entitäten `scene.haus_<id>`
@@ -46,7 +46,8 @@ Frontend (`frontend/`):
   und lädt `modules/karten.js` erst bei Bedarf. Neue Dashboard-Karten dort anmelden, nicht im Panel.
 - Einstellungsseite: `panel-einstellungen.js` (Reiter, Formulare) plus `einstellungen.js` (Abschnitte klappbar mit Kurzinfo
   je Schlüssel aus der Überschrift, Punkte ungespeichert, Warnzeichen aus `sec` des Einrichtungs-Checks, „Erweitert“ per
-  `advanced()`, gekürzte Hinweise, Suche). Neue Abschnitte: Kurzinfo in `secSummary`, Daten in `SEC_DATA` eintragen.
+  `advanced()`, Hinweise als ⓘ (`tipRows`/`tipHints`; `<small class="st">` = Status, bleibt sichtbar), Suche). Neue
+  Abschnitte: Kurzinfo in `secSummary`, Daten in `SEC_DATA` und Reiter-Daten in `SET_TAB_KEYS` eintragen.
   Bedienprüfungen klappen mit `auf(pg)` (steckt in `stab()`) alles auf.
 - Erkennung: `erkennung.js` (Labels `haus_*`, Plattform, Gerät, Energie-Dashboard, Standard-Links nur mit Panel); Reihenfolge
   Einstellungen → Label → Energie-Dashboard/Integration/Gerät → Name. Neue Rolle: `ROLLEN` dort, Tabelle im README.

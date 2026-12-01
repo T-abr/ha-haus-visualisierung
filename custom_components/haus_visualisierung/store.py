@@ -601,6 +601,12 @@ def sanitize(raw: Any) -> dict:
         result["confirm_quick"] = raw["confirm_quick"]
     if isinstance(raw.get("setup"), dict) and isinstance(raw["setup"].get("done"), bool):
         result["setup"]["done"] = raw["setup"]["done"]
+    # Wetterwarnungen haben nur noch einen Schalter (weather_alerts.enabled); der frühere zweite Schalter
+    # (feste Regel „Wetter“ unter Warnungen) wandert dorthin
+    builtin = result["alerts"].get("builtin", {})
+    if builtin.get("weather") is False:
+        builtin["weather"] = True
+        result["weather_alerts"]["enabled"] = False
 
     if raw.get("header_style") in ("chips", "kompakt", "satz", "leiste"):
         result["header_style"] = raw["header_style"]

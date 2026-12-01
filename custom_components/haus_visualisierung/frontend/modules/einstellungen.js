@@ -1,5 +1,5 @@
 /* Haus Visualisierung – Übersicht der Einstellungen: Abschnitte auf- und zuklappen (Zustand je Gerät), Kurzinfo und
- * Markierungen in der Überschrift (ungespeichert, Einrichtungs-Check), lange Hinweise kürzen, „Erweitert“ und die Suche
+ * Markierungen in der Überschrift (ungespeichert, Einrichtungs-Check), Hinweise als ⓘ statt Fließtext, „Erweitert“ und die Suche
  * über alle Reiter. Arbeitet auf dem fertigen HTML der Reiter: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`. */
 
 import { waterCfg } from "./wasser.js";
@@ -24,32 +24,39 @@ const advanced = (rows) => (rows.trim() ? `<details class="sadv"><summary data-a
 
 /* ---------- Was je Abschnitt gespeichert wird (für den Punkt „ungespeichert“) ---------- */
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
+/* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
+const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow"];
+const FLOW = ["flow_from", "flow_to", "flow_min"];
+const alertsHere = (D) => {
+  const A = omit(D.alerts, FLOW);
+  return { ...A, builtin: omit(A.builtin, MOVED), modes: omit(A.modes, MOVED) };
+};
 const SEC_DATA = {
-  "etagen-bereiche": (D) => [D.area_order, D.hidden_areas, D.floor_order, D.outdoor_floors, D.pins],
+  "etagen-bereiche": (D) => [D.area_order, D.hidden_areas, D.floor_order, D.outdoor_floors, D.pins, D.hide_labels],
   favoriten: (D) => D.favorites,
   energie: (D) => [D.header, D.energy],
   "vorhersage-und-pv-prognose": (D) => D.forecast,
   strompreis: (D) => D.price,
-  "wasser-und-gas": (D) => D.water,
+  "wasser-und-gas": (D) => [D.water, ruleOf(D, "water_flow"), FLOW.map((k) => (D.alerts || {})[k])],
   wallbox: (D) => D.wallbox,
   heizung: (D) => D.heating,
-  haushaltsgeraete: (D) => D.appliances,
+  haushaltsgeraete: (D) => [D.appliances, ruleOf(D, "appliances")],
   beschattung: (D) => D.shading,
-  wetterwarnungen: (D) => D.weather_alerts,
-  wartungsplaner: (D) => D.maintenance,
+  wetterwarnungen: (D) => [D.weather_alerts, ruleOf(D, "weather")],
+  wartungsplaner: (D) => [D.maintenance, ruleOf(D, "maintenance")],
   hausmodus: (D) => omit(D.house_mode, ["check", "check_devices"]),
   "gute-nacht-und-verlassen-check": (D) => [(D.house_mode || {}).check, (D.house_mode || {}).check_devices],
   "pin-fuer-heikle-aktionen": (D) => D.pin,
   "anwesenheits-simulation": (D) => D.presence_sim,
-  warnungen: (D) => D.alerts,
+  warnungen: (D) => [alertsHere(D), D.battery_critical, D.battery_low],
   "eskalation-und-aktionen": (D) => [D.escalation, D.alarm_actions],
   "push-benachrichtigungen": (D) => D.push,
   klingel: (D) => D.doorbell,
-  wandpanel: (D) => [D.wallpanel, (D.termine || {}).saver],
+  wandpanel: (D) => D.wallpanel,
   wanddisplays: (D) => D.displays,
   aussehen: (D) => [D.density, D.header_style, D.overview_style, D.glass],
-  "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick],
-  "kameras-und-batterien": (D) => [D.camera_interval, D.battery_critical, D.battery_low, D.hide_labels],
+  "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick, D.camera_interval],
   "muellabfuhr-und-termine": (D) => D.termine,
   verknuepfungen: (D) => D.links,
 };
@@ -109,7 +116,7 @@ function secSummary(k, p, D, checks) {
     case "pin-fuer-heikle-aktionen": return ALARMS && ALARMS.mode && ALARMS.mode.pin ? "PIN gesetzt" : "keine PIN";
     case "anwesenheits-simulation": { const S = D.presence_sim || {}; return S.enabled ? `an · ${n((S.entities || []).length, "Gerät", "Geräte")}` : "aus"; }
     case "warnungen": {
-      const A = D.alerts || {}, B = A.builtin || {}, r = (A.rules || []).length;
+      const A = D.alerts || {}, B = omit(A.builtin, MOVED), r = (A.rules || []).length;
       return `${Object.values(B).filter(Boolean).length} von ${Object.keys(B).length} festen Regeln${r ? ` · ${r} eigene` : ""}`;
     }
     case "eskalation-und-aktionen": {
@@ -130,7 +137,6 @@ function secSummary(k, p, D, checks) {
       const v = [["overview", "Übersicht"], ...NAV.slice(1)].find(([x]) => x === D.start_view);
       return `Start: ${v ? v[1] : "Übersicht"}`;
     }
-    case "kameras-und-batterien": return `Kamera alle ${D.camera_interval} s · Batterie ${D.battery_critical} / ${D.battery_low} %`;
     case "muellabfuhr-und-termine": return off(D.termine) ? "aus" : n(termCals(h, D).length, "Kalender", "Kalender");
     case "verknuepfungen": return (D.links || []).length ? n(D.links.length, "Verknüpfung", "Verknüpfungen") : "keine";
     case "einrichtungs-check": return checks.length ? `${n(checks.length, "Punkt", "Punkte")} zum Prüfen` : "alles eingerichtet";
@@ -139,29 +145,24 @@ function secSummary(k, p, D, checks) {
   }
 }
 
-/* ---------- Lange Hinweise: erster Satz sichtbar, der Rest hinter „Mehr …“ ---------- */
-const ABBR = /(?:^|[\s(])(?:bzw|ca|evtl|ggf|inkl|max|min|Nr|usw|etc|[A-Za-zÄÖÜäöü])$/;
-function splitHint(html) {
-  if (plain(html).length < 170) return null;
-  let depth = 0;
-  for (let i = 0; i < html.length; i++) {
-    const c = html[i];
-    if (c === "<") {
-      const end = html.indexOf(">", i);
-      if (end < 0) return null;
-      const tag = html.slice(i, end + 1);
-      if (tag[1] === "/") depth--;
-      else if (!/^<(br|img|input|wbr)\b/i.test(tag) && !tag.endsWith("/>")) depth++;
-      i = end;
-      continue;
-    }
-    if (depth || !".!?".includes(c) || html[i + 1] !== " " || !/[A-ZÄÖÜ„"(0-9]/.test(html[i + 2] || "")) continue;
-    if (ABBR.test(html.slice(Math.max(0, i - 6), i))) continue;
-    const first = html.slice(0, i + 1), rest = html.slice(i + 2);
-    if (plain(first).length < 25) continue;
-    return plain(rest).length >= 40 ? [first, rest] : null;
-  }
-  return null;
+/* ---------- Hinweise als ⓘ: Erklärungen erscheinen erst beim Tippen (am Computer auch als Tooltip) ---------- */
+const TIP_MIN = 30;  // kürzere Unterzeilen (Einheiten wie „in %“, „Minuten; 0 = nie“) bleiben sichtbar
+const attr = (t) => esc(t.length > 600 ? `${t.slice(0, 597)}…` : t);
+const infoBtn = (txt, cls = "ibtn") => `<button class="${cls}" data-act="s-info" aria-expanded="false" aria-label="Hinweis anzeigen" title="${attr(plain(txt))}">${icon("mdi:information-outline")}</button>`;
+/** Unterzeile einer Zeile → ⓘ hinter dem Namen. Status vor „✓ – “ bleibt sichtbar; <small class="…"> (Status) bleibt unverändert. */
+const tipRows = (html) => html.replace(/(<span class="lbl">)((?:(?!<small|<span class="lbl"|<\/div>)[\s\S])*?)<small>([\s\S]*?)<\/small>/g, (a, open, label, txt) => {
+  const ok = txt.indexOf("✓ – "), keep = ok >= 0 ? txt.slice(0, ok + 1) : "", tip = ok >= 0 ? txt.slice(ok + 4) : txt;
+  if (plain(tip).length < TIP_MIN) return a;
+  return `${open}${label}${infoBtn(tip)}${keep ? `<small>${keep}</small>` : ""}<small class="itip">${tip}</small>`;
+});
+/** Hinweis-Absätze: der erste direkt unter der Überschrift wandert als ⓘ in die Überschrift, lange weitere werden zu „ⓘ Hinweis“. */
+function tipHints(rest) {
+  let intro = "";
+  const m = rest.match(/^\s*<p class="hint"([^>]*)>([\s\S]*?)<\/p>/);
+  if (m) { intro = m[2]; rest = rest.slice(m[0].length); }
+  rest = rest.replace(/<p class="hint"([^>]*)>([\s\S]*?)<\/p>/g, (a, at, txt) => (plain(txt).length < 120 ? a
+    : `<p class="hint hinfo"${at}><button class="hbtn" data-act="s-info" aria-expanded="false" title="${attr(plain(txt))}">${icon("mdi:information-outline")}Hinweis</button> <span class="htxt">${txt}</span></p>`));
+  return { intro, rest: intro ? `<p class="hint hinfo intro">${intro}</p>${rest}` : rest };
 }
 
 /* ---------- Zustand: welche Abschnitte offen sind (je Gerät) ---------- */
@@ -177,7 +178,7 @@ function saveOpen(p) {
   try { localStorage.setItem("hv-set-open", JSON.stringify([...openSet(p)])); } catch (err) { /* egal */ }
 }
 
-/** Reiter-HTML aufbereiten: Abschnitte klappbar, Kurzinfo, Markierungen, Hinweise gekürzt. Liefert auch die Überschriften. */
+/** Reiter-HTML aufbereiten: Abschnitte klappbar, Kurzinfo, Markierungen, Hinweise als ⓘ. Liefert auch die Überschriften. */
 function sectionize(p, body, D) {
   const open = openSet(p), adv = p._advOpen || (p._advOpen = new Set());
   const checks = setupChecks(p._hass, p._layout || D), marks = new Map();
@@ -194,14 +195,11 @@ function sectionize(p, body, D) {
     const [all, cls, attrs, h2] = m, k = secKey(h2), fixed = /\bdwiz\b/.test(cls);
     jumps.push(h2);
     const isOpen = fixed || open.has(k), w = marks.get(k), sum = fixed ? "" : secSummary(k, p, D, checks);
-    const head = fixed ? `<h2>${h2}</h2>`
-      : `<h2><button class="shd" data-act="s-sec" aria-expanded="${isOpen}">${h2}<span class="ssum">${esc(sum)}</span><i class="sdot" title="Ungespeicherte Änderungen"></i>${w ? `<span class="smark ${w.lvl}" title="Einrichtungs-Check: ${esc(w.t.join(" · "))}">${icon(w.lvl === "warn" ? "mdi:alert-outline" : "mdi:information-outline")}</span>` : ""}${icon("mdi:chevron-down", "chev")}</button></h2>`;
-    const rest = chunk.slice(all.length)
-      .replace(/<details class="sadv">/g, `<details class="sadv"${adv.has(k) ? " open" : ""}>`)
-      .replace(/<p class="hint"([^>]*)>([\s\S]*?)<\/p>/g, (a, at, txt) => {
-        const s = splitHint(txt);
-        return s ? `<p class="hint hlong"${at}>${s[0]} <span class="hrest">${s[1]}</span> <button class="hmore" data-act="s-more">Mehr …</button></p>` : a;
-      });
+    const { intro, rest: body2 } = tipHints(tipRows(chunk.slice(all.length)));
+    const ib = intro ? infoBtn(intro, "ibtn ihead") : "";
+    const head = fixed ? `<h2>${h2}${ib}</h2>`
+      : `<h2><button class="shd" data-act="s-sec" aria-expanded="${isOpen}">${h2}<span class="ssum">${esc(sum)}</span><i class="sdot" title="Ungespeicherte Änderungen"></i>${w ? `<span class="smark ${w.lvl}" title="Einrichtungs-Check: ${esc(w.t.join(" · "))}">${icon(w.lvl === "warn" ? "mdi:alert-outline" : "mdi:information-outline")}</span>` : ""}${icon("mdi:chevron-down", "chev")}</button>${ib}</h2>`;
+    const rest = body2.replace(/<details class="sadv">/g, `<details class="sadv"${adv.has(k) ? " open" : ""}>`);
     return `<div class="set glass${cls}${isOpen ? "" : " zu"}${secDirty(p, k) ? " dirty" : ""}"${attrs} data-jump="${jumps.length - 1}" data-sk="${k}">${head}${rest}`;
   }).join("");
   return { html, jumps };
@@ -306,7 +304,7 @@ function findGo(p, t) {
   setTimeout(() => target.classList.remove("hit"), 2200);
 }
 
-/** Tipps auf Abschnitts-Überschriften, „Alle“, „Erweitert“, „Mehr …“ und Suchtreffer. true = erledigt. */
+/** Tipps auf Abschnitts-Überschriften, „Alle“, „Erweitert“, ⓘ-Hinweise und Suchtreffer. true = erledigt. */
 function settingsNavAction(p, act, t) {
   switch (act) {
     case "s-sec": toggleSec(p, t.closest(".set")); saveOpen(p); updAll(p); return true;
@@ -322,9 +320,12 @@ function settingsNavAction(p, act, t) {
       if (d && sec) { if (d.open) s.delete(sec.dataset.sk); else s.add(sec.dataset.sk); }
       return true;
     }
-    case "s-more": {
-      const hint = t.closest(".hint"), on = hint.classList.toggle("open");
-      t.textContent = on ? "Weniger" : "Mehr …";
+    case "s-info": {
+      // ⓘ in der Überschrift: Einführung des Abschnitts; in einer Zeile: ihre Erklärung; „ⓘ Hinweis“: der Absatz
+      const sec = t.closest(".set"), box = t.classList.contains("ihead") ? sec : t.closest(".lbl, .hint");
+      const on = box.classList.toggle(t.classList.contains("ihead") ? "hopen" : "iopen");
+      t.setAttribute("aria-expanded", String(on));
+      if (on && sec && sec.classList.contains("zu")) { toggleSec(p, sec, true); saveOpen(p); updAll(p); }
       return true;
     }
     case "s-find": findGo(p, t); return true;

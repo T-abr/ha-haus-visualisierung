@@ -1,4 +1,4 @@
-/* Haus Visualisierung – Anwesenheits-Simulation: Einstellungen, Status und Protokoll (Reiter „Alarme“).
+/* Haus Visualisierung – Anwesenheits-Simulation: Einstellungen, Status und Protokoll (Reiter „Sicherheit“).
  * Geplant und geschaltet wird im Backend (presence.py); hier nur Auswahl der Geräte und Anzeige. */
 
 import { DOMAIN } from "./version.js";
@@ -24,7 +24,7 @@ function statusHTML(info) {
     : "Läuft gerade nicht.";
   const next = (info.next || []).map((n) => `<li><b>${clock(n.ts)}</b> ${esc(n.name)} ${esc(n.action)}</li>`).join("");
   const log = (info.log || []).slice(-8).reverse().map((e) => `<li class="${e.type === "fehler" ? "err" : ""}"><b>${clock(e.ts)}</b> ${esc(e.text)}</li>`).join("");
-  return `<div class="srow simst"><span class="lbl">${icon(info.active ? "mdi:play-circle-outline" : "mdi:pause-circle-outline")} ${head}${info.note ? `<small>${esc(info.note)}</small>` : ""}</span>
+  return `<div class="srow simst"><span class="lbl">${icon(info.active ? "mdi:play-circle-outline" : "mdi:pause-circle-outline")} ${head}${info.note ? `<small class="st">${esc(info.note)}</small>` : ""}</span>
       <button class="pbtn sm" data-act="s-sim-refresh">${icon("mdi:refresh")}Aktualisieren</button></div>
     ${next ? `<div class="srow sub"><span class="lbl"><small>Als Nächstes</small><ul class="simlist">${next}</ul></span></div>` : ""}
     ${log ? `<div class="srow sub"><span class="lbl"><small>Protokoll</small><ul class="simlist">${log}</ul></span></div>` : ""}`;

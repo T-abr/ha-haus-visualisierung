@@ -20,6 +20,10 @@ def test_hilfen() -> None:
     w = sanitize({"weather_alerts": {"dwd_min": 9, "rain_mm": 50, "wind_kmh": 5, "dwd": ["sensor.a", "light.x"], "awnings": ["cover.m", "x"]}})["weather_alerts"]
     assert w["dwd_min"] == 4 and w["rain_mm"] == 10 and w["wind_kmh"] == 20 and w["dwd"] == ["sensor.a"] and w["awnings"] == ["cover.m"]
     assert sanitize({})["alerts"]["builtin"]["weather"] is True
+    # früherer zweiter Schalter (feste Regel „Wetter“ aus) wandert nach weather_alerts.enabled
+    alt = sanitize({"alerts": {"builtin": {"weather": False}}})
+    assert alt["alerts"]["builtin"]["weather"] is True and alt["weather_alerts"]["enabled"] is False
+    assert sanitize({"alerts": {"builtin": {"weather": True}}})["weather_alerts"]["enabled"] is True
 
 
 def _dwd(hass, eid: str, warnings: list[dict], advance: bool = False) -> None:

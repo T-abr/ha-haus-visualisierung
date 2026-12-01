@@ -17,7 +17,6 @@ import { assignDevice, displayInput, displaySettingsHTML } from "./wanddisplay.j
 import { defaultSettingsHTML } from "./standard.js";
 import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
-import { isSilk } from "./echo.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
 import { advanced, allLabel, markDirty, openSec, searchHTML, sectionize } from "./einstellungen.js";
@@ -27,16 +26,38 @@ import { waterCfg } from "./wasser.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 
 /* ---------- Einstellungen: Reiter und Sortieren ---------- */
-const SET_TABS = [["raeume", "Räume", "mdi:floor-plan"], ["alarme", "Alarme", "mdi:shield-home-outline"], ["meldungen", "Meldungen", "mdi:cellphone-message"], ["energie", "Energie", "mdi:solar-power-variant"], ["technik", "Technik", "mdi:heat-pump-outline"], ["displays", "Wandpanel & Displays", "mdi:tablet-dashboard"], ["darstellung", "Darstellung", "mdi:tune-variant"], ["system", "Prüfen & Sichern", "mdi:clipboard-check-outline"]];
+const SET_TABS = [["raeume", "Haus", "mdi:floor-plan"], ["alarme", "Sicherheit", "mdi:shield-home-outline"], ["meldungen", "Benachrichtigen", "mdi:cellphone-message"], ["energie", "Energie & Technik", "mdi:solar-power-variant"], ["displays", "Geräte", "mdi:tablet-dashboard"], ["darstellung", "Darstellung & System", "mdi:tune-variant"]];
+/** Frühere Reiter (Lesezeichen, gemerkter Reiter) → heutiger Reiter */
+const TAB_ALIAS = { technik: "energie", system: "darstellung" };
+const tabOf = (t) => (SET_TABS.some(([k]) => k === (TAB_ALIAS[t] || t)) ? TAB_ALIAS[t] || t : null);
+/* Feste Warnregeln. Die mit eigener Funktion stehen dort (Haushaltsgeräte, Wartung, Wetter, Wasser), nicht unter „Warnungen“. */
+const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["window_heating", "Fenster offen, während der Raum heizt", "Warnung"], ["safety", "Melder ausgelöst (Rauch, Wasser, Gas …)", "Alarm"],
+  ["locks", "Schloss entriegelt", "Warnung"], ["garage", "Garagentor oder Tor offen", "Warnung"], ["battery", "Batterien kritisch", "Warnung"], ["offline", "Geräte nicht erreichbar", "Hinweis"],
+  ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
+  ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
+  ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"]];
+const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow"];
+/* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
+   („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
+const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
+const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const SET_TAB_KEYS = {
-  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites"],
-  alarme: ["house_mode", "pin", "presence_sim", "alerts", "escalation", "alarm_actions"],
-  meldungen: ["push", "doorbell"],
-  energie: ["header", "energy", "forecast", "price", "wallbox"],
-  technik: ["heating", "shading", "weather_alerts", "appliances", "maintenance"],
+  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels"],
+  alarme: ["house_mode", "pin", "presence_sim", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
+  meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
+  energie: ["header", "energy", "forecast", "price", "wallbox", "water", "heating", "shading", "weather_alerts", "appliances", "maintenance",
+    ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
   displays: ["displays", "wallpanel"],
-  system: [],
 };
+const getPath = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
+/** Wert eines Eintrags aus SET_TAB_KEYS (zum Vergleichen) */
+function tabPart(D, e) {
+  if (typeof e === "string") return e.includes(".") ? getPath(D, e) : D[e];
+  const v = structuredClone(D[e.k] ?? null);
+  if (v) e.ohne.forEach((p) => { const ks = p.split("."), last = ks.pop(), o = getPath(v, ks.join(".")); if (ks.length ? o : v) delete (ks.length ? o : v)[last]; });
+  return v;
+}
+const topKey = (e) => (typeof e === "string" ? e.split(".")[0] : e.k);
 const dragHandle = (label) => `<button class="drag" data-drag aria-label="${esc(label)}" title="Ziehen zum Sortieren (oder Pfeiltasten)">${icon("mdi:drag")}</button>`;
 /* Hausmodus-Symbole: am Handy gibt es keine Tooltips, deshalb steht über jeder Liste eine Legende mit Namen
    und jede Schaltfläche trägt ihren Namen als aria-label. */
@@ -53,7 +74,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     if (!this._draft) { this._draft = structuredClone(this._layout); this._draftBase = structuredClone(this._layout); }
     const D = this._draft, tab = this._settingsTab();
     const nProb = problems(this._hass, this._layout);
-    const tabs = SET_TABS.map(([k, t, i]) => `<button class="altab stab${tab === k ? " on" : ""}${this._tabDirty(k) ? " dirty" : ""}" data-act="s-tab" data-tab="${k}">${icon(i)}<span>${t}</span>${k === "system" && nProb ? `<b class="tprob" title="${nProb} wichtige Punkte im Einrichtungs-Check" style="margin-left:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--hv-warm);color:#1a1205;font-size:11px;line-height:18px">${nProb}</b>` : ""}<i></i></button>`).join("");
+    const tabs = SET_TABS.map(([k, t, i]) => `<button class="altab stab${tab === k ? " on" : ""}${this._tabDirty(k) ? " dirty" : ""}" data-act="s-tab" data-tab="${k}">${icon(i)}<span>${t}</span>${k === "darstellung" && nProb ? `<b class="tprob" title="${nProb} wichtige Punkte im Einrichtungs-Check" style="margin-left:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--hv-warm);color:#1a1205;font-size:11px;line-height:18px">${nProb}</b>` : ""}<i></i></button>`).join("");
     // Abschnitte klappbar, mit Kurzinfo und Markierungen; Sprungleiste ab drei Abschnitten
     const { html: body, jumps } = sectionize(this, this._setBody(tab), D);
     const anyClosed = /<div class="set glass[^"]* zu"/.test(body);
@@ -83,7 +104,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const m = buildModel(h, { ...D, hidden_areas: [] });
     const allIds = Object.keys(h.states).sort();
     const opt = (e) => `<option value="${esc(e)}">${esc(h.states[e].attributes.friendly_name || "")}</option>`;
-    const dlAll = tab === "raeume" || tab === "alarme" || tab === "technik" || tab === "energie" ? `<datalist id="dl-all">${allIds.map(opt).join("")}</datalist>` : "";
+    const dlAll = tab === "raeume" || tab === "alarme" || tab === "energie" ? `<datalist id="dl-all">${allIds.map(opt).join("")}</datalist>` : "";
     const dlSensor = tab === "energie" ? `<datalist id="dl-sensor">${allIds.filter((e) => e.startsWith("sensor.")).map(opt).join("")}</datalist>` : "";
     const chip = (e, del) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen zum Sortieren">${esc(h.states[e] ? entName(h, e) : e)}<button ${del} data-eid="${esc(e)}" title="Entfernen">${icon("mdi:close")}</button></span>`;
     const pinChips = (list, area) => list.map((e) => chip(e, `data-act="s-pin-del" data-area="${esc(area)}"`)).join("");
@@ -95,7 +116,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         const pins = D.pins[a.id] || [];
         const open = this._openArea === a.id;
         return `<div class="sitem" data-sort-id="${esc(a.id)}"><div class="srow${hidden ? " hiddenarea" : ""}">
-            ${many ? dragHandle(`${a.name} verschieben`) : ""}${icon(a.icon)}<span class="lbl">${esc(a.name)}<small>${a.lights.length} Lichter · ${a.covers.length} Rollos · ${pins.length} Pins</small></span>
+            ${many ? dragHandle(`${a.name} verschieben`) : ""}${icon(a.icon)}<span class="lbl">${esc(a.name)}<small class="st">${a.lights.length} Lichter · ${a.covers.length} Rollos · ${pins.length} Pins</small></span>
             <button class="sbtn${open ? " on" : ""}" data-act="s-area-open" data-area="${esc(a.id)}" title="Raum-Pins">${icon("mdi:pin")}</button>
             <button class="sbtn" data-act="s-area-hide" data-area="${esc(a.id)}" title="${hidden ? "Einblenden" : "Ausblenden"}">${icon(hidden ? "mdi:eye-off" : "mdi:eye")}</button>
           </div>
@@ -133,24 +154,21 @@ const EinstellungenMixin = (Base) => class extends Base {
     if (tab === "raeume") body = `${dlAll}
       <div class="set glass"><h2>${icon("mdi:floor-plan")}Etagen & Bereiche</h2>
         <p class="hint">Die Struktur kommt aus Home Assistant (Einstellungen → Bereiche, Etagen & Labels). Hier legst du nur Reihenfolge (am Griff ziehen), Sichtbarkeit und Raum-Pins fest. Keller und Außenbereiche bleiben im Hausschnitt unten. Entitäten mit dem Label <b>no-dboard</b> werden ausgeblendet.</p>
-        ${floorsHTML || '<p class="hint">Keine Bereiche vorhanden.</p>'}</div>
+        ${floorsHTML || '<p class="hint">Keine Bereiche vorhanden.</p>'}
+        ${advanced(`<div class="srow"><span class="lbl">Ausblende-Labels<small>Label-IDs, durch Komma getrennt; Entitäten mit diesen Labels erscheinen nicht</small></span><input class="inp w" data-set="hide_labels" data-csv="1" value="${esc((D.hide_labels || []).join(", "))}"></div>`)}</div>
       <div class="set glass"><h2>${icon("mdi:star")}Favoriten</h2>
         <p class="hint">Erscheinen auf der Übersicht unter dem Hausschnitt.</p>
         <div class="srow">${favs.length ? `<div class="pins sortl" style="padding-left:0" data-sort="favorites" data-axis="x">${favs.map((e) => chip(e, 'data-act="s-fav-del"')).join("")}</div>` : '<span class="lbl"><small>Noch keine Favoriten.</small></span>'}</div>
-        <div class="srow"><input class="inp w" list="dl-all" placeholder="Entität hinzufügen" data-fav-input="1"><button class="pbtn" data-act="s-fav-add">${icon("mdi:plus")}Hinzufügen</button></div></div>`;
+        <div class="srow"><input class="inp w" list="dl-all" placeholder="Entität hinzufügen" data-fav-input="1"><button class="pbtn" data-act="s-fav-add">${icon("mdi:plus")}Hinzufügen</button></div></div>
+      <div class="set glass"><h2>${icon("mdi:link-variant")}Verknüpfungen</h2>
+        <p class="hint">Erscheinen in der Navigation, z. B. Solar Visualisierung, Protect Visualisierung oder Solarthermie. Die Seiten öffnen sich innerhalb der Haus Visualisierung, die Navigation links bleibt. Layout und Inhalt bleiben wie im Original. „Haus-Farben“ übernimmt Hintergrund, Karten- und Textfarben der Haus Visualisierung, „Original-Farben“ lässt das Design der Seite unverändert, „Eigene Seite“ öffnet sie außerhalb. Funktioniert für eigene Panels (z. B. Solar, Protect, Solarthermie) und für Dashboards (z. B. <code>/dashboard-kameras</code>).</p>
+        <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
-      ${pinSettingsHTML(D)}
+      ${pinSettingsHTML(D, this._alarmCodeRow())}
       ${this._setCheck ? this._setCheck(D) : ""}
       ${simSettingsHTML(this, D)}
-      ${this._setAlerts(D)}
-      ${this._setActions(D)}`;
-    else if (tab === "technik") body = `${dlAll}
-      ${this._setTech(D, "heat")}
-      ${this._setAppl(D)}
-      ${this._setShade(D)}
-      ${wxSettingsHTML(h, D)}
-      ${maintSettingsHTML(D)}`;
+      ${this._setAlerts(D)}`;
     else if (tab === "energie") body = `${dlAll}${dlSensor}
       <div class="set glass"><h2>${icon("mdi:solar-power-variant")}Energie</h2>
         <p class="hint">Diese Werte stehen im Dach des Hausschnitts und auf der Seite „Energie“ (Energiefluss, Bilanz heute, Verlauf 24 h; die Wallbox steht weiter unten). Ein Tipp aufs Dach öffnet die Seite „Energie“; ohne Energiedaten die erste Verknüpfung.${autoH.pv || autoH.battery || autoH.power ? " Leere Felder füllt die Solar-Visualisierung automatisch (PV, Akku, AC-Hausverbrauch); der Netz-Sensor bleibt von Hand." : ""}</p>
@@ -165,14 +183,19 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
       ${this._setPrice(D)}
+      ${this._setTech(D, "wb")}
+      ${this._setTech(D, "heat")}
       ${this._setWater(D)}
-      ${this._setTech(D, "wb")}`;
+      ${this._setAppl(D)}
+      ${this._setShade(D)}
+      ${wxSettingsHTML(h, D, this._ruleRow(D, "weather", "Gilt in diesen Hausmodi", "Warnung", true))}
+      ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"))}`;
     else if (tab === "displays") body = `${clientsHTML(this, D)}
       ${this._setWall(D)}
       ${displaySettingsHTML(this, D)}`;
-    else if (tab === "system") body = systemSettingsHTML(this, D);
     else if (tab === "meldungen") body = `
       ${this._setPush(D)}
+      ${this._setActions(D)}
       ${this._setBell(D)}`;
     else body = `
       ${defaultSettingsHTML(this)}
@@ -186,17 +209,10 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
         ${sw("show_energy_sensors", "Energie-Sensoren in Räumen", "Leistung, Energie, Strom, Spannung")}
         ${sw("show_other", "Bereich „Weitere“", "Auswahlen, Zahlen und Tasten")}
-        ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}</div>
-      <div class="set glass"><h2>${icon("mdi:cctv")}Kameras und Batterien</h2>
-        <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div>
-        <div class="srow"><span class="lbl">Batterie kritisch / schwach<small>in %</small></span>
-          <input class="inp s" type="number" min="1" max="99" data-set="battery_critical" data-num="1" value="${D.battery_critical}">
-          <input class="inp s" type="number" min="1" max="99" data-set="battery_low" data-num="1" value="${D.battery_low}"></div>
-        ${advanced(`<div class="srow"><span class="lbl">Ausblende-Labels<small>Label-IDs, durch Komma getrennt</small></span><input class="inp w" data-set="hide_labels" data-csv="1" value="${esc((D.hide_labels || []).join(", "))}"></div>`)}</div>
+        ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}
+        <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div></div>
       ${this._setTermine(D)}
-      <div class="set glass"><h2>${icon("mdi:link-variant")}Verknüpfungen</h2>
-        <p class="hint">Erscheinen in der Navigation, z. B. Solar Visualisierung, Protect Visualisierung oder Solarthermie. Die Seiten öffnen sich innerhalb der Haus Visualisierung, die Navigation links bleibt. Layout und Inhalt bleiben wie im Original. „Haus-Farben“ übernimmt Hintergrund, Karten- und Textfarben der Haus Visualisierung, „Original-Farben“ lässt das Design der Seite unverändert, „Eigene Seite“ öffnet sie außerhalb. Funktioniert für eigene Panels (z. B. Solar, Protect, Solarthermie) und für Dashboards (z. B. <code>/dashboard-kameras</code>).</p>
-        <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>`;
+      ${systemSettingsHTML(this, D)}`;
 
     return body;
   }
@@ -231,7 +247,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       const look = k && k.kind === "event" ? `<div class="srow ksub" style="padding-left:22px"><span class="lbl">Auf der Seite Kalender<small>Farbe und Name, z. B. „Anna“</small></span>
         <input class="inp" type="text" maxlength="40" placeholder="${esc(entName(h, e))}" value="${esc((T.names || {})[e] || "")}" data-term-name="${esc(e)}" aria-label="Name für ${esc(entName(h, e))}">
         <input class="inp kcol" style="width:48px;min-width:48px;padding:3px" type="color" value="${esc(k.color)}" data-term-color="${esc(e)}" aria-label="Farbe für ${esc(entName(h, e))}"></div>` : "";
-      return `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small>${esc(e)}</small></span>
+      return `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small class="st">${esc(e)}</small></span>
         <select class="inp" data-term-cal="${esc(e)}"><option value="">Automatisch (${KIND[auto]})</option>
         ${[["waste", "Müllabfuhr"], ["event", "Termine"], ["-", "Nicht anzeigen"]].map(([k, t]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>${look}`;
     };
@@ -266,33 +282,32 @@ const EinstellungenMixin = (Base) => class extends Base {
   }
 
   _setWater(D) {
-    const W = D.water || {}, h = this._hass, c = waterCfg(h, { ...D, water: { ...W, enabled: true, meter: "", gas: "", valve: "" } }) || {};
+    const W = D.water || {}, A = D.alerts || {}, h = this._hass, c = waterCfg(h, { ...D, water: { ...W, enabled: true, meter: "", gas: "", valve: "" } }) || {};
     const ent = (key, label, hint, auto, list = "dl-sensor") => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>
       <input class="inp w" list="${list}" data-set="water.${key}" value="${esc(W[key] || "")}" placeholder="${auto ? `leer = automatisch: ${esc(auto)}` : "leer = automatisch (keiner erkannt)"}"></div>`;
     const nm = (key, label, hint, unit, min, max, step) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><input class="inp s" type="number" min="${min}" max="${max}" step="${step}" data-set="water.${key}" data-num="1" value="${esc(String(W[key] ?? ""))}"><span class="rl">${unit}</span></div>`;
     return `<div class="set glass" data-sec="water"><h2>${icon("mdi:water-pump")}Wasser und Gas</h2>
-        <p class="hint">Karte „Wasser &amp; Gas“ auf der Seite „Energie“: Verbrauch heute, je Woche, Monat und Jahr mit Kosten und dem Vergleich zum Schnitt der letzten 4 Wochen. Zähler werden über das Energie-Dashboard, die Labels „Haus Wasser“ bzw. „Haus Gas“ oder die Geräteklasse (Wasser, Gas mit Zählerstand) erkannt. Die Warnregel „Dauerfluss nachts“ steht unter Alarme → Warnungen.</p>
+        <p class="hint">Karte „Wasser &amp; Gas“ auf der Seite „Energie“: Verbrauch heute, je Woche, Monat und Jahr mit Kosten und dem Vergleich zum Schnitt der letzten 4 Wochen. Zähler werden über das Energie-Dashboard, die Labels „Haus Wasser“ bzw. „Haus Gas“ oder die Geräteklasse (Wasser, Gas mit Zählerstand) erkannt..</p>
         <div class="srow"><span class="lbl">Wasser und Gas zeigen<small>Karte auf der Seite „Energie“ und Hauptventil an Leck-Meldungen</small></span><label class="tgl"><input type="checkbox" data-set="water.enabled" data-bool="1" ${W.enabled !== false ? "checked" : ""}><span></span></label></div>
         ${ent("meter", "Wasserzähler", "Zählerstand in m³ oder l (state_class total_increasing)", c.water)}
         ${nm("price_m3", "Wasserpreis", "Frisch- und Abwasser zusammen", "€/m³", 0, 50, 0.01)}
         ${ent("gas", "Gaszähler", "Zählerstand in m³ oder kWh", c.gas)}
         ${nm("gas_ct", "Gaspreis", "Arbeitspreis", "ct/kWh", 0, 100, 0.1)}
         ${ent("valve", "Hauptventil", "an Meldungen „Dauerfluss“ und ausgelösten Wassermeldern: „Hauptventil schließen“, immer mit Rückfrage", c.valve, "dl-all")}
-        ${advanced(nm("gas_kwh_m3", "Gas: kWh je m³", "Brennwert × Zustandszahl von der Gasrechnung; nur bei Zählern in m³", "kWh/m³", 1, 20, 0.01))}</div>`;
+        ${this._ruleRow(D, "water_flow", "Dauerfluss nachts melden", "Warnung")}
+        ${advanced(`${nm("gas_kwh_m3", "Gas: kWh je m³", "Brennwert × Zustandszahl von der Gasrechnung; nur bei Zählern in m³", "kWh/m³", 1, 20, 0.01)}
+        <div class="srow"><span class="lbl">Dauerfluss: Nachtfenster<small>von – bis, auch über Mitternacht; nur in dieser Zeit wird gezählt</small></span><input class="inp s" type="time" data-set="alerts.flow_from" value="${esc(A.flow_from || "00:00")}"><input class="inp s" type="time" data-set="alerts.flow_to" value="${esc(A.flow_to || "05:00")}"></div>
+        <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div>`)}</div>`;
   }
 
   _setWall(D) {
-    const W = D.wallpanel, on = this._wallIsOn(), echo = this._echoIsOn(), h = this._hass;
+    const W = D.wallpanel, h = this._hass;
     const ids = Object.keys(h.states);
     const tg = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><label class="tgl"><input type="checkbox" data-set="wallpanel.${key}" data-bool="1" ${W[key] ? "checked" : ""}><span></span></label></div>`;
     const nm = (key, label, hint, max) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><input class="inp s" type="number" min="0" max="${max}" data-set="wallpanel.${key}" data-num="1" value="${W[key]}"></div>`;
     const autoW = ids.find((e) => e.startsWith("weather."));
     return `<div class="set glass"><h2>${icon("mdi:tablet-dashboard")}Wandpanel</h2>
       <p class="hint">Für ein Tablet an der Wand: Vollbild ohne Seitenleiste, Bildschirmschoner mit Uhr, Wetter, Hausmodus und Meldungen, und nach einer Weile ohne Berührung zurück zur Startseite. Klingel, neue Alarme und ein Bewegungsmelder wecken das Panel.</p>
-      <div class="srow walldev${on ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Wandpanel ${instant("sofort, ohne Speichern")}<small>gilt ohne Speichern und auch als Vorgabe unter „Verbundene Geräte“; alternativ Adresse mit <code>?wandpanel=1</code> öffnen (z. B. im Kiosk-Browser)</small></span>
-        <button class="pbtn${on ? " primary" : ""}" data-act="s-wall-device">${icon(on ? "mdi:check" : "mdi:tablet")}${on ? "Wandpanel an" : "Als Wandpanel nutzen"}</button></div>
-      <div class="srow walldev echodev${echo ? " on" : ""}"><span class="lbl">Dieses Gerät ist ein Echo Show ${instant("sofort, ohne Speichern")}<small>hält das Panel im Browser Silk offen: stumme Audio-Schleife (startet mit dem ersten Tipp), Neuladen bei Hängern, ohne Verbindung und nachts um 3:30; gegen Einbrennen den Bildschirmschoner mit Fotos nutzen. Alternativ Adresse mit <code>?echo=1</code> öffnen. Im Browser Silk von selbst an, bis du hier umschaltest. Anleitung im README unter „Echo Show als Wandpanel“${isSilk() ? ". <b>Dieser Browser ist Silk.</b>" : ""}</small></span>
-        <button class="pbtn${echo ? " primary" : ""}" data-act="s-echo-device">${icon(echo ? "mdi:check" : "mdi:amazon-alexa")}${echo ? "Echo-Modus an" : "Echo-Modus nutzen"}</button></div>
       <div class="fl-title">Zeiten</div>
       ${nm("saver_min", "Bildschirmschoner nach", "Minuten ohne Berührung; 0 = nie", 240)}
       ${nm("black_min", "Danach schwarz nach", "weitere Minuten; 0 = nie (schont OLED-Bildschirme)", 600)}
@@ -312,7 +327,6 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${tg("sv_forecast", "Vorhersage morgen")}
       ${tg("sv_pv", "PV-Leistung", "ab 50 W")}
       ${tg("sv_mode", "Hausmodus")}
-      <div class="srow"><span class="lbl">Müll und Termine<small>wie unter Termine → „Im Bildschirmschoner“</small></span><label class="tgl"><input type="checkbox" data-set="termine.saver" data-bool="1" ${D.termine && D.termine.saver !== false ? "checked" : ""}><span></span></label></div>
       ${tg("sv_appl", "Fertige Geräte")}
       ${tg("sv_shade", "Beschattungshinweis")}
       ${tg("sv_status", "Meldungen", "wichtigste Meldung oder „Alles in Ordnung“")}
@@ -429,6 +443,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass" data-sec="appliances"><h2>${icon("mdi:washing-machine")}Haushaltsgeräte</h2>
       <p class="hint">Karte „Geräte“ auf der Übersicht: läuft seit, Restzeit, „fertig seit …“, Energie und Kosten je Durchgang (Strompreis aus Energie → Strompreis; eigener PV-Strom zählt nicht). Bei „fertig“ kommt eine Meldung (Hinweis, auch als Push), bis jemand quittiert, die Tür öffnet oder das Gerät neu startet. Dazu ein Tipp, wann sich das Starten lohnt (PV-Überschuss, günstiges Zeitfenster, Solarprognose).</p>
       <div class="srow"><span class="lbl">Haushaltsgeräte auswerten</span><label class="tgl"><input type="checkbox" data-set="appliances.enabled" data-bool="1" ${A.enabled !== false ? "checked" : ""}><span></span></label></div>
+      ${this._ruleRow(D, "appliances", "Fertig melden", "Hinweis")}
       <div class="srow"><span class="lbl">Automatisch erkennen<small>ohne eigene Einträge: Leistungssensoren mit Waschmaschine, Trockner oder Spülmaschine im Namen${auto.length ? ` – erkannt: ${esc(auto.map((a) => `${a.name} (${a.power})`).join(", "))}` : " – zurzeit keine erkannt"}</small></span><label class="tgl"><input type="checkbox" data-set="appliances.auto" data-bool="1" ${A.auto !== false ? "checked" : ""}><span></span></label></div>
       ${rows ? `<div class="appllist">${rows}</div>` : ""}
       <div class="srow"><button class="pbtn" data-act="s-appl-add">${icon("mdi:plus")}Gerät hinzufügen</button>${auto.length && !A.items.length ? `<button class="pbtn" data-act="s-appl-add" data-auto="1">${icon("mdi:auto-fix")}Erkannte übernehmen und anpassen</button>` : ""}</div>
@@ -445,7 +460,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const name = (k) => (FACES.find((f) => f[0] === k) || [, , "–"])[2];
     const row = (e) => {
       const g = guessFace(h, e), cur = F[e] || "";
-      return `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small>${esc((m.eidArea.get(e) || {}).name || "")}</small></span>
+      return `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small class="st">${esc((m.eidArea.get(e) || {}).name || "")}</small></span>
         <select class="inp" data-shade-face="${esc(e)}"><option value="">${g ? `Automatisch (${esc(name(g))})` : "Automatisch (unbekannt)"}</option>
         ${FACES.map(([k, , n]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${n}</option>`).join("")}
         <option value="-" ${cur === "-" ? "selected" : ""}>Nicht beschatten</option></select></div>`;
@@ -542,7 +557,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const acts = [["none", "nicht ändern"], ["disarm", "unscharf"], ["arm_home", "scharf · zuhause"], ["arm_night", "scharf · Nacht"], ["arm_away", "scharf · abwesend"], ["arm_vacation", "scharf · Urlaub"]];
     const tg = (path, on) => `<label class="tgl"><input type="checkbox" data-set="${path}" data-bool="1" ${on ? "checked" : ""}><span></span></label>`;
     return `<div class="set glass"><h2>${icon("mdi:home-switch-outline")}Hausmodus</h2>
-      <p class="hint">Zuhause, Nacht, Abwesend oder Urlaub. Umschalten im Alarmmanager, über <code>select.hausmodus</code> oder automatisch. Regeln im Abschnitt „Warnungen“ lassen sich auf einzelne Modi beschränken.</p>
+      <p class="hint">Zuhause, Nacht, Abwesend oder Urlaub. Umschalten im Alarmmanager, über <code>select.hausmodus</code> oder automatisch. Warnregeln lassen sich auf einzelne Modi beschränken.</p>
       <div class="srow"><span class="lbl">Hausmodus verwenden<small>aus = immer „Zuhause“, alle Regeln gelten</small></span>${tg("house_mode.enabled", H.enabled !== false)}</div>
       <div class="fl-title">Automatik</div>
       <div class="srow"><span class="lbl">Abwesend, wenn alle Personen weg sind<small>Zurück auf „Zuhause“, sobald jemand heimkommt (Personen-Entitäten)</small></span>${tg("house_mode.auto_away", H.auto_away)}</div>
@@ -554,8 +569,6 @@ const EinstellungenMixin = (Base) => class extends Base {
         <input class="inp" list="dl-panels" data-set="house_mode.alarmo" value="${esc(H.alarmo)}" placeholder="alarm_control_panel.alarmo"><datalist id="dl-panels">${panels.map((e) => `<option value="${esc(e)}">`).join("")}</datalist></div>
       <div class="srow"><span class="lbl">Hausmodus und Alarmanlage koppeln<small>beide Richtungen: Modus schaltet die Anlage, Schalten an der Anlage ändert den Modus</small></span>${tg("house_mode.alarmo_sync", H.alarmo_sync)}</div>
       ${HOUSE_MODES.map(([k, t, i]) => `<div class="srow"><span class="lbl">${icon(i)} ${t}</span><select class="inp" data-set="house_mode.arm.${k}">${acts.map(([a, at]) => `<option value="${a}" ${H.arm[k] === a ? "selected" : ""}>${at}</option>`).join("")}</select></div>`).join("")}
-      <div class="srow"><span class="lbl">Code der Alarmanlage ${instant("eigener Knopf")}<small>${M.code ? "gespeichert ✓ – " : ""}„Code setzen“ speichert sofort, nicht über die Leiste unten; nur nötig, wenn Alarmo zum Scharf-/Unscharfschalten einen Code verlangt; bleibt in Home Assistant und wird nicht an Browser geschickt</small></span>
-        <input class="inp s" type="password" autocomplete="off" id="hv-code" placeholder="${M.code ? "••••" : "Code"}"><button class="pbtn sm" data-act="s-code-save">${icon("mdi:lock-check-outline")}Code setzen</button></div>
     </div>`;
   }
 
@@ -617,19 +630,29 @@ const EinstellungenMixin = (Base) => class extends Base {
     </div>`;
   }
 
+  /** Zeile einer festen Warnregel: Hausmodi, erkannte Sensoren, an/aus (ohne Schalter, wenn die Funktion selbst ihn hat). */
+  _ruleRow(D, k, label, level, noToggle) {
+    const A = D.alerts, B = A.builtin || {}, h = this._hass, m = this._model, allM = HOUSE_MODES.map((x) => x[0]);
+    const det = m && k in SENS_RULES ? detectedSensors(h, m, D) : {}, open = (this._sensOpen || new Set()).has(k);
+    const cur = A.modes && A.modes[k] && A.modes[k].length ? A.modes[k] : BUILTIN_MODES[k] || allM;
+    return `<div class="srow"><span class="lbl">${label}<small>${level}</small></span>${modeChips(`alerts.modes.${k}`, cur, "gilt in diesen Hausmodi")}${m ? sensorBtnHTML(h, det, D, k, open) : ""}${noToggle ? "" : `<label class="tgl"><input type="checkbox" data-set="alerts.builtin.${k}" data-bool="1" ${B[k] ? "checked" : ""}><span></span></label>`}</div>${m && open && k in SENS_RULES ? sensorListHTML(h, m, det, D, k) : ""}`;
+  }
+
+  /** Code der Alarmanlage (eigener Knopf) – steht bei der PIN. */
+  _alarmCodeRow() {
+    const M = (ALARMS && ALARMS.mode) || {};
+    return `<div class="srow"><span class="lbl">Code der Alarmanlage ${instant("eigener Knopf")}<small>${M.code ? "gespeichert ✓ – " : ""}„Code setzen“ speichert sofort, nicht über die Leiste unten; nur nötig, wenn Alarmo zum Scharf-/Unscharfschalten einen Code verlangt; bleibt in Home Assistant und wird nicht an Browser geschickt</small></span>
+        <input class="inp s" type="password" autocomplete="off" id="hv-code" placeholder="${M.code ? "••••" : "Code"}"><button class="pbtn sm" data-act="s-code-save">${icon("mdi:lock-check-outline")}Code setzen</button></div>`;
+  }
+
   _setAlerts(D) {
     const A = D.alerts;
     const B = A.builtin;
     const h = this._hass, m = this._model, det = m ? detectedSensors(h, m, D) : {}, sOpen = this._sensOpen || new Set();
-    const bi = [["contacts", "Fenster oder Tür offen", "Warnung"], ["window_heating", "Fenster offen, während der Raum heizt", "Warnung"], ["safety", "Melder ausgelöst (Rauch, Wasser, Gas …)", "Alarm"],
-      ["locks", "Schloss entriegelt", "Warnung"], ["garage", "Garagentor oder Tor offen", "Warnung"], ["battery", "Batterien kritisch", "Warnung"], ["offline", "Geräte nicht erreichbar", "Hinweis"],
-      ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
-      ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Haushaltsgerät fertig (Waschmaschine, Trockner, Spülmaschine)", "Hinweis"], ["maintenance", "Wartung fällig (Wartungsplaner)", "Hinweis"],
-      ["weather", "Wetter: Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise (Einstellungen unter Technik)", "Warnung"],
-      ["water_flow", "Dauerfluss nachts: Wasser läuft lange am Stück (Leck, offener Hahn)", "Warnung"]];
+    // Wetter, Haushaltsgeräte, Wartung und Dauerfluss stehen bei ihrer Funktion (Energie & Technik)
+    const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k));
     const allM = HOUSE_MODES.map((x) => x[0]);
     const mchips = (path, cur) => modeChips(path, cur, "gilt in diesen Hausmodi");
-    const bmodes = (k) => (A.modes && A.modes[k] && A.modes[k].length ? A.modes[k] : BUILTIN_MODES[k] || allM);
     const ops = [["on", "ist an / offen"], ["off", "ist aus / zu"], ["gt", "größer als"], ["lt", "kleiner als"], ["eq", "ist gleich"], ["ne", "ist nicht"], ["unavailable", "nicht erreichbar"]];
     const lv = [["info", "Hinweis"], ["warn", "Warnung"], ["alarm", "Alarm"]];
     const sel = (path, opts, cur) => `<select class="inp" data-set="${path}">${opts.map(([k, t]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
@@ -649,12 +672,12 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="fl-title">Feste Regeln</div>
       <p class="hint">Die Symbole je Regel legen fest, in welchen Hausmodi sie gilt. Beispiel: Bewegung ist nur bei Abwesend und Urlaub ein Alarm. Der Knopf mit der Zahl zeigt, wie viele Sensoren die Regel prüft; dort lassen sich erkannte abwählen und weitere ergänzen.</p>
       ${modeLegend("Regel gilt in den markierten Hausmodi")}
-      ${bi.map(([k, t, l]) => `<div class="srow"><span class="lbl">${t}<small>${l}</small></span>${mchips(`alerts.modes.${k}`, bmodes(k))}${m ? sensorBtnHTML(h, det, D, k, sOpen.has(k)) : ""}<label class="tgl"><input type="checkbox" data-set="alerts.builtin.${k}" data-bool="1" ${B[k] ? "checked" : ""}><span></span></label></div>${m && sOpen.has(k) && k in SENS_RULES ? sensorListHTML(h, m, det, D, k) : ""}`).join("")}
+      ${bi.map(([k, t, l]) => this._ruleRow(D, k, t, l) + (k === "battery" ? `<div class="srow"><span class="lbl">Batterie kritisch / schwach<small>in %; „kritisch“ meldet, „schwach“ zeigt die Batterieliste</small></span>
+        <input class="inp s" type="number" min="1" max="99" data-set="battery_critical" data-num="1" value="${D.battery_critical}">
+        <input class="inp s" type="number" min="1" max="99" data-set="battery_low" data-num="1" value="${D.battery_low}"></div>` : "")).join("")}
       ${advanced(`
       <div class="srow"><span class="lbl">Fenster und Türen erst melden nach<small>Minuten offen; 0 = sofort</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.contacts_min" data-num="1" value="${A.contacts_min || 0}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko ab<small>% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter</small></span><input class="inp s" type="number" min="50" max="90" data-set="alerts.mold_hum" data-num="1" value="${A.mold_hum || 65}"></div>
-      <div class="srow"><span class="lbl">Dauerfluss: Nachtfenster<small>von – bis, auch über Mitternacht; nur in dieser Zeit wird gezählt</small></span><input class="inp s" type="time" data-set="alerts.flow_from" value="${esc(A.flow_from || "00:00")}"><input class="inp s" type="time" data-set="alerts.flow_to" value="${esc(A.flow_to || "05:00")}"></div>
-      <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>`)}
       <div class="fl-title">Eigene Regeln</div>
       ${rules ? modeLegend("Regel gilt in den markierten Hausmodi") : ""}
@@ -670,12 +693,12 @@ const EinstellungenMixin = (Base) => class extends Base {
     // Adresse „einstellungen/<reiter>“ wählt den Reiter (z. B. aus einem Lesezeichen)
     if (this._view === "einstellungen" && this._arg && this._arg !== this._setTabArg) {
       this._setTabArg = this._arg;
-      if (SET_TABS.some(([k]) => k === this._arg)) this._setTabSel = this._arg;
+      if (tabOf(this._arg)) this._setTabSel = tabOf(this._arg);
     }
     if (!this._setTabSel) {
       let t = null;
       try { t = localStorage.getItem("hv-settings-tab"); } catch (err) { /* egal */ }
-      this._setTabSel = SET_TABS.some(([k]) => k === t) ? t : "raeume";
+      this._setTabSel = tabOf(t) || "raeume";
     }
     return this._setTabSel;
   }
@@ -690,8 +713,8 @@ const EinstellungenMixin = (Base) => class extends Base {
   _tabDirty(tab) {
     const D = this._draft, L = this._draftBase || this._layout;
     if (!D || !this._dirtySettings) return false;
-    const own = SET_TAB_KEYS[tab] || Object.keys(D).filter((k) => !Object.values(SET_TAB_KEYS).flat().includes(k));
-    return own.some((k) => JSON.stringify(D[k] ?? null) !== JSON.stringify(L[k] ?? null));
+    const own = SET_TAB_KEYS[tab] || Object.keys(D).filter((k) => !Object.values(SET_TAB_KEYS).flat().map(topKey).includes(k));
+    return own.some((e) => JSON.stringify(tabPart(D, e) ?? null) !== JSON.stringify(tabPart(L, e) ?? null));
   }
 
   /* Ziehen: das Element wandert live an die neue Stelle und folgt dem Zeiger; beim Loslassen wird die Reihenfolge übernommen. */

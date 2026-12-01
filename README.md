@@ -73,7 +73,7 @@ entscheiden. Gespeichert wird bei jedem Schrittwechsel; „Später“ schließt 
 
 Den Assistenten startest du jederzeit erneut über **Einstellungen → Assistent**, um etwas zu ergänzen – etwa nach
 einer neuen Wallbox oder einem neuen Kalender. Alles Weitere (Warnregeln, Hausmodus, Wanddisplays, Darstellung)
-steht in den Einstellungen; der Reiter „Prüfen & Sichern“ meldet, was noch fehlt.
+steht in den Einstellungen; der Einrichtungs-Check (Reiter „Darstellung & System“) meldet, was noch fehlt.
 
 ### Erkennung und Labels
 
@@ -230,13 +230,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Bildschirmschoner** mit Uhr, Wetter, Hausmodus, Meldungen, Müllabfuhr und Haushaltsgeräten (Elemente,
   Innentemperatur, Uhrgröße und Nachtzeit einstellbar, gilt auch für die Wanddisplays).
 - **Fotos im Bildschirmschoner** aus Apple Fotos: geteiltes iCloud-Album mit „Öffentliche Website“, Link unter
-  Einstellungen → Wandpanel & Displays (oder im Assistenten). Die Integration holt die Bilder alle 6 Stunden und
+  Einstellungen → Geräte → Wandpanel (oder im Assistenten). Die Integration holt die Bilder alle 6 Stunden und
   speichert sie unter `/config/haus_visualisierung/fotos`; Querformat läuft als Vollbild mit langsamem Zoom,
   Hochformat im Rahmen vor weichgezeichnetem Hintergrund. Nachts keine Fotos.
 - **Echo-Modus** für einen Amazon Echo Show im Browser Silk (dort von selbst an, sonst Schalter in den Einstellungen
   oder `?echo=1`): hält das Panel offen und lädt bei Hängern neu, siehe
   [Echo Show als Wandpanel](#echo-show-als-wandpanel).
-- **Verbundene Geräte** (Einstellungen → Wandpanel & Displays): alle Browser, die die Visualisierung geöffnet haben
+- **Verbundene Geräte** (Einstellungen → Geräte): alle Browser, die die Visualisierung geöffnet haben
   (iPad, Wandpanel, Echo Show, Handy), und die Wanddisplays mit „verbunden“ bzw. „zuletzt gesehen“. Der Admin legt je
   Gerät Name, Rolle (normal, Wandpanel, Echo Show), Startseite, Standard-Dashboard und abweichende Wandpanel-Zeiten
   fest, lädt es neu oder entfernt es. Das Gerät übernimmt das sofort, auch ohne eigenen Admin-Zugang; die Vorgabe
@@ -249,7 +249,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   keinen). Ohne Sensor oder unter 10 % wird immer geladen; lädt das Gerät trotz eingeschalteter Steckdose 30 Minuten
   nicht, erscheint eine Warnung. Die Steuerung läuft in Home Assistant, auch wenn am Panel nichts geöffnet ist.
 - **Eigene Wanddisplays** (z. B. 4-Zoll-ESP32-S3 mit ESPHome): Das Display ist ein Client der Visualisierung, Seiten
-  und Kacheln stehen in Einstellungen → Wandpanel & Displays. Einrichten ohne Handarbeit: Firmware aus dem Browser
+  und Kacheln stehen in Einstellungen → Geräte → Wanddisplays. Einrichten ohne Handarbeit: Firmware aus dem Browser
   flashen (Chrome/Edge über HTTPS, die Firmware liegt der Integration bei), WLAN per Improv, Gerät übernehmen und
   zuordnen, Firmware-Updates über das Netz (Update-Entität je Display). Die Inhalte kommen fertig gerechnet per Push
   ans Gerät; neue Alarme füllen den Bildschirm rot, mit „Quittieren“ und „1 h stumm“ am Gerät, die PIN fragt ein
@@ -262,13 +262,16 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 - **Einrichtungsassistent** beim ersten Öffnen und jederzeit über Einstellungen → Assistent (siehe
   [Erste Einrichtung](#erste-einrichtung)).
-- **Einstellungen im Panel** mit Reitern (Räume, Alarme, Meldungen, Energie, Technik, Wandpanel & Displays,
-  Darstellung, Prüfen & Sichern), Sprungleiste, Suche, klappbaren Abschnitten mit Kurzinfo und Sortieren per Ziehen.
-- **Prüfen & Sichern:** Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
+- **Einstellungen im Panel** mit sechs Reitern (Haus, Sicherheit, Benachrichtigen, Energie & Technik, Geräte,
+  Darstellung & System), Sprungleiste, Suche, klappbaren Abschnitten mit Kurzinfo und Sortieren per Ziehen. Jede
+  Einstellung gibt es nur an einer Stelle; Erklärungen stehen hinter dem Symbol ⓘ (Tippen zeigt sie, am Computer
+  auch als Tooltip). Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
+- **Einrichtungs-Check und Sicherungen** (Reiter „Darstellung & System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei
   herunterladen und einspielen.
-- **Als Standard-Dashboard** (Einstellungen → Darstellung → „Beim Öffnen von Home Assistant“): Home Assistant öffnet
-  statt der Übersicht die Visualisierung, für den eigenen Benutzer, für alle oder nur auf diesem Gerät.
+- **Als Standard-Dashboard** (Einstellungen → Darstellung & System → „Beim Öffnen von Home Assistant“): Home Assistant
+  öffnet statt der Übersicht die Visualisierung, für den eigenen Benutzer oder für alle; nur für ein Gerät unter
+  Einstellungen → Geräte → Verbundene Geräte → Bearbeiten.
 
 ### Für Automationen und eigene Dashboards
 
@@ -296,7 +299,7 @@ Die Visualisierung liest Kalender-Entitäten (`calendar.*`). Für den Apple-Kale
 2. In Home Assistant: Einstellungen → Geräte & Dienste → Integration hinzufügen → „CalDAV“. URL
    `https://caldav.icloud.com`, Benutzername = Apple-ID (E-Mail), Passwort = das app-spezifische Passwort,
    SSL prüfen an. Jeder iCloud-Kalender (auch geteilte Familienkalender) wird eine eigene Entität.
-3. In der Visualisierung: Einstellungen → Darstellung → Müllabfuhr und Termine, die Kalender auf „Termine“ stellen
+3. In der Visualisierung: Einstellungen → Darstellung & System → Müllabfuhr und Termine, die Kalender auf „Termine“ stellen
    und je Kalender Farbe und Namen wählen. Danach erscheint im Menü die Seite „Kalender“.
 
 Die CalDAV-Integration fragt iCloud etwa alle 15 Minuten ab; neue Termine erscheinen also mit etwas Verzögerung.
@@ -312,7 +315,7 @@ Alexa-Startseite zurück; der Echo-Modus hält Silk offen:
 - **Neuladen:** wenn die Verbindung zu Home Assistant über 2 Minuten fehlt, wenn die Seite hing (eingefroren oder im
   Hintergrund) und einmal nachts zwischen 3:30 und 3:40 Uhr, höchstens alle 5 Minuten.
 - **Einbrennen:** dafür sorgt der Bildschirmschoner, am besten mit Fotos (siehe oben).
-- **Diagnose-Protokoll:** Beendet sich Silk ab und zu, zeigt Einstellungen → Wandpanel & Displays → „Verbundene
+- **Diagnose-Protokoll:** Beendet sich Silk ab und zu, zeigt Einstellungen → Geräte → „Verbundene
   Geräte“ → Echo → Bearbeiten, was passiert ist: jeder Start („Silk neu geöffnet“ = der Browser war zu, oder „Neu
   geladen“ samt Grund) mit dem letzten Zustand davor (Ansicht bzw. Bildschirmschoner, Audio-Schleife, Speicher),
   verdeckte Zeiten (z. B. durch eine Alexa-Meldung), angehaltene Audio-Schleife sowie Verbinden und Trennen.
@@ -323,7 +326,7 @@ Einrichten:
    nicht an deinem Konto hängt.
 2. Am Echo „Alexa, öffne Silk“ sagen und die Adresse öffnen, z. B. `http://homeassistant.local:8123/haus-visualisierung?echo=1`
    (bzw. die eigene Adresse von außen). Anmelden mit „Angemeldet bleiben“. Im Browser Silk sind Wandpanel- und
-   Echo-Modus von selbst an; ändern lässt sich das vom Admin-Gerät aus unter Einstellungen → Wandpanel & Displays →
+   Echo-Modus von selbst an; ändern lässt sich das vom Admin-Gerät aus unter Einstellungen → Geräte →
    „Verbundene Geräte“ (Rolle „Echo Show“ bzw. „Normal“), `?echo=1` bzw. `?echo=0` geht auch.
 3. Die Seite in Silk als Lesezeichen speichern und einmal auf den Bildschirm tippen.
 
