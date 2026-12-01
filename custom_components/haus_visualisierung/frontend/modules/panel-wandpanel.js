@@ -134,6 +134,7 @@ const WandpanelMixin = (Base) => class extends Base {
   _wallTick() {
     if (document.hidden || !this._wallIsOn() || !this._hass) return;
     this._echoTick();
+    this._reconnectTick();
     const W = this._wallCfg(), now = Date.now();
     // Bewegungsmelder am Panel weckt wie eine Berührung
     const ws = W.wake_entity && this._hass.states[W.wake_entity];

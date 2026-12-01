@@ -4,6 +4,10 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Behoben
+- **Echo Show und Wandpanels verbinden sich nach einem Neustart oder Update von Home Assistant wieder von selbst.** Bisher lud der Echo nach 2 Minuten ohne Verbindung neu; lief Home Assistant da noch nicht (Updates dauern oft länger), blieb Silk auf seiner Fehlerseite „Webseite nicht verfügbar“ stehen, wo nichts mehr einen neuen Versuch macht. Jetzt fragt das Wandpanel ohne Verbindung mit wachsendem Abstand (5 s, 10 s, … höchstens 60 s) bei Home Assistant nach und lädt erst neu, wenn es wieder antwortet und sich die Seite nicht binnen 30 s von selbst verbunden hat. Gilt für alle Geräte im Wandpanel-Modus, nicht nur den Echo.
+- **Neue Version nach einem Update:** Wandpanels laden eine neue Version der Integration von selbst (einmal je Version, nicht während Klingel oder ungespeicherter Einstellungen) statt nur den Hinweis „bitte neu laden“ zu zeigen.
+
 ### Geändert
 - **Einstellungen übersichtlicher:** sechs statt acht Reiter, nach Aufgaben geordnet: *Haus* (Etagen & Bereiche, Favoriten, Verknüpfungen), *Sicherheit* (Hausmodus, PIN, Gute-Nacht-Check, Anwesenheits-Simulation, Warnungen), *Benachrichtigen* (Push, Eskalation und Aktionen, Klingel), *Energie & Technik* (Energie, Vorhersage, Strompreis, Wallbox, Heizung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetterwarnungen, Wartung), *Geräte* (Verbundene Geräte, Wandpanel, Wanddisplays) und *Darstellung & System* (Beim Öffnen, Aussehen, Startseite, Müll und Termine, Einrichtungs-Check, Sicherungen). Alte Adressen wie `einstellungen/technik` oder `einstellungen/system` führen zum neuen Reiter.
 - **Hinweise als ⓘ statt Fließtext:** Erklärungen unter den Einstellungen und Einführungen der Abschnitte stehen hinter einem ⓘ-Symbol (Tippen zeigt sie, am Computer auch als Tooltip); kurze Angaben wie Einheiten und Statuszeilen bleiben sichtbar. Sichtbarer Hinweistext sinkt von rund 20.000 auf rund 1.500 Zeichen.
@@ -15,6 +19,7 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
   - „Müll und Termine im Bildschirmschoner“ nur noch unter Müllabfuhr und Termine; der Code der Alarmanlage steht bei der PIN; „Neues Display einrichten“ ist Teil des Abschnitts Wanddisplays.
 
 ### Tests
+- Bedienprüfungen Neuverbinden (Nachfrage mit wachsendem Abstand, Neuladen erst bei erreichbarem Home Assistant, neue Version einmal laden, auch ohne Echo-Modus).
 - Bedienprüfungen an die neuen Reiter und ⓘ-Hinweise angepasst; Backend: Übernahme des früheren Schalters der Regel „Wetter“.
 
 ## 2.4.1 – 2026-11-30
