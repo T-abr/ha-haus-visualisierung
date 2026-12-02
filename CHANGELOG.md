@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.5.2 – 2026-12-02
+
 ### Neu
 - **Silk-Wächter für den Echo Show (Notlösung):** Ist beim Echo unter „Verbundene Geräte“ das Alexa-Gerät des Alexa Media Player eingetragen, schickt Home Assistant nach 3 Minuten ohne Verbindung „öffne Silk“ und wiederholt das höchstens alle 15 Minuten, bis sich der Echo wieder meldet. Holt Silk zurück, wenn es eingefroren, beendet oder von Alexa verdeckt ist; jeder Versuch steht im Diagnose-Protokoll.
 - **Aufnahmeort im Bildschirmschoner:** Die Beschriftung der Fotos zeigt neben Titel und Datum den Ort (z. B. „München“, im Ausland mit Land), sofern das Foto GPS-Daten enthält. Den Ortsnamen liefert OpenStreetMap (Nominatim), einmal je Ort, zwischengespeichert.
