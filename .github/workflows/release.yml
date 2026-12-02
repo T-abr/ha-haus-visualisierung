@@ -1,9 +1,12 @@
 # Release erstellen, auf zwei Wegen:
-#  - Knopf: GitHub → Actions → „Release“ → „Run workflow“ (Branch main).
-#  - Tag pushen: git tag v1.4.0 && git push origin v1.4.0
-# Die Version setzt vorher der Sammel-PR (scripts/bump_version.py patch|minor|major), denn main ist per Ruleset
-# geschützt und nimmt nur Pull Requests an. Der Workflow committet nichts, er übernimmt die Version aus
-# manifest.json, legt den Tag v<Version> an (bricht ab, wenn es ihn schon gibt), baut das ZIP mit
+#  - Knopf: GitHub → Actions → „Release“ → „Run workflow“ (Branch main), Eingabe „sprung“ = patch/minor/major.
+#    Der Workflow setzt die neue Version mit scripts/bump_version.py (CHANGELOG „Unveröffentlicht“ → neue Version),
+#    legt dafür selbst einen Pull Request an und merged ihn sofort (main nimmt per Ruleset nur Pull Requests an,
+#    0 Freigaben nötig). Dafür muss unter Settings → Actions → General → Workflow permissions
+#    „Allow GitHub Actions to create and approve pull requests“ angehakt sein.
+#    „keiner“ übernimmt die Version, die schon in manifest.json steht (z. B. wenn ein PR sie gesetzt hat).
+#  - Tag pushen: git tag v1.4.0 && git push origin v1.4.0 (muss zur Version in manifest.json passen).
+# Danach legt der Workflow den Tag v<Version> an (bricht ab, wenn es ihn schon gibt), baut das ZIP mit
 # scripts/build_zip.py und veröffentlicht ein GitHub-Release mit dem CHANGELOG-Abschnitt als Beschreibung.
 name: Release
 
@@ -12,9 +15,20 @@ on:
     tags:
       - "v*.*.*"
   workflow_dispatch:
+    inputs:
+      sprung:
+        description: "Versionssprung (keiner = Version aus manifest.json übernehmen)"
+        type: choice
+        options: [patch, minor, major, keiner]
+        default: patch
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   release:
@@ -28,6 +42,45 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Version per Pull Request setzen
+        if: github.event_name == 'workflow_dispatch' && inputs.sprung != 'keiner'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPRUNG: ${{ inputs.sprung }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Release mit Versionssprung nur vom Branch main starten."
+            exit 1
+          fi
+          # Fehlt „### Performance“, gibt es nur eine Warnung (--immer), damit der Knopf immer durchläuft.
+          python3 scripts/bump_version.py "$SPRUNG" --immer
+          python3 scripts/check_version.py
+          NEU=$(python3 -c 'import json; print(json.load(open("custom_components/haus_visualisierung/manifest.json"))["version"])')
+          if git ls-remote --exit-code --tags origin "refs/tags/v$NEU" >/dev/null; then
+            echo "::error::Tag v$NEU gibt es schon."
+            exit 1
+          fi
+          ZWEIG="release/v$NEU"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$ZWEIG"
+          git commit -am "Version $NEU"
+          git push origin "$ZWEIG"
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Version $NEU" -f head="$ZWEIG" -f base=main \
+            -f body="Automatisch vom Workflow „Release“ (Sprung: $SPRUNG)." --jq .number)
+          if ! SHA=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f merge_method=squash \
+              -f commit_title="Version $NEU (#$PR)" -f sha="$(git rev-parse HEAD)" --jq .sha); then
+            echo "::error::Pull Request #$PR ließ sich nicht mergen (neuer Commit auf main oder Ruleset). Bitte neu starten."
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -f state=closed >/dev/null || true
+            git push origin --delete "$ZWEIG" || true
+            exit 1
+          fi
+          git push origin --delete "$ZWEIG" || true
+          git fetch origin main
+          git checkout --detach "$SHA"
+          echo "Version $NEU über Pull Request #$PR auf main ($SHA)."
+
       - name: Version und Tag bestimmen
         run: |
           MANIFEST=$(python3 -c 'import json; print(json.load(open("custom_components/haus_visualisierung/manifest.json"))["version"])')
@@ -40,7 +93,7 @@ jobs:
           else
             TAG="v$MANIFEST"
             if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-              echo "::error::Tag $TAG gibt es schon. Erst per Pull Request die Version erhöhen (scripts/bump_version.py)."
+              echo "::error::Tag $TAG gibt es schon. Mit Eingabe „sprung“ patch/minor/major starten."
               exit 1
             fi
           fi

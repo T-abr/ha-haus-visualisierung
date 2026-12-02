@@ -4,6 +4,9 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Geändert
+- **Release ohne Versions-PR:** Actions → „Release“ → „Run workflow“ hat wieder die Eingabe `sprung` (patch/minor/major, Standard patch). Der Workflow setzt die Version selbst, bringt sie über einen eigenen, sofort gemergten Pull Request auf `main` (Ruleset bleibt unverändert) und veröffentlicht danach das Release. `keiner` übernimmt wie bisher die Version aus `manifest.json`. Einmalig nötig: unter Settings → Actions → General „Allow GitHub Actions to create and approve pull requests“ anhaken.
+
 ## 2.5.1 – 2026-12-01
 
 ### Behoben
