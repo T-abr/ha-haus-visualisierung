@@ -3,7 +3,8 @@
  * Das Abo liefert die Vorgaben des Admins: Rolle (normal / Wandpanel / Echo Show), Startseite, Standard-Dashboard und
  * Abweichungen vom Wandpanel, außerdem das Akku-Schonladen (Backend: akku.py). Vorgaben gewinnen; ohne Vorgabe (Rolle null) gilt weiter, was der Browser selbst gewählt hat.
  * In den Einstellungen (nur Admins) listet der Abschnitt „Verbundene Geräte“ alle Geräte samt Wanddisplays.
- * Echo Show: beim Bearbeiten zeigt das Diagnose-Protokoll Starts, Neuladen, Trennen und verdeckte Zeiten (aus echo.js). */
+ * Echo Show: beim Bearbeiten zeigt das Diagnose-Protokoll Starts, Neuladen, Trennen und verdeckte Zeiten (aus echo.js);
+ * „Silk-Wächter“ (cfg.silk_player): Home Assistant schickt über den Alexa Media Player „öffne Silk“, wenn das Gerät 3 min getrennt ist (clients.py). */
 
 import { DOMAIN } from "./version.js";
 import { esc, icon, instant, NAV, relTime } from "./grundlagen.js";
@@ -143,6 +144,9 @@ function clientEditor(h, c) {
     <div class="srow"><span class="lbl">Ladesteckdose<small>schaltbare Steckdose am Netzteil</small></span><input class="inp w" list="dl-akku-switch" data-clf="a.switch" value="${esc(A.switch || "")}" placeholder="switch.…"></div>
     <div class="srow"><span class="lbl">Laden ab<small>Prozent; einschalten darunter</small></span><input class="inp s" type="number" min="10" max="90" data-clf="a.on" value="${A.on ?? AKKU_ON}"></div>
     <div class="srow"><span class="lbl">Laden bis<small>Prozent; ausschalten ab hier</small></span><input class="inp s" type="number" min="15" max="100" data-clf="a.off" value="${A.off ?? AKKU_OFF}"></div>
+    ${roleOf(c) === "echo" ? `<div class="fl-title">Silk-Wächter (Notlösung)</div>
+    <p class="hint">Ist der Echo 3 Minuten nicht verbunden (Silk eingefroren, beendet oder von Alexa verdeckt), schickt Home Assistant über den Alexa Media Player „öffne Silk“, danach höchstens alle 15 Minuten, bis er sich wieder meldet. Leer = aus.</p>
+    <div class="srow"><span class="lbl">Alexa-Gerät<small>media_player des Echo (Alexa Media Player)</small></span><input class="inp w" list="dl-echo-player" data-clf="silk_player" value="${esc(C.silk_player || "")}" placeholder="media_player.…"></div>` : ""}
     ${logHTML(c)}
     <div class="srow clbtns"><button class="pbtn primary" data-act="s-cl-save" data-cl="${esc(c.id)}">${icon("mdi:check")}Übernehmen</button>
       <button class="pbtn" data-act="s-cl-reload" data-cl="${esc(c.id)}"${c.online ? "" : " disabled"}>${icon("mdi:refresh")}Neu laden</button>
@@ -150,7 +154,8 @@ function clientEditor(h, c) {
   </div>`;
 }
 
-const LOG_ICON = { start: "mdi:restart", verbunden: "mdi:lan-connect", getrennt: "mdi:lan-disconnect", verdeckt: "mdi:eye-off-outline", audio: "mdi:music-note", info: "mdi:information-outline" };
+const LOG_ICON = { start: "mdi:restart", verbunden: "mdi:lan-connect", getrennt: "mdi:lan-disconnect", verdeckt: "mdi:eye-off-outline", audio: "mdi:music-note", info: "mdi:information-outline",
+  eingefroren: "mdi:snowflake", netz: "mdi:wifi-off", waechter: "mdi:shield-refresh-outline" };
 const logTime = (ts) => new Date(ts * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Diagnose-Protokoll (nur Echo Show), neueste zuerst. */
@@ -169,7 +174,7 @@ function clientsHTML(p, D) {
   clientsLoad(p);
   const me = clientId(), items = CL.items, h = p._hass;
   const opts = (list) => list.map((e) => `<option value="${esc(e)}">`).join("");
-  const dl = CL.open ? `<datalist id="dl-akku-sensor">${opts(akkuSensors(h))}</datalist><datalist id="dl-akku-switch">${opts(Object.keys((h && h.states) || {}).filter((e) => e.startsWith("switch.")))}</datalist>` : "";
+  const dl = CL.open ? `<datalist id="dl-akku-sensor">${opts(akkuSensors(h))}</datalist><datalist id="dl-akku-switch">${opts(Object.keys((h && h.states) || {}).filter((e) => e.startsWith("switch.")))}</datalist><datalist id="dl-echo-player">${opts(Object.keys((h && h.states) || {}).filter((e) => e.startsWith("media_player.")))}</datalist>` : "";
   const disp = (D.displays || []).map((d) => `<div class="srow walldev cl"><span class="lbl">${icon("mdi:tablet")} ${esc(d.name || d.id)}<small>ESP32-Wanddisplay · einstellen unter „Wanddisplays“</small></span></div>`).join("");
   const list = items === null ? `<p class="hint">Lädt …</p>`
     : items.length ? items.map((c) => clientRow(h, c, me)).join("") : `<p class="hint">Noch kein Gerät angemeldet.</p>`;
@@ -201,7 +206,7 @@ function readEditor(root, id) {
     akku.sensor = val("a.sensor"); akku.switch = val("a.switch");
     for (const k of ["on", "off"]) { const v = val(`a.${k}`); if (v !== "" && Number.isFinite(Number(v))) akku[k] = Math.round(Number(v)); }
   }
-  const cfg = { ...(val("start") ? { start: val("start") } : {}), ...(val("std") ? { std: val("std") === "1" } : {}), ...(Object.keys(wall).length ? { wallpanel: wall } : {}), ...(akku.sensor ? { akku } : {}) };
+  const cfg = { ...(val("start") ? { start: val("start") } : {}), ...(val("std") ? { std: val("std") === "1" } : {}), ...(Object.keys(wall).length ? { wallpanel: wall } : {}), ...(akku.sensor ? { akku } : {}), ...(val("silk_player") ? { silk_player: val("silk_player") } : {}) };
   return { name: val("name"), role: val("role") || null, cfg };
 }
 

@@ -234,8 +234,11 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Innentemperatur, Uhrgröße und Nachtzeit einstellbar, gilt auch für die Wanddisplays).
 - **Fotos im Bildschirmschoner** aus Apple Fotos: geteiltes iCloud-Album mit „Öffentliche Website“, Link unter
   Einstellungen → Geräte → Wandpanel (oder im Assistenten). Die Integration holt die Bilder alle 6 Stunden und
-  speichert sie unter `/config/haus_visualisierung/fotos`; Querformat läuft als Vollbild mit langsamem Zoom,
-  Hochformat im Rahmen vor weichgezeichnetem Hintergrund. Nachts keine Fotos.
+  speichert sie unter `/config/haus_visualisierung/fotos`, höchstens 1920 px an der langen Kante (größere werden
+  verkleinert); Querformat läuft als Vollbild mit langsamem Zoom, Hochformat im Rahmen vor weichgezeichnetem
+  Hintergrund. Nachts keine Fotos. Die Beschriftung zeigt Titel, Aufnahmeort und Datum: Den Ortsnamen zu den
+  GPS-Daten des Fotos holt die Integration einmal je Ort bei OpenStreetMap (Nominatim); nur wenn das Foto einen Ort
+  enthält (beim Teilen „Ort einschließen“).
 - **Echo-Modus** für einen Amazon Echo Show im Browser Silk (dort von selbst an, sonst Schalter in den Einstellungen
   oder `?echo=1`): hält das Panel offen und lädt bei Hängern neu, siehe
   [Echo Show als Wandpanel](#echo-show-als-wandpanel).
@@ -321,8 +324,12 @@ Alexa-Startseite zurück; der Echo-Modus hält Silk offen:
 - **Einbrennen:** dafür sorgt der Bildschirmschoner, am besten mit Fotos (siehe oben).
 - **Diagnose-Protokoll:** Beendet sich Silk ab und zu, zeigt Einstellungen → Geräte → „Verbundene
   Geräte“ → Echo → Bearbeiten, was passiert ist: jeder Start („Silk neu geöffnet“ = der Browser war zu, oder „Neu
-  geladen“ samt Grund) mit dem letzten Zustand davor (Ansicht bzw. Bildschirmschoner, Audio-Schleife, Speicher),
-  verdeckte Zeiten (z. B. durch eine Alexa-Meldung), angehaltene Audio-Schleife sowie Verbinden und Trennen.
+  geladen“ samt Grund) mit dem letzten Zustand davor (Ansicht bzw. Bildschirmschoner, Audio-Schleife, Speicher,
+  Laufzeit, gezeigte Fotos), verdeckte Zeiten (z. B. durch eine Alexa-Meldung), Zeiten, in denen Silk die Seite
+  eingefroren hatte oder das Netz weg war, Takt-Lücken ab 15 s, angehaltene Audio-Schleife sowie Verbinden und Trennen.
+- **Silk-Wächter (Notlösung):** Mit dem Alexa Media Player (HACS) beim Echo unter „Verbundene Geräte“ → Bearbeiten das
+  Alexa-Gerät (`media_player.…`) eintragen. Ist der Echo 3 Minuten nicht verbunden, schickt Home Assistant „öffne
+  Silk“, danach höchstens alle 15 Minuten, bis er sich wieder meldet; jeder Versuch steht im Diagnose-Protokoll.
 
 Einrichten:
 
@@ -338,8 +345,8 @@ Silk wieder öffnen, wenn der Echo neu gestartet hat oder Alexa die Startseite z
 
 - **Alexa-Routine** (Alexa-App → Mehr → Routinen → +): Auslöser z. B. Zeitplan täglich 6:00 Uhr oder ein Sprachbefehl
   wie „Wandpanel“, Aktion „Benutzerdefiniert“ mit dem Text `öffne Silk`, Gerät: der Echo Show.
-- **Alexa Media Player** (HACS-Integration): Home Assistant kann denselben Befehl schicken, z. B. in einer Automation
-  beim Start von Home Assistant oder morgens:
+- **Alexa Media Player** (HACS-Integration): Home Assistant kann denselben Befehl schicken, von selbst über den
+  Silk-Wächter (siehe oben) oder in einer eigenen Automation, z. B. beim Start von Home Assistant oder morgens:
 
   ```yaml
   action: media_player.play_media

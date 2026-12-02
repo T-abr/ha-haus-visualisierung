@@ -5,7 +5,7 @@ from test_push import _setup
 
 from custom_components.haus_visualisierung.const import DOMAIN
 from custom_components.haus_visualisierung.fotos import (
-    album_host, album_token, asset_urls, parse_ck, parse_stream, pick_derivative,
+    album_host, album_token, asset_urls, ck_location, parse_ck, parse_stream, pick_derivative, place_name, shrink,
 )
 from custom_components.haus_visualisierung.store import sanitize
 
@@ -97,7 +97,7 @@ def test_parse_ck() -> None:
 
 
 def test_parse_stream() -> None:
-    """Größte Variante bis 2600 px, Videos weg, neueste zuerst; Download-Adressen aus webasseturls."""
+    """Kleinste Variante ab 1920 px (wird verkleinert), Videos weg, neueste zuerst; Download-Adressen aus webasseturls."""
     photos = parse_stream(STREAM)
     assert [p["id"] for p in photos] == ["BBB-2", "AAA-1"]
     assert photos[1]["checksum"] == "c-big" and (photos[1]["w"], photos[1]["h"]) == (2048, 1365)
@@ -197,3 +197,79 @@ async def test_ck_errors(hass: HomeAssistant, aioclient_mock) -> None:
     await store.async_patch([{"path": ["wallpanel", "photos"], "value": "https://example.com/album"}])
     await album.async_refresh()
     assert album.error.startswith("Link nicht erkannt") and album.updated > 0
+
+
+def _jpeg(w: int, h: int, gps: tuple | None = None, orient: int = 1) -> bytes:
+    """Test-JPEG, auf Wunsch mit GPS (Breite, Länge) und Ausrichtung im EXIF."""
+    import io  # pylint: disable=import-outside-toplevel
+
+    from PIL import Image  # pylint: disable=import-outside-toplevel
+
+    im = Image.new("RGB", (w, h), (200, 120, 40))
+    exif = Image.Exif()
+    if orient != 1:
+        exif[0x0112] = orient
+    if gps:
+        def dms(x: float) -> tuple:
+            d = int(x)
+            m = int((x - d) * 60)
+            return (float(d), float(m), round((x - d - m / 60) * 3600, 2))
+        exif.get_ifd(0x8825).update({1: "N" if gps[0] >= 0 else "S", 2: dms(abs(gps[0])),
+                                     3: "E" if gps[1] >= 0 else "W", 4: dms(abs(gps[1]))})
+    out = io.BytesIO()
+    im.save(out, "JPEG", exif=exif)
+    return out.getvalue()
+
+
+def test_shrink_und_gps() -> None:
+    """Große Fotos auf 1920 px verkleinert (Ausrichtung angewandt), kleine unverändert, GPS aus EXIF, Unlesbares bleibt."""
+    import io  # pylint: disable=import-outside-toplevel
+
+    from PIL import Image  # pylint: disable=import-outside-toplevel
+
+    body, w, h, loc = shrink(_jpeg(4032, 3024, gps=(47.6779, -122.1), orient=1))
+    assert (w, h) == (1920, 1440) and Image.open(io.BytesIO(body)).size == (1920, 1440)
+    assert loc == pytest.approx((47.6779, -122.1), abs=1e-3)
+    # Hochformat per EXIF-Drehung: Pixel werden gedreht, Ausrichtung entfällt
+    body, w, h, loc = shrink(_jpeg(3000, 2000, orient=6))
+    assert (w, h) == (1280, 1920) and loc is None
+    small = _jpeg(1600, 1200)
+    assert shrink(small) == (small, 1600, 1200, None)
+    assert shrink(b"kein Bild") == (b"kein Bild", 0, 0, None)
+
+
+def test_ort_aus_cloudkit_und_name() -> None:
+    """locationEnc (Base64-bplist) → Koordinaten; Ortsname aus Nominatim, im Ausland mit Land."""
+    import base64  # pylint: disable=import-outside-toplevel
+    import plistlib  # pylint: disable=import-outside-toplevel
+
+    enc = base64.b64encode(plistlib.dumps({"lat": 52.52, "lon": 13.405, "alt": 34.0}, fmt=plistlib.FMT_BINARY)).decode()
+    assert ck_location({"locationEnc": {"value": enc}}) == (52.52, 13.405)
+    assert ck_location({"locationEnc": {"value": "U29tbWVy"}}) is None and ck_location({}) is None
+    rec = [dict(r) for r in CK_RECORDS["records"]]
+    rec[3] = {**rec[3], "fields": {**rec[3]["fields"], "locationEnc": {"value": enc}}}
+    assert parse_ck(rec)[0]["lat"] == 52.52
+    de = {"address": {"town": "Bad Tölz", "country": "Deutschland", "country_code": "de"}}
+    it = {"address": {"city": "Rom", "country": "Italien", "country_code": "it"}}
+    assert place_name(de, "DE") == "Bad Tölz" and place_name(it, "DE") == "Rom, Italien"
+    assert place_name({}, "DE") == "" and place_name(de, None) == "Bad Tölz, Deutschland"
+
+
+async def test_sync_verkleinert_mit_ort(hass: HomeAssistant, aioclient_mock) -> None:
+    """Abruf verkleinert auf 1920 px und trägt den Ortsnamen nach (einmal je Ort, zwischengespeichert)."""
+    await _setup(hass)
+    hass.config.country = "DE"
+    album = hass.data[DOMAIN]["fotos"]
+    aioclient_mock.post(f"{CK_BASE}/public/records/resolve", json=CK_RESOLVE)
+    aioclient_mock.post(f"{CK_PART}/shared/records/query", json=CK_RECORDS)
+    aioclient_mock.get("https://cvws.icloud-content.com/B/med1/foto.jpg", content=_jpeg(1330, 2364, gps=(48.137, 11.576)))
+    aioclient_mock.get("https://cvws.icloud-content.com/B/edit2/foto.jpg", content=_jpeg(2000, 1500, gps=(48.1372, 11.5762)))
+    aioclient_mock.get("https://nominatim.openstreetmap.org/reverse",
+                       json={"address": {"city": "München", "country": "Deutschland", "country_code": "de"}})
+    await hass.data[DOMAIN]["store"].async_patch([{"path": ["wallpanel", "photos"], "value": CK_LINK}])
+    await album.async_refresh()
+    p1, p2 = album.photos
+    assert (p1["w"], p1["h"]) == (1080, 1920) and (p2["w"], p2["h"]) == (1920, 1440) and p1["v"] == 2
+    assert p1["place"] == p2["place"] == "München"
+    geo = [c for c in aioclient_mock.mock_calls if "nominatim" in str(c[1])]
+    assert len(geo) == 1 and album.places == {"48.14,11.58": "München"}

@@ -12,7 +12,10 @@
  * Wahl gilt der Browser Silk (Amazon) als Echo: Echo- und Wandpanel-Modus sind dort von selbst an, der Schalter wirkt weiter.
  * Diagnose (warum beendet sich Silk?): das Gerät meldet ins Protokoll der Geräteliste (Backend: clients.py, client_log),
  * wie die Seite startete (neu geöffnet oder neu geladen samt Grund) und was es zuletzt davor tat (Takt alle 5 s in
- * localStorage „hv-echo-alive“), dazu verdeckte Zeiten und angehaltene Audio-Schleife. */
+ * localStorage „hv-echo-alive“), dazu verdeckte Zeiten und angehaltene Audio-Schleife.
+ * Erweitert (02.12.): wie lange die Seite lief, ob Silk sie eingefroren (Page Lifecycle „freeze“/„resume“) oder
+ * verworfen hat (document.wasDiscarded), Takt-Lücken ab 15 s, Netz weg/da, Fehler der Audio-Schleife und das
+ * Speicherlimit der Seite. */
 
 import { DOMAIN, VERSION } from "./version.js";
 import { clientId } from "./verbunden.js";
@@ -25,6 +28,9 @@ const PROBE_TIMEOUT_MS = 8e3;
 const STALL_MS = 60e3;         // so lange kein Takt (Seite eingefroren), dann neu laden
 const MIN_GAP_MS = 300e3;      // höchstens alle 5 Minuten neu laden (keine Schleife bei dauerhaft fehlendem Netz)
 const NIGHT = [3 * 60 + 30, 3 * 60 + 40]; // nächtliches Neuladen 3:30–3:40 (einmal je Nacht)
+const GAP_LOG_MS = 15e3;       // Takt-Lücke ab dieser Länge ins Protokoll (Takt alle 5 s; gedrosselt oder kurz eingefroren)
+const GAP_LOG_EVERY = 600e3;   // Takt-Lücken höchstens alle 10 min melden
+const PAGE_T0 = Date.now();    // Start dieser Seite (für „lief … lang“)
 
 /** Ist dieser Browser ein Echo? ?echo=1 schaltet ein (und den Wandpanel-Modus mit), ?echo=0 aus; ohne Wahl: Silk erkannt. */
 function echoFlag() {
@@ -79,6 +85,7 @@ const VIEW_TXT = { "": "Übersicht", ...Object.fromEntries(NAV) };
 const hhmm = (ts) => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const dur = (ms) => (ms < 90e3 ? `${Math.round(ms / 1000)} s` : ms < 5400e3 ? `${Math.round(ms / 60e3)} min` : `${(ms / 3600e3).toFixed(1).replace(".", ",")} h`);
 const heapMB = () => { const m = performance && performance.memory; return m && m.usedJSHeapSize ? Math.round(m.usedJSHeapSize / 1048576) : null; };
+const heapLimitMB = () => { const m = performance && performance.memory; return m && m.jsHeapSizeLimit ? Math.round(m.jsHeapSizeLimit / 1048576) : null; };
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (err) { return null; } };
 const lsSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (err) { /* egal */ } };
 let started = false; // Start-Eintrag nur einmal je Seitenaufruf
@@ -89,6 +96,7 @@ function aliveText(a) {
   const parts = [a.saver === 2 ? "Bildschirmschoner mit Fotos" : a.saver === 1 ? "Bildschirmschoner" : (VIEW_TXT[v] || v)];
   parts.push(a.audio ? "Audio läuft" : "Audio aus");
   if (a.heap) parts.push(`${a.heap} MB`);
+  if (a.fotos) parts.push(`${a.fotos} Fotos gezeigt`);
   return parts.join(", ");
 }
 
@@ -100,13 +108,20 @@ function startText(now) {
   let txt = why ? `Neu geladen vom Echo-Modus (${why})` : nav === "reload" ? "Neu geladen (von Hand, Browser oder Admin)" : "Silk neu geöffnet";
   let a = null;
   try { a = JSON.parse(lsGet(ALIVE_KEY) || "null"); } catch (err) { /* egal */ }
+  // Silk hat die Seite im Hintergrund verworfen (Speicher) und lädt sie beim Zurückholen neu
+  if (document.wasDiscarded) txt += " (Seite war von Silk verworfen)";
   if (a && a.ts) {
-    txt += `; davor zuletzt aktiv ${hhmm(a.ts)} (vor ${dur(now - a.ts)}): ${aliveText(a)}`;
+    txt += `; davor zuletzt aktiv ${hhmm(a.ts)} (vor ${dur(now - a.ts)})`;
+    if (a.up && a.ts > a.up) txt += ` nach ${dur(a.ts - a.up)} Laufzeit`;
+    txt += `: ${aliveText(a)}`;
     // nur ohne Neuladen aussagekräftig (beim Neuladen ist die Seite kurz vorher ohnehin verdeckt)
+    if (!why && nav !== "reload" && a.frozenAt >= a.ts) txt += `, ab ${hhmm(a.frozenAt)} eingefroren`;
     if (!why && nav !== "reload" && a.hiddenAt >= a.ts) txt += `, ab ${hhmm(a.hiddenAt)} verdeckt`;
+    if (!why && nav !== "reload" && a.offAt >= a.ts) txt += `, ab ${hhmm(a.offAt)} ohne Netz`;
   }
   const mem = navigator.deviceMemory ? `, Gerät ${navigator.deviceMemory} GB` : "";
-  return `${txt}${mem}`;
+  const lim = heapLimitMB();
+  return `${txt}${mem}${lim ? `, Seitenlimit ${lim} MB` : ""}${nav && nav !== "navigate" && nav !== "reload" ? `, Art ${nav}` : ""}`;
 }
 
 const EchoMixin = (Base) => class extends Base {
@@ -131,8 +146,28 @@ const EchoMixin = (Base) => class extends Base {
   /** Letzten Zustand merken: nach einem Absturz sagt er, was die Seite zuletzt tat. */
   _echoAlive() {
     const a = this._echoAudio;
-    lsSet(ALIVE_KEY, JSON.stringify({ ts: Date.now(), view: this._view || "", saver: this._saverOn ? (this.shadowRoot.querySelector(".saver.ph") ? 2 : 1) : 0,
-      audio: !!(a && !a.paused), heap: heapMB() }));
+    lsSet(ALIVE_KEY, JSON.stringify({ ts: Date.now(), up: PAGE_T0, view: this._view || "", saver: this._saverOn ? (this.shadowRoot.querySelector(".saver.ph") ? 2 : 1) : 0,
+      audio: !!(a && !a.paused), heap: heapMB(), fotos: this._fotoShown || 0 }));
+  }
+
+  /** Zeitpunkt eines Ereignisses an den letzten Zustand hängen: endet die Seite danach, steht es beim nächsten Start dabei. */
+  _echoMark(key, ts) {
+    try { const a = JSON.parse(lsGet(ALIVE_KEY) || "null"); if (a) lsSet(ALIVE_KEY, JSON.stringify({ ...a, [key]: ts })); } catch (err) { /* egal */ }
+  }
+
+  /** Page Lifecycle: Silk friert die Seite ein (kein Takt, keine Verbindung) bzw. taut sie wieder auf. */
+  _onEchoFreeze() { this._echoFrozenAt = Date.now(); this._echoMark("frozenAt", this._echoFrozenAt); }
+
+  _onEchoResume() {
+    const t = this._echoFrozenAt, now = Date.now(); this._echoFrozenAt = 0;
+    this._echoLog("eingefroren", t ? `Silk hatte die Seite ${dur(now - t)} eingefroren (ab ${hhmm(t)})` : "Silk hat die Seite wieder aufgetaut");
+  }
+
+  _onEchoNet(on) {
+    const now = Date.now();
+    if (!on) { this._echoOffAt = now; this._echoMark("offAt", now); return; }
+    const t = this._echoOffAt; this._echoOffAt = 0;
+    this._echoLog("netz", t ? `WLAN/Netz war ${dur(now - t)} weg (ab ${hhmm(t)})` : "Netz wieder da");
   }
 
   _onEchoVis() {
@@ -140,7 +175,7 @@ const EchoMixin = (Base) => class extends Base {
     if (document.hidden) {
       this._echoHiddenAt = now;
       // Zeitpunkt zum letzten Zustand legen: wird Silk verdeckt beendet, steht das beim nächsten Start dabei
-      try { const a = JSON.parse(lsGet(ALIVE_KEY) || "null"); if (a) lsSet(ALIVE_KEY, JSON.stringify({ ...a, hiddenAt: now })); } catch (err) { /* egal */ }
+      this._echoMark("hiddenAt", now);
       return;
     }
     const t = this._echoHiddenAt; this._echoHiddenAt = 0;
@@ -173,9 +208,15 @@ const EchoMixin = (Base) => class extends Base {
       window.addEventListener("pointerdown", this._onEchoTap, true);
       // Audio-Zustand fürs Protokoll: Start nach dem ersten Tipp, Anhalten durch Silk/Alexa
       a.addEventListener("playing", () => { if (this._echoAudio === a && !this._echoPlaying) { this._echoPlaying = true; this._echoLog("audio", "Audio-Schleife läuft"); } });
-      a.addEventListener("pause", () => { if (this._echoAudio === a && this._echoPlaying) { this._echoPlaying = false; this._echoLog("audio", "Audio-Schleife angehalten"); } });
+      a.addEventListener("pause", () => { if (this._echoAudio === a && this._echoPlaying) { this._echoPlaying = false; this._echoLog("audio", `Audio-Schleife angehalten${document.hidden ? " (Silk verdeckt)" : ""}`); } });
+      a.addEventListener("error", () => { if (this._echoAudio === a) this._echoLog("audio", `Audio-Schleife Fehler ${(a.error && a.error.code) || "?"}`); });
       this._onEchoVisFn = () => this._onEchoVis();
       document.addEventListener("visibilitychange", this._onEchoVisFn);
+      // erweiterte Diagnose: Einfrieren/Auftauen durch Silk, Netz weg/da
+      this._echoDocEv = [["freeze", () => this._onEchoFreeze()], ["resume", () => this._onEchoResume()]];
+      this._echoWinEv = [["offline", () => this._onEchoNet(false)], ["online", () => this._onEchoNet(true)]];
+      this._echoDocEv.forEach(([n, f]) => document.addEventListener(n, f));
+      this._echoWinEv.forEach(([n, f]) => window.addEventListener(n, f));
     }
     this._echoPlay();
   }
@@ -188,6 +229,8 @@ const EchoMixin = (Base) => class extends Base {
       URL.revokeObjectURL(a.src);
       window.removeEventListener("pointerdown", this._onEchoTap, true);
       document.removeEventListener("visibilitychange", this._onEchoVisFn);
+      (this._echoDocEv || []).forEach(([n, f]) => document.removeEventListener(n, f));
+      (this._echoWinEv || []).forEach(([n, f]) => window.removeEventListener(n, f));
     }
   }
 
@@ -223,6 +266,11 @@ const EchoMixin = (Base) => class extends Base {
     // Takt kam lange nicht: Seite war eingefroren (Silk im Hintergrund, Speicher knapp)
     const gap = now - (this._echoBeat || now);
     this._echoBeat = now;
+    // kürzere Lücken (gedrosselt oder kurz eingefroren) nur melden, höchstens alle 10 min
+    if (gap >= GAP_LOG_MS && now - (this._echoGapLogAt || 0) >= GAP_LOG_EVERY) {
+      this._echoGapLogAt = now;
+      this._echoLog("info", `Takt-Lücke ${dur(gap)} (ab ${hhmm(now - gap)})${gap > STALL_MS ? ", lade neu" : ""}`);
+    }
     if (gap > STALL_MS && this._echoReload("Seite hing")) return;
     // einmal je Nacht (nicht während Klingel oder ungespeicherter Einstellungen)
     if (inNightReload(d) && this._reloadOk()) {
