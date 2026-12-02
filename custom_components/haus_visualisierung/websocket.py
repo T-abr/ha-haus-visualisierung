@@ -516,7 +516,8 @@ def ws_fotos(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         return
     photos = [{"url": async_sign_path(hass, f"{FOTO_URL}/{p['file']}", timedelta(hours=24),
                                       refresh_token_id=connection.refresh_token_id),
-               "w": p.get("w"), "h": p.get("h"), "caption": p.get("caption", ""), "date": p.get("date", "")}
+               "w": p.get("w"), "h": p.get("h"), "caption": p.get("caption", ""), "date": p.get("date", ""),
+               "place": p.get("place", "")}
               for p in album.photos]
     connection.send_result(msg["id"], {**album.status(), "photos": photos})
 

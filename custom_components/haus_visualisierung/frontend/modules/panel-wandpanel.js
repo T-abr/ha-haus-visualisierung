@@ -38,7 +38,7 @@ const photoFills = (ph, w, h) => !(ph.w && ph.h) || (ph.w >= ph.h) === (w >= h);
 function photoCaption(ph) {
   const d = ph.date ? new Date(ph.date) : null;
   const when = d && !isNaN(d) ? d.toLocaleDateString("de-DE", { month: "short", year: "numeric" }) : "";
-  return [ph.caption, when].filter(Boolean).join(" · ");
+  return [ph.caption, ph.place, when].filter(Boolean).join(" · ");
 }
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -235,6 +235,7 @@ const WandpanelMixin = (Base) => class extends Base {
       // ältere Bilder nach der Überblendung entfernen
       setTimeout(() => { [...box.children].slice(0, -1).forEach((c) => c.remove()); }, 1800);
       el.dataset.ph = fill ? "fill" : "frame";
+      this._fotoShown = (this._fotoShown || 0) + 1; // für das Diagnose-Protokoll des Echo
       setText(el, ".svcap", W.photo_caption ? photoCaption(ph) : "");
       this._fotoTimer = setTimeout(() => this._fotoNext(), sec * 1000);
     };

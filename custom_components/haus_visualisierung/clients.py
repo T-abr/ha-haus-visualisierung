@@ -13,6 +13,9 @@ Layout in `.storage/haus_visualisierung.geraete`: {id: {name, ua, user, first, l
 - Diagnose-Protokoll (`log`, nur Echo Show): das Gerät meldet Starts (neu geöffnet / neu geladen samt Grund und
   letztem Zustand vorher), verdeckte Zeiten und angehaltene Audio-Schleife (`client_log`), das Backend ergänzt
   Anmelden und Trennen. Die letzten LOG_MAX Einträge bleiben, angezeigt in den Einstellungen beim Gerät.
+- Silk-Wächter (nur Echo Show mit `cfg.silk_player`): ist das Gerät SILK_WAIT getrennt, schickt Home Assistant über
+  den Alexa Media Player den Befehl „öffne Silk“ (wie ein gesprochener Befehl) und wiederholt das alle SILK_EVERY,
+  bis sich das Gerät wieder meldet. Notlösung, wenn Silk eingefroren, beendet oder von Alexa verdeckt ist.
 """
 
 from __future__ import annotations
@@ -21,11 +24,14 @@ import copy
 import re
 import time
 from collections.abc import Callable
+from datetime import datetime
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 
 from .akku import sanitize_akku
@@ -42,7 +48,11 @@ VIEWS = ("overview", "licht", "beschattung", "klima", "energie", "sicherheit", "
 WALL_NUM = {"saver_min": 240, "black_min": 600, "return_min": 240}
 WALL_BOOL = ("night_dim",)
 LOG_MAX = 80                   # Einträge im Diagnose-Protokoll je Gerät
-LOG_KINDS = ("start", "verbunden", "getrennt", "verdeckt", "audio", "info")
+LOG_KINDS = ("start", "verbunden", "getrennt", "verdeckt", "audio", "info", "eingefroren", "netz", "waechter")
+SILK_WAIT = 180                # Silk-Wächter: so lange getrennt (s), dann „öffne Silk“ schicken
+SILK_EVERY = 900               # danach höchstens alle 15 min wiederholen, bis das Gerät wieder verbunden ist
+SILK_CMD = "öffne Silk"
+ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 WALL_STR = ("wake_entity",)
 
 
@@ -98,6 +108,9 @@ def sanitize_cfg(raw: Any) -> dict:
         out["wallpanel"] = wall
     if akku := sanitize_akku(raw.get("akku")):
         out["akku"] = akku
+    sp = raw.get("silk_player")
+    if isinstance(sp, str) and sp.strip().startswith("media_player.") and ENTITY_RE.match(sp.strip()):
+        out["silk_player"] = sp.strip()
     return out
 
 
@@ -130,6 +143,7 @@ class ClientBook:
         self._online: dict[str, int] = {}
         self._subs: dict[str, set[Callable[[dict], None]]] = {}
         self._listeners: list[Callable[[], None]] = []
+        self._silk: dict[str, Callable[[], None]] = {}   # laufende Wächter-Zeitgeber je Gerät
 
     def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
         """Bei geänderten Vorgaben benachrichtigen (z. B. Akku-Schonladen)."""
@@ -181,6 +195,7 @@ class ClientBook:
                                   "local": {}, "role": None, "cfg": {}, "log": []}
         c.update(ua=(ua or "")[:300], user=(user or "")[:60], last=now, local=_local(local))
         self._diag(cid, "verbunden", "")
+        self._silk_cancel(cid)
         self._online[cid] = self._online.get(cid, 0) + 1
         self._subs.setdefault(cid, set()).add(cb)
         self._save()
@@ -195,8 +210,49 @@ class ClientBook:
                 self.data[cid]["last"] = time.time()
                 self._diag(cid, "getrennt", "")
                 self._save()
+                if not self._online.get(cid):
+                    self._silk_arm(cid, SILK_WAIT)
 
         return _gone
+
+    # ---------- Silk-Wächter ----------
+
+    def _silk_player(self, cid: str) -> str | None:
+        return ((self.data.get(cid) or {}).get("cfg") or {}).get("silk_player") if self._is_echo(cid) else None
+
+    @callback
+    def _silk_arm(self, cid: str, delay: float) -> None:
+        self._silk_cancel(cid)
+        if self._silk_player(cid):
+            self._silk[cid] = async_call_later(self.hass, delay, partial(self._silk_fire, cid))
+
+    @callback
+    def _silk_cancel(self, cid: str) -> None:
+        if unsub := self._silk.pop(cid, None):
+            unsub()
+
+    @callback
+    def async_stop(self) -> None:
+        """Beim Entladen: Wächter-Zeitgeber beenden."""
+        for cid in list(self._silk):
+            self._silk_cancel(cid)
+
+    @callback
+    def _silk_fire(self, cid: str, _now: datetime) -> None:
+        self._silk.pop(cid, None)
+        player = self._silk_player(cid)
+        if not player or self._online.get(cid):
+            return
+        st = self.hass.states.get(player)
+        if st is None or st.state == "unavailable":
+            self._diag(cid, "waechter", f"Silk-Wächter: {player} nicht erreichbar, „{SILK_CMD}“ nicht gesendet")
+        else:
+            self.hass.async_create_task(self.hass.services.async_call(
+                "media_player", "play_media", {"entity_id": player, "media_content_type": "custom",
+                                               "media_content_id": SILK_CMD}, blocking=False))
+            self._diag(cid, "waechter", f"Silk-Wächter: „{SILK_CMD}“ an {player} gesendet")
+        self._save()
+        self._silk_arm(cid, SILK_EVERY)
 
     def _is_echo(self, cid: str) -> bool:
         c = self.data.get(cid) or {}
@@ -247,6 +303,9 @@ class ClientBook:
         if cfg is not None:
             c["cfg"] = sanitize_cfg(cfg)
         self._save()
+        # Wächter neu einstellen (Alexa-Gerät eingetragen bzw. entfernt), falls das Gerät gerade getrennt ist
+        if not self._online.get(cid):
+            self._silk_arm(cid, SILK_WAIT)
         self._push(cid, {"config": self.config(cid)})
         self._notify()
         return True
@@ -262,6 +321,7 @@ class ClientBook:
     def delete(self, cid: str) -> bool:
         if self.data.pop(cid, None) is None:
             return False
+        self._silk_cancel(cid)
         self._save()
         self._notify()
         # Ein noch verbundenes Gerät meldet sich beim nächsten Laden neu an (dann ohne Vorgaben)

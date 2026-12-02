@@ -249,7 +249,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       if (msg.type.endsWith("/fotos")) {
         const svg = (w, h, c) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${c}"/></svg>`)}`;
         const photos = api.fotos !== undefined ? api.fotos : [
-          { url: svg(1600, 1000, "#c86"), w: 1600, h: 1000, caption: "Urlaub", date: "2026-10-12T10:00:00Z" },
+          { url: svg(1600, 1000, "#c86"), w: 1600, h: 1000, caption: "Urlaub", place: "Toskana, Italien", date: "2026-10-12T10:00:00Z" },
           { url: svg(1000, 1500, "#68c"), w: 1000, h: 1500, caption: "", date: "2026-09-01T10:00:00Z" }];
         return { count: photos.length, updated: photos.length ? Date.now() / 1000 - 600 : 0, error: "", busy: false, photos };
       }
