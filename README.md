@@ -386,8 +386,10 @@ weiterhin offen bleibt.
 - CI: GitHub Actions (`.github/workflows/tests.yml`) prüft bei jedem Pull Request und Push auf `main`
   die Versionen, die Backend-Tests und die Bedienprüfungen.
 - Version setzen: `python3 scripts/bump_version.py patch|minor|major`, ZIP bauen: `python3 scripts/build_zip.py`.
-- Release: `main` nimmt nur Pull Requests an, daher setzt der Sammel-PR die neue Version mit `bump_version.py`
-  (CHANGELOG-Abschnitt „Unveröffentlicht“ → neue Version). Nach dem Merge auf GitHub → Actions → „Release“ →
-  „Run workflow“: Der Workflow übernimmt die Version aus `manifest.json`, legt den Tag `v<Version>` an, baut das ZIP
-  und veröffentlicht das Release mit dem CHANGELOG-Abschnitt. Ein von Hand gepushter Tag `vX.Y.Z` (muss zur Version
-  passen) startet ihn ebenfalls.
+- Release: Nach dem Merge auf GitHub → Actions → „Release“ → „Run workflow“, Eingabe `sprung` (patch/minor/major).
+  Der Workflow setzt die neue Version mit `bump_version.py --immer` (CHANGELOG-Abschnitt „Unveröffentlicht“ → neue
+  Version), bringt sie über einen eigenen, sofort gemergten Pull Request auf `main` (das Ruleset nimmt nur Pull
+  Requests an), legt den Tag `v<Version>` an, baut das ZIP und veröffentlicht das Release mit dem CHANGELOG-Abschnitt.
+  Einmalig nötig: Settings → Actions → General → Workflow permissions → „Allow GitHub Actions to create and approve
+  pull requests“. `sprung: keiner` übernimmt die Version aus `manifest.json`; ein von Hand gepushter Tag `vX.Y.Z`
+  (muss zur Version passen) startet ihn ebenfalls.
