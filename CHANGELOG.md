@@ -4,8 +4,19 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Silk-Wächter für den Echo Show (Notlösung):** Ist beim Echo unter „Verbundene Geräte“ das Alexa-Gerät des Alexa Media Player eingetragen, schickt Home Assistant nach 3 Minuten ohne Verbindung „öffne Silk“ und wiederholt das höchstens alle 15 Minuten, bis sich der Echo wieder meldet. Holt Silk zurück, wenn es eingefroren, beendet oder von Alexa verdeckt ist; jeder Versuch steht im Diagnose-Protokoll.
+- **Aufnahmeort im Bildschirmschoner:** Die Beschriftung der Fotos zeigt neben Titel und Datum den Ort (z. B. „München“, im Ausland mit Land), sofern das Foto GPS-Daten enthält. Den Ortsnamen liefert OpenStreetMap (Nominatim), einmal je Ort, zwischengespeichert.
+
 ### Geändert
-- **Release ohne Versions-PR:** Actions → „Release“ → „Run workflow“ hat wieder die Eingabe `sprung` (patch/minor/major, Standard patch). Der Workflow setzt die Version selbst, bringt sie über einen eigenen, sofort gemergten Pull Request auf `main` (Ruleset bleibt unverändert) und veröffentlicht danach das Release. `keiner` übernimmt wie bisher die Version aus `manifest.json`. Einmalig nötig: unter Settings → Actions → General „Allow GitHub Actions to create and approve pull requests“ anhaken.
+- **Fotos höchstens 1920 px:** Die Integration lädt die kleinste Variante ab Full HD und verkleinert sie auf 1920 px an der langen Kante (vorher bis 2600 px). Das spart Speicher im Browser, wichtig für den Echo Show mit 2 GB. Vorhandene Fotos werden beim nächsten Abruf einmal neu geladen. Unschärfe-Hintergrund und Ken-Burns bleiben wie bisher.
+
+### Verbessert
+- **Erweitertes Diagnose-Protokoll am Echo:** meldet, wenn Silk die Seite einfriert und wieder auftaut (samt Dauer), ob Silk die Seite verworfen hatte, wie lange die Seite vor einem Ausfall lief und wie viele Fotos sie bis dahin zeigte, Takt-Lücken ab 15 s, Netz weg/da, Fehler der Audio-Schleife und das Speicherlimit der Seite. Anlass: Silk fiel am 01.12. zweimal mitten im Bildschirmschoner für Stunden aus, ohne vorher verdeckt zu sein.
+
+### Tests
+- Backend: Verkleinern samt EXIF-Drehung und GPS, Ort aus CloudKit (`locationEnc`), Ortsname, Abruf mit Ortssuche je Ort nur einmal, Silk-Wächter (Wartezeit, Wiederholen, Alexa-Gerät nicht erreichbar, Ende beim Verbinden).
+- Bedienprüfungen: Einfrieren, Takt-Lücke und Netz im Diagnose-Protokoll, Feld Alexa-Gerät beim Echo, Aufnahmeort in der Beschriftung.
 
 ## 2.5.1 – 2026-12-01
 

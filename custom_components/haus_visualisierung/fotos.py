@@ -11,6 +11,11 @@ liest es regelmäßig über dieselbe Schnittstelle wie die Album-Webseite, legt 
   ``webasseturls`` die Download-Adressen.
 
 Link: Einstellungen → Geräte → Wandpanel → Bildschirmschoner → „Fotos aus iCloud-Album“ (``wallpanel.photos``).
+
+Abgelegt wird höchstens MAX_EDGE (1920 px, Full HD) an der langen Kante: geladen wird die kleinste Variante ab dieser
+Größe, größere verkleinert Pillow (spart Speicher im Browser, wichtig für den Echo Show mit 2 GB). Aufnahmeort: aus
+den GPS-Daten im Bild (EXIF) bzw. dem Feld ``locationEnc`` (CloudKit), als Ortsname über OpenStreetMap Nominatim
+(einmal je Ort, zwischengespeichert, höchstens 1 Anfrage/s; Entscheidung Tobias 02.12.2026).
 """
 
 from __future__ import annotations
@@ -18,8 +23,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import io
 import json
 import logging
+import plistlib
 import re
 import time
 from collections.abc import Callable
@@ -51,7 +58,13 @@ BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 REFRESH = timedelta(hours=6)   # Album so oft neu lesen
 MAX_PHOTOS = 300               # neueste Fotos behalten
-MAX_EDGE = 2600                # größte Variante bis zu dieser Kantenlänge (iPad Pro: 2732)
+MAX_EDGE = 1920                # abgelegte Fotos höchstens so groß (lange Kante), größere werden verkleinert
+PHOTO_V = 2                    # Stand der Ablage; ältere Stände (bis 2600 px, ohne Ort) werden einmal neu geladen
+JPEG_Q = 85
+GEO_URL = "https://nominatim.openstreetmap.org/reverse"
+GEO_UA = "HausVisualisierung (Home-Assistant-Integration)"
+GEO_GAP = 1.1                  # Sekunden zwischen zwei Anfragen (Nutzungsregeln von Nominatim: höchstens 1/s)
+GEO_MAX = 60                   # höchstens so viele neue Orte je Abruf (Rest beim nächsten Mal)
 MAX_BYTES = 25_000_000
 URL_BATCH = 25                 # Fotos je webasseturls-Anfrage
 CK_PAGE = 200                  # Datensätze je CloudKit-Abfrage (Foto = Asset + Master)
@@ -63,7 +76,7 @@ CK_HEADERS = {"Origin": "https://photos.icloud.com", "Referer": "https://photos.
 CK_QUERY = "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted"
 CK_RES = ("resJPEGFull", "resJPEGMed", "resJPEGThumb", "resOriginal")   # Bildvarianten in CloudKit-Datensätzen
 CK_KEYS = [f"{r}{k}" for r in CK_RES for k in ("Res", "Width", "Height", "FileType")] + [
-    "itemType", "assetDate", "addedDate", "masterRef", "captionEnc", "titleEnc", "isHidden"]
+    "itemType", "assetDate", "addedDate", "masterRef", "captionEnc", "titleEnc", "isHidden", "locationEnc"]
 TIMEOUT = aiohttp.ClientTimeout(total=60)
 
 
@@ -92,8 +105,14 @@ def album_host(token: str) -> str:
     return f"p{part:02d}-sharedstreams.icloud.com"
 
 
+def _best(opts: list[tuple]) -> tuple:
+    """Kleinste Variante, die mindestens MAX_EDGE groß ist (wird dann verkleinert), sonst die größte."""
+    big = [o for o in opts if max(o[0], o[1]) >= MAX_EDGE]
+    return min(big, key=lambda o: o[0] * o[1]) if big else max(opts, key=lambda o: o[0] * o[1])
+
+
 def pick_derivative(derivs: dict) -> dict | None:
-    """Größte Bildvariante bis MAX_EDGE, sonst die kleinste (Originale können riesig sein)."""
+    """Bildvariante fürs Verkleinern auf MAX_EDGE (siehe _best)."""
     opts = []
     for d in (derivs or {}).values():
         try:
@@ -104,8 +123,7 @@ def pick_derivative(derivs: dict) -> dict | None:
             opts.append((w, h, d))
     if not opts:
         return None
-    fit = [o for o in opts if max(o[0], o[1]) <= MAX_EDGE]
-    w, h, d = max(fit, key=lambda o: o[0] * o[1]) if fit else min(opts, key=lambda o: o[0] * o[1])
+    w, h, d = _best(opts)
     return {"w": w, "h": h, "checksum": str(d["checksum"])}
 
 
@@ -204,21 +222,113 @@ def parse_ck(records: list[dict]) -> list[dict]:
         opts = ck_variants(f) or ck_variants(m)
         if not opts:
             continue
-        fit = [o for o in opts if max(o[0], o[1]) <= MAX_EDGE]
-        w, h, chk, url = max(fit, key=lambda o: o[0] * o[1]) if fit else min(opts, key=lambda o: o[0] * o[1])
+        w, h, chk, url = _best(opts)
         name = str(r.get("recordName") or "")
         ts = _ck_val(f, "assetDate") or _ck_val(f, "addedDate")
         date = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts / 1000)) if isinstance(ts, (int, float)) else ""
-        out.append({"id": hashlib.sha1(name.encode()).hexdigest()[:24], "w": w, "h": h, "checksum": chk,
-                    "url": url, "caption": (_ck_text(f, "captionEnc") or _ck_text(f, "titleEnc"))[:200],
-                    "date": date})
+        item = {"id": hashlib.sha1(name.encode()).hexdigest()[:24], "w": w, "h": h, "checksum": chk,
+                "url": url, "caption": (_ck_text(f, "captionEnc") or _ck_text(f, "titleEnc"))[:200], "date": date}
+        if loc := ck_location(f) or ck_location(m):
+            item["lat"], item["lon"] = loc
+        out.append(item)
     out.sort(key=lambda p: p["date"], reverse=True)
     return out[:MAX_PHOTOS]
 
 
+def _latlon(lat: Any, lon: Any) -> tuple[float, float] | None:
+    try:
+        lat, lon = float(lat), float(lon)
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
+        return None
+    return round(lat, 4), round(lon, 4)
+
+
+def _find_latlon(obj: Any, depth: int = 0) -> tuple[float, float] | None:
+    """Breite/Länge in einer entpackten Struktur suchen (Schlüssel lat/latitude und lon/lng/longitude)."""
+    if depth > 4:
+        return None
+    if isinstance(obj, dict):
+        low = {str(k).lower(): v for k, v in obj.items()}
+        lat = next((low[k] for k in ("lat", "latitude") if k in low), None)
+        lon = next((low[k] for k in ("lon", "lng", "long", "longitude") if k in low), None)
+        if lat is not None and lon is not None and (res := _latlon(lat, lon)):
+            return res
+        obj = list(obj.values())
+    if isinstance(obj, (list, tuple)):
+        for v in obj:
+            if res := _find_latlon(v, depth + 1):
+                return res
+    return None
+
+
+def ck_location(fields: dict) -> tuple[float, float] | None:
+    """Aufnahmeort aus ``locationEnc`` (in geteilten Sammlungen Base64 einer bplist), sonst None."""
+    raw = _ck_val(fields, "locationEnc")
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        data = plistlib.loads(base64.b64decode(raw, validate=True))
+    except (ValueError, plistlib.InvalidFileException):
+        return None
+    return _find_latlon(data)
+
+
+def _gps_deg(v: Any) -> float | None:
+    try:
+        d, m, sec = (float(x) for x in v)
+    except (TypeError, ValueError):
+        return None
+    return d + m / 60 + sec / 3600
+
+
+def shrink(body: bytes) -> tuple[bytes, int, int, tuple[float, float] | None]:
+    """Foto auf höchstens MAX_EDGE verkleinern (Ausrichtung aus EXIF angewandt), dazu GPS-Ort aus EXIF.
+
+    Liefert (JPEG, Breite, Höhe, (Breite°, Länge°) oder None). Nicht lesbare Bilder bleiben unverändert (Größe 0, 0).
+    """
+    from PIL import Image, ImageOps, UnidentifiedImageError  # pylint: disable=import-outside-toplevel
+
+    try:
+        with Image.open(io.BytesIO(body)) as src:
+            exif = src.getexif()
+            loc = None
+            gps = exif.get_ifd(0x8825) if exif else {}
+            if gps and (lat := _gps_deg(gps.get(2))) is not None and (lon := _gps_deg(gps.get(4))) is not None:
+                loc = _latlon(-lat if gps.get(1) == "S" else lat, -lon if gps.get(3) == "W" else lon)
+            turn = exif.get(0x0112, 1) not in (None, 1) if exif else False
+            if max(src.size) <= MAX_EDGE and not turn and src.format == "JPEG":
+                return body, src.size[0], src.size[1], loc
+            icc = src.info.get("icc_profile")
+            im = ImageOps.exif_transpose(src)
+            im.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=JPEG_Q, optimize=True, progressive=True, **({"icc_profile": icc} if icc else {}))
+            return out.getvalue(), im.size[0], im.size[1], loc
+    except (UnidentifiedImageError, OSError, ValueError) as err:
+        _LOGGER.debug("Fotos: Bild nicht verkleinert: %s", err)
+        return body, 0, 0, None
+
+
+def place_name(data: dict, home_country: str | None) -> str:
+    """Ortsname aus der Nominatim-Antwort: Stadt/Ort, im Ausland mit Land."""
+    a = data.get("address") if isinstance(data, dict) else None
+    if not isinstance(a, dict):
+        return ""
+    city = next((a[k] for k in ("city", "town", "village", "hamlet", "municipality", "suburb", "county", "state")
+                 if a.get(k)), "")
+    country = a.get("country") or ""
+    same = home_country and str(a.get("country_code") or "").lower() == home_country.lower()
+    return ", ".join(x for x in (str(city), "" if same else str(country)) if x)[:80]
+
+
 def _stale(old: dict | None, new: dict) -> bool:
-    """Neu laden, wenn unbekannt, geändert oder von einer älteren Version gespeichert (damals teils abgeschnitten, ohne ``full``)."""
-    return not old or old.get("checksum") != new["checksum"] or not old.get("full")
+    """Neu laden, wenn unbekannt, geändert oder von einer älteren Ablage gespeichert (abgeschnitten, ohne ``full``,
+    noch nicht verkleinert bzw. ohne Ort: PHOTO_V)."""
+    return not old or old.get("checksum") != new["checksum"] or not old.get("full") or old.get("v") != PHOTO_V
 
 
 async def _read_all(r: aiohttp.ClientResponse) -> bytes:
@@ -247,6 +357,7 @@ class PhotoAlbum:
         self.photos: list[dict[str, Any]] = []
         self.updated: float = 0
         self.error: str = ""
+        self.places: dict[str, str] = {}   # „Breite,Länge“ (2 Stellen, ~1 km) → Ortsname
         self._unsubs: list[Callable[[], None]] = []
         self._task: asyncio.Task | None = None
 
@@ -259,6 +370,7 @@ class PhotoAlbum:
         self.photos = [p for p in data.get("photos") or [] if isinstance(p, dict) and p.get("file")]
         self.updated = float(data.get("updated") or 0)
         self.error = str(data.get("error") or "")
+        self.places = {str(k): str(v) for k, v in (data.get("places") or {}).items()} if isinstance(data.get("places"), dict) else {}
 
     @callback
     def async_start(self, store) -> None:
@@ -290,8 +402,8 @@ class PhotoAlbum:
         return self._task
 
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"token": self.token, "photos": self.photos,
-                                              "updated": self.updated, "error": self.error}, 1)
+        self._store.async_delay_save(lambda: {"token": self.token, "photos": self.photos, "updated": self.updated,
+                                              "error": self.error, "places": self.places}, 1)
 
     async def _refresh(self) -> None:
         token = self.link_token()
@@ -402,14 +514,47 @@ class PhotoAlbum:
                 continue
             if len(body) > MAX_BYTES:
                 continue
+            body, w, h, loc = await self.hass.async_add_executor_job(shrink, body)
             name = f"{p['id']}.jpg"
             await self.hass.async_add_executor_job((self.dir / name).write_bytes, body)
-            got[p["id"]] = {**p, "file": name, "full": True}
+            item = {**p, "file": name, "full": True, "v": PHOTO_V}
+            if w and h:
+                item["w"], item["h"] = w, h
+            if loc and "lat" not in item:
+                item["lat"], item["lon"] = loc
+            got[p["id"]] = item
         self.token = token
         self.photos = [got.get(p["id"]) or {**have[p["id"]], "caption": p["caption"]}
                        for p in wanted if p["id"] in got or p["id"] in have]
         await self.hass.async_add_executor_job(self._clean, {p["file"] for p in self.photos})
+        await self._places(session)
         _LOGGER.debug("Fotos: %d im Album, %d neu geladen", len(self.photos), len(got))
+
+    async def _places(self, session: aiohttp.ClientSession) -> None:
+        """Ortsnamen zu den Koordinaten nachtragen (zwischengespeichert je ~1 km, höchstens GEO_MAX neue je Abruf)."""
+        asked, used = 0, set()
+        for p in self.photos:
+            if "lat" not in p:
+                continue
+            key = f"{p['lat']:.2f},{p['lon']:.2f}"
+            used.add(key)
+            if key not in self.places and asked < GEO_MAX:
+                if asked:
+                    await asyncio.sleep(GEO_GAP)
+                asked += 1
+                try:
+                    async with session.get(GEO_URL, timeout=TIMEOUT, headers={"User-Agent": GEO_UA}, params={
+                            "format": "jsonv2", "lat": f"{p['lat']:.4f}", "lon": f"{p['lon']:.4f}", "zoom": "10",
+                            "accept-language": "de"}) as r:
+                        r.raise_for_status()
+                        self.places[key] = place_name(await r.json(content_type=None), self.hass.config.country)
+                except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as err:
+                    _LOGGER.debug("Fotos: Ort zu %s nicht gefunden: %s", key, err)
+                    continue
+            if self.places.get(key):
+                p["place"] = self.places[key]
+        # nur Orte der vorhandenen Fotos behalten
+        self.places = {k: v for k, v in self.places.items() if k in used}
 
     def _clean(self, keep: set[str]) -> None:
         if not self.dir.is_dir():

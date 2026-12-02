@@ -9,7 +9,8 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
@@ -84,6 +85,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     clients = ClientBook(hass)
     await clients.async_load()
     data["clients"] = clients
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, callback(lambda _e: clients.async_stop()))
 
     frontend_dir = Path(__file__).parent / "frontend"
     await hass.async_add_executor_job(_drop_stale_gz, frontend_dir)

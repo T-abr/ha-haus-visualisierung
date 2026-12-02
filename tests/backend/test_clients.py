@@ -1,8 +1,12 @@
 """Verbundene Geräte (clients.py): Anmelden, Vorgaben vom Admin, Neuladen, Entfernen, Schutz (pytest tests/backend)."""
+from datetime import timedelta
+
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 from test_push import _setup
 
-from custom_components.haus_visualisierung.clients import guess_name, sanitize_cfg
+from custom_components.haus_visualisierung.clients import SILK_EVERY, SILK_WAIT, guess_name, sanitize_cfg
 from custom_components.haus_visualisierung.const import DOMAIN
 
 CID = "a1b2c3d4-e5f6-7890"
@@ -128,3 +132,57 @@ async def test_diagnose_protokoll(hass: HomeAssistant, hass_ws_client, hass_read
     await admin.send_json({"id": 6, "type": f"{DOMAIN}/client_log_clear", "client": CID})
     res = await admin.receive_json()
     assert res["success"] and res["result"]["clients"][0]["log"] == []
+
+
+async def test_silk_waechter(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    """Echo länger getrennt: „öffne Silk“ über den Alexa Media Player, wiederholt bis zum erneuten Verbinden."""
+    await _setup(hass)
+    calls = async_mock_service(hass, "media_player", "play_media")
+    hass.states.async_set("media_player.echo_show", "idle")
+    assert sanitize_cfg({"silk_player": "media_player.echo_show"}) == {"silk_player": "media_player.echo_show"}
+    assert sanitize_cfg({"silk_player": "switch.x"}) == {} and sanitize_cfg({"silk_player": "media_player.<b>"}) == {}
+    silk = "Mozilla/5.0 (Linux; Android 9; AEOTH) AppleWebKit/537.36 Silk/126.1.1 Chrome/126 Safari/537.36"
+    sub = {"type": f"{DOMAIN}/client_subscribe", "client": CID, "ua": silk, "local": {"wall": True, "echo": True}}
+    dev = await hass_ws_client(hass, hass_read_only_access_token)
+    await dev.send_json({"id": 1, **sub})
+    assert (await dev.receive_json())["success"]
+    await dev.receive_json()
+    admin = await hass_ws_client(hass)
+    await admin.send_json({"id": 1, "type": f"{DOMAIN}/client_set", "client": CID,
+                           "cfg": {"silk_player": "media_player.echo_show"}})
+    assert (await admin.receive_json())["success"]
+    await dev.receive_json()   # neue Vorgaben ans Gerät
+    book = hass.data[DOMAIN]["clients"]
+
+    # getrennt: erst nach SILK_WAIT, dann alle SILK_EVERY
+    await dev.send_json({"id": 9, "type": "unsubscribe_events", "subscription": 1})
+    await dev.receive_json()
+    await hass.async_block_till_done()
+    now = dt_util.utcnow()
+    async_fire_time_changed(hass, now + timedelta(seconds=SILK_WAIT - 10))
+    await hass.async_block_till_done()
+    assert calls == []
+    async_fire_time_changed(hass, now + timedelta(seconds=SILK_WAIT + 1))
+    await hass.async_block_till_done()
+    assert len(calls) == 1 and calls[0].data["media_content_type"] == "custom"
+    assert calls[0].data["media_content_id"] == "öffne Silk"
+    async_fire_time_changed(hass, now + timedelta(seconds=SILK_WAIT + SILK_EVERY + 2))
+    await hass.async_block_till_done()
+    assert len(calls) == 2
+    assert [e["kind"] for e in book.data[CID]["log"]][-2:] == ["waechter", "waechter"]
+
+    # Alexa-Gerät nicht erreichbar: nur Protokoll
+    hass.states.async_set("media_player.echo_show", "unavailable")
+    async_fire_time_changed(hass, now + timedelta(seconds=SILK_WAIT + 2 * SILK_EVERY + 3))
+    await hass.async_block_till_done()
+    assert len(calls) == 2 and "nicht erreichbar" in book.data[CID]["log"][-1]["text"]
+
+    # wieder verbunden: Wächter aus
+    await dev.send_json({"id": 10, **sub})
+    assert (await dev.receive_json())["success"]
+    await dev.receive_json()
+    assert CID not in book._silk  # pylint: disable=protected-access
+    async_fire_time_changed(hass, now + timedelta(seconds=SILK_WAIT + 4 * SILK_EVERY))
+    await hass.async_block_till_done()
+    assert len(calls) == 2
+    book.async_stop()

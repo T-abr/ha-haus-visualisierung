@@ -1540,7 +1540,7 @@ def wandpanel_fotos():
     check("FO: alte Bilder nach dem Überblenden entfernt", pg.locator(f"{P} .saver .svslide").count() == 1)
     cap = pg.locator(f"{P} .saver .svcap").inner_text()
     quer = saver().get_attribute("data-ph") == "fill"
-    check("FO: Beschriftung mit Titel und Datum", "2026" in cap and (("Urlaub" in cap) == quer))
+    check("FO: Beschriftung mit Titel, Aufnahmeort und Datum", "2026" in cap and (("Urlaub" in cap) == quer) and (("Toskana" in cap) == quer))
     for _ in range(3):
         if saver().get_attribute("data-ph") == "fill":
             break
@@ -1642,10 +1642,19 @@ def wandpanel_echo():
     pg.evaluate("(() => { let h = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange'));"
                 f" {PP}._echoHiddenAt -= 70e3; h = false; document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }})()"); pg.wait_for_timeout(300)
     check("EC: Diagnose – verdeckte Zeit gemeldet", any(e["kind"] == "verdeckt" and "70 s verdeckt" in e["text"] for e in logs()))
+    pg.evaluate(f"(() => {{ const p = {PP}; document.dispatchEvent(new Event('freeze')); p._echoFrozenAt -= 300e3; document.dispatchEvent(new Event('resume')); }})()"); pg.wait_for_timeout(300)
+    check("EC: Diagnose – Einfrieren durch Silk gemeldet und am Zustand vermerkt", any(e["kind"] == "eingefroren" and "5 min eingefroren" in e["text"] for e in logs())
+          and pg.evaluate("JSON.parse(localStorage.getItem('hv-echo-alive')).frozenAt > 0"))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._echoGapLogAt = 0; p._echoBeat = Date.now() - 20e3; p._echoTick(); }})()"); pg.wait_for_timeout(300)
+    check("EC: Diagnose – Takt-Lücke ab 15 s gemeldet", any(e["kind"] == "info" and e["text"].startswith("Takt-Lücke 20 s") for e in logs()))
+    pg.evaluate("window.dispatchEvent(new Event('offline'))"); pg.evaluate(f"{PP}._echoOffAt -= 120e3"); pg.evaluate("window.dispatchEvent(new Event('online'))"); pg.wait_for_timeout(300)
+    check("EC: Diagnose – Netz weg gemeldet", any(e["kind"] == "netz" and "2 min weg" in e["text"] for e in logs()))
     pg.evaluate(f"{PP}._go('einstellungen/displays')"); pg.wait_for_timeout(400); auf(pg)
     pg.locator(f"{P} [data-cl-row] [data-act=s-cl-edit]").first.click(); pg.wait_for_timeout(300)
-    check("EC: Diagnose-Protokoll beim Gerät, neueste zuerst", "Silk war 70 s verdeckt" in pg.locator(f"{P} .cllog li").first.inner_text()
+    check("EC: Diagnose-Protokoll beim Gerät, neueste zuerst", "Netz war 2 min weg" in pg.locator(f"{P} .cllog li").first.inner_text()
+          and "Silk war 70 s verdeckt" in pg.locator(f"{P} .cllog").inner_text()
           and "Neu geladen vom Echo-Modus" in pg.locator(f"{P} .cllog").inner_text())
+    check("EC: Silk-Wächter – Alexa-Gerät beim Echo eintragbar", pg.locator(f"{P} [data-clf=silk_player]").count() == 1)
     pg.locator(f"{P} [data-act=s-cl-logclear]").click(); pg.wait_for_timeout(300)
     check("EC: Protokoll leeren", pg.locator(f"{P} .cllog").count() == 0)
     pg.locator(f"{P} [data-cl-row] [data-act=s-cl-edit]").first.click(); pg.wait_for_timeout(200)
