@@ -4,6 +4,19 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Verbessert
+- **Diagnose-Protokoll am Echo, Verbindungsabbrüche:** Hängt Home Assistant das Panel aus (Ladekreis in der Mitte), steht das jetzt im Protokoll („Panel ausgehängt“ mit Seite sichtbar/verdeckt und Verbindung da/weg, „wieder eingehängt“ samt Dauer) und beim nächsten Start („ab … von Home Assistant ausgehängt“). Anlass: Am 03.12. drehte sich in Silk ab 08:10 nur ein Ladekreis, bis zum Neuladen von Hand; währenddessen laufen Takt und Neuverbinden des Panels nicht.
+- Einträge, die ohne Verbindung entstehen, liegen im Browser und überstehen ein Neuladen (vorher gingen sie verloren).
+- Verdeckt, eingefroren und ohne Netz stehen auch nach einem Neuladen von Hand beim Start, wenn es mehr als 10 s davor begann.
+- Trennen und erneutes Verbinden binnen 30 s sind ein Eintrag „Kurz getrennt (… s), wieder verbunden“ statt zweier.
+
+### Neu
+- **Protokoll exportieren:** Knopf beim Gerät unter „Verbundene Geräte“ lädt das ganze Diagnose-Protokoll als Textdatei (älteste zuerst, mit Sekunden, Art und Browser-Kennung).
+
+### Tests
+- Backend: kurz getrennt als ein Eintrag, länger getrennt als zwei.
+- Bedienprüfungen: Panel aus- und wieder eingehängt, Einträge ohne Verbindung über ein Neuladen, „ausgehängt“ im Start-Eintrag, Protokoll exportieren.
+
 ## 2.5.2 – 2026-12-02
 
 ### Neu

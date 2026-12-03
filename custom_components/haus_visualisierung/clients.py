@@ -12,7 +12,8 @@ Layout in `.storage/haus_visualisierung.geraete`: {id: {name, ua, user, first, l
 - „Zuletzt gesehen“ wird nur beim Anmelden und Trennen gespeichert (verzögert), nicht laufend.
 - Diagnose-Protokoll (`log`, nur Echo Show): das Gerät meldet Starts (neu geöffnet / neu geladen samt Grund und
   letztem Zustand vorher), verdeckte Zeiten und angehaltene Audio-Schleife (`client_log`), das Backend ergänzt
-  Anmelden und Trennen. Die letzten LOG_MAX Einträge bleiben, angezeigt in den Einstellungen beim Gerät.
+  Anmelden und Trennen (meldet es sich binnen LOG_SHORT wieder an, wird daraus ein Eintrag „kurz getrennt“). Die letzten
+  LOG_MAX Einträge bleiben, angezeigt in den Einstellungen beim Gerät.
 - Silk-Wächter (nur Echo Show mit `cfg.silk_player`): ist das Gerät SILK_WAIT getrennt, schickt Home Assistant über
   den Alexa Media Player den Befehl „öffne Silk“ (wie ein gesprochener Befehl) und wiederholt das alle SILK_EVERY,
   bis sich das Gerät wieder meldet. Notlösung, wenn Silk eingefroren, beendet oder von Alexa verdeckt ist.
@@ -48,7 +49,8 @@ VIEWS = ("overview", "licht", "beschattung", "klima", "energie", "sicherheit", "
 WALL_NUM = {"saver_min": 240, "black_min": 600, "return_min": 240}
 WALL_BOOL = ("night_dim",)
 LOG_MAX = 80                   # Einträge im Diagnose-Protokoll je Gerät
-LOG_KINDS = ("start", "verbunden", "getrennt", "verdeckt", "audio", "info", "eingefroren", "netz", "waechter")
+LOG_KINDS = ("start", "verbunden", "getrennt", "verdeckt", "audio", "info", "eingefroren", "netz", "waechter", "panel")
+LOG_SHORT = 30                 # Trennen und erneutes Anmelden binnen so vieler Sekunden: ein Eintrag „kurz getrennt“
 SILK_WAIT = 180                # Silk-Wächter: so lange getrennt (s), dann „öffne Silk“ schicken
 SILK_EVERY = 900               # danach höchstens alle 15 min wiederholen, bis das Gerät wieder verbunden ist
 SILK_CMD = "öffne Silk"
@@ -264,7 +266,15 @@ class ClientBook:
         if c is None or not self._is_echo(cid):
             return
         log = c.setdefault("log", [])
-        log.append({"ts": ts or time.time(), "kind": kind, "text": text[:300]})
+        now = ts or time.time()
+        # Kurz getrennt (WLAN-Aussetzer, Panel neu eingehängt): Trennen und Anmelden zu einem Eintrag zusammenfassen
+        if kind == "verbunden":
+            last = next((i for i in range(len(log) - 1, -1, -1) if log[i]["kind"] in ("verbunden", "getrennt")), None)
+            if last is not None and log[last]["kind"] == "getrennt" and 0 <= now - log[last]["ts"] <= LOG_SHORT:
+                t0 = log[last]["ts"]
+                log[last] = {"ts": t0, "kind": "verbunden", "text": f"Kurz getrennt ({round(now - t0)} s), wieder verbunden"}
+                return
+        log.append({"ts": now, "kind": kind, "text": text[:300]})
         del log[:-LOG_MAX]
 
     @callback

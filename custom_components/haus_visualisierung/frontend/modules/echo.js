@@ -15,13 +15,17 @@
  * localStorage „hv-echo-alive“), dazu verdeckte Zeiten und angehaltene Audio-Schleife.
  * Erweitert (02.12.): wie lange die Seite lief, ob Silk sie eingefroren (Page Lifecycle „freeze“/„resume“) oder
  * verworfen hat (document.wasDiscarded), Takt-Lücken ab 15 s, Netz weg/da, Fehler der Audio-Schleife und das
- * Speicherlimit der Seite. */
+ * Speicherlimit der Seite.
+ * Erweitert (03.12.): Hängt Home Assistant das Panel aus (Ladekreis in der Mitte, z. B. beim Neuaufbau der Panels), stehen
+ * Takt und Neuverbinden still; das steht jetzt im Protokoll und beim nächsten Start („ausgehängt“). Ungesendete Einträge
+ * liegen in localStorage „hv-echo-q“ und überstehen so ein Neuladen. Verdeckt/eingefroren/ohne Netz steht auch nach einem
+ * Neuladen von Hand dabei, wenn es mehr als 10 s davor begann. */
 
 import { DOMAIN, VERSION } from "./version.js";
 import { clientId } from "./verbunden.js";
 import { NAV } from "./grundlagen.js";
 
-const KEY = "hv-echo", RELOAD_KEY = "hv-echo-reload", ALIVE_KEY = "hv-echo-alive", WHY_KEY = "hv-echo-why", VER_KEY = "hv-reload-version";
+const KEY = "hv-echo", Q_KEY = "hv-echo-q", RELOAD_KEY = "hv-echo-reload", ALIVE_KEY = "hv-echo-alive", WHY_KEY = "hv-echo-why", VER_KEY = "hv-reload-version";
 const UP_WAIT_MS = 30e3;       // Home Assistant antwortet wieder, Seite seit so langer Zeit nicht verbunden: neu laden
 const PROBE_MS = [5e3, 60e3];  // Abstand der Nachfrage bei Home Assistant: von 5 s verdoppelt bis höchstens 60 s
 const PROBE_TIMEOUT_MS = 8e3;
@@ -31,6 +35,7 @@ const NIGHT = [3 * 60 + 30, 3 * 60 + 40]; // nächtliches Neuladen 3:30–3:40 (
 const GAP_LOG_MS = 15e3;       // Takt-Lücke ab dieser Länge ins Protokoll (Takt alle 5 s; gedrosselt oder kurz eingefroren)
 const GAP_LOG_EVERY = 600e3;   // Takt-Lücken höchstens alle 10 min melden
 const PAGE_T0 = Date.now();    // Start dieser Seite (für „lief … lang“)
+const MARK_MIN_MS = 10e3;      // Neuladen von Hand: Verdeckt/Eingefroren/Netz nur, wenn es so lange vorher begann (sonst Teil des Neuladens)
 
 /** Ist dieser Browser ein Echo? ?echo=1 schaltet ein (und den Wandpanel-Modus mit), ?echo=0 aus; ohne Wahl: Silk erkannt. */
 function echoFlag() {
@@ -89,6 +94,12 @@ const heapLimitMB = () => { const m = performance && performance.memory; return 
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch (err) { return null; } };
 const lsSet = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (err) { /* egal */ } };
 let started = false; // Start-Eintrag nur einmal je Seitenaufruf
+const panelSeg = () => location.pathname.split("/")[1] || ""; // Dashboard-Teil der Adresse (ohne Ansicht)
+let sending = false; // gerade ein client_log unterwegs (je Seite, auch wenn das Panel neu eingehängt wird)
+
+/** Warteschlange ungesendeter Einträge, in localStorage: übersteht ein Neuladen (z. B. Einträge ohne Verbindung). */
+function qGet() { try { const q = JSON.parse(lsGet(Q_KEY) || "[]"); return Array.isArray(q) ? q : []; } catch (err) { return []; } }
+function qSet(q) { lsSet(Q_KEY, q.length ? JSON.stringify(q.slice(-20)) : null); }
 
 /** Zustand in Worten, z. B. „Klima, Bildschirmschoner mit Fotos, Audio läuft, 42 MB“. */
 function aliveText(a) {
@@ -115,9 +126,12 @@ function startText(now) {
     if (a.up && a.ts > a.up) txt += ` nach ${dur(a.ts - a.up)} Laufzeit`;
     txt += `: ${aliveText(a)}`;
     // nur ohne Neuladen aussagekräftig (beim Neuladen ist die Seite kurz vorher ohnehin verdeckt)
-    if (!why && nav !== "reload" && a.frozenAt >= a.ts) txt += `, ab ${hhmm(a.frozenAt)} eingefroren`;
-    if (!why && nav !== "reload" && a.hiddenAt >= a.ts) txt += `, ab ${hhmm(a.hiddenAt)} verdeckt`;
-    if (!why && nav !== "reload" && a.offAt >= a.ts) txt += `, ab ${hhmm(a.offAt)} ohne Netz`;
+    // beim Neuladen von Hand nur, was deutlich vorher begann (das Neuladen selbst verdeckt die Seite kurz)
+    const mark = (t) => t >= a.ts && !why && (nav !== "reload" || now - t > MARK_MIN_MS);
+    if (a.detachedAt) txt += `, ab ${hhmm(a.detachedAt)} von Home Assistant ausgehängt (Ladekreis)`;
+    if (mark(a.frozenAt)) txt += `, ab ${hhmm(a.frozenAt)} eingefroren`;
+    if (mark(a.hiddenAt)) txt += `, ab ${hhmm(a.hiddenAt)} verdeckt`;
+    if (mark(a.offAt)) txt += `, ab ${hhmm(a.offAt)} ohne Netz`;
   }
   const mem = navigator.deviceMemory ? `, Gerät ${navigator.deviceMemory} GB` : "";
   const lim = heapLimitMB();
@@ -127,26 +141,52 @@ function startText(now) {
 const EchoMixin = (Base) => class extends Base {
   /** Diagnose-Eintrag vormerken; gesendet wird im Takt (und sofort, wenn verbunden). */
   _echoLog(kind, text) {
-    (this._echoQ = this._echoQ || []).push({ ts: Date.now() / 1000, kind, text });
-    if (this._echoQ.length > 20) this._echoQ.splice(0, this._echoQ.length - 20);
+    const q = qGet();
+    q.push({ ts: Date.now() / 1000, kind, text });
+    qSet(q);
     this._echoFlushLog();
   }
 
   _echoFlushLog() {
-    const h = this._hass, q = this._echoQ;
-    if (!q || !q.length || this._echoSending || !h || !h.callWS || h.connected === false) return;
-    const events = q.splice(0);
-    this._echoSending = true;
-    // Gerät meldet sich gerade erst an: bei Fehler später erneut versuchen
+    const h = this._hass;
+    if (sending || !h || !h.callWS || h.connected === false) return;
+    const events = qGet();
+    if (!events.length) return;
+    qSet([]);
+    sending = true;
+    // Gerät meldet sich gerade erst an bzw. Verbindung weg: später erneut versuchen (bleibt auch über ein Neuladen erhalten)
     h.callWS({ type: `${DOMAIN}/client_log`, client: clientId(), events })
-      .catch(() => { this._echoQ = events.concat(this._echoQ || []).slice(-20); })
-      .finally(() => { this._echoSending = false; });
+      .catch(() => { qSet(events.concat(qGet())); })
+      .finally(() => { sending = false; });
+  }
+
+  /** Aus disconnectedCallback: Home Assistant hängt das Panel aus (Ladekreis) oder es wird ein anderes Dashboard geöffnet.
+   *  Danach laufen Takt und Neuverbinden nicht mehr; der Zeitpunkt kommt an den letzten Zustand. */
+  _echoDetached() {
+    if (!this._echoIsOn()) return;
+    const now = Date.now(), h = this._hass;
+    this._echoDetAt = now;
+    this._echoAlive();
+    const weg = panelSeg() !== this._echoPath;
+    this._echoLog("panel", `Panel ausgehängt${weg ? ` (anderes Dashboard: ${location.pathname})` : " (Ladekreis von Home Assistant)"}: `
+      + `Seite ${document.hidden ? "verdeckt" : "sichtbar"}, Verbindung ${h && h.connected === false ? "weg" : "da"}`);
+  }
+
+  /** Aus connectedCallback: Panel (wieder) eingehängt. */
+  _echoAttached() {
+    this._echoPath = panelSeg();
+    const t = this._echoDetAt;
+    if (!t) return;
+    this._echoDetAt = 0;
+    if (!this._echoIsOn()) return;
+    this._echoAlive();
+    this._echoLog("panel", `Panel nach ${dur(Date.now() - t)} wieder eingehängt`);
   }
 
   /** Letzten Zustand merken: nach einem Absturz sagt er, was die Seite zuletzt tat. */
   _echoAlive() {
     const a = this._echoAudio;
-    lsSet(ALIVE_KEY, JSON.stringify({ ts: Date.now(), up: PAGE_T0, view: this._view || "", saver: this._saverOn ? (this.shadowRoot.querySelector(".saver.ph") ? 2 : 1) : 0,
+    lsSet(ALIVE_KEY, JSON.stringify({ ts: Date.now(), up: PAGE_T0, ...(this._echoDetAt ? { detachedAt: this._echoDetAt } : {}), view: this._view || "", saver: this._saverOn ? (this.shadowRoot.querySelector(".saver.ph") ? 2 : 1) : 0,
       audio: !!(a && !a.paused), heap: heapMB(), fotos: this._fotoShown || 0 }));
   }
 
