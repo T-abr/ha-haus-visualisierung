@@ -155,18 +155,38 @@ function clientEditor(h, c) {
 }
 
 const LOG_ICON = { start: "mdi:restart", verbunden: "mdi:lan-connect", getrennt: "mdi:lan-disconnect", verdeckt: "mdi:eye-off-outline", audio: "mdi:music-note", info: "mdi:information-outline",
-  eingefroren: "mdi:snowflake", netz: "mdi:wifi-off", waechter: "mdi:shield-refresh-outline" };
+  eingefroren: "mdi:snowflake", netz: "mdi:wifi-off", waechter: "mdi:shield-refresh-outline", panel: "mdi:loading" };
 const logTime = (ts) => new Date(ts * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+const LOG_TXT = { verbunden: "Verbunden", getrennt: "Verbindung getrennt" };
+const fullTime = (ts) => new Date(ts * 1000).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** Ganzes Diagnose-Protokoll eines Geräts als Textdatei (älteste zuerst, mit Sekunden und Art), zum Weitergeben. */
+function logText(c) {
+  const head = [`Diagnose-Protokoll ${c.name || c.id}`, `Geräte-ID: ${c.id}`, `Browser: ${c.ua || "?"}`, `Exportiert: ${fullTime(Date.now() / 1000)}`, ""];
+  const rows = (c.log || []).map((e) => `${fullTime(e.ts)}  ${e.kind.padEnd(11)}  ${e.kind in LOG_TXT ? e.text || LOG_TXT[e.kind] : e.text}`);
+  return head.concat(rows).join("\n") + "\n";
+}
+
+function logDownload(c) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([logText(c)], { type: "text/plain;charset=utf-8" }));
+  const d = new Date(), z = (n) => String(n).padStart(2, "0");
+  a.download = `protokoll-${String(c.name || c.id).replace(/[^\wäöüÄÖÜß-]+/g, "-")}-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 /** Diagnose-Protokoll (nur Echo Show), neueste zuerst. */
 function logHTML(c) {
   const log = c.log || [];
   if (!log.length && roleOf(c) !== "echo") return "";
-  const rows = log.slice().reverse().map((e) => `<li class="cllog-${esc(e.kind)}">${icon(LOG_ICON[e.kind] || LOG_ICON.info)}<b>${esc(logTime(e.ts))}</b> ${esc(e.kind === "verbunden" ? "Verbunden" : e.kind === "getrennt" ? "Verbindung getrennt" : e.text)}</li>`).join("");
+  const rows = log.slice().reverse().map((e) => `<li class="cllog-${esc(e.kind)}">${icon(LOG_ICON[e.kind] || LOG_ICON.info)}<b>${esc(logTime(e.ts))}</b> ${esc(e.kind in LOG_TXT ? e.text || LOG_TXT[e.kind] : e.text)}</li>`).join("");
   return `<div class="fl-title">Diagnose-Protokoll (Echo Show)</div>
     <p class="hint">Hilft, wenn sich Silk beendet: „Silk neu geöffnet“ heißt, der Browser war zu; dahinter steht, was die Seite zuletzt davor tat.</p>
     ${rows ? `<ul class="cllog">${rows}</ul>` : `<p class="hint">Noch keine Einträge.</p>`}
-    ${rows ? `<div class="srow"><button class="pbtn" data-act="s-cl-logclear" data-cl="${esc(c.id)}">${icon("mdi:broom")}Protokoll leeren</button></div>` : ""}`;
+    ${rows ? `<div class="srow"><button class="pbtn" data-act="s-cl-logexport" data-cl="${esc(c.id)}">${icon("mdi:download")}Protokoll exportieren</button>
+      <button class="pbtn" data-act="s-cl-logclear" data-cl="${esc(c.id)}">${icon("mdi:broom")}Protokoll leeren</button></div>` : ""}`;
 }
 
 /** Abschnitt im Reiter „Geräte“. */
@@ -223,6 +243,14 @@ async function clientAction(p, act, t) {
       const r = await h.callWS({ type: `${DOMAIN}/client_set`, client: id, name: v.name, role: v.role, cfg: v.cfg });
       CL.items = r.clients; CL.at = Date.now(); CL.open = null;
       p._toast("Übernommen"); redraw(); return true;
+    }
+    if (act === "s-cl-logexport") {
+      // frisch holen, damit auch Einträge seit dem Öffnen dabei sind
+      const r = await h.callWS({ type: `${DOMAIN}/clients` });
+      CL.items = r.clients || []; CL.at = Date.now();
+      const c = CL.items.find((x) => x.id === id);
+      if (c) logDownload(c);
+      return true;
     }
     if (act === "s-cl-logclear") {
       const r = await h.callWS({ type: `${DOMAIN}/client_log_clear`, client: id });

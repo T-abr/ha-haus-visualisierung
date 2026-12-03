@@ -134,6 +134,37 @@ async def test_diagnose_protokoll(hass: HomeAssistant, hass_ws_client, hass_read
     assert res["success"] and res["result"]["clients"][0]["log"] == []
 
 
+async def test_kurz_getrennt(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    """Trennen und erneutes Anmelden binnen LOG_SHORT: ein Eintrag „kurz getrennt“ (auch mit Geräte-Eintrag dazwischen)."""
+    await _setup(hass)
+    silk = "Mozilla/5.0 (Linux; Android 9; AEOTH) AppleWebKit/537.36 Silk/126.1.1 Chrome/126 Safari/537.36"
+    sub = {"type": f"{DOMAIN}/client_subscribe", "client": CID, "ua": silk, "local": {"wall": True, "echo": True}}
+    dev = await hass_ws_client(hass, hass_read_only_access_token)
+    await dev.send_json({"id": 1, **sub})
+    assert (await dev.receive_json())["success"]
+    await dev.receive_json()
+    await dev.send_json({"id": 2, "type": "unsubscribe_events", "subscription": 1})
+    await dev.receive_json()
+    await dev.send_json({"id": 3, "type": f"{DOMAIN}/client_log", "client": CID,
+                         "events": [{"ts": 2e9, "kind": "panel", "text": "Panel ausgehängt"}]})
+    assert (await dev.receive_json())["success"]
+    await dev.send_json({"id": 4, **sub})
+    assert (await dev.receive_json())["success"]
+    await dev.receive_json()
+    log = hass.data[DOMAIN]["clients"].data[CID]["log"]
+    assert [e["kind"] for e in log] == ["verbunden", "verbunden", "panel"]
+    assert log[1]["text"].startswith("Kurz getrennt (") and log[1]["text"].endswith("s), wieder verbunden")
+    # länger getrennt: zwei Einträge
+    await dev.send_json({"id": 5, "type": "unsubscribe_events", "subscription": 4})
+    await dev.receive_json()
+    await hass.async_block_till_done()
+    log[-1]["ts"] -= 60
+    await dev.send_json({"id": 6, **sub})
+    assert (await dev.receive_json())["success"]
+    await dev.receive_json()
+    assert [e["kind"] for e in log][-2:] == ["getrennt", "verbunden"] and log[-1]["text"] == ""
+
+
 async def test_silk_waechter(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
     """Echo länger getrennt: „öffne Silk“ über den Alexa Media Player, wiederholt bis zum erneuten Verbinden."""
     await _setup(hass)

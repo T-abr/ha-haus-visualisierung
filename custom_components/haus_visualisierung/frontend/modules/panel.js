@@ -81,6 +81,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
 
   connectedCallback() {
     super.connectedCallback();
+    this._echoAttached();
     if (this._hass && !this._sub) this._subscribe();
     this._clockT = setInterval(() => { if (!document.hidden) this._tickClock(); }, 15000);
     this._alertT = setInterval(() => {
@@ -168,6 +169,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
   }
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._echoDetached();
     clearInterval(this._clockT);
     clearInterval(this._alertT);
     fcUnlisten(this._onForecast);

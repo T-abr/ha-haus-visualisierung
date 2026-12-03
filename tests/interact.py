@@ -1655,6 +1655,11 @@ def wandpanel_echo():
           and "Silk war 70 s verdeckt" in pg.locator(f"{P} .cllog").inner_text()
           and "Neu geladen vom Echo-Modus" in pg.locator(f"{P} .cllog").inner_text())
     check("EC: Silk-Wächter – Alexa-Gerät beim Echo eintragbar", pg.locator(f"{P} [data-clf=silk_player]").count() == 1)
+    with pg.expect_download() as dl:
+        pg.locator(f"{P} [data-act=s-cl-logexport]").click()
+    txt = open(dl.value.path(), encoding="utf-8").read()
+    check("EC: Protokoll exportieren – Textdatei mit allen Einträgen, älteste zuerst", dl.value.suggested_filename.startswith("protokoll-") and dl.value.suggested_filename.endswith(".txt")
+          and txt.startswith("Diagnose-Protokoll ") and "Geräte-ID: " in txt and txt.index("Neu geladen vom Echo-Modus") < txt.index("Netz war 2 min weg"))
     pg.locator(f"{P} [data-act=s-cl-logclear]").click(); pg.wait_for_timeout(300)
     check("EC: Protokoll leeren", pg.locator(f"{P} .cllog").count() == 0)
     pg.locator(f"{P} [data-cl-row] [data-act=s-cl-edit]").first.click(); pg.wait_for_timeout(200)
@@ -1671,6 +1676,22 @@ def wandpanel_echo():
     sp = ctx.new_page(); sp.on("pageerror", lambda e: errs.append(str(e)))
     sp.goto(dense + "?view=licht"); sp.wait_for_timeout(500)
     check("EC: Silk erkannt – Echo- und Wandpanel-Modus ohne Zutun an", sp.evaluate(f"{PP}._echoIsOn()") and sp.locator(f"{P} .wallbtn").count() == 1 and sp.evaluate(f"!!{PP}._echoAudio"))
+    # Home Assistant hängt das Panel aus (Ladekreis): ins Protokoll, ohne Verbindung in localStorage vorgemerkt
+    slogs = lambda: sp.evaluate("window.__api.log.filter(l => l[1] === 'client_log').flatMap(l => l[2].events)")
+    sp.evaluate(f"(() => {{ const p = {PP}; window.__p = p; window.__par = p.parentNode; p._hass.connected = false; p.remove(); }})()")
+    q = sp.evaluate("localStorage.getItem('hv-echo-q') || ''")
+    check("EC: Diagnose – Panel ausgehängt (Ladekreis) ohne Verbindung vorgemerkt", "Ladekreis von Home Assistant" in q and "Verbindung weg" in q
+          and sp.evaluate("JSON.parse(localStorage.getItem('hv-echo-alive')).detachedAt > 0"))
+    sp.evaluate("(() => { const p = window.__p; p._echoDetAt -= 120e3; p._hass.connected = true; window.__par.appendChild(p); })()"); sp.wait_for_timeout(300)
+    ev = [e["text"] for e in slogs() if e["kind"] == "panel"]
+    check("EC: Diagnose – nach dem Wiedereinhängen beide Einträge gesendet", len(ev) == 2 and "Ladekreis" in ev[0] and ev[1] == "Panel nach 2 min wieder eingehängt"
+          and sp.evaluate("localStorage.getItem('hv-echo-q')") is None and "detachedAt" not in sp.evaluate("localStorage.getItem('hv-echo-alive')"))
+    # Ausgehängt bis zum Neuladen von Hand: Einträge ohne Verbindung überstehen das Neuladen, Start nennt das Aushängen
+    sp.evaluate(f"(() => {{ const p = {PP}; p._hass.connected = false; p._echoLog('info', 'vor dem Neuladen'); p._echoDetAt = Date.now() - 60e3; p._echoAlive(); }})()")
+    sp.reload(); sp.wait_for_timeout(700)
+    st = [e["text"] for e in slogs() if e["kind"] == "start"]
+    check("EC: Diagnose – ungesendete Einträge überstehen das Neuladen, Start nennt „ausgehängt“", any(e["text"] == "vor dem Neuladen" for e in slogs())
+          and len(st) == 1 and st[0].startswith("Neu geladen (von Hand") and "von Home Assistant ausgehängt (Ladekreis)" in st[0])
     sp.evaluate(f"{PP}._echoSet(false)"); sp.wait_for_timeout(300)
     sp.goto(dense + "?view=licht"); sp.wait_for_timeout(500)
     check("EC: Silk – ausgeschaltet bleibt aus (Schalter gewinnt)", not sp.evaluate(f"{PP}._echoIsOn()") and sp.evaluate("localStorage.getItem('hv-echo')") == "0")
