@@ -71,9 +71,14 @@ DEFAULT_LAYOUT: dict = {
         "enabled": True,               # Karte zeigen
         "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Lüftung „Abwesend“, zurück → „Normal“
     },
+    "kameras": {               # Kameras (UniFi Protect + Protect Visualisierung, kameras.py; Karte auf der Seite Sicherheit)
+        "enabled": True,               # Karte „Kameras“ statt der einfachen Kamera-Kacheln
+        "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Privatsphäre-Modus aus, zurück → an
+        "privacy": [],                 # Kameras (camera.*), deren Privatsphäre-Modus mitzieht (meist die Innenkameras)
+    },
     "links": [                 # Verknüpfungen zu anderen Panels
         {"title": "Solar", "icon": "mdi:solar-power-variant", "path": "/solar-visualisierung", "embed": True, "mode": "theme"},
-        {"title": "Kameras", "icon": "mdi:cctv", "path": "/protect-visualisierung", "embed": True, "mode": "theme"},
+        {"title": "Kameras", "icon": "mdi:cctv", "path": "/protect", "embed": True, "mode": "theme"},
     ],
     "show_energy_sensors": False,  # Leistungs-/Energiesensoren in Räumen
     "show_other": True,            # Bereich „Weitere“ (select, number, button …)
@@ -101,6 +106,7 @@ DEFAULT_LAYOUT: dict = {
             "weather": True,           # Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
             "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
+            "kameras": True,           # UniFi Protect: Kamera offline, Protect nicht erreichbar, Festplatte (kameras.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden

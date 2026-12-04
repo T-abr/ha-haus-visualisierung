@@ -4,6 +4,21 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Karte „Kameras“ auf der Seite Sicherheit** (UniFi Protect): die Kamera-Kacheln wie bisher, dazu wie viele Kameras erreichbar sind. Mit der Integration „Protect Visualisierung“ zusätzlich die letzten Erkennungen von heute und gestern (Person, Fahrzeug, Tier, Paket mit Vorschaubild) und Sprünge auf deren Seiten Live und Ereignisse; ein Tipp auf eine Erkennung öffnet die Ereignisse dieser Kamera. Erkannt wird ohne Einstellungen über die Plattform und die festen Schlüssel der Entitäten, eine Kamera-Entität je Kamera (ohne Paketkamera).
+- **Warnregel „Kameras“:** Kamera länger als 5 Minuten offline (Warnung), sind alle Kameras weg, eine einzige Meldung „Protect nicht erreichbar“; Festplatte der Konsole meldet einen Fehler. Mit Sprung zur Seite Sicherheit, Push, Eskalation und Hausmodus-Auswahl; die Festplatte erscheint nicht zusätzlich als „Melder ausgelöst“. Die Protect Visualisierung meldet selbst nichts, doppelte Meldungen gibt es nicht.
+- **Privatsphäre-Modus mit dem Hausmodus koppeln** (Schalter, Standard aus): Abwesend und Urlaub schalten den Privatsphäre-Modus der gewählten Kameras aus (sie zeichnen auf), zurück zu Hause wieder ein.
+- **Klingel:** Der Knopf im Klingel-Fenster öffnet die Protect Visualisierung direkt auf der Klingelkamera.
+- **Zeitleiste „Was war los?“:** Erkennungen der Kameras als eigene Art „Kameras“ (wie Bewegung zu Abschnitten zusammengefasst); Erkennungen und Klingeln springen auf die Ereignisse der Kamera in der Protect Visualisierung.
+- Einstellungen → Sicherheit → **Kameras** (nur mit Protect-Kameras): Karte zeigen, Hausmodus-Kopplung, Kameras mit Privatsphäre-Modus; die Regel steht unter „Warnungen“.
+
+### Behoben
+- Der Standard-Link „Kameras“ zeigte auf `/protect-visualisierung`, die Protect Visualisierung liegt aber unter `/protect`; deshalb fehlte der Eintrag in der Navigation. Gespeicherte Links werden beim Laden umgestellt.
+
+### Tests
+- Backend: Erkennung (Kanal hoch statt mittel, ohne Paketkamera und insecure), Kamera offline erst nach 5 Minuten, eine Meldung bei allen Kameras weg, Festplatte ohne doppelte Melder-Meldung, Regel aus, Privatsphäre-Modus hin und zurück nur für gewählte Kameras, Zeitleiste mit Erkennungen, Bereinigen der Einstellungen und alter Link.
+- Bedienprüfungen (Gruppe `kameras`): Karte in Kompakt und Komfort, Status, Sprünge und Einbetten, Erkennungen, Klingel auf die Klingelkamera, Zeitleiste mit Filter und Sprüngen, ohne Protect Visualisierung, Einstellungen, Karte aus, Handy 390 px. Harness: Protect-Panel unter `/protect`, Protect-Kameras mit Plattform `unifiprotect`; die Überlappungsprüfung übergeht den Inhalt zugeklappter Abschnitte (unsichtbar, hat aber Maße).
+
 ## 2.6.0 – 2026-12-04
 
 ### Neu

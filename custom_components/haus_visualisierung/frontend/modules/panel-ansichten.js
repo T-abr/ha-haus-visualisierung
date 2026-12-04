@@ -10,6 +10,7 @@ import { trendCardHTML } from "./verlauf.js";
 import { heatCardHTML, wbCardHTML } from "./technik.js";
 import { climRooms, climTrendHTML, humRooms } from "./klima.js";
 import { ventCardHTML } from "./lueftung.js";
+import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
 import { shadeCardHTML, weatherIdOf } from "./wetter.js";
 import { fcastCardHTML } from "./prognose.js";
 import { terminBtnHTML } from "./termine.js";
@@ -260,10 +261,11 @@ const AnsichtenMixin = (Base) => class extends Base {
       return pageEmpty("Sicherheit", "mdi:shield-off-outline", "Keine Fenster-/Türkontakte, Schlösser, Melder oder Kameras gefunden.");
     const flat = (title, ic, pairs) => pairs.length ? `<div class="section glass${langCls(pairs)}"><div class="shead">${icon(ic)}<span class="st">${title}</span></div>
       <div class="tiles">${pairs.map(([a, e]) => tileHTML(h, e, a, { sub: a.name })).join("")}</div></div>` : "";
-    const camLink = activeLinks(this._hass, this._layout).find((l) => /protect|kamera|camera/i.test(`${l.path} ${l.title}`));
+    // Mit der Protect Visualisierung trägt die Karte „Kameras“ die Sprünge, sonst der Knopf oben
+    const camLink = cams.length && pvPanel(h) && camCfg(this._layout) ? null : activeLinks(this._hass, this._layout).find((l) => /protect|kamera|camera/i.test(`${l.path} ${l.title}`));
     return `<div class="ptitle"><h1>Sicherheit</h1><span class="psub" data-u="chip" data-k="contacts"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
-      <div class="sgrid">${flat("Melder & Alarm", "mdi:smoke-detector-variant", safety)}${flat("Schlösser", "mdi:lock", locks)}${flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)}${flat("Kameras", "mdi:cctv", cams)}</div>
+      <div class="sgrid">${flat("Melder & Alarm", "mdi:smoke-detector-variant", safety)}${flat("Schlösser", "mdi:lock", locks)}${flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)}${camCfg(this._layout) ? camCardHTML(h, cams, false) : flat("Kameras", "mdi:cctv", cams)}</div>
       ${zlCard()}
       ${this._byFloor("contact", contacts)}`;
   }

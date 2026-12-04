@@ -31,7 +31,7 @@ GRUPPEN_FUER = {
     "modules/technik.js": {"technik"},
     "modules/strompreis.js": {"energie", "technik"},
     "modules/panel-alarmseite.js": {"alarme"},
-    "modules/panel-klingel.js": {"klingel"},
+    "modules/panel-klingel.js": {"klingel", "kameras"},
     "modules/panel-wandpanel.js": {"wandpanel", "wetter"},
     "modules/echo.js": {"wandpanel"},  # Echo-Modus (Echo Show im Browser Silk)
     "modules/wetter.js": {"wetter", "wandpanel", "kopfzeile", "prognose"},
@@ -42,7 +42,7 @@ GRUPPEN_FUER = {
     "modules/termine.js": {"termine", "wandpanel", "kopfzeile", "kalender"},
     "modules/kalender.js": {"kalender"},
     "modules/rueckblick.js": {"rueckblick"},
-    "modules/zeitleiste.js": {"zeitleiste"},
+    "modules/zeitleiste.js": {"zeitleiste", "kameras"},
     "modules/geraete.js": {"geraete"},
     "modules/wartung.js": {"wartung"},
     "modules/automationen.js": {"automationen"},
@@ -54,9 +54,10 @@ GRUPPEN_FUER = {
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},
     "modules/karten.js": {"karten"},  # Karten für eigene Dashboards
     "modules/assistent.js": {"assistent"},  # Einrichtungsassistent
-    "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung"},  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
+    "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung", "kameras"},  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
     "modules/wasser.js": {"wasser", "energie", "alarme"},  # Wasser & Gas, Dauerfluss, Hauptventil
     "modules/lueftung.js": {"lueftung", "alarme"},  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen
+    "modules/kameras.js": {"kameras", "zeitleiste", "klingel", "alarme"},  # UniFi Protect: Karte auf Sicherheit, Sprünge, Einstellungen
     "modules/erkennung.js": {"assistent", "energie", "technik", "wetterwarnung", "termine", "klingel", "karten"},
     "karten-loader.js": {"karten"},  # Lader der Karten (auf jeder Seite von Home Assistant)
     # alle Gruppen: grundlagen, modell, basis, bausteine, aktualisierer, bindungen, hausschnitt, stile,

@@ -1,6 +1,7 @@
 """Zeitleiste „Was war los?“ (Seite Sicherheit): Türen, Klingel, Bewegung, Hausmodus und Alarme der letzten Tage.
 
-Quellen: Türen, Schlösser und Bewegung aus dem Recorder (nur Zustandswechsel, keine Attribute), Klingeln mit
+Quellen: Türen, Schlösser, Bewegung und Erkennungen der Kameras (UniFi Protect: Person, Fahrzeug, Tier, Paket; kameras.py)
+aus dem Recorder (nur Zustandswechsel, keine Attribute), Klingeln mit
 Standbild aus RingBook (klingel.py), Moduswechsel und Alarme aus dem Protokoll des Alarmmanagers (alarms.py).
 Bewegung desselben Melders wird zu Abschnitten zusammengefasst (Lücke unter MOTION_GAP), damit ein belebter Flur
 nicht hunderte Zeilen erzeugt. Ausgeblendete Bereiche und Entitäten (Einstellungen) fehlen auch hier.
@@ -19,6 +20,8 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+
+from .kameras import protect_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +49,7 @@ def timeline_entities(hass: HomeAssistant, layout: dict) -> dict[str, dict[str, 
     hidden_areas = set(layout.get("hidden_areas") or [])
     hidden = set(layout.get("hidden_entities") or [])
     out: dict[str, dict[str, Any]] = {}
+    detect = protect_entities(hass)["detect"]
     for st in hass.states.async_all(("binary_sensor", "lock")):
         eid = st.entity_id
         if eid in hidden:
@@ -55,6 +59,8 @@ def timeline_entities(hass: HomeAssistant, layout: dict) -> dict[str, dict[str, 
         else:
             dc = st.attributes.get("device_class")
             kind = "tuer" if dc in DOOR_CLASSES else "bewegung" if dc in MOTION_CLASSES else None
+            if eid in detect:
+                kind = "kamera"
         if kind is None:
             continue
         entry = ents.async_get(eid)
@@ -65,6 +71,8 @@ def timeline_entities(hass: HomeAssistant, layout: dict) -> dict[str, dict[str, 
             continue
         area = areas.async_get_area(area_id) if area_id else None
         out[eid] = {"kind": kind, "name": st.name or eid, "area": area.name if area else ""}
+        if kind == "kamera":
+            out[eid]["what"], out[eid]["cam"] = detect[eid]
     return out
 
 
@@ -110,6 +118,8 @@ def build_events(info: dict[str, dict], hist: dict[str, list[State]], rings: lis
                     cur["bis"] = round(t, 1)
                     continue
                 cur = {**base, "ts": round(t, 1), "typ": "bewegung", "n": 1, "bis": round(t, 1)}
+                if meta["kind"] == "kamera":  # Erkennung einer Kamera: Art und Kamera für den Sprung nach Protect
+                    cur.update(typ="kamera", text=meta.get("what", ""), cam=meta.get("cam", ""))
                 ev.append(cur)
     for r in rings:
         if start <= r["ts"] <= end:

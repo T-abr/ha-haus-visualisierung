@@ -40,6 +40,7 @@ from homeassistant.util import dt as dt_util
 from .akku import AkkuLader
 from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_URL_PATH
 from .erkennung import labelled
+from .kameras import cam_alerts, cam_watch, protect_entities
 from .lueftung import vent_alerts, vent_entities
 from .maintenance import due_info, due_text
 from .mode import HouseMode
@@ -246,6 +247,7 @@ class AlertMonitor:
         self._mold: dict[str, dict] = {}  # area_id bzw. ergänzter Fühler → {"since": Zeitpunkt über der Grenze, "on": gemeldet}
         self._outdoor: dict[str, str] = {}
         self._vent: dict[str, str] = {}  # Lüftungsanlage (lueftung.py): Schlüssel → Entität
+        self._cams: dict = {}  # UniFi Protect (kameras.py): Kameras, Festplatten …
         self._last_sent: dict[str, float] = {}
         self._baseline_done = False
         self._eval_pending: Callable[[], None] | None = None
@@ -388,6 +390,7 @@ class AlertMonitor:
         rules = layout.get("alerts", {}).get("rules", [])
         self._panels = hass.states.async_entity_ids("alarm_control_panel")
         self._vent = vent_entities(hass)
+        self._cams = protect_entities(hass)
         self._detected = self._detect()
         # Ergänzte Sensoren der festen Regeln: Raum über die Registry, damit Name, Ziel und Heizen passen
         added = {e for c in (layout.get("alerts", {}).get("sensors") or {}).values() if isinstance(c, dict)
@@ -403,7 +406,8 @@ class AlertMonitor:
         self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
                        | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch()
                        | set(self.sensors("water_flow"))
-                       | {e for k, e in self._vent.items() if k in ("storung_abluftlufter", "filter_wechseln")})
+                       | {e for k, e in self._vent.items() if k in ("storung_abluftlufter", "filter_wechseln")}
+                       | cam_watch(self._cams))
 
     def _detect(self) -> dict[str, list[str]]:
         """Automatisch erkannte Sensoren je fester Regel (wie detectedSensors in modules/alarmsensoren.js)."""
@@ -413,11 +417,12 @@ class AlertMonitor:
             return [e for r in self._rooms for e in r.groups.get(cat, [])]
 
         contacts = group("contact")
-        vent = set(self._vent.values())
+        # Störung und Filter der Lüftung bzw. Festplatten von Protect meldet die eigene Regel
+        vent = set(self._vent.values()) | set(self._cams.get("disks") or [])
         return {
             "contacts": contacts,
             "window_heating": contacts,
-            # Störung und Filter der Lüftung (Geräteklasse „problem“) meldet die eigene Regel „Lüftung“
+            # Geräteklasse „problem“: Lüftung und Protect-Festplatten haben eigene Regeln („Lüftung“, „Kameras“)
             "safety": [e for e in group("safety") if not e.startswith("alarm_control_panel.") and e not in vent],
             "locks": group("lock"),
             "garage": [e for e in group("cover") if (st := get(e)) and st.attributes.get("device_class") in ("garage", "gate")],
@@ -666,6 +671,9 @@ class AlertMonitor:
         if b.get("lueftung", True) and mode_ok("lueftung"):
             out.extend(Alert(key, level, title, detail, "klima", icon=icon, eid=eid, to="klima", fmt=fm)
                        for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now))
+        if b.get("kameras", True) and mode_ok("kameras"):
+            out.extend(Alert(key, level, title, detail, "sicherheit", icon=icon, eid=eid, to="sicherheit", fmt=fm)
+                       for key, level, title, detail, icon, eid, fm in cam_alerts(get, self._cams, now, self._name))
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)

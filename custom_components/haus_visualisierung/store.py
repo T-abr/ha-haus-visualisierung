@@ -421,6 +421,16 @@ def _lueftung(raw: dict) -> dict:
     return out
 
 
+def _kameras(raw: dict) -> dict:
+    """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["kameras"])
+    for key in ("enabled", "house_mode"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["privacy"] = [e for e in _str_list(raw.get("privacy")) if e.startswith("camera.")][:32]
+    return out
+
+
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TASK_ID = re.compile(r"^[a-z0-9_-]{1,24}$")
 
@@ -524,7 +534,8 @@ def sanitize(raw: Any) -> dict:
                 {
                     "title": str(link.get("title", ""))[:40],
                     "icon": str(link.get("icon", "mdi:link")) or "mdi:link",
-                    "path": link["path"][:200],
+                    # Protect Visualisierung liegt unter /protect (alter Standard-Link zeigte ins Leere)
+                    "path": "/protect" if link["path"] == "/protect-visualisierung" else link["path"][:200],
                     "embed": _link_mode(link) != "open",
                     "mode": _link_mode(link),
                 }
@@ -598,6 +609,8 @@ def sanitize(raw: Any) -> dict:
         result["water"] = _water(raw["water"])
     if isinstance(raw.get("lueftung"), dict):
         result["lueftung"] = _lueftung(raw["lueftung"])
+    if isinstance(raw.get("kameras"), dict):
+        result["kameras"] = _kameras(raw["kameras"])
     if isinstance(raw.get("termine"), dict):
         result["termine"] = _termine(raw["termine"])
     if isinstance(raw.get("appliances"), dict):

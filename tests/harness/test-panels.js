@@ -6,7 +6,7 @@ for (const [name, title, eid] of [["solar-test-panel", "Solar Visualisierung", "
       this.connects++; this._r();
       // Protect-Nachbau verhält sich „unfreundlich“: springt auf eine feste eigene Adresse
       if (this.tagName === "PROTECT-TEST-PANEL" && !(this._route && this._route.path)) {
-        history.pushState(null, "", "/protect-visualisierung/live");
+        history.pushState(null, "", "/protect/live");
         window.dispatchEvent(new CustomEvent("location-changed"));
       }
     }

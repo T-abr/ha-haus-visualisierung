@@ -4,6 +4,7 @@
 - Kopplung mit einer Alarmanlage (z. B. Alarmo) in beide Richtungen.
 - Regeln im Alarmmanager können auf einzelne Modi beschränkt werden (alerts.py).
 - Auf Wunsch zieht die Lüftung mit (lueftung.py: Abwesend/Urlaub → Lüftung „Abwesend“).
+- Auf Wunsch ziehen Kameras mit (kameras.py: Abwesend/Urlaub → Privatsphäre-Modus aus, zurück → an).
 Der Zustand liegt im Speicher des Alarmmanagers (alarms.py) und übersteht einen Neustart.
 """
 
@@ -19,6 +20,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_change
 
 from .const import DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES
+from .kameras import apply_house_mode as cam_house_mode
 from .lueftung import apply_house_mode
 
 if TYPE_CHECKING:
@@ -118,6 +120,7 @@ class HouseMode:
         if mode not in ("abwesend", "urlaub"):
             self._cancel_away()
         apply_house_mode(self.hass, self.monitor.layout, mode, old)
+        cam_house_mode(self.hass, self.monitor.layout, mode, old)
         # Regeln je Modus: neu auswerten
         self.monitor._rebuild()
         self.monitor._schedule(0)

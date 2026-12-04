@@ -354,15 +354,15 @@ def eingebettete_panels():
     d = pg.evaluate("[window.__solar.connects, window.__solar.isConnected]")
     check("E: Energie-Karte → Energie-Seite → Solar, gleiche Instanz", d == [2, True])
     pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(400)
-    pg.locator(f'{P} .ptitle [data-act=link]').click(); pg.wait_for_timeout(500)
+    pg.locator(f'{P} .kam .kamjump [data-path="/protect/live"]').click(); pg.wait_for_timeout(500)  # Karte „Kameras“ trägt den Sprung
     check("E: Kamera-Knopf bettet Protect ein", pg.locator(f"{P} .extwrap protect-test-panel").count() == 1)
-    check("E: Sprung auf eigene Adresse bleibt eingebettet", pg.evaluate("location.pathname") == "/haus-visualisierung/extern/protect-visualisierung/live" and not pg.evaluate("window.__leftPanel || ''"))
-    check("E: Unterseite kommt im Panel an", pg.locator(f"{P} protect-test-panel .route").inner_text() == "/haus-visualisierung/extern/protect-visualisierung | /live")
+    check("E: Sprung auf eigene Adresse bleibt eingebettet", pg.evaluate("location.pathname") == "/haus-visualisierung/extern/protect/live" and not pg.evaluate("window.__leftPanel || ''"))
+    check("E: Unterseite kommt im Panel an", pg.locator(f"{P} protect-test-panel .route").inner_text() == "/haus-visualisierung/extern/protect | /live")
     ov = pg.evaluate(f"(() => {{ const o = {R}.querySelector('protect-test-panel').shadowRoot.querySelector('.overlay').getBoundingClientRect(); return [Math.round(o.left), Math.round(o.top)]; }})()")
     check("E: Vollbild-Ebene verdeckt Navigation nicht", ov == [66, 0])
     hit = pg.evaluate(f"(() => {{ const e = {R}.elementFromPoint(30, 100); return e && !!e.closest('.rail'); }})()")
     check("E: Navigation links bedienbar", hit)
-    pg.evaluate("history.pushState(null, '', '/protect-visualisierung/ereignisse'); window.dispatchEvent(new CustomEvent('location-changed'))"); pg.wait_for_timeout(200)
+    pg.evaluate("history.pushState(null, '', '/protect/ereignisse'); window.dispatchEvent(new CustomEvent('location-changed'))"); pg.wait_for_timeout(200)
     check("E: interne Navigation umgeschrieben", pg.locator(f"{P} protect-test-panel .route").inner_text().endswith("| /ereignisse"))
     pg.set_viewport_size({"width": 400, "height": 860}); pg.wait_for_timeout(400)
     check("E: schmal → narrow weitergegeben", "narrow: true" in pg.locator(f"{P} protect-test-panel .narrow").inner_text())
@@ -1037,7 +1037,7 @@ def einstellungen_reiter():
         if wide: print("     ", wide[:3])
     mp.goto(base.split("?")[0] + "?view=einstellungen/alarme"); mp.wait_for_timeout(500); auf(mp)
     sel = mp.locator(f"{P} select[data-jump-sel]")
-    check("ST-Handy: Sprungleiste als Auswahl statt Knöpfen", sel.is_visible() and not mp.locator(f"{P} .sjump").is_visible() and sel.locator("option").count() == 6)
+    check("ST-Handy: Sprungleiste als Auswahl statt Knöpfen", sel.is_visible() and not mp.locator(f"{P} .sjump").is_visible() and sel.locator("option").count() == 7)  # mit Abschnitt „Kameras“ (Protect-Kameras im Harness)
     sel.select_option("2"); mp.wait_for_timeout(800)
     check("ST-Handy: Auswahl springt zum Abschnitt", mp.evaluate(f"{R}.querySelector('.main').scrollTop") > 0 and sel.input_value() == "")
     mp.goto(base.split("?")[0] + "?view=raum/bad"); mp.wait_for_timeout(600)
@@ -3235,7 +3235,7 @@ def zeitleiste():
         "Haustür geöffnet", "Eingang · 2 min offen", "Bewegung: Flur Bewegung", "3× bis", "Hausmodus: Weg", "von Tobias", "Fenster Bad offen", "Schloss abgeschlossen")))
     check("ZL: Alarm rot markiert", zl.locator('.zlr.l-alarm').count() == 1)
     cnt = dict(zip(zl.locator('[data-act="zl-kind"]').evaluate_all("b => b.map(x => x.dataset.k)"), zl.locator('[data-act="zl-kind"] b').all_inner_texts()))
-    check("ZL: Filter mit Anzahl", cnt == {"alle": "6", "tuer": "2", "klingel": "1", "bewegung": "1", "modus": "1", "alarm": "1"})
+    check("ZL: Filter mit Anzahl", cnt == {"alle": "6", "tuer": "2", "klingel": "1", "bewegung": "1", "kamera": "0", "modus": "1", "alarm": "1"})
     zl.locator('[data-act="zl-kind"][data-k="tuer"]').click(); pg.wait_for_timeout(150)
     check("ZL: Filter Türen – nur Türen und Schlösser, ohne neue Abfrage", zl.locator(".zlr").count() == 2 and set(zl.locator(".zlr").evaluate_all("r => r.map(x => x.dataset.k)")) == {"tuer"} and len(calls()) == 1)
     zl.locator('[data-act="zl-kind"][data-k="klingel"]').click(); pg.wait_for_timeout(150)
@@ -3325,10 +3325,10 @@ def allgemein_erkennung():
     })()"""); pg.wait_for_timeout(400)
     md = pg.locator(f"{P} .wbmodes .altab")
     check("AL: Lademodi frei benannt, „-“ blendet aus", md.count() == 3 and "Sonne" == pg.locator(f"{P} .wbmodes .altab.on").inner_text().strip())
-    check("AL: Standard-Link Kameras mit installiertem Panel", pg.locator(f'{P} .rail [data-path="/protect-visualisierung"]').count() == 1)
-    pg.evaluate("""(() => { const a = window.__api, P = { ...a.hass.panels }; delete P['protect-visualisierung']; a.hass.panels = P; a.set('sensor.evcc_ladeleistung', 7360); })()"""); pg.wait_for_timeout(200)
+    check("AL: Standard-Link Kameras mit installiertem Panel", pg.locator(f'{P} .rail [data-path="/protect"]').count() == 1)
+    pg.evaluate("""(() => { const a = window.__api, P = { ...a.hass.panels }; delete P['protect']; a.hass.panels = P; a.set('sensor.evcc_ladeleistung', 7360); })()"""); pg.wait_for_timeout(200)
     pg.evaluate(f"{PP}._dirty = true; {PP}._flush()")
-    check("AL: Standard-Link ohne installiertes Panel ausgeblendet", pg.locator(f'{P} .rail [data-path="/protect-visualisierung"]').count() == 0)
+    check("AL: Standard-Link ohne installiertes Panel ausgeblendet", pg.locator(f'{P} .rail [data-path="/protect"]').count() == 0)
     pg.goto(dense + "?view=einstellungen/technik"); pg.wait_for_timeout(600); auf(pg)
     check("AL: Einstellungen – Bausteine, weitere Werte und Lademodi", pg.locator(f'{P} [data-set="heating.parts.stove"]').count() == 1
           and pg.locator(f'{P} [data-set="heating.extra"]').count() == 1)
@@ -3474,6 +3474,90 @@ def lueftung():
     mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?lueftung&view=klima"); mp.wait_for_timeout(900)
     check("LV: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .lv").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
+
+@gruppe("kameras")
+def kameras():
+    # ---------- Kameras (UniFi Protect + Protect Visualisierung): Karte auf Sicherheit, Sprünge, Klingel, Zeitleiste, Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    for url, art in ((base + "&view=sicherheit", "Komfort"), (dense + "?view=sicherheit", "Kompakt")):
+        pg.goto(url); pg.wait_for_timeout(800)
+        check(f"KA: Karte „Kameras“ auf der Seite Sicherheit ({art})", pg.locator(f"{P} .kam").count() == 1)
+    card = pg.locator(f"{P} .kam")
+    check("KA: Kacheln wie bisher, Status „online“", card.locator(".tiles > .tile.camera").count() >= 2 and "online" in card.locator(".kams").inner_text())
+    jumps = [x.get_attribute("data-path") for x in card.locator(".kamjump .pbtn").all()]
+    check("KA: Sprünge auf Live und Ereignisse, kein doppelter Knopf oben", jumps == ["/protect/live", "/protect/ereignisse"]
+          and pg.locator(f"{P} .ptitle [data-act=link]").count() == 0)
+    rows = card.locator(".kamevl .kamr")
+    check("KA: letzte Erkennungen ohne Bewegung, mit Kamera", rows.count() == 2 and "Person" in rows.nth(0).inner_text() and "G6 Entry" in rows.nth(0).inner_text()
+          and [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "protect_events" and x[2].get("include_motion") is False])
+    check("KA: Erkennung springt auf die Ereignisse der Kamera", rows.nth(1).get_attribute("data-path") == "/protect/ereignisse/c_einfahrt")
+    pg.evaluate("window.__api.set('camera.g6_einfahrt', 'unavailable')"); pg.wait_for_timeout(300)
+    check("KA: Kamera offline → Status zählt sie nicht", "1 von 2 online" in card.locator(".kams").inner_text())
+    card.locator('.kamjump [data-path="/protect/ereignisse"]').click(); pg.wait_for_timeout(500)
+    check("KA: Sprung bettet Protect auf der Seite Ereignisse ein", pg.evaluate("location.pathname") == "/haus-visualisierung/extern/protect/ereignisse"
+          and pg.locator(f"{P} protect-test-panel .route").inner_text().endswith("| /ereignisse"))
+
+    # Klingel: „Protect öffnen“ springt direkt auf die Klingelkamera
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(500)
+    pg.evaluate("window.__api.set('event.g6_entry_doorbell', new Date().toISOString(), { device_class: 'doorbell', event_type: 'ring', event_types: ['ring'] })"); pg.wait_for_timeout(400)
+    bp = pg.locator(f"{P} .bellbg [data-act=bell-protect]")
+    check("KA: Klingel – Knopf springt auf die Klingelkamera", bp.count() == 1 and bp.get_attribute("data-path") == "/protect/live/camera.g6_entry")
+    bp.click(); pg.wait_for_timeout(500)
+    check("KA: Klingel → Protect Live mit Kamera eingebettet", pg.locator(f"{P} protect-test-panel .route").inner_text().endswith("| /live/camera.g6_entry"))
+
+    # Zeitleiste: Erkennungen als eigene Art „Kameras“, Klingel und Erkennungen mit Sprung nach Protect
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(500)
+    pg.evaluate("""(() => {
+      const now = Date.now() / 1000;
+      const fn = async (msg) => msg.type === 'haus_visualisierung/zeitleiste' ? { days: msg.days, recorder: true, events: [
+        { ts: now - 60, typ: 'kamera', eid: 'binary_sensor.g6_einfahrt_person', name: 'Einfahrt Person erkannt', area: 'Einfahrt', text: 'Person', cam: 'camera.g6_einfahrt', n: 2, bis: now - 30 },
+        { ts: now - 120, typ: 'klingel', text: 'Es hat geklingelt', cam: 'camera.g6_entry' },
+      ] } : orig(msg);
+      const orig = window.__api.hass.callWS;
+      window.__api.hass.callWS = fn; document.querySelector('haus-visualisierung-panel')._hass.callWS = fn;
+    })()""")
+    zl = pg.locator(f"{P} .zl")
+    zl.locator('[data-act="zl-reload"]').click(); pg.wait_for_timeout(300)
+    kr = zl.locator(".zlr.k-kamera")
+    check("KA: Zeitleiste zeigt Erkennung mit Kamera und Anzahl", kr.count() == 1 and "Person: G6 Einfahrt" in kr.inner_text() and "2×" in kr.inner_text())
+    check("KA: Zeitleiste – Sprung auf die Ereignisse der Kamera", kr.get_attribute("data-path") == "/protect/ereignisse/camera.g6_einfahrt"
+          and zl.locator(".zlr.k-klingel").get_attribute("data-path") == "/protect/ereignisse/camera.g6_entry")
+    zl.locator('[data-act="zl-kind"][data-k="kamera"]').click(); pg.wait_for_timeout(200)
+    check("KA: Filter „Kameras“", zl.locator(".zlr").count() == 1)
+    zl.locator('[data-act="zl-kind"][data-k="alle"]').click()
+
+    # ohne Protect Visualisierung: Karte ohne Sprünge und Erkennungen, Kamera-Link oben bleibt (hier keiner mehr installiert)
+    pg.evaluate("""(() => { const a = window.__api, P = { ...a.hass.panels }; delete P['protect']; a.hass.panels = P; a.set('sensor.evcc_ladeleistung', 7000); })()"""); pg.wait_for_timeout(200)
+    pg.evaluate(f"{PP}._dirty = true; {PP}._flush()"); pg.wait_for_timeout(300)
+    check("KA: ohne Protect Visualisierung Karte ohne Sprünge und Erkennungen", pg.locator(f"{P} .kam").count() == 1
+          and pg.locator(f"{P} .kam .kamjump").count() == 0 and pg.locator(f"{P} .kam .kamev").count() == 0)
+
+    # Einstellungen: Abschnitt „Kameras“ im Reiter Sicherheit; Karte aus = einfache Kacheln
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "alarme")
+    sec = pg.locator(f"{P} .set[data-sec=kameras]")
+    check("KA: Abschnitt mit Karte (an) und Regel unter Warnungen (an)", sec.count() == 1 and sec.locator('[data-set="kameras.enabled"]').is_checked()
+          and pg.locator(f'{P} [data-set="alerts.builtin.kameras"]').is_checked())
+    check("KA: ohne Privatsphäre-Schalter keine Hausmodus-Kopplung", sec.locator('[data-set="kameras.house_mode"]').count() == 0)
+    pg.evaluate("""(() => { const a = window.__api, h = a.hass;
+      h.entities = { ...h.entities, 'switch.g6_entry_privacy_mode': { entity_id: 'switch.g6_entry_privacy_mode', device_id: 'dev_entry', platform: 'unifiprotect', translation_key: 'privacy_mode' } };
+      a.set('switch.g6_entry_privacy_mode', 'on', { friendly_name: 'G6 Entry Privatsphäre-Modus' }); })()"""); pg.wait_for_timeout(200)
+    stab(pg, "raeume"); stab(pg, "alarme")
+    sec = pg.locator(f"{P} .set[data-sec=kameras]")
+    chips = sec.locator("[data-kampriv]")
+    check("KA: Kamera mit Privatsphäre-Modus wählbar", sec.locator('[data-set="kameras.house_mode"]').count() == 1 and chips.count() == 1
+          and chips.first.get_attribute("data-kampriv") == "camera.g6_entry")
+    sec.locator('[data-set="kameras.house_mode"] + span').click(); pg.wait_for_timeout(100)
+    sec.locator("label.tchip", has=pg.locator("[data-kampriv]")).first.click(); pg.wait_for_timeout(200)
+    check("KA: Kopplung und Kamera landen im Entwurf", pg.evaluate(f"{PP}._draft.kameras.house_mode") is True
+          and pg.evaluate(f"{PP}._draft.kameras.privacy") == ["camera.g6_entry"])
+    pg.evaluate(f"""(() => {{ const L = structuredClone({PP}._layout); L.kameras = {{ ...L.kameras, enabled: false }}; window.__api.layoutCb({{ layout: L }}); }})()""")
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(500)
+    pg.evaluate(f"""(() => {{ const L = structuredClone({PP}._layout); L.kameras = {{ ...L.kameras, enabled: false }}; window.__api.layoutCb({{ layout: L }}); }})()"""); pg.wait_for_timeout(400)
+    check("KA: Karte aus → einfache Kamera-Kacheln", pg.locator(f"{P} .kam").count() == 0 and pg.locator(f"{P} .tile.camera").count() >= 2)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=sicherheit"); mp.wait_for_timeout(900)
+    check("KA: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .kam").count() == 1 and not mp.evaluate(WIDE))
+    mp.close()
+
 
 def auswahl(args):
     """Abschnitte zu den Namen (Gruppe oder Abschnitt) auf der Kommandozeile; ohne Namen alle."""

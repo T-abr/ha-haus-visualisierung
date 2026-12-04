@@ -7,6 +7,7 @@ import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
 import { sparkHTML } from "./klima.js";
 import { ventCardHTML } from "./lueftung.js";
+import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
 import { battOpts } from "./wartung.js";
 import { pageEmpty } from "./hausschnitt.js";
 import { zlCard } from "./zeitleiste.js";
@@ -127,7 +128,7 @@ const KompaktMixin = (Base) => class extends Base {
     const contacts = pairs("contact"), safety = pairs("safety"), locks = pairs("lock"), pres = pairs("presence"), cams = pairs("camera");
     if (!contacts.length && !safety.length && !locks.length && !pres.length && !cams.length)
       return pageEmpty("Sicherheit", "mdi:shield-off-outline", "Keine Fenster-/Türkontakte, Schlösser, Melder oder Kameras gefunden.");
-    const camLink = activeLinks(this._hass, this._layout).find((l) => /protect|kamera|camera/i.test(`${l.path} ${l.title}`));
+    const camLink = cams.length && pvPanel(h) && camCfg(this._layout) ? null : activeLinks(this._hass, this._layout).find((l) => /protect|kamera|camera/i.test(`${l.path} ${l.title}`));
     const sec = (title, ic, list, collapsed) => {
       if (!list.length) return "";
       collapsed = collapsed && !weit(); // große Monitore: immer offen
@@ -140,7 +141,7 @@ const KompaktMixin = (Base) => class extends Base {
       ${alertsCardHTML("wide")}
       <div class="sgrid">${sec("Melder & Alarm", "mdi:smoke-detector-variant", safety)}${sec("Schlösser", "mdi:lock", locks)}${sec("Bewegung & Präsenz", "mdi:motion-sensor", pres)}
         ${sec("Fenster & Türen", "mdi:window-closed-variant", contacts, true)}</div>
-      ${cams.length ? `<div class="secttitle">${icon("mdi:cctv")}Kameras</div><div class="glass"><div class="tiles">${cams.map(([a, e]) => tileHTML(h, e, a)).join("")}</div></div>` : ""}
+      ${camCfg(this._layout) ? camCardHTML(h, cams, true) : cams.length ? `<div class="secttitle">${icon("mdi:cctv")}Kameras</div><div class="glass"><div class="tiles">${cams.map(([a, e]) => tileHTML(h, e, a)).join("")}</div></div>` : ""}
       ${zlCard()}`;
   }
 

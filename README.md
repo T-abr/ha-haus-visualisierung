@@ -211,8 +211,15 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **PIN für heikle Aktionen:** Tür öffnen, Alarm aus, Abwesend und Urlaub nur mit PIN, an Wandpanels und
   Wanddisplays oder überall. Die PIN bleibt in Home Assistant.
 - **Klingel-Overlay** mit Kamera, Live-Bild und Türöffner (Schalter, Taste oder Schloss).
+- **Kameras (UniFi Protect):** Karte „Kameras“ auf der Seite Sicherheit mit den Kamera-Kacheln und wie viele
+  Kameras erreichbar sind. Ist die Integration [Protect Visualisierung](https://github.com/T-abr/ha-kamera-protect)
+  installiert, zeigt die Karte die letzten Erkennungen (Person, Fahrzeug, Tier, Paket) und springt auf deren Seiten
+  Live und Ereignisse, je Kamera direkt; ebenso das Klingel-Fenster (auf die Klingelkamera) und die Zeitleiste. Die
+  Navigation hat den Eintrag „Kameras“ wie „Solar“. Warnregel „Kameras“: Kamera länger als 5 Minuten offline, alle
+  Kameras weg (eine Meldung „Protect nicht erreichbar“), Festplatte der Konsole meldet einen Fehler. Auf Wunsch
+  schalten Abwesend und Urlaub den Privatsphäre-Modus gewählter Kameras aus und zurück zu Hause wieder ein.
 - **Zeitleiste „Was war los?“** auf der Seite Sicherheit: Türen und Schlösser, Klingeln mit Standbild, Bewegung,
-  Hausmodus und Alarme der letzten 1–14 Tage, nach Tag gruppiert und filterbar. Klingel-Standbilder bleiben 7 Tage
+  Erkennungen der Kameras, Hausmodus und Alarme der letzten 1–14 Tage, nach Tag gruppiert und filterbar. Klingel-Standbilder bleiben 7 Tage
   (`/config/haus_visualisierung/klingel`, abschaltbar unter Einstellungen → Klingel).
 
 ### Alltag: Termine, Kalender, Wartung, Automationen
@@ -373,6 +380,8 @@ weiterhin offen bleibt.
   PV-Anlage; ist sie installiert, übernimmt die Haus Visualisierung ihre Sensoren und bettet ihre Ansichten ein.
 - [ha_CW300_L-ftung](https://github.com/T-abr/ha_CW300_L-ftung): Integration für die Lüftungsanlage CW300 über KNX;
   ist sie installiert, zeigt die Klimaseite eine Lüftungskarte, und der Alarmmanager meldet Störung und Filterwechsel.
+- [ha-kamera-protect](https://github.com/T-abr/ha-kamera-protect): Protect Visualisierung (Panel `/protect` für
+  UniFi-Protect-Kameras); ist sie installiert, springen Karte „Kameras“, Klingel und Zeitleiste direkt auf ihre Seiten.
 
 ## Entwicklung
 
