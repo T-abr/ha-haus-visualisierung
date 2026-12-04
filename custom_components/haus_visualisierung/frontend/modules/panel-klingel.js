@@ -3,7 +3,7 @@
 
 import { dc, dom, entName, esc, icon, setText } from "./grundlagen.js";
 import { pinOk } from "./pin.js";
-import { activeLinks, labelled } from "./erkennung.js";
+import { findLink, labelled } from "./erkennung.js";
 import { pvPanel, pvPath } from "./kameras.js";
 
 const KlingelMixin = (Base) => class extends Base {
@@ -51,7 +51,7 @@ const KlingelMixin = (Base) => class extends Base {
     this._closeConfirm(false);
     const lock = cfg.lock && h.states[cfg.lock] ? cfg.lock : "";
     // Kamera-Link; zeigt er auf die Protect Visualisierung (oder fehlt er), direkt auf die Klingelkamera springen
-    const link = activeLinks(this._hass, this._layout).find((l) => /protect|kamera|camera/i.test(`${l.path} ${l.title}`));
+    const link = findLink(this._hass, this._layout, /protect|kamera|camera/i);
     const protect = pvPanel(h) && (!link || /^\/protect(\/|$)/.test(link.path)) ? { path: pvPath("live", cam), title: (link && link.title) || "Kameras", icon: (link && link.icon) || "mdi:cctv" } : link;
     const el = document.createElement("div");
     el.className = "bellbg";
