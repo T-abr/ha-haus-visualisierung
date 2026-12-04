@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.7.0 – 2026-12-04
+
 ### Neu
 - **Karte „Kameras“ auf der Seite Sicherheit** (UniFi Protect): die Kamera-Kacheln wie bisher, dazu wie viele Kameras erreichbar sind. Mit der Integration „Protect Visualisierung“ zusätzlich die letzten Erkennungen von heute und gestern (Person, Fahrzeug, Tier, Paket mit Vorschaubild) und Sprünge auf deren Seiten Live und Ereignisse; ein Tipp auf eine Erkennung öffnet die Ereignisse dieser Kamera. Erkannt wird ohne Einstellungen über die Plattform und die festen Schlüssel der Entitäten, eine Kamera-Entität je Kamera (ohne Paketkamera).
 - **Warnregel „Kameras“:** Kamera länger als 5 Minuten offline (Warnung), sind alle Kameras weg, eine einzige Meldung „Protect nicht erreichbar“; Festplatte der Konsole meldet einen Fehler. Mit Sprung zur Seite Sicherheit, Push, Eskalation und Hausmodus-Auswahl; die Festplatte erscheint nicht zusätzlich als „Melder ausgelöst“. Die Protect Visualisierung meldet selbst nichts, doppelte Meldungen gibt es nicht.
