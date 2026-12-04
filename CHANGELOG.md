@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.8.0 – 2026-12-04
+
 ### Neu
 - **Karten „Heizung“ und „Lüftung“ rechts in der Übersicht (Cockpit)**, direkt unter „Energie“ und nur, wenn die Anlage erkannt wird:
   - Heizung: Speicher oben/unten, Solar mit Leistung und Status, Vorlauf Ist mit Soll, Kamin (nur wenn er heizt), Störung rot. Quelle ist die Integration Solarthermie (erkannt über Plattform und feste Schlüssel, Speicher und Vorlauf aus deren Zuordnung); ohne sie die Werte der Heizungskarte. Klick öffnet die Seite „Heizung“, sonst den Heizungsraum.
