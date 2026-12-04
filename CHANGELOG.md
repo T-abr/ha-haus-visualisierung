@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.6.0 – 2026-12-04
+
 ### Neu
 - **Lüftung auf der Klimaseite:** Ist die Integration „Lüftung CW300“ installiert, erscheint eine Karte „Lüftung“ mit Stellwert, Modus zum Umschalten (Aus, Abwesend, Normal, Intensiv, Stoßlüften), Außen- und Ablufttemperatur, Bypass (offen/zu, Automatik) und Filterlaufzeit als Balken; ist der Filter fällig, mit Knopf „Filter zurücksetzen“ (mit Rückfrage). Dazu Sprünge auf Übersicht und Einstellungen der Lüftungsseite. Erkannt wird die Anlage ohne Einstellungen über die Integration und die festen Schlüssel ihrer Entitäten, auch nach dem Umbenennen; bei echter Anlage und Simulation gilt die echte.
 - **Warnregel „Lüftung“:** Störung des Abluftlüfters als Alarm, sobald sie eine Minute ansteht, fälliger Filterwechsel als Hinweis (mit Laufzeit), beide mit Sprung zur Klimaseite, Push, Eskalation und Hausmodus-Auswahl. Die beiden Sensoren erscheinen nicht zusätzlich als „Melder ausgelöst“.
