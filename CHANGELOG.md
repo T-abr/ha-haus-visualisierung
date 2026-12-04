@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.7.1 – 2026-12-04
+
 ### Neu
 - **Feste Menüeinträge für Solar, Kameras und Lüftung:** Sobald die Solar-Visualisierung, die Protect Visualisierung oder die Lüftung CW300 installiert ist, steht ihre Seite direkt in der Navigation, auch wenn die eigene Linkliste sie nicht (mehr) enthält. Ein eigener Link auf dasselbe Panel ersetzt den festen Eintrag (Titel, Symbol, Darstellung), doppelt erscheint nichts.
 
