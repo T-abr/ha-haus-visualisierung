@@ -173,7 +173,7 @@ function linkInstalled(h, path) {
    unabhängig von der Linkliste (Reihenfolge = Reihenfolge im Menü). */
 const FIXED_LINKS = [
   { title: "Solar", icon: "mdi:solar-power-variant", path: "/solar-visualisierung", embed: true, mode: "theme" },
-  { title: "Solarthermie", icon: "mdi:heating-coil", path: "/solarthermie", embed: true, mode: "theme" },
+  { title: "Heizung", icon: "mdi:heating-coil", path: "/solarthermie", embed: true, mode: "theme" },
   { title: "Kameras", icon: "mdi:cctv", path: "/protect", embed: true, mode: "theme" },
   { title: "Lüftung", icon: "mdi:hvac", path: "/lueftung-cw300", embed: true, mode: "theme" },
 ];

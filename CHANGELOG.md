@@ -4,10 +4,13 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Fester Menüeintrag „Heizung“ für die Solarthermie:** Sobald die Integration Solarthermie installiert ist, steht ihre Seite wie Solar, Kameras und Lüftung direkt in der Navigation (hinter Solar).
+
 ## 2.7.1 – 2026-12-04
 
 ### Neu
-- **Feste Menüeinträge für Solar, Solarthermie, Kameras und Lüftung:** Sobald die Solar-Visualisierung, die Solarthermie, die Protect Visualisierung oder die Lüftung CW300 installiert ist, steht ihre Seite direkt in der Navigation, auch wenn die eigene Linkliste sie nicht (mehr) enthält. Ein eigener Link auf dasselbe Panel ersetzt den festen Eintrag (Titel, Symbol, Darstellung), doppelt erscheint nichts.
+- **Feste Menüeinträge für Solar, Kameras und Lüftung:** Sobald die Solar-Visualisierung, die Protect Visualisierung oder die Lüftung CW300 installiert ist, steht ihre Seite direkt in der Navigation, auch wenn die eigene Linkliste sie nicht (mehr) enthält. Ein eigener Link auf dasselbe Panel ersetzt den festen Eintrag (Titel, Symbol, Darstellung), doppelt erscheint nichts.
 
 ## 2.7.0 – 2026-12-04
 
