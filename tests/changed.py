@@ -56,7 +56,8 @@ GRUPPEN_FUER = {
     "modules/assistent.js": {"assistent"},  # Einrichtungsassistent
     "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung", "kameras"},  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
     "modules/wasser.js": {"wasser", "energie", "alarme"},  # Wasser & Gas, Dauerfluss, Hauptventil
-    "modules/lueftung.js": {"lueftung", "alarme"},  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen
+    "modules/lueftung.js": {"lueftung", "alarme", "uebersicht_technik"},  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen, Karte Übersicht
+    "modules/heizung.js": {"uebersicht_technik", "lueftung"},  # Karten Heizung/Lüftung rechts in der Übersicht (Cockpit)
     "modules/kameras.js": {"kameras", "zeitleiste", "klingel", "alarme"},  # UniFi Protect: Karte auf Sicherheit, Sprünge, Einstellungen
     "modules/erkennung.js": {"assistent", "energie", "technik", "wetterwarnung", "termine", "klingel", "karten"},
     "karten-loader.js": {"karten"},  # Lader der Karten (auf jeder Seite von Home Assistant)

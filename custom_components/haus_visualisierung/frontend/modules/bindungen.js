@@ -17,7 +17,8 @@ import { updateZl } from "./zeitleiste.js";
 import { headerOf } from "./solar.js";
 import { autoWatch, updateAuto, updateAutoSum } from "./automationen.js";
 import { updateWater, waterWatch } from "./wasser.js";
-import { updateVent, ventWatch } from "./lueftung.js";
+import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
+import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { camWatch, updateKam } from "./kameras.js";
 
 Object.assign(UPD, {
@@ -52,6 +53,9 @@ Object.assign(UPD, {
   enprice: { watch: (el, c) => [...new Set([...energyIds(c._model.energy), ...priceWatch(c._model.price)])], run: updateEnPriceCard },
   water: { watch: (el, c) => waterWatch(c._model.water), run: updateWater },
   lueftung: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVent },
+  // Karten rechts in der Übersicht (Heizung, Lüftung)
+  heizside: { watch: (el, c) => heatSideWatch(c._model.heizung), run: updateHeatSide },
+  lueftside: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVentSide },
   kameras: { watch: (el, c) => camWatch(el, c._hass), run: updateKam },
   // Rückblick: keine Bindung an Messwerte, gezeichnet beim Aufbau, nach dem Laden und beim Blättern
   rback: { watch: () => [], run: updateRback },

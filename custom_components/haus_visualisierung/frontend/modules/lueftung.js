@@ -2,9 +2,11 @@
  * Erkennung über die Plattform und die festen Schlüssel (translation_key) der Entitäten, wie lueftung.py im Backend;
  * bei echter Anlage und Simulation gilt die echte. Kleine Karte auf der Klima-Seite (Stellwert, Modus, Temperaturen,
  * Bypass, Filter) mit Sprüngen auf die Ansichten der Lüftungsseite. Störung und Filterwechsel meldet nur das Backend
- * (Warnregel „Lüftung“), ebenso die Kopplung an den Hausmodus. */
+ * (Warnregel „Lüftung“), ebenso die Kopplung an den Hausmodus. Dazu eine kurze Karte rechts in der Übersicht (Modus,
+ * Stellwert, Außenluft, Filter, Störung), Klick auf die Lüftungsseite bzw. die Klima-Seite. */
 
 import { DEFAULT_LAYOUT, esc, icon, isOn, NF0, NF1, num, setText } from "./grundlagen.js";
+import { sideCardHTML, sideRow } from "./heizung.js";
 
 const LV_PANEL = "lueftung-cw300";
 const LV_PLATFORM = "lueftung_cw300";
@@ -88,4 +90,30 @@ function updateVent(el, ctx) {
   setText(el, ".techs", fault ? "Störung" : running === false ? "Lüfter aus" : modeTxt);
 }
 
-export { lvPanel, LV_MODES, updateVent, ventCardHTML, ventCfg, ventEntities, ventWatch };
+/* ---------- Karte rechts in der Übersicht ---------- */
+const ventSideHTML = (c, h) => (c ? sideCardHTML("lueftside", "mdi:hvac", "Lüftung", lvPanel(h) ? `/${LV_PANEL}` : "", "klima") : "");
+
+function updateVentSide(el, ctx) {
+  const c = ctx._model.lueftung, h = ctx._hass;
+  if (!c) return;
+  const S = (k) => (c[k] ? h.states[c[k]] : null);
+  const sig = ventWatch(c).map((e) => { const s = h.states[e]; return s ? s.state : ""; }).join(";");
+  if (el._sig === sig) return;
+  el._sig = sig;
+  const ms = S("modus"), mode = ms ? ms.state : "";
+  const pct = num(S("stellwert")), out = num(S("temperatur_aussenluft"));
+  const fault = isOn(S("storung_abluftlufter")), running = c.abluftlufter_lauft ? isOn(S("abluftlufter_lauft")) : null;
+  const fh = num(S("filter_laufzeit")), fmax = num(S("filter_wechselintervall")), due = isOn(S("filter_wechseln"));
+  const boost = mode === "stosslueften" && S("stossluften_ende") ? hhmm(S("stossluften_ende").state) : "";
+  const rows = [];
+  if (fault) rows.push(sideRow("warn", "mdi:alert-circle-outline", "Störung", "Abluftlüfter"));
+  rows.push(sideRow("lv-mode", "mdi:fan", esc(LV_MODES[mode] || mode || "Lüftung"), pct === null ? "–" : `${NF0.format(pct)} %`, boost ? `bis ${boost}` : running === false ? "Lüfter aus" : ""));
+  if (c.temperatur_aussenluft) rows.push(sideRow("lv-out", "mdi:thermometer", "Außenluft", deg(out)));
+  if (due) rows.push(sideRow("lv-filter warn", "mdi:air-filter", "Filter", "wechseln"));
+  else if (fh !== null && fmax) rows.push(sideRow("lv-filter", "mdi:air-filter", "Filter", `${NF0.format(Math.max(0, fmax - fh))} h`, "noch"));
+  el.classList.toggle("fault", fault);
+  el.querySelector(".srows").innerHTML = rows.join("");
+  setText(el, ".sides", fault ? "Störung" : "");
+}
+
+export { lvPanel, LV_MODES, updateVent, updateVentSide, ventCardHTML, ventCfg, ventEntities, ventSideHTML, ventWatch };
