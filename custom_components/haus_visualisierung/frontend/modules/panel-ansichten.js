@@ -9,7 +9,8 @@ import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
 import { heatCardHTML, wbCardHTML } from "./technik.js";
 import { climRooms, climTrendHTML, humRooms } from "./klima.js";
-import { ventCardHTML } from "./lueftung.js";
+import { ventCardHTML, ventSideHTML } from "./lueftung.js";
+import { heatSideHTML } from "./heizung.js";
 import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
 import { shadeCardHTML, weatherIdOf } from "./wetter.js";
 import { fcastCardHTML } from "./prognose.js";
@@ -324,6 +325,8 @@ const AnsichtenMixin = (Base) => class extends Base {
         <aside class="cside">
           ${alertsCardHTML()}
           ${rows ? `<div class="glass ecard" data-u="roof" data-act="roof"><div class="qhead"><span class="sun">${icon("mdi:white-balance-sunny")}</span>Energie<span class="sp"></span>${icon("mdi:chevron-right")}</div>${rows}</div>` : ""}
+          ${heatSideHTML(m.heizung)}
+          ${ventSideHTML(m.lueftung, h)}
           ${fcastCardHTML(h, L, "side")}
           ${applCardHTML(h, L, "side")}
           <div class="glass qcard"><div class="qhead">${icon("mdi:gesture-tap")}Schnellzugriff</div><div class="qbtns">${this._quickBtns()}</div>${scenes ? `<div class="qscenes">${scenes}</div>` : ""}</div>

@@ -3484,6 +3484,41 @@ def lueftung():
     check("LV: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .lv").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
 
+@gruppe("uebersicht_technik")
+def karten_heizung_lueftung():
+    # ---------- Übersicht (Cockpit): Karten „Heizung“ und „Lüftung“ rechts unter „Energie“, nur wenn erkannt ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(700)
+    heat, vent = pg.locator(f"{P} .cside [data-u=heizside]"), pg.locator(f"{P} .cside [data-u=lueftside]")
+    check("HL: ohne Lüftungs-Integration keine Karte „Lüftung“", vent.count() == 0)
+    order = pg.evaluate(f"[...{PP}.shadowRoot.querySelectorAll('.cside > .glass')].map(e => e.dataset.u || e.className)")
+    check("HL: Karte „Heizung“ direkt unter „Energie“", heat.count() == 1 and order.index("heizside") == order.index("roof") + 1)
+    t = heat.inner_text()
+    check("HL: ohne Solarthermie Werte der Heizungskarte (Speicher oben/unten, Vorlauf Ist mit Soll)",
+          all(x in t for x in ("Speicher", "61,3°", "34,2°", "Vorlauf", "31,5°", "Soll 27,6°", "Kamin", "68,5°")) and "Solar" not in t)
+    check("HL: ohne Heizungsseite Klick auf den Heizungsraum", heat.get_attribute("data-act") == "go" and heat.get_attribute("data-to") == "raum/heizungsraum")
+
+    pg.goto(dense + "?ov=cockpit&lueftung"); pg.wait_for_timeout(800)
+    t = heat.inner_text()
+    check("HL: Solarthermie erkannt: Solar mit Leistung und Status, Speicher und Vorlauf aus der Anlage",
+          all(x in t for x in ("Solar", "2,4 kW", "Lädt", "61,3°", "34,2°", "31,5°", "Soll 32,4°")))
+    check("HL: Klick öffnet die Heizungsseite", heat.get_attribute("data-act") == "link" and heat.get_attribute("data-path") == "/solarthermie")
+    check("HL: Kamin erst, wenn er heizt", "Kamin" not in t)
+    pg.evaluate("window.__api.set('binary_sensor.solarthermie_kamin', 'on')"); pg.wait_for_timeout(300)
+    check("HL: Kamin heizt", "Kamin" in heat.inner_text())
+    pg.evaluate("window.__api.set('binary_sensor.solarthermie_storung', 'on')"); pg.wait_for_timeout(300)
+    check("HL: Störung der Heizung rot in Kopf und Zeile", "fault" in (heat.get_attribute("class") or "") and heat.locator(".sides").inner_text() == "Störung"
+          and heat.locator(".erow.warn").count() == 1)
+    t = vent.inner_text()
+    check("HL: Lüftung mit Modus, Stellwert, Außenluft und Filter-Rest", vent.count() == 1 and all(x in t for x in ("Normal", "30 %", "Außenluft", "4,5°", "Filter", "160 h")))
+    check("HL: Klick öffnet die Lüftungsseite", vent.get_attribute("data-act") == "link" and vent.get_attribute("data-path") == "/lueftung-cw300")
+    pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.evaluate("window.__api.set('binary_sensor.kwl_storung_abluftlufter', 'on')"); pg.wait_for_timeout(300)
+    t = vent.inner_text()
+    check("HL: Filterwechsel und Störung der Lüftung", "wechseln" in t and "Störung" in t and "fault" in (vent.get_attribute("class") or ""))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, heating: {{ ...p._layout.heating, enabled: false }}, lueftung: {{ ...p._layout.lueftung, enabled: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("HL: ausgeschaltet (Heizung bzw. Lüftung) keine Karten", heat.count() == 0 and vent.count() == 0)
+
+
 @gruppe("kameras")
 def kameras():
     # ---------- Kameras (UniFi Protect + Protect Visualisierung): Karte auf Sicherheit, Sprünge, Klingel, Zeitleiste, Einstellungen ----------

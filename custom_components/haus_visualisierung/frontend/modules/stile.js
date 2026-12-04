@@ -578,12 +578,16 @@ details[open]>summary.shead{padding-bottom:2px}
 .cside .secsum .ssic{width:38px;height:38px;border-radius:12px}.cside .secsum .sst{font-size:16px}
 .qhead{display:flex;align-items:center;gap:8px;padding:11px 14px 4px;font-size:13px;font-weight:600}
 .qhead ha-icon{--mdc-icon-size:17px;color:var(--hv-dim)}
-.ecard,.qcard{border-radius:16px;padding-bottom:8px}
-.ecard{cursor:pointer}
+.ecard,.qcard,.sidec{border-radius:16px;padding-bottom:8px}
+.ecard,.sidec[data-act]{cursor:pointer}
 .ecard .sun{color:var(--hv-faint);transition:color .6s}.ecard.producing .sun{color:var(--hv-warm);filter:drop-shadow(0 0 8px rgba(255,196,87,.7))}
 .ecard .sun ha-icon{--mdc-icon-size:18px;color:inherit}
 .erow{display:flex;align-items:center;gap:10px;padding:6px 14px;font-size:13px;color:var(--hv-dim)}
 .erow b{margin-left:auto;font-size:17px;font-weight:400;color:var(--hv-text);font-variant-numeric:tabular-nums}
+.sidec .sides{font-size:12px;font-weight:600;color:var(--hv-alert)}
+.erow small{font-size:11px;color:var(--hv-faint)}.erow b small{font-size:13px;color:var(--hv-dim)}
+.erow.warn,.erow.warn b,.erow.warn ha-icon{color:var(--hv-alert)}
+.erow.hs-tank ha-icon,.erow.hs-fire.on ha-icon,.erow.hs-solar.on ha-icon{color:var(--hv-warm)}.erow.hs-flow ha-icon{color:var(--hv-heat)}.erow.lv-mode ha-icon,.erow.lv-out ha-icon{color:var(--hv-cool)}
 .erow ha-icon{--mdc-icon-size:18px}.erow.ep-pv ha-icon{color:var(--hv-warm)}.erow.ep-battery ha-icon{color:var(--hv-ok)}.erow.ep-power ha-icon{color:var(--hv-cool)}
 .qbtns{display:flex;flex-direction:column;gap:6px;padding:6px 10px}
 .qbtn{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;background:var(--hv-surface);font-size:13px;text-align:left}

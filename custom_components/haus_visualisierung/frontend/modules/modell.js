@@ -2,6 +2,7 @@
 
 import { waterCfg } from "./wasser.js";
 import { ventCfg } from "./lueftung.js";
+import { heatSideCfg } from "./heizung.js";
 import { areaIcon, dc, dom, entName, num, OUTDOOR_RE, TECH_RE } from "./grundlagen.js";
 import { techCfg } from "./technik.js";
 import { outdoorHumId, outdoorTempId, weatherId } from "./klima.js";
@@ -207,7 +208,7 @@ function buildModel(h, L) {
   // Außenfühler für Feuchte und Lüftungshinweis (nur bei Änderungen an Bereichen, Geräten, Entitäten neu gesucht)
   const price = priceCfg(h, L);
   const _oc = { tId: outdoorTempId(h, { tech }, L), hId: outdoorHumId(h), wId: weatherId(h, L) };
-  return { areas, floors: ordered, upper, lower, outdoor, visibleAreas, agg, batteries, eidArea, _panelIds, _panels: _panelIds, tech, _oc, _outClim: Object.values(_oc).filter(Boolean), energy: energyCfg(h, L, tech, price), price, water: waterCfg(h, L), lueftung: ventCfg(h, L) };
+  return { areas, floors: ordered, upper, lower, outdoor, visibleAreas, agg, batteries, eidArea, _panelIds, _panels: _panelIds, tech, _oc, _outClim: Object.values(_oc).filter(Boolean), energy: energyCfg(h, L, tech, price), price, water: waterCfg(h, L), lueftung: ventCfg(h, L), heizung: heatSideCfg(h, L, tech) };
 }
 
 function shortFloor(name) {

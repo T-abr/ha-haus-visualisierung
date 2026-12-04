@@ -4,6 +4,15 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Karten „Heizung“ und „Lüftung“ rechts in der Übersicht (Cockpit)**, direkt unter „Energie“ und nur, wenn die Anlage erkannt wird:
+  - Heizung: Speicher oben/unten, Solar mit Leistung und Status, Vorlauf Ist mit Soll, Kamin (nur wenn er heizt), Störung rot. Quelle ist die Integration Solarthermie (erkannt über Plattform und feste Schlüssel, Speicher und Vorlauf aus deren Zuordnung); ohne sie die Werte der Heizungskarte. Klick öffnet die Seite „Heizung“, sonst den Heizungsraum.
+  - Lüftung (CW300): Modus mit Stellwert, Außenluft, verbleibende Filterstunden bzw. „wechseln“, Störung rot. Klick öffnet die Lüftungsseite, sonst die Klima-Seite.
+  - Ausblenden wie bisher über die Schalter „Heizung“ bzw. „Lüftung“ in den Einstellungen.
+
+### Tests
+- Bedienprüfung `uebersicht_technik` (Karten mit und ohne Solarthermie/Lüftung, Kamin, Störung, Filterwechsel, Klickziele, ausgeschaltet); Mock mit Solarthermie-Anlage.
+
 ## 2.7.2 – 2026-12-04
 
 ### Neu

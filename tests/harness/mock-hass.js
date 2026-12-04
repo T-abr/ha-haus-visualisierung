@@ -146,6 +146,16 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         lv("sensor", "stossluften_ende", "unknown", { device_class: "timestamp" });
       }
       hass_panels_lueftung = true;
+      // Integration „Solarthermie“ (Menüpunkt „Heizung“): Statussensor mit den Quell-Entitäten der Anlage; eigene Entitäten
+      // über Plattform und translation_key erkannt, Speicher und Vorlauf sind die Sensoren des Heizungsraums
+      devices.solarthermie = { id: "solarthermie", name: "Solarthermie", model: "Resol", labels: [] };
+      const stE = (eid, state, attrs, key) => ent(eid, state, attrs, null, { device_id: "solarthermie", platform: "solarthermie", translation_key: key });
+      stE("sensor.solarthermie_status", "charging", { friendly_name: "Solarthermie Status", options: ["idle", "charging"],
+        anlage_entities: { collector: "sensor.kollektor", tank_top: "sensor.speicher_oben", tank_middle: "sensor.speicher_mitte", tank_bottom: "sensor.speicher_unten", heating_flow_temp: "sensor.fbh_vorlauf" } }, "status");
+      stE("sensor.solarthermie_solarleistung", 2.4, { friendly_name: "Solarthermie Solarleistung", device_class: "power", unit_of_measurement: "kW" }, "solar_power");
+      stE("binary_sensor.solarthermie_storung", "off", { friendly_name: "Solarthermie Störung", device_class: "problem" }, "problem");
+      stE("binary_sensor.solarthermie_kamin", "off", { friendly_name: "Solarthermie Kamin", device_class: "running" }, "fireplace");
+      stE("sensor.solarthermie_soll_vorlauftemperatur", 32.4, { friendly_name: "Solarthermie Soll-Vorlauftemperatur", device_class: "temperature", unit_of_measurement: "°C" }, "flow_target");
     }
     ent("sensor.growatt_modbus_battery_power", 800, { friendly_name: "Akku Leistung", device_class: "power", unit_of_measurement: "W", state_class: "measurement" });
     // Dynamischer Strompreis wie Nordpool: Stundenpreise heute und morgen (günstig nachts und mittags 12–15 Uhr)
