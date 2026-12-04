@@ -40,6 +40,7 @@ from homeassistant.util import dt as dt_util
 from .akku import AkkuLader
 from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_URL_PATH
 from .erkennung import labelled
+from .lueftung import vent_alerts, vent_entities
 from .maintenance import due_info, due_text
 from .mode import HouseMode
 from .presence import PresenceSimulator
@@ -244,6 +245,7 @@ class AlertMonitor:
         self._active: dict[str, Alert] = {}
         self._mold: dict[str, dict] = {}  # area_id bzw. ergänzter Fühler → {"since": Zeitpunkt über der Grenze, "on": gemeldet}
         self._outdoor: dict[str, str] = {}
+        self._vent: dict[str, str] = {}  # Lüftungsanlage (lueftung.py): Schlüssel → Entität
         self._last_sent: dict[str, float] = {}
         self._baseline_done = False
         self._eval_pending: Callable[[], None] | None = None
@@ -385,6 +387,7 @@ class AlertMonitor:
         self._all = {e for r in self._rooms for lst in r.groups.values() for e in lst}
         rules = layout.get("alerts", {}).get("rules", [])
         self._panels = hass.states.async_entity_ids("alarm_control_panel")
+        self._vent = vent_entities(hass)
         self._detected = self._detect()
         # Ergänzte Sensoren der festen Regeln: Raum über die Registry, damit Name, Ziel und Heizen passen
         added = {e for c in (layout.get("alerts", {}).get("sensors") or {}).values() if isinstance(c, dict)
@@ -399,7 +402,8 @@ class AlertMonitor:
         self.appliances.rebuild()
         self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
                        | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch()
-                       | set(self.sensors("water_flow")))
+                       | set(self.sensors("water_flow"))
+                       | {e for k, e in self._vent.items() if k in ("storung_abluftlufter", "filter_wechseln")})
 
     def _detect(self) -> dict[str, list[str]]:
         """Automatisch erkannte Sensoren je fester Regel (wie detectedSensors in modules/alarmsensoren.js)."""
@@ -409,10 +413,12 @@ class AlertMonitor:
             return [e for r in self._rooms for e in r.groups.get(cat, [])]
 
         contacts = group("contact")
+        vent = set(self._vent.values())
         return {
             "contacts": contacts,
             "window_heating": contacts,
-            "safety": [e for e in group("safety") if not e.startswith("alarm_control_panel.")],
+            # Störung und Filter der Lüftung (Geräteklasse „problem“) meldet die eigene Regel „Lüftung“
+            "safety": [e for e in group("safety") if not e.startswith("alarm_control_panel.") and e not in vent],
             "locks": group("lock"),
             "garage": [e for e in group("cover") if (st := get(e)) and st.attributes.get("device_class") in ("garage", "gate")],
             "battery": list(self._batteries),
@@ -657,6 +663,9 @@ class AlertMonitor:
                                  icon="mdi:pipe-leak", eid=e, to="energie", fmt="since", ts=since))
         else:
             self.flow.clear()
+        if b.get("lueftung", True) and mode_ok("lueftung"):
+            out.extend(Alert(key, level, title, detail, "klima", icon=icon, eid=eid, to="klima", fmt=fm)
+                       for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now))
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)

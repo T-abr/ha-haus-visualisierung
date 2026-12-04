@@ -9,6 +9,7 @@ import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
 import { heatCardHTML, wbCardHTML } from "./technik.js";
 import { climRooms, climTrendHTML, humRooms } from "./klima.js";
+import { ventCardHTML } from "./lueftung.js";
 import { shadeCardHTML, weatherIdOf } from "./wetter.js";
 import { fcastCardHTML } from "./prognose.js";
 import { terminBtnHTML } from "./termine.js";
@@ -214,11 +215,12 @@ const AnsichtenMixin = (Base) => class extends Base {
 
   _vClimate() {
     const m = this._model, h = this._hass;
-    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length);
+    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = ventCardHTML(m.lueftung, h);
+    if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1></div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
     let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${this._climKindTog()}</div>
-      ${this._climCards()}`;
+      ${this._climCards()}${vent}`;
     for (const f of m.floors) {
       const list = f.areas.filter((a) => a.tempId || a.climates.length);
       if (!list.length) continue;

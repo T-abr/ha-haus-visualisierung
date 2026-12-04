@@ -412,6 +412,15 @@ def _water(raw: dict) -> dict:
     return out
 
 
+def _lueftung(raw: dict) -> dict:
+    """Lüftung: Karte zeigen, Hausmodus koppeln."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["lueftung"])
+    for key in out:
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    return out
+
+
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TASK_ID = re.compile(r"^[a-z0-9_-]{1,24}$")
 
@@ -587,6 +596,8 @@ def sanitize(raw: Any) -> dict:
         result["price"] = _price(raw["price"])
     if isinstance(raw.get("water"), dict):
         result["water"] = _water(raw["water"])
+    if isinstance(raw.get("lueftung"), dict):
+        result["lueftung"] = _lueftung(raw["lueftung"])
     if isinstance(raw.get("termine"), dict):
         result["termine"] = _termine(raw["termine"])
     if isinstance(raw.get("appliances"), dict):

@@ -3411,6 +3411,70 @@ def wasser_gas():
     mp.close()
 
 
+
+@gruppe("lueftung")
+def lueftung():
+    # ---------- Lüftung (Integration „Lüftung CW300“): Karte auf der Klima-Seite, Sprünge, Meldungen, Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=klima"); pg.wait_for_timeout(700)
+    check("LV: ohne Lüftungs-Integration keine Karte", pg.locator(f"{P} .lv").count() == 0 and pg.locator(f"{P} .ptitle h1").inner_text() == "Klima")
+    for url, art in ((base + "&lueftung&view=klima", "Komfort"), (dense + "?lueftung&view=klima", "Kompakt")):
+        pg.goto(url); pg.wait_for_timeout(800)
+        check(f"LV: Karte „Lüftung“ auf der Klima-Seite ({art})", pg.locator(f"{P} .lv").count() == 1)
+    card = pg.locator(f"{P} .lv")
+    t = card.inner_text()
+    check("LV: Stellwert, Modus, Außenluft, Abluft, Bypass mit Automatik", all(x in t for x in ("30 %", "Normal", "4,5°", "21,8°", "Bypass", "zu", "Automatik")))
+    check("LV: Filter mit Laufzeit und Intervall als Balken", "Filter 1.840 von 2.000 h" in t and card.locator(".lvfil .socbar em").count() == 1
+          and card.locator("[data-act=run]").count() == 0)
+    modes = card.locator(".wbmodes [data-act=select-opt]")
+    check("LV: echte Anlage statt Simulation, Modi ohne „Manuell“", modes.count() == 5 and all(m.get_attribute("data-eid") == "select.kwl_modus" for m in modes.all())
+          and card.locator('.wbmodes .on[data-opt="normal"]').count() == 1)
+    card.locator('.wbmodes [data-opt="intensiv"]').click(); pg.wait_for_timeout(300)
+    check("LV: Modus wählen → select.select_option, Karte zeigt ihn", ["select", "select_option", {"entity_id": "select.kwl_modus", "option": "intensiv"}] in pg.evaluate("window.__api.log")
+          and card.locator('.wbmodes .on[data-opt="intensiv"]').count() == 1 and "Intensiv" in card.locator(".techs").inner_text())
+    jumps = [b.get_attribute("data-path") for b in card.locator(".lvjump .pbtn").all()]
+    check("LV: Sprünge auf Übersicht und Einstellungen der Lüftungsseite", jumps == ["/lueftung-cw300/uebersicht", "/lueftung-cw300/einstellungen"])
+
+    # Störung erst nach einer Minute als Alarm, Filterwechsel als Hinweis mit Knopf „Filter zurücksetzen“ (mit Rückfrage)
+    fault = "binary_sensor.kwl_storung_abluftlufter"
+    pg.evaluate(f"window.__api.set('{fault}', 'on')"); pg.wait_for_timeout(300)
+    snap = lambda: pg.evaluate("window.__api.alarmSnap.alarms || {}")
+    check("LV: frische Störung noch nicht gemeldet, Karte zeigt sie", f"lueftung:{fault}" not in snap() and "Störung" in card.locator(".techs").inner_text())
+    pg.evaluate(f"window.__api.hass.states['{fault}'].last_changed = new Date(Date.now() - 120000).toISOString()"); pg.wait_for_timeout(400)
+    al = snap().get(f"lueftung:{fault}")
+    check("LV: Störung nach einer Minute als Alarm mit Sprung zur Klima-Seite", bool(al) and al["level"] == "alarm" and al.get("to") == "klima" and "Störung" in al["title"])
+    check("LV: keine doppelte Melder-Meldung", not [k for k in snap() if k.startswith("safety:") and "kwl" in k])
+    pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(400)
+    al = snap().get("lueftung:binary_sensor.kwl_filter_wechseln")
+    check("LV: Filter wechseln als Hinweis mit Laufzeit", bool(al) and al["level"] == "info" and al.get("detail") == "1840 h Laufzeit")
+    rb = card.locator(".lvfil [data-act=run]")
+    check("LV: fälliger Filter – Knopf „Filter zurücksetzen“", rb.count() == 1 and "wechseln" in card.locator(".lvfil").inner_text())
+    pg.evaluate(f"{PP}._layout.confirm_quick = false")
+    rb.click(); pg.wait_for_timeout(200)
+    check("LV: Zurücksetzen nur mit Rückfrage", pg.locator(f"{P} .modal").count() == 1 and "drücken?" in pg.locator(f"{P} .modal").inner_text()
+          and not [x for x in pg.evaluate("window.__api.log") if x[0] == "button"])
+    pg.locator(f"{P} .modal [data-act=confirm-ok]").click(); pg.wait_for_timeout(300)
+    check("LV: Bestätigt → button.press", [x for x in pg.evaluate("window.__api.log") if x[0] == "button"] == [["button", "press", {"entity_id": "button.kwl_filter_zurucksetzen"}]])
+    card.locator('.lvjump [data-path="/lueftung-cw300/einstellungen"]').click(); pg.wait_for_timeout(500)
+    check("LV: Sprung bettet die Lüftungsseite (Einstellungen) ein", pg.evaluate("location.pathname") == "/haus-visualisierung/extern/lueftung-cw300/einstellungen"
+          and pg.locator(f"{P} lueftung-test-panel .route").inner_text().endswith("| /einstellungen"))
+
+    # Einstellungen: Abschnitt „Lüftung“ im Reiter Energie & Technik, nur mit Anlage
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "energie")
+    check("LV: ohne Anlage kein Abschnitt", pg.locator(f"{P} .set[data-sec=lueftung]").count() == 0)
+    pg.goto(dense + "?lueftung&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "energie")
+    sec = pg.locator(f"{P} .set[data-sec=lueftung]")
+    check("LV: Abschnitt mit Karte, Regel (an) und Hausmodus-Kopplung (aus)", sec.count() == 1
+          and sec.locator('[data-set="lueftung.enabled"]').is_checked() and sec.locator('[data-set="alerts.builtin.lueftung"]').is_checked()
+          and not sec.locator('[data-set="lueftung.house_mode"]').is_checked())
+    sec.locator('[data-set="lueftung.house_mode"] + span').click(); pg.wait_for_timeout(100)
+    check("LV: Hausmodus-Kopplung landet im Entwurf", pg.evaluate(f"{PP}._draft.lueftung.house_mode") is True)
+    stab(pg, "alarme")
+    check("LV: Regel steht nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.lueftung"]').count() == 0)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?lueftung&view=klima"); mp.wait_for_timeout(900)
+    check("LV: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .lv").count() == 1 and not mp.evaluate(WIDE))
+    mp.close()
+
 def auswahl(args):
     """Abschnitte zu den Namen (Gruppe oder Abschnitt) auf der Kommandozeile; ohne Namen alle."""
     if not args:

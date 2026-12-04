@@ -1,5 +1,5 @@
 // Nachgebaute Fremd-Panels (wie Solar/Protect Visualisierung) für den Einbettungstest.
-for (const [name, title, eid] of [["solar-test-panel", "Solar Visualisierung", "sensor.growatt_modbus_pv_power"], ["protect-test-panel", "Protect Visualisierung", "camera.g6_entry"]]) {
+for (const [name, title, eid] of [["solar-test-panel", "Solar Visualisierung", "sensor.growatt_modbus_pv_power"], ["protect-test-panel", "Protect Visualisierung", "camera.g6_entry"], ["lueftung-test-panel", "Lüftung CW300", "select.kwl_modus"]]) {
   customElements.define(name, class extends HTMLElement {
     constructor() { super(); this.attachShadow({ mode: "open" }); this.connects = 0; this.disconnects = 0; this.hassSets = 0; }
     connectedCallback() {

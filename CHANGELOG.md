@@ -4,6 +4,16 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Lüftung auf der Klimaseite:** Ist die Integration „Lüftung CW300“ installiert, erscheint eine Karte „Lüftung“ mit Stellwert, Modus zum Umschalten (Aus, Abwesend, Normal, Intensiv, Stoßlüften), Außen- und Ablufttemperatur, Bypass (offen/zu, Automatik) und Filterlaufzeit als Balken; ist der Filter fällig, mit Knopf „Filter zurücksetzen“ (mit Rückfrage). Dazu Sprünge auf Übersicht und Einstellungen der Lüftungsseite. Erkannt wird die Anlage ohne Einstellungen über die Integration und die festen Schlüssel ihrer Entitäten, auch nach dem Umbenennen; bei echter Anlage und Simulation gilt die echte.
+- **Warnregel „Lüftung“:** Störung des Abluftlüfters als Alarm, sobald sie eine Minute ansteht, fälliger Filterwechsel als Hinweis (mit Laufzeit), beide mit Sprung zur Klimaseite, Push, Eskalation und Hausmodus-Auswahl. Die beiden Sensoren erscheinen nicht zusätzlich als „Melder ausgelöst“.
+- **Lüftung mit dem Hausmodus koppeln** (Schalter, Standard aus): Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“, aber nur, wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus.
+- Einstellungen → Energie & Technik → **Lüftung** (nur mit erkannter Anlage): Karte zeigen, Regel, Hausmodus-Kopplung.
+
+### Tests
+- Backend: Erkennung (echte Anlage vor Simulation), Störung erst nach einer Minute, Filter, keine doppelte Melder-Meldung, Regel aus, Hausmodus hin und zurück, Bereinigen der Einstellungen.
+- Bedienprüfungen (Gruppe `lueftung`): Karte in Kompakt und Komfort, Modus umschalten, Sprünge und Einbetten, Meldungen, Filter zurücksetzen mit Rückfrage, Einstellungen, Handy 390 px.
+
 ## 2.5.3 – 2026-12-03
 
 ### Verbessert

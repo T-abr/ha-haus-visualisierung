@@ -5,6 +5,7 @@
 import { dc, dom, entName, esc, icon } from "./grundlagen.js";
 import { humRooms } from "./klima.js";
 import { waterMeters } from "./wasser.js";
+import { ventEntities } from "./lueftung.js";
 
 /** Feste Regeln mit Sensoren und ihr Hinweis zur Erkennung */
 const SENS_RULES = {
@@ -23,10 +24,11 @@ const SENS_RULES = {
 
 /** Automatisch erkannte Sensoren je Regel (ohne Auswahl); L für den eingestellten Wasserzähler */
 function detectedSensors(h, m, L) {
-  const areas = m.visibleAreas, of = (k) => areas.flatMap((a) => a.groups[k] || []);
+  const areas = m.visibleAreas, of = (k) => areas.flatMap((a) => a.groups[k] || []), vent = new Set(Object.values(ventEntities(h)));
   return {
     contacts: m.agg.contacts, window_heating: m.agg.contacts,
-    safety: m.agg.safety.filter((e) => dom(e) !== "alarm_control_panel"),
+    // Störung und Filter der Lüftung (Geräteklasse „problem“) meldet die eigene Regel „Lüftung“ (wie _detect in alerts.py)
+    safety: m.agg.safety.filter((e) => dom(e) !== "alarm_control_panel" && !vent.has(e)),
     locks: of("lock"),
     garage: of("cover").filter((e) => ["garage", "gate"].includes(dc(h.states[e]))),
     battery: m.agg.batteries, offline: m.agg.unavailable,

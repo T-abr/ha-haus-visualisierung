@@ -142,6 +142,12 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Kochen meldet nicht.
 - Die Außentemperatur kommt überall aus derselben Quelle: eingestellter Fühler, sonst ein Außenfühler, sonst die
   Wetter-Entität.
+- **Lüftung:** Ist die Integration [Lüftung CW300](https://github.com/T-abr/ha_CW300_L-ftung) installiert, zeigt die
+  Klimaseite eine Karte mit Stellwert, Modus (umschaltbar), Außen- und Ablufttemperatur, Bypass und Filterlaufzeit,
+  dazu Sprünge auf Übersicht und Einstellungen der Lüftungsseite. Die Anlage wird ohne Einstellungen erkannt.
+  Warnregel „Lüftung“: Störung des Abluftlüfters als Alarm (nach einer Minute), fälliger Filterwechsel als Hinweis;
+  dann in der Lüftungs-Integration die eigenen Meldungen ausschalten. Auf Wunsch zieht die Lüftung mit dem Hausmodus
+  mit: Abwesend und Urlaub stellen sie auf „Abwesend“, zurück zu Hause wieder auf „Normal“.
 
 ### Energie, Strompreis und Prognose
 
@@ -365,6 +371,8 @@ weiterhin offen bleibt.
 - [ha-haus-display](https://github.com/T-abr/ha-haus-display): Firmware (ESPHome) für die Wanddisplays.
 - [ha-solar-visualisierung](https://github.com/T-abr/ha-solar-visualisierung): eigene Visualisierung der
   PV-Anlage; ist sie installiert, übernimmt die Haus Visualisierung ihre Sensoren und bettet ihre Ansichten ein.
+- [ha_CW300_L-ftung](https://github.com/T-abr/ha_CW300_L-ftung): Integration für die Lüftungsanlage CW300 über KNX;
+  ist sie installiert, zeigt die Klimaseite eine Lüftungskarte, und der Alarmmanager meldet Störung und Filterwechsel.
 
 ## Entwicklung
 

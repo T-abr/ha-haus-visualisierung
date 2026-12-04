@@ -67,6 +67,10 @@ DEFAULT_LAYOUT: dict = {
         "gas_kwh_m3": 10.3,            # Gas kWh je m³ (Brennwert × Zustandszahl)
         "valve": "",                   # Hauptventil (valve/switch); schließen nur auf Tippen mit Rückfrage
     },
+    "lueftung": {              # Lüftung (Integration „Lüftung CW300“, lueftung.py; Karte auf der Klima-Seite)
+        "enabled": True,               # Karte zeigen
+        "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Lüftung „Abwesend“, zurück → „Normal“
+    },
     "links": [                 # Verknüpfungen zu anderen Panels
         {"title": "Solar", "icon": "mdi:solar-power-variant", "path": "/solar-visualisierung", "embed": True, "mode": "theme"},
         {"title": "Kameras", "icon": "mdi:cctv", "path": "/protect-visualisierung", "embed": True, "mode": "theme"},
@@ -96,6 +100,7 @@ DEFAULT_LAYOUT: dict = {
             "maintenance": True,       # Wartungsplaner: Aufgabe fällig
             "weather": True,           # Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
+            "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden

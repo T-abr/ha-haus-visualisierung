@@ -7,6 +7,7 @@ import { dewPoint, humRooms, MOLD_HYST, outdoorClim, ventAdvice } from "./module
 import { applList } from "./modules/geraete.js";
 import { maintOn, taskInfo } from "./modules/wartung.js";
 import { chosenSensors, detectedSensors } from "./modules/alarmsensoren.js";
+import { ventEntities } from "./modules/lueftung.js";
 
 const LEVELS = { alarm: 3, warn: 2, info: 1 };
 const WETTER = "sensor.haus_wetter";
@@ -143,6 +144,13 @@ export function evaluate(h, m, L, mode, book) {
   else MOLD.clear();
   if (B.water_flow) out.push(...flowAlerts(h, c, S("water_flow"), nm));
   else FLOW.clear();
+  if (B.lueftung) {
+    const V = ventEntities(h), f = V.storung_abluftlufter, w = V.filter_wechseln, run = num(h.states[V.filter_laufzeit]);
+    if (f && isOn(h.states[f]) && sinceMin(h.states[f]) >= 1)
+      out.push({ key: `lueftung:${f}`, level: "alarm", icon: "mdi:fan-alert", title: "Lüftung · Störung Abluftlüfter", detail: "Fehlercode an der Bedientafel ablesen", eid: f, to: "klima", fmt: "since" });
+    if (w && isOn(h.states[w]))
+      out.push({ key: `lueftung:${w}`, level: "info", icon: "mdi:air-filter", title: "Lüftung · Filter wechseln", detail: run !== null ? `${Math.round(run)} h Laufzeit` : "Wechselintervall erreicht", eid: w, to: "klima" });
+  }
   if (B.appliances) for (const a of applList(h, L).filter((x) => x.state === "fertig"))
     out.push({ key: `appliance:${a.id}`, level: "info", icon: a.icon || "mdi:check-circle-outline", title: `${a.name} fertig`, eid: a.power || "", fmt: "since", ts: a.end || a.since || 0 });
   if (B.maintenance && maintOn(L)) for (const i of L.maintenance.tasks.map((t) => taskInfo(t, L)).filter((x) => x.status === "due"))
