@@ -169,10 +169,32 @@ function linkInstalled(h, path) {
   return !seg || !!h.panels[seg];
 }
 
-/** Verknüpfungen, deren Ziel es in dieser Installation gibt (Standard-Links auf Solar/Protect nur mit dem Panel). */
-const activeLinks = (h, L) => ((L && L.links) || []).filter((l) => l.path && linkInstalled(h, l.path));
+/* Feste Menüeinträge der verzahnten Integrationen: erscheinen, sobald deren Panel installiert ist,
+   unabhängig von der Linkliste (Reihenfolge = Reihenfolge im Menü). */
+const FIXED_LINKS = [
+  { title: "Solar", icon: "mdi:solar-power-variant", path: "/solar-visualisierung", embed: true, mode: "theme" },
+  { title: "Kameras", icon: "mdi:cctv", path: "/protect", embed: true, mode: "theme" },
+  { title: "Lüftung", icon: "mdi:hvac", path: "/lueftung-cw300", embed: true, mode: "theme" },
+];
+const linkSeg = (path) => String(path || "").replace(/^\/+/, "").split(/[/?#]/)[0];
+
+/** Menü-Verknüpfungen: zuerst die festen Einträge installierter Panels (ein eigener Link auf dasselbe Panel
+ *  liefert Titel, Symbol und Modus und erscheint nicht doppelt), dann die übrigen Links, deren Ziel es gibt. */
+function activeLinks(h, L) {
+  const own = ((L && L.links) || []).filter((l) => l.path && linkInstalled(h, l.path));
+  const panels = (h && h.panels) || {};
+  const fixed = FIXED_LINKS.filter((f) => panels[linkSeg(f.path)]).map((f) => own.find((l) => linkSeg(l.path) === linkSeg(f.path)) || f);
+  return fixed.length ? [...fixed, ...own.filter((l) => !fixed.includes(l))] : own;
+}
+
+/** Erste Verknüpfung, deren Pfad oder Titel passt; eigene Links gehen den festen Einträgen vor
+ *  (z. B. ein eigenes Kamera-Dashboard vor dem festen Eintrag „Kameras“). */
+function findLink(h, L, re) {
+  const all = activeLinks(h, L).filter((l) => re.test(`${l.path} ${l.title}`));
+  return all.find((l) => !FIXED_LINKS.includes(l)) || all[0];
+}
 
 export {
-  activeLinks, energieAuto, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
+  activeLinks, energieAuto, findLink, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
   labelled, labelledAreas, linkInstalled, platformOf, prefsSources, ROLLEN, sameDevice,
 };
