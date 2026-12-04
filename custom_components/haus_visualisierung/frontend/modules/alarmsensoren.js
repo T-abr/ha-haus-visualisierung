@@ -28,7 +28,9 @@ function detectedSensors(h, m, L) {
   return {
     contacts: m.agg.contacts, window_heating: m.agg.contacts,
     // Störung und Filter der Lüftung (Geräteklasse „problem“) meldet die eigene Regel „Lüftung“ (wie _detect in alerts.py)
-    safety: m.agg.safety.filter((e) => dom(e) !== "alarm_control_panel" && !vent.has(e)),
+    // … ebenso die Festplatten von UniFi Protect (Regel „Kameras“)
+    safety: m.agg.safety.filter((e) => dom(e) !== "alarm_control_panel" && !vent.has(e)
+      && !((h.entities || {})[e] && h.entities[e].platform === "unifiprotect" && h.states[e] && h.states[e].attributes.device_class === "problem")),
     locks: of("lock"),
     garage: of("cover").filter((e) => ["garage", "gate"].includes(dc(h.states[e]))),
     battery: m.agg.batteries, offline: m.agg.unavailable,

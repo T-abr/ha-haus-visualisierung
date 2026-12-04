@@ -18,6 +18,7 @@ import { headerOf } from "./solar.js";
 import { autoWatch, updateAuto, updateAutoSum } from "./automationen.js";
 import { updateWater, waterWatch } from "./wasser.js";
 import { updateVent, ventWatch } from "./lueftung.js";
+import { camWatch, updateKam } from "./kameras.js";
 
 Object.assign(UPD, {
   alerts: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlerts },
@@ -51,6 +52,7 @@ Object.assign(UPD, {
   enprice: { watch: (el, c) => [...new Set([...energyIds(c._model.energy), ...priceWatch(c._model.price)])], run: updateEnPriceCard },
   water: { watch: (el, c) => waterWatch(c._model.water), run: updateWater },
   lueftung: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVent },
+  kameras: { watch: (el, c) => camWatch(el, c._hass), run: updateKam },
   // Rückblick: keine Bindung an Messwerte, gezeichnet beim Aufbau, nach dem Laden und beim Blättern
   rback: { watch: () => [], run: updateRback },
   // Zeitleiste: ebenso ohne Bindung (Abfrage beim Aufbau, beim Filtern und per „Neu laden“)

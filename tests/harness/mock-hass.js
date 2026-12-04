@@ -84,14 +84,14 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     light("light.hauswirtschaftsraum", "Hauswirtschaftsraum Licht", "hauswirtschaftsraum", false, null);
     temp("sensor.hauswirtschaftsraum_temperatur", "Hauswirtschaftsraum Temperatur", "hauswirtschaftsraum", 16.4);
 
-    ent("camera.g6_entry_package", "idle", { friendly_name: "G6 Entry Paketkamera", access_token: "t" }, "eingang", { device_id: "dev_entry" });
-    ent("camera.g6_entry", "idle", { friendly_name: "G6 Entry", access_token: "t" }, "eingang", { device_id: "dev_entry" });
+    ent("camera.g6_entry_package", "idle", { friendly_name: "G6 Entry Paketkamera", access_token: "t" }, "eingang", { device_id: "dev_entry", platform: "unifiprotect" });
+    ent("camera.g6_entry", "idle", { friendly_name: "G6 Entry", access_token: "t" }, "eingang", { device_id: "dev_entry", platform: "unifiprotect" });
     ent("event.g6_entry_doorbell", "2026-11-18T08:00:00.000+00:00", { friendly_name: "G6 Entry Klingel", device_class: "doorbell", event_type: "ring", event_types: ["ring"] }, "eingang", { device_id: "dev_entry" });
     ent("lock.haustur", "locked", { friendly_name: "Haustür", supported_features: 1 }, "eingang");
     ent("switch.tueroeffner", "off", { friendly_name: "Türöffner" }, null);
     ent("button.tuer_summer", "unknown", { friendly_name: "Türsummer" }, null);
     light("light.eingang", "Eingang Licht", "eingang", false, null); motion("binary_sensor.eingang_person", "Eingang Person", "eingang", false);
-    ent("camera.g6_einfahrt", "idle", { friendly_name: "G6 Einfahrt", access_token: "t" }, "einfahrt");
+    ent("camera.g6_einfahrt", "idle", { friendly_name: "G6 Einfahrt", access_token: "t" }, "einfahrt", { device_id: "dev_einfahrt", platform: "unifiprotect" });
     cover("cover.garagentor", "Garagentor", "einfahrt", 0); states["cover.garagentor"].attributes.device_class = "garage";
     ent("sensor.evcc_ladeleistung", 7360, { friendly_name: "Wallbox Ladeleistung", device_class: "power", unit_of_measurement: "W" }, "einfahrt");
     // EVCC (Ladepunkt 1) – Entitäten wie bei der EVCC-Integration
@@ -204,7 +204,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     panels: {
       "solar-visualisierung": { component_name: "custom", url_path: "solar-visualisierung", title: "Solar", icon: "mdi:solar-power-variant",
         config: { theme: "", _panel_custom: { name: "solar-test-panel", module_url: "./test-panels.js", embed_iframe: false } } },
-      "protect-visualisierung": { component_name: "custom", url_path: "protect-visualisierung", title: "Kameras", icon: "mdi:cctv",
+      "protect": { component_name: "custom", url_path: "protect", title: "Kameras", icon: "mdi:cctv",
         config: { _panel_custom: { name: "protect-test-panel", module_url: "./test-panels.js", embed_iframe: false } } },
       "lovelace": { component_name: "lovelace", url_path: "lovelace", title: "Übersicht", config: { mode: "storage" } },
       "dashboard-import": { component_name: "lovelace", url_path: "dashboard-import", title: "Kamera", config: { mode: "storage" } },
@@ -237,6 +237,16 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       throw new Error(`unbekannt: ${method} ${path}`);
     },
     callWS: async (msg) => {
+      // Protect Visualisierung: Kameras und Erkennungen (nur mit installiertem Panel)
+      if (msg.type === "protect_visualisierung/info") {
+        api.log.push(["ws", "protect_info"]);
+        return { version: "0.7.0", cameras: [{ id: "c_entry", name: "G6 Entry", entity: "camera.g6_entry" }, { id: "c_einfahrt", name: "G6 Einfahrt", entity: "camera.g6_einfahrt" }] };
+      }
+      if (msg.type === "protect_visualisierung/events") {
+        api.log.push(["ws", "protect_events", msg]);
+        const t = Date.now();
+        return { events: [{ id: "e1", kinds: ["person"], camera_id: "c_entry", start: t - 600000, thumb: "" }, { id: "e2", kinds: ["vehicle"], camera_id: "c_einfahrt", start: t - 3600000, thumb: "" }], truncated: false, errors: [] };
+      }
       if (msg.type === "energy/get_prefs") { api.log.push(["ws", "energy_prefs"]); return { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.netz_bezug_gesamt" }], flow_to: [] }], device_consumption: [] }; }
       // Standard-Dashboard: Home Assistant speichert es je Benutzer bzw. für alle (Schlüssel „core“)
       if (msg.type === "frontend/set_user_data" || msg.type === "frontend/set_system_data") {

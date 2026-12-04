@@ -11,9 +11,10 @@ const DEFAULT_LAYOUT = {
   price: { sensor: "", use_sensor: true, fixed_ct: 30, feed_in_ct: 8, surcharge_ct: 0, window_h: 3 },
   water: { enabled: true, meter: "", gas: "", price_m3: 4.5, gas_ct: 11, gas_kwh_m3: 10.3, valve: "" },
   lueftung: { enabled: true, house_mode: false },
+  kameras: { enabled: true, house_mode: false, privacy: [] },
   links: [
     { title: "Solar", icon: "mdi:solar-power-variant", path: "/solar-visualisierung", embed: true, mode: "theme" },
-    { title: "Kameras", icon: "mdi:cctv", path: "/protect-visualisierung", embed: true, mode: "theme" },
+    { title: "Kameras", icon: "mdi:cctv", path: "/protect", embed: true, mode: "theme" },
   ],
   show_energy_sensors: false, show_other: true, camera_interval: 10, glass: true,
   start_view: "overview", battery_critical: 15, battery_low: 35, density: "kompakt", header_style: "kompakt", overview_style: "auto",
@@ -37,7 +38,7 @@ const DEFAULT_LAYOUT = {
   doorbell: { enabled: true, entity: "", camera: "", lock: "", timeout: 60, pulse: 2 },
   push: { enabled: true, targets: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
   alerts: {
-    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true },
+    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, kameras: true },
     modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30, rules: [],
   },
   escalation: { enabled: true, minutes: 5, levels: ["alarm"], push_critical: true },
@@ -71,6 +72,7 @@ const withDefaults = (l) => {
     price: { ...DEFAULT_LAYOUT.price, ...((l && l.price) || {}) },
     water: { ...DEFAULT_LAYOUT.water, ...((l && l.water) || {}) },
     lueftung: { ...DEFAULT_LAYOUT.lueftung, ...((l && l.lueftung) || {}) },
+    kameras: { ...DEFAULT_LAYOUT.kameras, ...((l && l.kameras) || {}) },
     wallpanel: { ...DEFAULT_LAYOUT.wallpanel, ...((l && l.wallpanel) || {}) },
     forecast: { ...DEFAULT_LAYOUT.forecast, ...((l && l.forecast) || {}) },
     weather_alerts: { ...structuredClone(DEFAULT_LAYOUT.weather_alerts), ...((l && l.weather_alerts) || {}) },
@@ -166,7 +168,7 @@ function hideHaChrome(fr) {
   tick();
 }
 
-/* Springt ein eingebettetes Panel auf seine eigene Adresse (z. B. /protect-visualisierung/live),
+/* Springt ein eingebettetes Panel auf seine eigene Adresse (z. B. /protect/live),
    wird die Adresse auf die eingebettete umgeschrieben – die Haus-Navigation bleibt. */
 function installNavGuard() {
   if (window.__hvNavGuard) return;

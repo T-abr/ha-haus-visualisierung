@@ -24,6 +24,7 @@ import { headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
+import { protectCams, pvPanel } from "./kameras.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 
 /* ---------- Einstellungen: Reiter und Sortieren ---------- */
@@ -36,7 +37,8 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["locks", "Schloss entriegelt", "Warnung"], ["garage", "Garagentor oder Tor offen", "Warnung"], ["battery", "Batterien kritisch", "Warnung"], ["offline", "Geräte nicht erreichbar", "Hinweis"],
   ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
   ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
-  ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"]];
+  ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"],
+  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"]];
 const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
@@ -44,7 +46,7 @@ const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
 const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const SET_TAB_KEYS = {
   raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels"],
-  alarme: ["house_mode", "pin", "presence_sim", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
+  alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox", "water", "lueftung", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
@@ -169,6 +171,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${pinSettingsHTML(D, this._alarmCodeRow())}
       ${this._setCheck ? this._setCheck(D) : ""}
       ${simSettingsHTML(this, D)}
+      ${this._setKam(D)}
       ${this._setAlerts(D)}`;
     else if (tab === "energie") body = `${dlAll}${dlSensor}
       <div class="set glass"><h2>${icon("mdi:solar-power-variant")}Energie</h2>
@@ -312,6 +315,21 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${tgl("enabled", "Lüftung zeigen", "Karte auf der Seite „Klima“", V.enabled !== false)}
         ${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", "Störung als Alarm (nach einer Minute), Filter als Hinweis")}
         ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}</div>`;
+  }
+
+  /** Kameras (UniFi Protect, Protect Visualisierung): nur, wenn Protect-Kameras erkannt sind. */
+  _setKam(D) {
+    const h = this._hass, cams = protectCams(h), K = D.kameras || {}, sel = new Set(K.privacy || []);
+    if (!cams.length) return "";
+    const priv = new Set(Object.values(h.entities || {}).filter((e) => e.platform === "unifiprotect" && e.translation_key === "privacy_mode").map((e) => e.device_id));
+    const withPriv = cams.filter((c) => priv.has((h.entities[c] || {}).device_id));
+    const tgl = (key, label, hint, on) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><label class="tgl"><input type="checkbox" data-set="kameras.${key}" data-bool="1" ${on ? "checked" : ""}><span></span></label></div>`;
+    return `<div class="set glass" data-sec="kameras"><h2>${icon("mdi:cctv")}Kameras</h2>
+        <p class="hint">Karte „Kameras“ auf der Seite „Sicherheit“ mit den Kameras aus UniFi Protect und wie viele erreichbar sind${pvPanel(h) ? ", dazu die letzten Erkennungen und Sprünge in die Protect Visualisierung (Live, Ereignisse, je Kamera; auch aus Klingel und Zeitleiste)" : ""}. Warnungen (Kamera offline, Protect nicht erreichbar, Festplatte) stehen unter „Warnungen“.</p>
+        ${tgl("enabled", "Karte „Kameras“ zeigen", "aus = einfache Kamera-Kacheln wie früher", K.enabled !== false)}
+        ${withPriv.length ? `${tgl("house_mode", "Privatsphäre-Modus mit dem Hausmodus koppeln", "Abwesend und Urlaub schalten den Privatsphäre-Modus der gewählten Kameras aus (sie zeichnen auf), zurück zu Hause wieder ein", !!K.house_mode)}
+        <div class="fl-title">Kameras mit Privatsphäre-Modus (meist die Innenkameras)</div>
+        <div class="srow"><div class="tchips">${withPriv.map((c) => `<label class="tchip${sel.has(c) ? " on" : ""}"><input type="checkbox" data-kampriv="${esc(c)}" ${sel.has(c) ? "checked" : ""}>${icon("mdi:cctv")}${esc(entName(h, c))}</label>`).join("")}</div></div>` : ""}</div>`;
   }
 
   _setWall(D) {
@@ -593,7 +611,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const types = [["knx", "KNX-Telegramm"], ["switch", "Schalter / Licht"], ["siren", "Sirene"], ["tts", "Durchsage (z. B. Sonos)"], ["script", "Skript"]];
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
-      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"]];
+      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["kameras", "Kameras: offline, Festplatte"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
@@ -923,6 +941,14 @@ const EinstellungenMixin = (Base) => class extends Base {
       const msg = this.shadowRoot.querySelector(".savebar .msg");
       if (msg) msg.textContent = "Ungespeicherte Änderungen";
       markDirty(this, (k) => this._tabDirty(k));
+      return;
+    }
+    if (t.dataset && t.dataset.kampriv && e.type === "change" && this._draft) {
+      const K = this._draft.kameras = { ...(this._draft.kameras || {}) }, l = new Set(K.privacy || []);
+      if (t.checked) l.add(t.dataset.kampriv); else l.delete(t.dataset.kampriv);
+      K.privacy = [...l];
+      this._dirtySettings = true;
+      this._rerenderSettings();
       return;
     }
     if (t.dataset && t.dataset.shadeFace && e.type === "change" && this._draft) {

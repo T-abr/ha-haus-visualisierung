@@ -1,16 +1,18 @@
 /* Haus Visualisierung – Zeitleiste „Was war los?“ (Seite Sicherheit): Türen, Klingel mit Standbild, Bewegung,
- * Hausmodus und Alarme der letzten Tage, nach Tag gruppiert und filterbar.
+ * Erkennungen der Kameras (UniFi Protect), Hausmodus und Alarme der letzten Tage, nach Tag gruppiert und filterbar.
+ * Mit der Protect Visualisierung springen Klingel und Erkennungen auf die Ereignisse der Kamera.
  * Die Daten rechnet das Backend (zeitleiste.py, Befehl haus_visualisierung/zeitleiste); hier wird nur angezeigt.
  * Abgefragt wird beim Aufbau der Seite (höchstens jede Minute neu), beim Wechsel des Zeitraums und per „Neu laden“;
  * Messwerte lösen kein Neuzeichnen aus. */
 
 import { esc, icon, MODE_ICON, setHidden, setHtml } from "./grundlagen.js";
+import { pvPanel, pvPath } from "./kameras.js";
 
 const TTL = 60 * 1000;
 const DAY_ROWS = 30;           // Zeilen je Tag, der Rest aufklappbar
 const RANGES = [[1, "Heute"], [3, "3 Tage"], [7, "7 Tage"], [14, "14 Tage"]];
 const KINDS = [["alle", "Alle", "mdi:format-list-bulleted"], ["tuer", "Türen", "mdi:door-open"], ["klingel", "Klingel", "mdi:doorbell-video"],
-  ["bewegung", "Bewegung", "mdi:motion-sensor"], ["modus", "Hausmodus", "mdi:home-switch-outline"], ["alarm", "Alarme", "mdi:alert-outline"]];
+  ["bewegung", "Bewegung", "mdi:motion-sensor"], ["kamera", "Kameras", "mdi:cctv"], ["modus", "Hausmodus", "mdi:home-switch-outline"], ["alarm", "Alarme", "mdi:alert-outline"]];
 const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const CACHE = new Map(); // Tage → { at, data, err, loading, gen }
 let GEN = 0;                // zählt jede Antwort: Liste nur neu zeichnen, wenn neue Daten oder anderer Filter
@@ -36,6 +38,7 @@ const CSS = `
 .zlx{min-width:0}.zlx b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zlx small{display:block;color:var(--hv-dim);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zlr.k-tuer .zli{color:var(--hv-warm)}.zlr.k-klingel .zli{color:var(--hv-cool)}.zlr.k-bewegung .zli{color:var(--hv-dim)}
+.zlr.k-kamera .zli{color:var(--hv-cool)}.zlr[data-act]{cursor:pointer}
 .zlr.k-modus .zli{color:var(--hv-accent)}.zlr.l-alarm .zli{background:rgba(255,107,91,.2);color:var(--hv-alert)}
 .zlr.l-warn .zli{background:rgba(255,196,87,.2);color:var(--hv-warm)}.zlr.l-info .zli{color:var(--hv-cool)}
 .zlimg{width:64px;height:40px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--hv-surface-2);display:block}
@@ -95,6 +98,11 @@ function rowOf(e, h) {
     }
     case "bewegung":
       return ["k-bewegung", "mdi:motion-sensor", `Bewegung: ${e.name}`, [where(e), e.n > 1 ? `${e.n}× bis ${hhmm(e.bis)}` : ""].filter(Boolean).join(" · ")];
+    case "kamera": {
+      const cam = e.cam && h && h.states[e.cam];
+      const ic = { Person: "mdi:walk", Fahrzeug: "mdi:car", Tier: "mdi:paw", Paket: "mdi:package-variant-closed" }[e.text] || "mdi:cctv";
+      return ["k-kamera", ic, `${e.text || "Erkennung"}: ${cam ? (cam.attributes.friendly_name || e.cam) : e.name}`, [where(e), e.n > 1 ? `${e.n}× bis ${hhmm(e.bis)}` : ""].filter(Boolean).join(" · ")];
+    }
     case "klingel": {
       const cam = e.cam && h && h.states[e.cam];
       return ["k-klingel", "mdi:doorbell-video", e.text || "Es hat geklingelt", cam ? (cam.attributes.friendly_name || e.cam) : ""];
@@ -115,7 +123,9 @@ function rowOf(e, h) {
 function rowHTML(e, h) {
   const [cls, ic, title, sub] = rowOf(e, h);
   const img = e.bild ? `<img class="zlimg" loading="lazy" alt="Standbild" src="${esc(e.bild)}" data-act="zl-img" data-src="${esc(e.bild)}">` : "<span></span>";
-  return `<div class="zlr ${cls}" data-k="${esc(e.typ)}"><span class="zlt">${hhmm(e.ts)}</span><span class="zli">${icon(ic)}</span>
+  // Klingel und Erkennungen: Sprung auf die Ereignisse der Kamera in der Protect Visualisierung
+  const jump = e.cam && (e.typ === "kamera" || e.typ === "klingel") && pvPanel(h) ? ` data-act="link" data-path="${esc(pvPath("ereignisse", e.cam))}" title="In Protect ansehen"` : "";
+  return `<div class="zlr ${cls}" data-k="${esc(e.typ)}"${jump}><span class="zlt">${hhmm(e.ts)}</span><span class="zli">${icon(ic)}</span>
     <span class="zlx"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${img}</div>`;
 }
 

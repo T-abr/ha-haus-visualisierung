@@ -40,6 +40,7 @@ const SEC_DATA = {
   strompreis: (D) => D.price,
   "wasser-und-gas": (D) => [D.water, ruleOf(D, "water_flow"), FLOW.map((k) => (D.alerts || {})[k])],
   lueftung: (D) => [D.lueftung, ruleOf(D, "lueftung")],
+  kameras: (D) => D.kameras,
   wallbox: (D) => D.wallbox,
   heizung: (D) => D.heating,
   haushaltsgeraete: (D) => [D.appliances, ruleOf(D, "appliances")],
@@ -92,6 +93,10 @@ function secSummary(k, p, D, checks) {
       const W = D.water || {}, c = waterCfg(h, { ...D, water: { ...W, enabled: true } });
       if (W.enabled === false) return "aus";
       return c && (c.water || c.gas) ? [c.water && "Wasser", c.gas && "Gas", c.valve && "Hauptventil"].filter(Boolean).join(" · ") : "kein Zähler gefunden";
+    }
+    case "kameras": {
+      const K = D.kameras || {};
+      return K.enabled === false ? "einfache Kacheln" : K.house_mode && (K.privacy || []).length ? `Karte · ${n(K.privacy.length, "Kamera", "Kameras")} mit Hausmodus` : "Karte";
     }
     case "lueftung": {
       const V = D.lueftung || {};

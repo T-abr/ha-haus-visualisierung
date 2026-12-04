@@ -1156,6 +1156,17 @@ details[open]>summary.shead{padding-bottom:2px}
 .lvfl{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--hv-dim);font:inherit;font-size:13px;cursor:pointer}
 .lvfil.due .lvfl{color:var(--hv-warm)}.lvfil.due .socbar em{background:var(--hv-warm)}
 .lvjump{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:12px}
+/* Kameras (Karte auf der Seite Sicherheit, kameras.js) */
+.kam .shead{flex-wrap:wrap}.kam.off .kams{color:var(--hv-warm);font-weight:600}
+.kamjump{display:flex;flex-wrap:wrap;gap:6px}
+.kamev{padding:0 16px 14px}.dense .kamev{padding:0 12px 12px}
+.kamevh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:var(--hv-dim);padding:4px 2px;border-bottom:1px solid var(--hv-line);margin-bottom:4px}
+.kamevl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.kamr{display:flex;align-items:center;gap:10px;min-width:0;background:var(--hv-surface-2);border:0;border-radius:12px;padding:6px;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kamth{width:64px;height:40px;flex:none;object-fit:cover;border-radius:8px;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-dim)}
+.kamx{min-width:0}.kamx b{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:500}.kamx b ha-icon{--mdc-icon-size:15px;color:var(--hv-dim)}
+.kamx small{display:block;color:var(--hv-dim);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kammsg{display:flex;align-items:center;gap:8px;color:var(--hv-dim);font-size:13px;padding:6px 2px;grid-column:1/-1}
 .wref{stroke:var(--hv-dim);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
 .wax{position:absolute;left:0;right:0;bottom:0;height:14px;font-size:10.5px;color:var(--hv-dim)}.wax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .enpb{position:relative;height:64px;border-bottom:1px solid var(--hv-line)}
