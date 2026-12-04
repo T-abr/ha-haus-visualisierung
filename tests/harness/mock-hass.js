@@ -2,8 +2,9 @@ import { evaluate as evalAlertRules, FLOW, MOLD } from "./mock-alerts.js";
 
 // Nachgebautes hass-Objekt mit Registern, Zuständen und Diensten.
 import { withDefaults } from "./modules/grundlagen.js";
-export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false } = {}) {
+export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false, lueftung = false } = {}) {
   const states = {}, entities = {}, devices = {}, areas = {}, floors = {};
+  let hass_panels_lueftung = false;
   const now = new Date().toISOString();
   const floor = (id, name, level) => (floors[id] = { floor_id: id, name, level, icon: null, aliases: [] });
   const area = (id, name, floor_id, extra = {}) => (areas[id] = { area_id: id, name, floor_id, icon: null, picture: null, labels: [], aliases: [], temperature_entity_id: null, humidity_entity_id: null, ...extra });
@@ -122,6 +123,30 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       ent("valve.hauptventil", "open", { friendly_name: "Hauptventil", device_class: "water" });
       ent("binary_sensor.wassermelder_keller", "off", { friendly_name: "Wassermelder Keller", device_class: "moisture" }, "flur");
     }
+    // Lüftungsanlage der Integration „Lüftung CW300“ nur mit ?lueftung: zwei Geräte (echte Anlage und Simulation),
+    // Erkennung über Plattform und translation_key; die Entitäts-IDs sind absichtlich umbenannt
+    if (lueftung) {
+      const MODES = ["aus", "abwesend", "normal", "intensiv", "stosslueften", "manuell"];
+      devices.cw300 = { id: "cw300", name: "Lüftung", model: "CW300 (baugleich CWL-300 B)", labels: [] };
+      devices.cw300sim = { id: "cw300sim", name: "Lüftung Simu", model: "CW300 (baugleich CWL-300 B) – Simulation", labels: [] };
+      for (const [dev, p] of [["cw300sim", "simu"], ["cw300", "kwl"]]) {
+        const lv = (domain, key, state, attrs = {}) => ent(`${domain}.${p}_${key}`, state, { friendly_name: `Lüftung ${key}`, ...attrs }, null, { device_id: dev, platform: "lueftung_cw300", translation_key: key });
+        lv("select", "modus", "normal", { options: MODES });
+        lv("sensor", "stellwert", 30, { unit_of_measurement: "%" });
+        lv("sensor", "temperatur_aussenluft", 4.5, { device_class: "temperature", unit_of_measurement: "°C" });
+        lv("sensor", "temperatur_abluft", 21.8, { device_class: "temperature", unit_of_measurement: "°C" });
+        lv("sensor", "filter_laufzeit", 1840.4, { unit_of_measurement: "h" });
+        lv("number", "filter_wechselintervall", 2000, { unit_of_measurement: "h", min: 500, max: 10000, step: 100 });
+        lv("binary_sensor", "abluftlufter_lauft", "on", { device_class: "running" });
+        lv("binary_sensor", "storung_abluftlufter", "off", { device_class: "problem" });
+        lv("binary_sensor", "filter_wechseln", "off", { device_class: "problem" });
+        lv("switch", "bypass_offnen", "off");
+        lv("switch", "bypass_automatik", "on");
+        lv("button", "filter_zurucksetzen", "unknown");
+        lv("sensor", "stossluften_ende", "unknown", { device_class: "timestamp" });
+      }
+      hass_panels_lueftung = true;
+    }
     ent("sensor.growatt_modbus_battery_power", 800, { friendly_name: "Akku Leistung", device_class: "power", unit_of_measurement: "W", state_class: "measurement" });
     // Dynamischer Strompreis wie Nordpool: Stundenpreise heute und morgen (günstig nachts und mittags 12–15 Uhr)
     {
@@ -185,6 +210,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       "dashboard-import": { component_name: "lovelace", url_path: "dashboard-import", title: "Kamera", config: { mode: "storage" } },
       "hausframe": { component_name: "iframe", url_path: "hausframe", title: "Rahmen", config: { url: "/fake-ha.html" } },
       "map": { component_name: "map", url_path: "map", title: "Karte", config: null },
+      ...(hass_panels_lueftung ? { "lueftung-cw300": { component_name: "custom", url_path: "lueftung-cw300", title: "Lüftung", icon: "mdi:hvac",
+        config: { _panel_custom: { name: "lueftung-test-panel", module_url: "./test-panels.js", embed_iframe: false } } } } : {}),
     },
     config: { latitude: 50.1, longitude: 8.7, time_zone: "Europe/Berlin", unit_system: { temperature: "°C" } },
     user: { is_admin: true, name: "Tobias" }, userData: {}, systemData: {}, language: "de", themes: { darkMode: true, themes: {} },
@@ -587,6 +614,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         else if (svc === "unlock") api.set(e, "unlocked");
         else if (svc === "lock") api.set(e, "locked");
         else if (svc === "close_valve") api.set(e, "closed");
+        else if (svc === "select_option") api.set(e, data.option);
+        else if (svc === "press") api.set(e, new Date().toISOString());
       }
     },
   };

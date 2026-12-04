@@ -54,8 +54,9 @@ GRUPPEN_FUER = {
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},
     "modules/karten.js": {"karten"},  # Karten für eigene Dashboards
     "modules/assistent.js": {"assistent"},  # Einrichtungsassistent
-    "modules/alarmsensoren.js": {"alarme", "wasser"},  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
+    "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung"},  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
     "modules/wasser.js": {"wasser", "energie", "alarme"},  # Wasser & Gas, Dauerfluss, Hauptventil
+    "modules/lueftung.js": {"lueftung", "alarme"},  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen
     "modules/erkennung.js": {"assistent", "energie", "technik", "wetterwarnung", "termine", "klingel", "karten"},
     "karten-loader.js": {"karten"},  # Lader der Karten (auf jeder Seite von Home Assistant)
     # alle Gruppen: grundlagen, modell, basis, bausteine, aktualisierer, bindungen, hausschnitt, stile,

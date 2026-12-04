@@ -33,6 +33,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `akku.py` Akku-Schonladen je Gerät (`cfg.akku`: Sensor, Steckdose, Schwellen; Warnung „lädt nicht“ über alerts.py)
 - `automations.py` Seite „Automationen“ (Liste, an/aus; nur Admins); anlegen per HA-Konfigurations-API im Frontend
 - `scenes.py` Szenen je Raum (Bereinigen, Schalten) + `scene.py` Entitäten `scene.haus_<id>`
+- `lueftung.py` Anbindung der Integration „Lüftung CW300“ (Erkennung über Plattform + translation_key, Regel „Lüftung“,
+  Hausmodus-Kopplung); Frontend `modules/lueftung.js` (Karte auf der Klimaseite, Sprünge `/lueftung-cw300/<ansicht>`)
 - `wasser.py` Regel „Dauerfluss nachts“ und Wasserzähler (Layout `water`); Frontend `modules/wasser.js` (Karte Wasser & Gas, Hauptventil)
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung; `pin.py` PIN; `backup.py` Sicherungen
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)

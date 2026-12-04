@@ -1149,6 +1149,13 @@ details[open]>summary.shead{padding-bottom:2px}
 .wmsg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--hv-dim);padding:6px 0}
 .wch{position:relative;margin-top:8px;padding-bottom:16px}.wch svg{display:block;width:100%;height:64px;overflow:visible}
 .wch rect{opacity:.8}.wch rect.water{fill:#63c7ff}.wch rect.gas{fill:#ff9f5a}.wch rect.cur{opacity:1}
+/* Lüftung (Karte auf der Klima-Seite, lueftung.js) */
+.lv .lvst{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.lv .lvst.on b{color:var(--hv-cool)}
+.lv.fault .techs{color:var(--hv-alert);font-weight:600}
+.lvfil{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px}.lvfil .socbar{flex:1 1 120px}
+.lvfl{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--hv-dim);font:inherit;font-size:13px;cursor:pointer}
+.lvfil.due .lvfl{color:var(--hv-warm)}.lvfil.due .socbar em{background:var(--hv-warm)}
+.lvjump{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:12px}
 .wref{stroke:var(--hv-dim);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
 .wax{position:absolute;left:0;right:0;bottom:0;height:14px;font-size:10.5px;color:var(--hv-dim)}.wax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .enpb{position:relative;height:64px;border-bottom:1px solid var(--hv-line)}

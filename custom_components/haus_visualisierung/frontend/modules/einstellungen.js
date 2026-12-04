@@ -26,7 +26,7 @@ const advanced = (rows) => (rows.trim() ? `<details class="sadv"><summary data-a
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
-const MOVED = ["appliances", "maintenance", "weather", "water_flow"];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
 const FLOW = ["flow_from", "flow_to", "flow_min"];
 const alertsHere = (D) => {
   const A = omit(D.alerts, FLOW);
@@ -39,6 +39,7 @@ const SEC_DATA = {
   "vorhersage-und-pv-prognose": (D) => D.forecast,
   strompreis: (D) => D.price,
   "wasser-und-gas": (D) => [D.water, ruleOf(D, "water_flow"), FLOW.map((k) => (D.alerts || {})[k])],
+  lueftung: (D) => [D.lueftung, ruleOf(D, "lueftung")],
   wallbox: (D) => D.wallbox,
   heizung: (D) => D.heating,
   haushaltsgeraete: (D) => [D.appliances, ruleOf(D, "appliances")],
@@ -91,6 +92,10 @@ function secSummary(k, p, D, checks) {
       const W = D.water || {}, c = waterCfg(h, { ...D, water: { ...W, enabled: true } });
       if (W.enabled === false) return "aus";
       return c && (c.water || c.gas) ? [c.water && "Wasser", c.gas && "Gas", c.valve && "Hauptventil"].filter(Boolean).join(" · ") : "kein Zähler gefunden";
+    }
+    case "lueftung": {
+      const V = D.lueftung || {};
+      return V.enabled === false ? "aus" : V.house_mode ? "mit Hausmodus" : "eingerichtet";
     }
     case "wallbox": case "heizung": {
       const T = p._model && p._model.tech;
