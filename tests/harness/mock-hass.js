@@ -210,6 +210,9 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       "dashboard-import": { component_name: "lovelace", url_path: "dashboard-import", title: "Kamera", config: { mode: "storage" } },
       "hausframe": { component_name: "iframe", url_path: "hausframe", title: "Rahmen", config: { url: "/fake-ha.html" } },
       "map": { component_name: "map", url_path: "map", title: "Karte", config: null },
+      // Solarthermie (nur Menüeintrag geprüft) zusammen mit der Lüftung
+      ...(hass_panels_lueftung ? { "solarthermie": { component_name: "custom", url_path: "solarthermie", title: "Heizung", icon: "mdi:heating-coil",
+        config: { _panel_custom: { name: "solar-test-panel", module_url: "./test-panels.js", embed_iframe: false } } } } : {}),
       ...(hass_panels_lueftung ? { "lueftung-cw300": { component_name: "custom", url_path: "lueftung-cw300", title: "Lüftung", icon: "mdi:hvac",
         config: { _panel_custom: { name: "lueftung-test-panel", module_url: "./test-panels.js", embed_iframe: false } } } } : {}),
     },

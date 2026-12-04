@@ -4,6 +4,9 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Fester Menüeintrag „Heizung“ für die Solarthermie:** Sobald die Integration Solarthermie installiert ist, steht ihre Seite wie Solar, Kameras und Lüftung direkt in der Navigation (hinter Solar).
+
 ## 2.7.1 – 2026-12-04
 
 ### Neu

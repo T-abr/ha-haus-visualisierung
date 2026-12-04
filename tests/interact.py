@@ -3423,13 +3423,13 @@ def lueftung():
         pg.goto(url); pg.wait_for_timeout(800)
         check(f"LV: Karte „Lüftung“ auf der Klima-Seite ({art})", pg.locator(f"{P} .lv").count() == 1)
     navs = [x.get_attribute("data-path") for x in pg.locator(f"{P} .rail .nav[data-act=link]").all()]
-    check("LV: feste Menüeinträge Solar, Kameras, Lüftung (auch ohne Linkliste)", navs[:3] == ["/solar-visualisierung", "/protect", "/lueftung-cw300"])
+    check("LV: feste Menüeinträge Solar, Solarthermie, Kameras, Lüftung (auch ohne Linkliste)", navs[:4] == ["/solar-visualisierung", "/solarthermie", "/protect", "/lueftung-cw300"])
     pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p._layout = {{ ...p._layout, links: [{{ title: 'PV', icon: 'mdi:sun', path: '/solar-visualisierung', mode: 'open' }}] }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
     navs = [x.get_attribute("data-path") for x in pg.locator(f"{P} .rail .nav[data-act=link]").all()]
-    check("LV: eigener Link aufs selbe Panel ersetzt den festen Eintrag, ohne Doppel", navs == ["/solar-visualisierung", "/protect", "/lueftung-cw300"]
+    check("LV: eigener Link aufs selbe Panel ersetzt den festen Eintrag, ohne Doppel", navs == ["/solar-visualisierung", "/solarthermie", "/protect", "/lueftung-cw300"]
           and pg.locator(f'{P} .rail .nav[data-path="/solar-visualisierung"]').get_attribute("title") == "PV")
     pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p._layout = {{ ...p._layout, links: [] }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
-    check("LV: feste Einträge bleiben bei leerer Linkliste", pg.locator(f"{P} .rail .nav[data-act=link]").count() == 3)
+    check("LV: feste Einträge bleiben bei leerer Linkliste", pg.locator(f"{P} .rail .nav[data-act=link]").count() == 4)
     card = pg.locator(f"{P} .lv")
     t = card.inner_text()
     check("LV: Stellwert, Modus, Außenluft, Abluft, Bypass mit Automatik", all(x in t for x in ("30 %", "Normal", "4,5°", "21,8°", "Bypass", "zu", "Automatik")))
