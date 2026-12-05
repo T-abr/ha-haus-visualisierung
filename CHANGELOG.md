@@ -4,6 +4,12 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Behoben
+- **Wanddisplay, Kachel „Nächster Termin“:** Termine zählen jetzt wie in Kopfzeile und Bildschirmschoner des Panels. Mehrtägige Ganztags-Termine, die schon begonnen haben (z. B. Urlaub), erscheinen heute; ein begonnener Termin verschwindet erst mit seinem Ende; derselbe Termin aus zwei Kalendern steht nur einmal da. Dass ein langer Termin über die zweite Zeile der Kachel lief, behebt die nächste Display-Firmware (Display-Repo, Zweig `claude/project-thread-3ctlu7`).
+
+### Tests
+- Backend: Ganztags- und Uhrzeittermine für das Wanddisplay (laufend, vorbei, doppelt).
+
 ## 2.8.0 – 2026-12-04
 
 ### Neu

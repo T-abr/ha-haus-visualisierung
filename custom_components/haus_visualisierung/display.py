@@ -778,14 +778,23 @@ class DisplayHub:
         events = []
         for eid, val in (res or {}).items():
             for ev in (val or {}).get("events", []):
-                s = str(ev.get("start") or "")
+                s, e = str(ev.get("start") or ""), str(ev.get("end") or "")
                 all_day = len(s) == 10
                 when = dt_util.parse_datetime(s) if not all_day else None
                 day = dt_util.parse_date(s[:10]) if all_day else (dt_util.as_local(when).date() if when else None)
                 if day is None:
                     continue
+                # Ende wie termEvents im Panel: Ganztägige bis Mitternacht des End-Tags (ohne Ende ein Tag), sonst 1 h
+                if all_day:
+                    end_day = dt_util.parse_date(e[:10]) if len(e) >= 10 else None
+                    end_day = end_day if end_day and end_day > day else day + timedelta(days=1)
+                    end = dt_util.start_of_local_day(end_day).timestamp()
+                else:
+                    until = dt_util.parse_datetime(e) if e else None
+                    end = until.timestamp() if until and until > when else when.timestamp() + 3600
                 events.append({"kind": kinds.get(eid, "event"), "title": str(ev.get("summary") or "Termin").strip(),
-                               "day": day.isoformat(), "time": "" if all_day or not when else dt_util.as_local(when).strftime("%H:%M")})
+                               "day": day.isoformat(), "end": end,
+                               "time": "" if all_day or not when else dt_util.as_local(when).strftime("%H:%M")})
         self._cal = {"at": time.time(), "events": events}
 
     def _ensure_async(self) -> None:
@@ -805,14 +814,20 @@ class DisplayHub:
         eve = int((self.layout.get("termine") or {}).get("evening", 17))
 
         def rel(ev: dict) -> int:
-            return (datetime.fromisoformat(ev["day"]).date() - today).days
+            # laufende Termine (mehrtägig, schon begonnen) zählen wie im Panel zu heute
+            return max(0, (datetime.fromisoformat(ev["day"]).date() - today).days)
 
-        evs = [e for e in self._cal["events"] if 0 <= rel(e) <= 1]
+        # wie termEvents im Panel: vorbei ist ein Termin erst mit seinem Ende; dieselbe Abfuhr aus zwei Kalendern nur einmal
+        evs, seen = [], set()
+        for e in self._cal["events"]:
+            key = (e["kind"], rel(e), e["title"].lower(), e["time"])
+            if e.get("end", float("inf")) > now.timestamp() and rel(e) <= 1 and key not in seen:
+                seen.add(key)
+                evs.append(e)
         waste_day = next((rel(e) for e in sorted(evs, key=rel) if e["kind"] == "waste"
                           and ((rel(e) == 0 and now.hour < 12) or rel(e) == 1)), None)
         waste = [e["title"] for e in evs if e["kind"] == "waste" and rel(e) == waste_day] if waste_day is not None else []
-        events = sorted((e for e in evs if e["kind"] == "event" and not (rel(e) == 0 and e["time"] and e["time"] < now.strftime("%H:%M"))),
-                        key=lambda e: (rel(e), e["time"] or "00:00"))
+        events = sorted((e for e in evs if e["kind"] == "event"), key=lambda e: (rel(e), e["time"] or "00:00"))
         if not waste and not events:
             return None
         hot = bool(waste) and (now.hour >= eve if waste_day == 1 else now.hour < 10)

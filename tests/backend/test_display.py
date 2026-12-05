@@ -705,3 +705,28 @@ async def test_display_popup(hass: HomeAssistant, monkeypatch) -> None:
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "flur", "ziel": f"popup:ok:{p['n']}"}, blocking=True)
     await hass.async_block_till_done()
     assert acked == ["wash"] and _attr(hass, "sensor.haus_display_flur", "popup") is None
+
+
+async def test_termine_ganztags_und_uhrzeit(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Nächster Termin: laufende Ganztags-Termine zählen zu heute, begonnene erst mit ihrem Ende vorbei, Doppelte nur einmal."""
+    freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=10, minutes=30))
+    d = lambda n: (dt_util.now().date() + timedelta(days=n)).isoformat()  # noqa: E731
+    at = lambda n, h: (dt_util.start_of_local_day() + timedelta(days=n, hours=h)).isoformat()  # noqa: E731
+    hass.states.async_set("calendar.familie", "on", {"friendly_name": "Familie"})
+    hass.states.async_set("calendar.tobias", "on", {"friendly_name": "Tobias"})
+    async_mock_service(hass, "calendar", "get_events", supports_response=SupportsResponse.ONLY, response={
+        "calendar.familie": {"events": [
+            {"summary": "Urlaub", "start": d(-2), "end": d(3)},           # läuft seit vorgestern
+            {"summary": "Gestern", "start": d(-1), "end": d(0)},          # gestern vorbei
+            {"summary": "Zahnarzt", "start": at(0, 10), "end": at(0, 11)},  # hat begonnen, läuft noch
+            {"summary": "Frühstück", "start": at(0, 8), "end": at(0, 9)},   # vorbei
+            {"summary": "Training", "start": at(1, 18), "end": at(1, 19)},
+        ]},
+        "calendar.tobias": {"events": [{"summary": "Zahnarzt", "start": at(0, 10), "end": at(0, 11)}]},
+    })
+    await _setup(hass)
+    hub = hass.data[DOMAIN]["displays"]
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({"termine": {"cals": {"calendar.familie": "event", "calendar.tobias": "event"}}})
+    await hub._load_calendars(hub.calendars())
+    assert hub.termine()["events"] == ["Urlaub", "10:00 Zahnarzt", "morgen 18:00 Training"]
