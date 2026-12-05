@@ -58,7 +58,7 @@ Palette der Visualisierung.
 `schoner`: Minuten ohne Berührung bis zum Bildschirmschoner (0 = aus), `schoner_hell`: Helligkeit dabei in %
 (gilt die geringere aus Schoner und Tag/Nacht). Ab Firmware 0.4.0.
 
-`seiten`: Reihenfolge im Dock, `start` immer zuerst. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
+`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“) ab Firmware 0.10.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
 „Nacht“) wahr ist; 0 = dunkel bis zur Berührung. `wecken`: bei neuer Alarm-Meldung hell schalten.
 
 ### `kopf`
@@ -144,8 +144,9 @@ Popup“). `null`, solange nichts wartet:
 {"n": 4, "i": "washing-machine", "f": "#4fd18b", "t": "Waschmaschine fertig", "s": "14:32", "mehr": 0, "wecken": true}
 ```
 
-Popups gibt es für neue Meldungen (Warnung, Info; Alarme nur, wenn das Alarm-Vollbild aus ist) und fertige
-Haushaltsgeräte; was beim Start der Integration schon offen ist, kommt nicht als Popup. `n` zählt jedes Popup: Ein
+Popups gibt es für neue Meldungen (Warnung, Info; Alarme nur, wenn das Alarm-Vollbild aus ist), fertige
+Haushaltsgeräte und (ab 2.9.0) Erkennungen „Person“ und „Paket“ der Klingelkamera von UniFi Protect („Person an der
+Tür“, Symbol `doorbell-video`, `s` = Kamera und Uhrzeit; „OK“ schließt nur das Popup); was beim Start der Integration schon offen ist, kommt nicht als Popup. `n` zählt jedes Popup: Ein
 neues `n` zeigt das Fenster (über Seiten und Schoner, unter Alarm, Klingel und PIN), bei `wecken` = `true` (nicht im
 Hausmodus „Nacht“) auch hell. `s` Details und Uhrzeit, `mehr` = weitere wartende Popups. „OK“ schließt es am Gerät
 sofort und schickt `popup:ok:<n>`; die Integration schickt dann das nächste oder `null`. Ein Popup verschwindet auch
@@ -184,8 +185,10 @@ jede Seite im Dock nach den festen Seiten; `[]` blendet alle aus.
 Kacheln eigener Seiten haben auch `a`, `w` und `wa` wie bei `kacheln`.
 
 Hat das Display einen **Raum** (Displays → „Raum“, ab 2.4.0), ist die erste Seite die Raumseite: Name und Symbol des
-Bereichs, Temperatur, Feuchte und dahinter Lichter und Rollos des Raums (zusammen höchstens sechs, Rollos höchstens
-die Hälfte der freien Plätze). Die eigenen Seiten folgen, zusammen bleiben es höchstens drei. Die Ziele `eigen:<seite>:…`
+Bereichs, Raumklima (Temperatur, darunter die Feuchte), der Hausmodus (Tipp wechselt Zuhause ↔ Nacht, aus Abwesend
+oder Urlaub zurück nach Zuhause; PIN wie bei `modus:`), bis zu zwei eigene Szenen des Raums (`scene.haus_*`) und
+dahinter Lichter und Rollos (zusammen höchstens sechs, Rollos höchstens die Hälfte der freien Plätze). Hausmodus und
+Szenen ab 2.9.0, ohne Hausmodus (ausgeschaltet) fehlt die Kachel. Die eigenen Seiten folgen, zusammen bleiben es höchstens drei. Die Ziele `eigen:<seite>:…`
 und `wert:eigen:…` zählen die Raumseite als Seite 0 mit. Keine neue Firmware nötig.
 `i` ist immer ein Symbol, das die Firmware kennt (`tools/icons.txt` im Firmware-Repository, `DISPLAY_ICONS` in
 `display.py`); sonst nimmt die Integration eines passend zur Domäne. Felder der Kacheln wie bei `kacheln`.
@@ -215,6 +218,18 @@ Liste mit 1–4 Kacheln für die Startseite, in der eingestellten Reihenfolge:
 
 Kachelarten: `pv_jetzt`, `energie_heute`, `klima_mittel`, `morgen` (Müll und Termine), `wetter`, `meldungen`,
 `geraete`, `strompreis`, `entity:<entity_id>` (Zustand einer Entität; Tippen schaltet Licht, Schalter, Rollo, Schloss).
+Ab 2.9.0 (jede Firmware ab 0.4.0):
+
+| Kachel | `v` | `s` | `u` | `hot` |
+|---|---|---|---|---|
+| `heizung` | Speicher oben / unten | Solar mit Leistung und Status der Solarthermie | Vorlauf mit Soll | Störung |
+| `lueftung` | Modus mit Stellwert (Tipp: Normal ↔ Intensiv, `a`) | Außenluft | Filter: verbleibende Stunden bzw. „wechseln“ | Störung Abluftlüfter |
+| `wasser` | Verbrauch seit Mitternacht (Langzeitstatistik des Zählers) | Hauptventil offen/zu bzw. „Dauerfluss“ | Zählerstand | Dauerfluss |
+| `kameras` | „Alle online“ bzw. „n offline“ | letzte Erkennung (Art · Kamera Uhrzeit) | Privatsphäre-Modus an | Kamera offline |
+
+Quellen wie die Karten der Übersicht im Panel: Integration „Solarthermie“ (sonst Speicher, Heizkurve und Vorlauf aus
+Einstellungen → Heizung), „Lüftung CW300“, Wasserzähler und Hauptventil aus Einstellungen → Wasser & Gas, UniFi Protect.
+Ab Firmware 0.10.0 öffnet ein Tipp auf `morgen` die Seite „Termine“, wenn sie im Dock steht.
 
 ### `hinweis`
 
@@ -237,6 +252,22 @@ Dienst schicken (siehe unten); leer = kein Knopf.
 ```
 
 `fluss`: Richtung der Linien zur Mitte (1 = zur Mitte, −1 = von der Mitte weg, 0 = ruht). `{}` ohne Energiedaten.
+
+### `termine`
+
+Seite „Termine“ (Firmware ab 0.10.0), `null`, solange `termine` nicht in `seiten` steht. Bis zu 8 Zeilen für heute und
+morgen, je Tag zuerst eine Überschrift:
+
+```json
+[{"k": 1, "t": "Heute"}, {"z": "ganztags", "t": "Geburtstag Oma", "s": "Familie", "f": "#5aa0ff"},
+ {"z": "10:00", "t": "Zahnarzt", "s": "Tobias", "f": "#4cbf6b"},
+ {"k": 1, "t": "Morgen"}, {"z": "Abfuhr", "t": "Gelbe Tonne", "s": "Müllabfuhr", "f": "#f2c230"}]
+```
+
+`z` Uhrzeit bzw. „ganztags“/„Abfuhr“, `t` Titel, `s` Kalender (Name aus Einstellungen → Termine), `f` Farbe des
+Kalenders wie auf der Seite „Kalender“ (Abfuhren: Farbe der Tonne). Termine wie in Kopfzeile und Schoner: laufende
+mehrtägige zählen zu heute, begonnene bleiben bis zu ihrem Ende, derselbe Termin aus zwei Kalendern nur einmal. `[]`
+zeigt „Heute und morgen nichts geplant“.
 
 ### `klima`
 
@@ -274,8 +305,8 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `gn:<entity_id>` | diesen Gute-Nacht-Punkt schließen bzw. ausschalten (nur wenn er gerade offen ist) |
 | `gn_alle` | alle offenen Punkte mit Aktion schließen |
 | `modus:<zuhause\|nacht\|abwesend\|urlaub>` | Hausmodus setzen (die Firmware zeigt vorher den Gute-Nacht-Check, wenn `gute_nacht.n > 0`) |
-| `kachel:<0–3>` | Kachel angetippt: `entity:`-Kacheln schalten (Licht, Schalter, Lüfter, Abdeckung, Schloss, Helfer umschalten; Szene, Skript, Taster auslösen). Ab Firmware 0.4.0 öffnen Energie-, Klima-, Meldungs- und Geräte-Kacheln stattdessen ihre Seite, wenn sie eingeschaltet ist, und melden nichts. |
-| `eigen:<seite>:<kachel>` | Kachel einer eigenen Seite angetippt (Seite 0–2, Kachel 0–5): schaltet wie eine `entity:`-Kachel |
+| `kachel:<0–3>` | Kachel angetippt: `entity:`-Kacheln schalten (Licht, Schalter, Lüfter, Abdeckung, Schloss, Helfer umschalten; Szene, Skript, Taster auslösen), `lueftung` wechselt Normal ↔ Intensiv. Ab Firmware 0.4.0 öffnen Energie-, Klima-, Meldungs- und Geräte-Kacheln stattdessen ihre Seite, wenn sie eingeschaltet ist, und melden nichts. |
+| `eigen:<seite>:<kachel>` | Kachel einer eigenen Seite angetippt (Seite 0–2, Kachel 0–5): schaltet wie eine `entity:`-Kachel; Hausmodus der Raumseite: Zuhause ↔ Nacht |
 | `wert:<kachel:N\|eigen:p:k>:<0–100>` | Regler nach langem Druck auf eine stellbare Kachel: Licht auf diese Helligkeit (0 = aus), Rollo auf diese Position |
 | `klingel:tuer` | „Tür öffnen“ im Klingel-Overlay (nur während es klingelt): Türöffner aus Einstellungen → Klingel auslösen wie im Panel (Schloss öffnen, Schalter mit Impuls, Taste, Skript) |
 | `alarm:ok:<k>`, `alarm:stumm:<k>` | Alarm-Vollbild: Meldung `k` quittieren bzw. 1 h stummschalten wie im Panel (Benutzer im Protokoll: „Display <Name>“); ist `k` nicht mehr aktiv, passiert nichts |
@@ -293,6 +324,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Seite „Termine“, Tipp auf Termine öffnet sie; Kacheln Heizung/Lüftung/Wasser/Kameras, Raumseite mit Hausmodus und Szenen, Kamera-Popups: jede ab 0.4.0 bzw. 0.9.0) | ab 2.9.0 | ab 0.10.0 |
 | 1 (Wecken über Bewegungsmelder, Popups, Raumseite) | ab 2.4.0 | ab 0.9.0 (Raumseite: jede ab 0.4.0) |
 | 1 (Alarm-Vollbild) | ab 1.22.0 | ab 0.8.0 |
 | 1 (PIN-Tastenfeld) | ab 1.20.0 | ab 0.7.0 |

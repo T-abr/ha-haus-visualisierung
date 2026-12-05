@@ -41,6 +41,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und im `CHANGELOG.md` beschreiben.
 | 30 | ~~Display-Speicher: Schriften, gemeinsame Stile~~, interner Puffer | später | M–L | teilweise umgesetzt |
 | 31 | ~~Display-Firmware in kleinere Dateien aufteilen~~ | mittel | M | umgesetzt |
 | 32 | „Jetzt lüften“-Hinweis aus innen/außen Feuchte | mittel | S–M | neu |
+| 33 | Display: „Was war los?“ kurz auf der Seite Haus | mittel | S–M | neu |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
@@ -151,6 +152,7 @@ automatisch, ohne Kacheln von Hand einzurichten. Firmware nur, wenn die Seite ei
 
 ### 29. Display: Wetter-/PV-Seite mit Stundenverlauf
 Temperatur, Regen und erwartete PV-Leistung der nächsten Stunden als kleine Kurven. Braucht neue Firmware.
+Wieder vorgeschlagen beim Angleichen des Displays an die Visualisierung (Tobias, 2026-12-05: vorerst Backlog).
 
 ### 30. Display-Speicher: Schriften, gemeinsame Stile, interner Puffer (teilweise umgesetzt)
 Restpunkte 6–8 der Display-Optimierung, zurückgestellt nach den Messwerten von Firmware 0.6.1 (Tobias, 2026-11-24):
@@ -177,6 +179,11 @@ Aus Temperatur und Feuchte innen und außen die absolute Feuchte berechnen (baut
 der Klimaseite auf): lohnt Lüften gerade, weil die Außenluft trockener ist, zeigt der Raum „Jetzt lüften, ca.
 10 min“; ist das Fenster lange offen und der Raum kühlt aus, „Fenster schließen“. Hinweis auf Raum- und Klimaseite,
 optional in den Meldungen. Regel im Backend (`alerts.py`), passt auch ohne Heizungssteuerung je Raum (siehe 5).
+
+### 33. Display: „Was war los?“ kurz auf der Seite Haus
+Die letzten drei bis vier Ereignisse der Zeitleiste (Klingeln, Tür, Alarm, Kamera-Erkennung) als Zeilen auf der
+Seite „Haus“, Quelle wie die Zeitleiste (zeitleiste.py). Braucht neue Firmware. Vorgeschlagen beim Angleichen des
+Displays (Tobias, 2026-12-05: vorerst Backlog).
 
 ## Vorgemerkt (früher vorgeschlagen)
 
