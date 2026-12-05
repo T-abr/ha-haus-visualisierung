@@ -257,7 +257,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     assert sent["protokoll"] == str(PROTOCOL) and json.loads(sent["einstellungen"])["name"] == "Flur"
     # leeres Haus ohne Meldungen: ruhige Hinweiszeile statt leerer Fläche
     assert json.loads(sent["hinweis"]) == {"i": "shield-check", "f": "#4fd18b", "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
-    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup"}
+    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine"}
     assert json.loads(sent["schoner"]) is None
     assert json.loads(sent["eigene"]) == []
     assert json.loads(sent["klingel"]) is None
@@ -271,7 +271,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     # „hallo“ nach dem Verbinden → alles neu; Tipp mit Gerätenamen wirkt auf das zugeordnete Display
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "hallo"}, blocking=True)
     await hass.async_block_till_done()
-    assert len(calls) == n + 16
+    assert len(calls) == n + 17
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "modus:abwesend"}, blocking=True)
     await _tick(hass)
     assert monitor.house.mode == "abwesend"
@@ -610,12 +610,14 @@ async def test_display_raumseite(hass: HomeAssistant) -> None:
     await _setup(hass)
     store = hass.data[DOMAIN]["store"]
     custom = [{"name": n, "tiles": [{"entity": "light.x"}]} for n in ("Eins", "Zwei", "Drei")]
-    await store.async_save({"displays": [{"name": "Bad", "area": bad, "custom": custom}, {"name": "Flur", "area": "gibtsnicht", "custom": custom}]})
+    disp = {"displays": [{"name": "Bad", "area": bad, "custom": custom}, {"name": "Flur", "area": "gibtsnicht", "custom": custom}]}
+    await store.async_save(disp)
     await _tick(hass)
     pages = _attr(hass, "sensor.haus_display_bad", "eigene")
     assert [p["n"] for p in pages] == ["Bad", "Eins", "Zwei"] and pages[0]["i"] == "shower"
     k = pages[0]["k"]
-    assert [x["n"] for x in k[:2]] == ["Temperatur", "Feuchte"] and k[0]["v"] == "22,5 °C" and k[1]["v"] == "61 %"
+    assert [x["n"] for x in k[:2]] == ["Raumklima", "Hausmodus"] and k[0]["v"] == "22,5 °C" and k[0]["s"] == "Feuchte 61 %"
+    assert k[1]["v"] == "Zuhause" and k[1]["s"] == "Tippen: Nacht" and k[1]["a"] is True
     assert len(k) == 6 and [x["i"] for x in k[2:]].count("window-shutter") == 2  # zwei Lichter, zwei Rollos
     # ohne gültigen Raum bleiben die drei eigenen Seiten
     assert [p["n"] for p in _attr(hass, "sensor.haus_display_flur", "eigene")] == ["Eins", "Zwei", "Drei"]
@@ -624,6 +626,23 @@ async def test_display_raumseite(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert [c.data for c in on] == [{"entity_id": [lights[0]]}]
     assert temp and hum and covers
+    # eigen:0:1 = Hausmodus: Zuhause → Nacht → Zuhause
+    monitor = hass.data[DOMAIN]["monitor"]
+    await hass.services.async_call(DOMAIN, "display_tap", {"display": "bad", "ziel": "eigen:0:1"}, blocking=True)
+    assert monitor.house.mode == "nacht"
+    await hass.services.async_call(DOMAIN, "display_tap", {"display": "bad", "ziel": "eigen:0:1"}, blocking=True)
+    assert monitor.house.mode == "zuhause"
+    # eigene Szenen des Raums kommen nach dem Hausmodus (höchstens zwei)
+    scenes = {"scenes": {sid: {"name": f"Szene {sid}", "icon": "mdi:palette", "area": bad, "ents": {lights[0]: {"on": True}}}
+                         for sid in ("abend", "hell", "dritte")}}
+    await store.async_save({**disp, **scenes})
+    await _tick(hass)
+    k = _attr(hass, "sensor.haus_display_bad", "eigene")[0]["k"]
+    assert [x["n"] for x in k[2:4]] == ["Szene abend", "Szene hell"] and k[2]["i"] == "palette" and k[2]["a"] is True
+    # ohne Hausmodus keine Kachel dafür
+    await store.async_save({**disp, **scenes, "house_mode": {"enabled": False}})
+    await _tick(hass)
+    assert "Hausmodus" not in [x["n"] for x in _attr(hass, "sensor.haus_display_bad", "eigene")[0]["k"]]
 
 
 async def test_display_wecken_bewegung(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
@@ -705,3 +724,28 @@ async def test_display_popup(hass: HomeAssistant, monkeypatch) -> None:
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "flur", "ziel": f"popup:ok:{p['n']}"}, blocking=True)
     await hass.async_block_till_done()
     assert acked == ["wash"] and _attr(hass, "sensor.haus_display_flur", "popup") is None
+
+
+async def test_termine_ganztags_und_uhrzeit(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Nächster Termin: laufende Ganztags-Termine zählen zu heute, begonnene erst mit ihrem Ende vorbei, Doppelte nur einmal."""
+    freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=10, minutes=30))
+    d = lambda n: (dt_util.now().date() + timedelta(days=n)).isoformat()  # noqa: E731
+    at = lambda n, h: (dt_util.start_of_local_day() + timedelta(days=n, hours=h)).isoformat()  # noqa: E731
+    hass.states.async_set("calendar.familie", "on", {"friendly_name": "Familie"})
+    hass.states.async_set("calendar.tobias", "on", {"friendly_name": "Tobias"})
+    async_mock_service(hass, "calendar", "get_events", supports_response=SupportsResponse.ONLY, response={
+        "calendar.familie": {"events": [
+            {"summary": "Urlaub", "start": d(-2), "end": d(3)},           # läuft seit vorgestern
+            {"summary": "Gestern", "start": d(-1), "end": d(0)},          # gestern vorbei
+            {"summary": "Zahnarzt", "start": at(0, 10), "end": at(0, 11)},  # hat begonnen, läuft noch
+            {"summary": "Frühstück", "start": at(0, 8), "end": at(0, 9)},   # vorbei
+            {"summary": "Training", "start": at(1, 18), "end": at(1, 19)},
+        ]},
+        "calendar.tobias": {"events": [{"summary": "Zahnarzt", "start": at(0, 10), "end": at(0, 11)}]},
+    })
+    await _setup(hass)
+    hub = hass.data[DOMAIN]["displays"]
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({"termine": {"cals": {"calendar.familie": "event", "calendar.tobias": "event"}}})
+    await hub._load_calendars(hub.calendars())
+    assert hub.termine()["events"] == ["Urlaub", "10:00 Zahnarzt", "morgen 18:00 Training"]

@@ -29,19 +29,23 @@ from typing import Any
 from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, ServiceCall, State, callback
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .alerts import UNAV, is_on, num
-from .const import DEFAULT_LAYOUT
+from .const import DEFAULT_LAYOUT, DOMAIN
 from .erkennung import WASTE_PLATFORMS, labelled, platform_of
+from .kameras import protect_entities
 from .klingel import find_bell, find_bell_camera, is_ring
+from .lueftung import vent_entities
 from .pin import KIND_TXT as PIN_TXT
 from .pin import LOCK_S as PIN_LOCK_S
 from .pin import Throttle, mode_kind, verify
 from .pin import needs as pin_needs
+from .wasser import is_flow, water_meters
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,8 +71,12 @@ TILES = {
     "meldungen": "Meldungen",
     "geraete": "Haushaltsgeräte",
     "strompreis": "Strompreis",
+    "heizung": "Heizung",
+    "lueftung": "Lüftung",
+    "wasser": "Wasser heute",
+    "kameras": "Kameras",
 }
-PAGES = ("start", "energie", "klima", "haus")
+PAGES = ("start", "energie", "klima", "haus", "termine")
 DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"]
 
 # Farben wie im Panel (stile.js)
@@ -116,6 +124,17 @@ WEATHER_TTL = 30 * 60
 CAL_TTL = 15 * 60
 BELL_IMG = (432, 243)  # Kamerabild im Overlay (16:9); die Firmware passt es mit gleichem Seitenverhältnis ein
 BELL_AFTER_DOOR = 15   # Sekunden, die das Overlay nach „Tür öffnen“ noch offen bleibt
+WATER_TTL = 10 * 60     # Wasser heute aus der Langzeitstatistik höchstens so oft neu holen
+DETECT_POPUP = {"Person": "Person", "Paket": "Paket"}  # Erkennungen der Klingelkamera, die als Popup kommen
+TERMINE_ROWS = 8        # Zeilen der Seite „Termine“ (Firmware ab 0.10.0)
+# Farben der Kalender ohne eigene Einstellung (wie PALETTE in modules/kalender.js)
+CAL_PALETTE = ("#5aa0ff", "#f06292", "#4cbf6b", "#ffb74d", "#ba68c8", "#4dd0e1", "#e57373", "#aed581")
+# Solarthermie (eigene Integration, Panel /solarthermie): Statustexte wie modules/heizung.js
+ST_PLATFORM = "solarthermie"
+ST_STATUS = {"no_data": "Keine Daten", "overtemperature": "Übertemperatur", "charging": "Lädt", "tank_full": "Speicher voll",
+             "pump_starting": "Pumpe startet", "pump_stalled": "Pumpe steht", "heating_up": "Heizt auf", "idle": "Ruhe"}
+LV_MODES = {"aus": "Aus", "abwesend": "Abwesend", "normal": "Normal", "intensiv": "Intensiv", "stosslueften": "Stoßlüften",
+            "manuell": "Manuell"}
 SENSOR_DELAY = 10     # Sekunden: Messwert-Änderungen gebündelt schicken (Display-Last, siehe CHANGELOG 1.18.1)
 
 
@@ -155,6 +174,15 @@ def bin_of(title: str) -> tuple[str, str]:
 def slug(value: Any) -> str:
     s = str(value or "").lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}))
     return re.sub(r"[^a-z0-9]+", "_", s).strip("_")[:20]
+
+
+def st_entities(hass: HomeAssistant) -> dict[str, str]:
+    """Entitäten der Integration „Solarthermie“ je Schlüssel (translation_key), erste Anlage; wie stEntities in heizung.js."""
+    by: dict[str, dict[str, str]] = {}
+    for e in er.async_get(hass).entities.values():
+        if e.platform == ST_PLATFORM and e.translation_key and not e.disabled_by:
+            by.setdefault(e.device_id or e.config_entry_id or "", {})[e.translation_key] = e.entity_id
+    return by[min(by)] if by else {}
 
 
 def device_service(device: str) -> str:
@@ -360,6 +388,12 @@ class DisplayHub:
         self._popup_seen: set[str] | None = None
         self._popups: dict[str, list[dict[str, Any]]] = {}
         self._popup_n = 0
+        # Wasser heute (Langzeitstatistik), Erkennungen von UniFi Protect (zuletzt und als Popup)
+        self._water: dict[str, Any] = {"at": 0.0, "eid": None, "change": None}
+        self._protect: dict[str, Any] = {"at": 0.0, "ents": {}}
+        self._last_det: dict[str, Any] | None = None
+        self._det_popups: dict[str, dict[str, Any]] = {}
+        self._det_n = 0
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -414,6 +448,8 @@ class DisplayHub:
         if eid == self._bell_eid and is_ring(event.data.get("old_state"), event.data.get("new_state")):
             self.start_ring()
             return
+        if eid.startswith("binary_sensor.") and eid in (self.protect().get("detect") or {}):
+            self._detection(eid, event.data.get("old_state"), event.data.get("new_state"))
         if any(d.get("motion") == eid for d in self.displays):
             if is_on(event.data.get("new_state")) != is_on(event.data.get("old_state")):
                 self._motion(eid, is_on(event.data.get("new_state")))
@@ -440,6 +476,22 @@ class DisplayHub:
         ents |= {e for k, e in self.monitor._outdoor.items() if k == "temperature"}
         ents |= {e for d in self.displays for t in d["tiles"] if t.startswith("entity:") for e in [t[7:]]}
         ents |= {t["entity"] for d in self.displays for pg in self.pages(d) for t in pg["tiles"]}
+        ents |= {t["sub"] for d in self.displays for pg in self.pages(d) for t in pg["tiles"] if t.get("sub")}
+        keys = {k for d in self.displays for k in d["tiles"]}
+        if "heizung" in keys:
+            S = st_entities(self.hass)
+            ents |= set(S.values())
+            st = self.hass.states.get(S.get("status", ""))
+            ents |= {e for e in ((st.attributes.get("anlage_entities") or {}).values() if st else []) if isinstance(e, str)}
+            H = self.layout.get("heating") or {}
+            ents |= {e for e in [*(H.get("tank") or []), H.get("curve"), H.get("flow")] if isinstance(e, str) and e}
+        if "lueftung" in keys:
+            ents |= set(vent_entities(self.hass).values())
+        if "wasser" in keys:
+            ents |= {e for e in (self.water_meter(), self.water_valve()) if e}
+        if "kameras" in keys:
+            P = self.protect()
+            ents |= set(P.get("cameras") or []) | set((P.get("privacy") or {}).values())
         return ents
 
     @callback
@@ -479,14 +531,46 @@ class DisplayHub:
         return self._wake[d["id"]]
 
     # ---------- Raumbezug (Backlog 28): Seite eines Bereichs als erste eigene Seite ----------
+    def mode_entity(self) -> str | None:
+        """Auswahl-Entität des Hausmodus (select.py), auch nach dem Umbenennen; None, wenn der Hausmodus aus ist."""
+        if (self.layout.get("house_mode") or {}).get("enabled") is False:
+            return None
+        e = next((e for e in er.async_get(self.hass).entities.values()
+                  if e.platform == DOMAIN and e.domain == "select" and str(e.unique_id).endswith("_hausmodus")), None)
+        return e.entity_id if e else None
+
+    def _mode_target(self) -> str:
+        """Tipp auf die Hausmodus-Kachel: Zuhause ↔ Nacht; aus Abwesend/Urlaub zurück nach Zuhause."""
+        return "nacht" if self._mode() == "zuhause" else "zuhause"
+
+    def room_scenes(self, aid: str) -> list[str]:
+        """Eigene Szenen (scene.haus_*) des Bereichs, in der Reihenfolge der Einstellungen."""
+        reg = er.async_get(self.hass)
+        order = list((self.layout.get("scenes") or {}))
+        out = []
+        for e in reg.entities.values():
+            if e.platform != DOMAIN or e.domain != "scene" or e.area_id != aid:
+                continue
+            st = self.hass.states.get(e.entity_id)
+            sid = st.attributes.get("haus_szene") if st else None
+            if sid in order:
+                out.append((order.index(sid), e.entity_id))
+        return [e for _i, e in sorted(out)]
+
     def room_page(self, d: dict) -> dict | None:
-        """Temperatur, Feuchte, Licht und Rollos des Bereichs, ohne Kacheln von Hand (höchstens sechs Kacheln)."""
+        """Raumklima, Hausmodus, Szenen, Licht und Rollos des Bereichs, ohne Kacheln von Hand (höchstens sechs Kacheln)."""
         aid = d.get("area")
         r = next((r for r in self.monitor._rooms if r.area_id == aid), None) if aid else None
         if r is None:
             return None
-        tiles = [{"entity": e, "name": n, "icon": i} for e, n, i in
-                 ((r.temp_id, "Temperatur", "thermometer"), (r.hum_id, "Feuchte", "water-percent")) if e]
+        tiles: list[dict] = []
+        if r.temp_id:  # Temperatur mit Feuchte darunter in einer Kachel
+            tiles.append({"entity": r.temp_id, "name": "Raumklima", "icon": "thermometer", "sub": r.hum_id or ""})
+        elif r.hum_id:
+            tiles.append({"entity": r.hum_id, "name": "Feuchte", "icon": "water-percent"})
+        if me := self.mode_entity():
+            tiles.append({"entity": me, "name": "Hausmodus", "icon": ""})
+        tiles += [{"entity": e, "name": "", "icon": ""} for e in self.room_scenes(aid)[:2]]
         lights, covers = r.groups.get("light", []), r.groups.get("cover", [])
         free = CUSTOM_TILES - len(tiles)
         nc = min(len(covers), free // 2)       # Rollos höchstens die Hälfte, wenn es genug Lichter gibt
@@ -519,7 +603,37 @@ class DisplayHub:
                 ic = str(r.get("icon") or "").removeprefix("mdi:")
                 out[f"g:{r['id']}"] = {"lvl": "geraet", "i": ic if ic in DISPLAY_ICONS else "check-circle-outline", "f": C_OK,
                                        "t": f"{r['name']} fertig", "s": ""}
+        now = time.time()
+        for k, p in list(self._det_popups.items()):
+            if now - p["at"] >= POPUP_S:
+                del self._det_popups[k]
+            else:
+                out[k] = p
         return out
+
+    # ---------- UniFi Protect: Erkennungen (letzte für die Kachel, an der Klingel als Popup) ----------
+    def protect(self) -> dict[str, Any]:
+        """protect_entities, höchstens jede Minute neu aus der Registrierung."""
+        if time.time() - self._protect["at"] > 60:
+            self._protect = {"at": time.time(), "ents": protect_entities(self.hass)}
+        return self._protect["ents"]
+
+    def _cam_name(self, cam: str) -> str:
+        st = self.hass.states.get(cam) if cam else None
+        return str((st.name if st else "") or cam or "Kamera")
+
+    @callback
+    def _detection(self, eid: str, old: State | None, new: State | None) -> None:
+        if not is_on(new) or is_on(old) or (old is not None and old.state in UNAV):
+            return
+        kind, cam = self.protect()["detect"][eid]
+        self._last_det = {"kind": kind, "cam": cam, "at": time.time()}
+        bell_cam = self.bell_camera() if any(d.get("popup", True) for d in self.displays) else None
+        if kind in DETECT_POPUP and cam and cam == bell_cam:
+            self._det_n += 1
+            self._det_popups[f"k:{self._det_n}"] = {"lvl": "kamera", "i": "doorbell-video", "f": C_ACCENT, "at": time.time(),
+                                                   "t": f"{DETECT_POPUP[kind]} an der Tür", "s": self._cam_name(cam)}
+        self.schedule(0.5)
 
     def _update_popups(self) -> None:
         src = self._popup_sources()
@@ -559,7 +673,17 @@ class DisplayHub:
         return find_bell(self.hass, self.layout.get("doorbell") or {})
 
     def bell_camera(self) -> str | None:
-        return find_bell_camera(self.hass, self.layout.get("doorbell") or {}, self.bell_entity())
+        """Kamera der Klingel; bei UniFi Protect die Kamera-Entität desselben Geräts, die protect_entities wählt
+        (Hauptkanal, nicht Paketkamera oder „insecure“), damit Standbild und Erkennungen zur selben Kamera gehören."""
+        cam = find_bell_camera(self.hass, self.layout.get("doorbell") or {}, self.bell_entity())
+        cams = self.protect().get("cameras") or []
+        if cam and cams and cam not in cams:
+            reg = er.async_get(self.hass)
+            dev = (e := reg.async_get(cam)) and e.device_id
+            same = [c for c in cams if dev and (x := reg.async_get(c)) and x.device_id == dev]
+            if same:
+                return same[0]
+        return cam
 
     @callback
     def start_ring(self, test: bool = False) -> None:
@@ -778,14 +902,23 @@ class DisplayHub:
         events = []
         for eid, val in (res or {}).items():
             for ev in (val or {}).get("events", []):
-                s = str(ev.get("start") or "")
+                s, e = str(ev.get("start") or ""), str(ev.get("end") or "")
                 all_day = len(s) == 10
                 when = dt_util.parse_datetime(s) if not all_day else None
                 day = dt_util.parse_date(s[:10]) if all_day else (dt_util.as_local(when).date() if when else None)
                 if day is None:
                     continue
-                events.append({"kind": kinds.get(eid, "event"), "title": str(ev.get("summary") or "Termin").strip(),
-                               "day": day.isoformat(), "time": "" if all_day or not when else dt_util.as_local(when).strftime("%H:%M")})
+                # Ende wie termEvents im Panel: Ganztägige bis Mitternacht des End-Tags (ohne Ende ein Tag), sonst 1 h
+                if all_day:
+                    end_day = dt_util.parse_date(e[:10]) if len(e) >= 10 else None
+                    end_day = end_day if end_day and end_day > day else day + timedelta(days=1)
+                    end = dt_util.start_of_local_day(end_day).timestamp()
+                else:
+                    until = dt_util.parse_datetime(e) if e else None
+                    end = until.timestamp() if until and until > when else when.timestamp() + 3600
+                events.append({"eid": eid, "kind": kinds.get(eid, "event"), "title": str(ev.get("summary") or "Termin").strip(),
+                               "day": day.isoformat(), "end": end,
+                               "time": "" if all_day or not when else dt_util.as_local(when).strftime("%H:%M")})
         self._cal = {"at": time.time(), "events": events}
 
     def _ensure_async(self) -> None:
@@ -797,22 +930,97 @@ class DisplayHub:
         if cals and time.time() - self._cal["at"] > CAL_TTL:
             self._cal["at"] = time.time()
             self._fetch("calendar", lambda: self._load_calendars(cals))
+        meter = self.water_meter() if any("wasser" in d["tiles"] for d in self.displays) else None
+        if meter and (self._water["eid"] != meter or time.time() - self._water["at"] > WATER_TTL):
+            self._water["at"] = time.time()
+            self._fetch("water", lambda: self._load_water(meter))
+
+    # ---------- Wasser heute (Kachel „Wasser heute“) ----------
+    def water_cfg(self) -> dict:
+        return {**DEFAULT_LAYOUT["water"], **(self.layout.get("water") or {})}
+
+    def water_meter(self) -> str | None:
+        """Wasserzähler wie waterCfg im Panel: Einstellung, Label „Haus Wasser“, sonst der erste Zähler (kein Durchfluss)."""
+        W = self.water_cfg()
+        if W.get("enabled") is False:
+            return None
+        if W.get("meter"):
+            return W["meter"] if self.hass.states.get(W["meter"]) else None
+        cands = labelled(self.hass, "haus_wasser", ("sensor",)) or sorted(water_meters(self.hass, self.layout), key=lambda e: (len(e), e))
+        return next((e for e in cands if (st := self.hass.states.get(e)) and not is_flow(st)), None)
+
+    def water_valve(self) -> str | None:
+        W = self.water_cfg()
+        if W.get("valve") and self.hass.states.get(W["valve"]):
+            return W["valve"]
+        return next((e for e in labelled(self.hass, "haus_hauptventil") if e.split(".", 1)[0] in ("valve", "switch", "input_boolean")), None)
+
+    async def _load_water(self, eid: str) -> None:
+        """Verbrauch seit Mitternacht aus der Langzeitstatistik (wie die Karte Wasser & Gas im Panel)."""
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415 – Recorder ist optional
+        from homeassistant.components.recorder.statistics import statistic_during_period  # noqa: PLC0415
+
+        res = await get_instance(self.hass).async_add_executor_job(
+            statistic_during_period, self.hass, dt_util.start_of_local_day(), None, eid, {"change"}, None)
+        self._water = {"at": time.time(), "eid": eid, "change": (res or {}).get("change")}
+
+    def _soon(self) -> list[dict]:
+        """Termine heute und morgen, mit `rel` (0 = heute); wie termEvents im Panel: vorbei ist ein Termin erst mit
+        seinem Ende, laufende (mehrtägig, schon begonnen) zählen zu heute, derselbe Termin aus zwei Kalendern nur einmal."""
+        now = dt_util.now()
+        today = now.date()
+        evs, seen = [], set()
+        for e in self._cal["events"]:
+            rel = max(0, (datetime.fromisoformat(e["day"]).date() - today).days)
+            key = (e["kind"], rel, e["title"].lower(), e["time"])
+            if e.get("end", float("inf")) > now.timestamp() and rel <= 1 and key not in seen:
+                seen.add(key)
+                evs.append({**e, "rel": rel})
+        return evs
+
+    def cal_style(self) -> dict[str, tuple[str, str]]:
+        """Farbe und Name je Kalender wie kalCals im Panel (Einstellungen, sonst feste Farbreihe bzw. Name der Entität)."""
+        T = self.layout.get("termine") or {}
+        C, N = T.get("colors") or {}, T.get("names") or {}
+        out = {}
+        for i, (eid, _k) in enumerate(self.calendars()):
+            st = self.hass.states.get(eid)
+            c = C.get(eid) if re.match(r"^#[0-9a-f]{6}$", str(C.get(eid) or ""), re.I) else CAL_PALETTE[i % len(CAL_PALETTE)]
+            out[eid] = (c, str(N.get(eid) or "").strip() or str((st.name if st else "") or eid))
+        return out
+
+    def termine_liste(self) -> list[dict]:
+        """Seite „Termine“: Zeilen für heute und morgen, je Tag eine Überschrift {k: 1, t}; Termine {z, t, s, f}
+        (Uhrzeit bzw. „ganztags“, Titel, Kalender, Farbe), Abfuhren mit der Farbe der Tonne."""
+        style = self.cal_style()
+        evs = self._soon()
+        rows: list[dict] = []
+        for day, word in ((0, "Heute"), (1, "Morgen")):
+            items = sorted((e for e in evs if e["rel"] == day), key=lambda e: (e["time"] or "", e["kind"] != "waste", e["title"].lower()))
+            if not items:
+                continue
+            rows.append({"k": 1, "t": word})
+            for e in items:
+                if e["kind"] == "waste":
+                    rows.append({"z": "Abfuhr", "t": e["title"], "s": "Müllabfuhr", "f": bin_of(e["title"])[0]})
+                else:
+                    color, name = style.get(e.get("eid", ""), (C_ACCENT, ""))
+                    rows.append({"z": e["time"] or "ganztags", "t": e["title"], "s": name, "f": color})
+        return rows[:TERMINE_ROWS]
 
     def termine(self) -> dict | None:
         """Nächste Abfuhr (heute bis 12 Uhr oder morgen) und Termine heute/morgen – wie termSummary im Panel."""
         now = dt_util.now()
-        today = now.date()
         eve = int((self.layout.get("termine") or {}).get("evening", 17))
 
         def rel(ev: dict) -> int:
-            return (datetime.fromisoformat(ev["day"]).date() - today).days
+            return ev["rel"]
 
-        evs = [e for e in self._cal["events"] if 0 <= rel(e) <= 1]
+        evs = self._soon()
         waste_day = next((rel(e) for e in sorted(evs, key=rel) if e["kind"] == "waste"
                           and ((rel(e) == 0 and now.hour < 12) or rel(e) == 1)), None)
         waste = [e["title"] for e in evs if e["kind"] == "waste" and rel(e) == waste_day] if waste_day is not None else []
-        events = sorted((e for e in evs if e["kind"] == "event" and not (rel(e) == 0 and e["time"] and e["time"] < now.strftime("%H:%M"))),
-                        key=lambda e: (rel(e), e["time"] or "00:00"))
+        events = sorted((e for e in evs if e["kind"] == "event"), key=lambda e: (rel(e), e["time"] or "00:00"))
         if not waste and not events:
             return None
         hot = bool(waste) and (now.hour >= eve if waste_day == 1 else now.hour < 10)
@@ -1007,6 +1215,14 @@ class DisplayHub:
         elif key == "strompreis":
             ct = self.price_ct()
             base.update(n="Strompreis", i="currency-eur", f=C_WARM, v=f"{de(ct, 1)} ct" if ct is not None else "–", s="pro kWh jetzt")
+        elif key == "heizung":
+            self._tile_heat(base)
+        elif key == "lueftung":
+            self._tile_vent(base)
+        elif key == "wasser":
+            self._tile_water(base)
+        elif key == "kameras":
+            self._tile_cams(base)
         elif key.startswith("entity:"):
             eid = key[7:]
             st = get(eid)
@@ -1024,6 +1240,127 @@ class DisplayHub:
             if info := stell_info(st):
                 base["w"], base["wa"] = info
         return base
+
+    # ---------- Kacheln für Heizung, Lüftung, Wasser, Kameras (wie die Karten der Übersicht im Panel) ----------
+    def _tile_heat(self, base: dict) -> None:
+        """Speicher oben/unten, Solar, Vorlauf; Quelle Solarthermie, sonst die Felder der Heizungskarte (Einstellungen)."""
+        get = self.hass.states.get
+        H = {**DEFAULT_LAYOUT["heating"], **(self.layout.get("heating") or {})}
+        S = st_entities(self.hass)
+        status = get(S["status"]) if S.get("status") else None
+        src = (status.attributes.get("anlage_entities") or {}) if status else {}
+        tank = [e for e in (src.get("tank_top"), src.get("tank_middle"), src.get("tank_bottom")) if e and get(e)]
+        if not tank:
+            tank = [e for e in (H.get("tank") or []) if isinstance(e, str) and get(e)]
+        tank = tank[:1] + tank[-1:] if len(tank) > 1 else tank
+        vals = [num(get(e)) for e in tank]
+        base.update(n="Heizung", i="radiator", f=C_HEAT)
+        if vals and vals[0] is not None:
+            base["v"] = f"{de(vals[0], 0)}°" + (f" / {de(vals[1], 0)}°" if len(vals) > 1 and vals[1] is not None else "")
+            base["vr"] = f"{de(vals[0], 0)}°" + ("  " + rc(f"/ {de(vals[1], 0)}°", C_DIM) if len(vals) > 1 and vals[1] is not None else "")
+            base["s"] = "Speicher oben/unten" if len(vals) > 1 else "Speicher"
+        if status is not None:
+            p = num(get(S["solar_power"])) if S.get("solar_power") else None
+            txt = ST_STATUS.get(status.state, status.state)
+            on = status.state == "charging" or (p is not None and p > 0)
+            base["s"] = f"Solar {de(p, 1)} kW · {txt}" if on and p is not None else f"Solar: {txt}"
+            if on:
+                base["sr"] = f"Solar {rc(f'{de(p, 1)} kW', C_WARM)} · {txt}" if p is not None else rc(f"Solar: {txt}", C_WARM)
+        soll_e = S.get("flow_target") or H.get("curve") or ""
+        ist_e = src.get("heating_flow_temp") or H.get("flow") or ""
+        soll, ist = num(get(soll_e)) if soll_e else None, num(get(ist_e)) if ist_e else None
+        if ist is not None or soll is not None:
+            base["u"] = f"Vorlauf {de(ist if ist is not None else soll, 0)}°" + (f" · Soll {de(soll, 0)}°" if ist is not None and soll is not None else "")
+        if S.get("problem") and is_on(get(S["problem"])):
+            base.update(hot=True, s="Störung", sr=rc("Störung", C_ALERT))
+
+    def _tile_vent(self, base: dict) -> None:
+        """Modus mit Stellwert, Außenluft, Filter; Tipp wechselt Normal ↔ Intensiv."""
+        get = self.hass.states.get
+        V = vent_entities(self.hass)
+        base.update(n="Lüftung", i="fan", f=C_COOL)
+        ms = get(V["modus"]) if V.get("modus") else None
+        if ms is None:
+            return
+        pct_v = num(get(V["stellwert"])) if V.get("stellwert") else None
+        name = LV_MODES.get(ms.state, ms.state)
+        base["v"] = name + (f" {round(pct_v)} %" if pct_v is not None else "")
+        base["vr"] = name + ("  " + rc(f"{round(pct_v)} %", C_DIM) if pct_v is not None else "")
+        base["f"] = C_DIM if ms.state == "aus" else C_COOL
+        out = num(get(V["temperatur_aussenluft"])) if V.get("temperatur_aussenluft") else None
+        if out is not None:
+            base["s"] = f"Außenluft {de(out, 1)}°"
+        fh = num(get(V["filter_laufzeit"])) if V.get("filter_laufzeit") else None
+        fmax = num(get(V["filter_wechselintervall"])) if V.get("filter_wechselintervall") else None
+        if V.get("filter_wechseln") and is_on(get(V["filter_wechseln"])):
+            base["u"] = "Filter wechseln"
+        elif fh is not None and fmax:
+            base["u"] = f"Filter noch {de(max(0.0, fmax - fh), 0)} h"
+        if V.get("storung_abluftlufter") and is_on(get(V["storung_abluftlufter"])):
+            base.update(hot=True, s="Störung Abluftlüfter", sr=rc("Störung Abluftlüfter", C_ALERT))
+        if ms.state not in UNAV:
+            base["a"] = True
+
+    def vent_target(self) -> tuple[str, str] | None:
+        """Tipp auf die Lüftungskachel: (Auswahl-Entität, neuer Modus)."""
+        V = vent_entities(self.hass)
+        st = self.hass.states.get(V["modus"]) if V.get("modus") else None
+        if st is None or st.state in UNAV:
+            return None
+        return V["modus"], "intensiv" if st.state == "normal" else "normal"
+
+    def _tile_water(self, base: dict) -> None:
+        """Verbrauch seit Mitternacht, Dauerfluss-Warnung, Hauptventil."""
+        get = self.hass.states.get
+        base.update(i="water", f=C_COOL)
+        meter = self.water_meter()
+        st = get(meter) if meter else None
+        ch = self._water["change"] if self._water["eid"] == meter else None
+        if st is not None and isinstance(ch, (int, float)):
+            unit = str(st.attributes.get("unit_of_measurement") or "")
+            liters = ch * 1000 if unit == "m³" else ch if unit == "L" else None
+            base["v"] = (f"{de(liters, 0)} L" if liters < 10000 else f"{de(liters / 1000, 1)} m³") if liters is not None else f"{de(ch, 2)} {unit}"
+        valve = self.water_valve()
+        if valve and (vs := get(valve)) is not None:
+            shut = vs.state in ("closed", "closing", "off")
+            base["s"] = f"Hauptventil {'zu' if shut else 'offen'}"
+            if shut:
+                base["sr"] = rc(base["s"], C_WARM)
+        flow = next((a for a in self._alerts() if str(a.get("key", "")).startswith("water_flow:")), None)
+        if flow:
+            base.update(hot=True, s="Dauerfluss", sr=rc("Dauerfluss", C_ALERT), f=C_ALERT)
+        if st is not None:
+            unit = str(st.attributes.get("unit_of_measurement") or "")
+            if (v := num(st)) is not None:
+                base["u"] = f"Zähler {de(v, 1)} {unit}".strip()
+
+    def _tile_cams(self, base: dict) -> None:
+        """Kameras online/offline, letzte Erkennung, Privatsphäre-Modus."""
+        get = self.hass.states.get
+        P = self.protect()
+        cams = P.get("cameras") or []
+        base.update(i="cctv", f=C_OK)
+        if not cams:
+            return
+        down = [c for c in cams if (st := get(c)) is not None and st.state == "unavailable"]
+        if down:
+            base.update(v=f"{len(down)} offline", vf=C_ALERT, f=C_ALERT, hot=True)
+        else:
+            base["v"] = "Alle online" if len(cams) > 1 else "Online"
+        det = self._last_det
+        if det is None:  # nach dem Start: letzte Erkennung aus den Zuständen (Ende der Erkennung)
+            cand = [(st.last_changed.timestamp(), k, c) for e, (k, c) in (P.get("detect") or {}).items()
+                    if (st := get(e)) is not None and st.state not in UNAV]
+            if cand:
+                at, k, c = max(cand)
+                det = {"kind": k, "cam": c, "at": at}
+        if det:
+            when = dt_util.as_local(dt_util.utc_from_timestamp(det["at"]))
+            day = "" if when.date() == dt_util.now().date() else when.strftime("%d.%m. ")
+            base["s"] = f"{det['kind']} · {self._cam_name(det['cam'])} {day}{when.strftime('%H:%M')}"
+        priv = [s for c, s in (P.get("privacy") or {}).items() if is_on(get(s))]
+        if priv:
+            base["u"] = f"Privatsphäre {len(priv)} von {len(cams)}"
 
     def schoner(self) -> dict:
         """Bildschirmschoner wie am Wandpanel: Wetter, PV, morgen, Hausmodus; Müll und Termine; fertige Geräte; Meldungen."""
@@ -1072,9 +1409,18 @@ class DisplayHub:
 
     def custom_tile(self, t: dict) -> dict:
         """Kachel einer eigenen Seite: wie eine entity:-Kachel, mit eigenem Namen und Symbol."""
+        if t["entity"] == self.mode_entity():
+            # Hausmodus der Raumseite: Tipp wechselt Zuhause ↔ Nacht (aus Abwesend/Urlaub zurück nach Zuhause)
+            m = self._mode()
+            n, i, f = MODE_INFO.get(m, (m, "home", C_DIM))
+            return {"i": i, "f": f, "n": t["name"] or "Hausmodus", "v": n, "vf": "", "a": True,
+                    "s": f"Tippen: {MODE_INFO[self._mode_target()][0]}"}
         x = self.tile(f"entity:{t['entity']}")
         out = {"i": display_icon(t["icon"], t["entity"], self.hass.states.get(t["entity"])), "f": x["f"],
                "n": t["name"] or x["n"], "v": x["v"], "vf": x["vf"], "s": x["s"]}
+        if t.get("sub") is not None:  # Raumseite: Feuchte statt Raumname unter der Temperatur
+            hum = num(self.hass.states.get(t["sub"])) if t["sub"] else None
+            out["s"] = f"Feuchte {round(hum)} %" if hum is not None else ""
         out.update({k: x[k] for k in ("a", "w", "wa") if k in x})
         return out
 
@@ -1138,6 +1484,7 @@ class DisplayHub:
             "klingel": _dumps(self.klingel() if d["bell"] else None),
             "alarm": _dumps(self.alarm() if d["alarm"] else None),
             "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]]} for pg in self.pages(d)]),
+            "termine": _dumps(self.termine_liste() if "termine" in d["pages"] else None),
             "wecken": _dumps(self.wecken(d)),
             "popup": _dumps(self.popup(d) if d["popup"] else None),
             "haus": _dumps({"modus": mode, "modi": [[k, nm, ic] for k, nm, ic, _f in MODES],
@@ -1223,6 +1570,8 @@ class DisplayHub:
                 eid = self.pages(d)[int(pi)]["tiles"][int(ki)]["entity"]
         except (ValueError, IndexError, KeyError):
             return None
+        if eid and eid == self.mode_entity():
+            return mode_kind(self._mode(), self._mode_target())
         if eid.startswith("lock.") and (st := self.hass.states.get(eid)) is not None and st.state == "locked":
             return "door"
         return None
@@ -1356,6 +1705,11 @@ class DisplayHub:
                 key = d["tiles"][int(ziel[7:])]
             except (ValueError, IndexError):
                 return
+            if key == "lueftung" and (vt := self.vent_target()):
+                try:
+                    await self.hass.services.async_call("select", "select_option", {"entity_id": vt[0], "option": vt[1]}, blocking=False)
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.warning("Display %s: Lüftung nicht umgestellt: %s", did, err)
             if key.startswith("entity:") and (svc := tap_service(key[7:], self.hass.states.get(key[7:]))):
                 try:
                     await self.hass.services.async_call(*svc, {"entity_id": key[7:]}, blocking=False)
@@ -1367,7 +1721,9 @@ class DisplayHub:
                 eid = self.pages(d)[int(pi)]["tiles"][int(ki)]["entity"]
             except (ValueError, IndexError, KeyError):
                 return
-            if svc := tap_service(eid, self.hass.states.get(eid)):
+            if eid == self.mode_entity():
+                self.monitor.house.set_mode(self._mode_target(), f"Display {d['name']}", "display")
+            elif svc := tap_service(eid, self.hass.states.get(eid)):
                 try:
                     await self.hass.services.async_call(*svc, {"entity_id": eid}, blocking=False)
                 except Exception as err:  # noqa: BLE001

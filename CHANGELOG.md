@@ -4,6 +4,20 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **Wanddisplay an die Visualisierung angeglichen** (Firmware 0.10.0 für die Seite „Termine“, alles andere geht mit jeder Firmware):
+  - Neue Kacheln für die Startseite: **Heizung** (Speicher oben/unten, Solar, Vorlauf mit Soll, Störung), **Lüftung** (Modus mit Stellwert, Außenluft, Filter; Tipp wechselt Normal ↔ Intensiv), **Wasser heute** (Verbrauch seit Mitternacht, Hauptventil, Dauerfluss) und **Kameras** (online/offline, letzte Erkennung, Privatsphäre). Quellen wie die Karten der Übersicht.
+  - **Raumseite** mit Hausmodus (Tipp: Zuhause ↔ Nacht, PIN wie gewohnt) und bis zu zwei eigenen Szenen des Raums; Temperatur und Feuchte teilen sich jetzt eine Kachel.
+  - **Klingel über UniFi Protect:** Das Standbild kommt vom Hauptkanal der Klingelkamera; erkennt sie eine Person oder ein Paket, erscheint ein Popup „Person an der Tür“.
+  - **Seite „Termine“** (Einstellungen → Displays → Seiten): heute und morgen als Liste mit Uhrzeit, Kalender und dessen Farbe wie auf der Kalenderseite, Abfuhren mit der Farbe der Tonne. Ein Tipp auf die Kachel „Müll und Termine“ öffnet sie.
+- **Firmware 0.10.0 liegt bei** (Seite „Termine“, Termin-Kachel ohne Überlagerung): Flashen aus dem Browser und Update über das Netz bieten sie an.
+
+### Behoben
+- **Wanddisplay, Kachel „Nächster Termin“:** Termine zählen jetzt wie in Kopfzeile und Bildschirmschoner des Panels. Mehrtägige Ganztags-Termine, die schon begonnen haben (z. B. Urlaub), erscheinen heute; ein begonnener Termin verschwindet erst mit seinem Ende; derselbe Termin aus zwei Kalendern steht nur einmal da. Dass ein langer Termin über die zweite Zeile der Kachel lief, behebt Firmware 0.10.0.
+
+### Tests
+- Backend: Ganztags- und Uhrzeittermine für das Wanddisplay (laufend, vorbei, doppelt); neue Kacheln, Raumseite mit Hausmodus und Szenen, Kamera-Popups, Seite „Termine“.
+
 ## 2.8.0 – 2026-12-04
 
 ### Neu
