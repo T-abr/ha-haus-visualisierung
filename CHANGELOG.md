@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.9.0 – 2026-12-05
+
 ### Neu
 - **Wanddisplay an die Visualisierung angeglichen** (Firmware 0.10.0 für die Seite „Termine“, alles andere geht mit jeder Firmware):
   - Neue Kacheln für die Startseite: **Heizung** (Speicher oben/unten, Solar, Vorlauf mit Soll, Störung), **Lüftung** (Modus mit Stellwert, Außenluft, Filter; Tipp wechselt Normal ↔ Intensiv), **Wasser heute** (Verbrauch seit Mitternacht, Hauptventil, Dauerfluss) und **Kameras** (online/offline, letzte Erkennung, Privatsphäre). Quellen wie die Karten der Übersicht.
