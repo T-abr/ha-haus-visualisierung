@@ -2,7 +2,15 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
-## Unveröffentlicht
+## 2.10.1 – 2026-12-06
+
+### Geändert
+- **CHANGELOG-Einträge als eigene Dateien:** Jeder Pull Request legt seinen Eintrag als Datei in `changelog.d/` ab statt im `CHANGELOG.md`. Der Release-Workflow (`scripts/bump_version.py`) fasst die Dateien nach Überschrift zusammen, schreibt sie unter der neuen Version ins `CHANGELOG.md` und löscht sie. Ein noch vorhandener Abschnitt „Unveröffentlicht“ wird mit übernommen. Damit entfallen die Konflikte im CHANGELOG beim Mergen mehrerer PRs. Vorschau: `python3 scripts/changelog.py`.
+- **Seitenleiste der Einstellungen schlanker:** Sichtbar sind nur noch die Bereiche (Haus, Sicherheit, …); ausgeklappt ist allein der Bereich, in dem man gerade ist. Die Kurzinfo unter den Abschnitten (z. B. „3 ausgeblendet“, „keine“) entfällt. Am Handy klappt ein Tipp auf einen Bereich ihn in der Liste auf, der Abschnitt öffnet sich mit dem Tipp darauf.
+
+### Tests
+- `scripts/check_version.py` (CI und `tests/changed.py`) prüft die Dateien in `changelog.d/` auf erlaubte Überschriften und Aufbau. Backend: Zusammenfassen, Einfügen unter der neuen Version, Löschen der Dateien und Fehlerfälle von `bump_version.py`.
+- Bedienprüfungen: nur der aktuelle Bereich ausgeklappt, Wechsel klappt den alten ein, keine Kurzinfo; Handy: Bereich aufklappen, dann Abschnitt öffnen.
 
 ## 2.10.0 – 2026-12-06
 
