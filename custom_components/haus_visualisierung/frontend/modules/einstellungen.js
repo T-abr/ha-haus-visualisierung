@@ -1,6 +1,6 @@
-/* Haus Visualisierung – Übersicht der Einstellungen: Abschnitte auf- und zuklappen (Zustand je Gerät), Kurzinfo und
- * Markierungen in der Überschrift (ungespeichert, Einrichtungs-Check), Hinweise als ⓘ statt Fließtext, „Erweitert“ und die Suche
- * über alle Reiter. Arbeitet auf dem fertigen HTML der Reiter: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`. */
+/* Haus Visualisierung – Aufbereitung der Einstellungen: Seitenleiste mit Bereichen und Abschnitten, Kurzinfo und
+ * Markierungen (ungespeichert, Einrichtungs-Check), Hinweise als ⓘ statt Fließtext und „Erweitert“. Arbeitet auf dem fertigen
+ * HTML der Bereiche: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`; angezeigt wird immer nur einer. */
 
 import { waterCfg } from "./wasser.js";
 import { esc, icon, NAV } from "./grundlagen.js";
@@ -178,155 +178,84 @@ function tipHints(rest) {
   return { intro, rest: intro ? `<p class="hint hinfo intro">${intro}</p>${rest}` : rest };
 }
 
-/* ---------- Zustand: welche Abschnitte offen sind (je Gerät) ---------- */
-function openSet(p) {
-  if (!p._secOpen) {
-    let l = [];
-    try { l = JSON.parse(localStorage.getItem("hv-set-open") || "[]"); } catch (err) { /* egal */ }
-    p._secOpen = new Set(Array.isArray(l) ? l : []);
-  }
-  return p._secOpen;
-}
-function saveOpen(p) {
-  try { localStorage.setItem("hv-set-open", JSON.stringify([...openSet(p)])); } catch (err) { /* egal */ }
-}
-
-/** Reiter-HTML aufbereiten: Abschnitte klappbar, Kurzinfo, Markierungen, Hinweise als ⓘ. Liefert auch die Überschriften. */
+/* ---------- Abschnitte eines Bereichs ---------- */
+/** Bereichs-HTML aufbereiten: Kurzinfo, Markierungen, Hinweise als ⓘ. Liefert die Abschnitte einzeln
+ *  ({ k, h2, sum, mark, html }) und alles außerhalb der Abschnitte (z. B. Auswahllisten) als pre. */
 function sectionize(p, body, D) {
-  const open = openSet(p), adv = p._advOpen || (p._advOpen = new Set());
-  const checks = setupChecks(p._hass, p._layout || D), marks = new Map();
+  const checks = setupChecks(p._hass, p._layout || D), marks = checkMarks(checks);
+  const adv = p._advOpen || (p._advOpen = new Set());
+  // Stile und Auswahllisten gelten für alle Abschnitte; sie stehen oft vor dem nächsten Abschnitt und landeten sonst im vorigen
+  let pre = "";
+  body = body.replace(/<style>[\s\S]*?<\/style>|<datalist\b[\s\S]*?<\/datalist>/g, (m) => { pre += m; return ""; });
+  const secs = [];
+  for (const chunk of splitSecs(body)) {
+    const m = chunk.match(SEC_RE);
+    if (!m) { pre += chunk; continue; }
+    const [all, cls, attrs, h2] = m, k = secKey(h2), w = marks.get(k);
+    const { intro, rest: body2 } = tipHints(tipRows(chunk.slice(all.length)));
+    const ib = intro ? infoBtn(intro, "ibtn ihead") : "";
+    const rest = body2.replace(/<details class="sadv">/g, `<details class="sadv"${adv.has(k) ? " open" : ""}>`);
+    secs.push({ k, h2, sum: secSummary(k, p, D, checks), mark: w,
+      html: `<div class="set glass${cls}${secDirty(p, k) ? " dirty" : ""}"${attrs} data-sk="${k}"><h2>${h2}${markHTML(w)}${ib}</h2>${rest}` });
+  }
+  return { pre, secs };
+}
+/** Warnzeichen aus dem Einrichtungs-Check je Abschnitt */
+function checkMarks(checks) {
+  const marks = new Map();
   for (const c of checks) for (const k of [].concat(c.sec || [])) {
     const w = marks.get(k) || { lvl: "info", t: [] };
     if (c.lvl === "warn") w.lvl = "warn";
     w.t.push(c.title);
     marks.set(k, w);
   }
-  const jumps = [];
-  const html = splitSecs(body).map((chunk) => {
-    const m = chunk.match(SEC_RE);
-    if (!m) return chunk;
-    const [all, cls, attrs, h2] = m, k = secKey(h2), fixed = /\bdwiz\b/.test(cls);
-    jumps.push(h2);
-    const isOpen = fixed || open.has(k), w = marks.get(k), sum = fixed ? "" : secSummary(k, p, D, checks);
-    const { intro, rest: body2 } = tipHints(tipRows(chunk.slice(all.length)));
-    const ib = intro ? infoBtn(intro, "ibtn ihead") : "";
-    const head = fixed ? `<h2>${h2}${ib}</h2>`
-      : `<h2><button class="shd" data-act="s-sec" aria-expanded="${isOpen}">${h2}<span class="ssum">${esc(sum)}</span><i class="sdot" title="Ungespeicherte Änderungen"></i>${w ? `<span class="smark ${w.lvl}" title="Einrichtungs-Check: ${esc(w.t.join(" · "))}">${icon(w.lvl === "warn" ? "mdi:alert-outline" : "mdi:information-outline")}</span>` : ""}${icon("mdi:chevron-down", "chev")}</button>${ib}</h2>`;
-    const rest = body2.replace(/<details class="sadv">/g, `<details class="sadv"${adv.has(k) ? " open" : ""}>`);
-    return `<div class="set glass${cls}${isOpen ? "" : " zu"}${secDirty(p, k) ? " dirty" : ""}"${attrs} data-jump="${jumps.length - 1}" data-sk="${k}">${head}${rest}`;
-  }).join("");
-  return { html, jumps };
+  return marks;
 }
+const markHTML = (w) => (w ? `<span class="smark ${w.lvl}" title="Einrichtungs-Check: ${esc(w.t.join(" · "))}">${icon(w.lvl === "warn" ? "mdi:alert-outline" : "mdi:information-outline")}</span>` : "");
 
-/** Knopf „Alle auf-/zuklappen“: zeigt, was ein Tipp tun würde. */
-const allLabel = (anyClosed) => `${icon(anyClosed ? "mdi:unfold-more-horizontal" : "mdi:unfold-less-horizontal")}${anyClosed ? "Alle aufklappen" : "Alle zuklappen"}`;
-const foldable = (root) => [...root.querySelectorAll(".set[data-sk]")].filter((s) => s.querySelector(":scope > h2 > .shd"));
-function updAll(p) {
-  const b = p.shadowRoot.querySelector('[data-act="s-all"]');
-  if (b) b.innerHTML = allLabel(foldable(p.shadowRoot).some((s) => s.classList.contains("zu")));
-}
-function toggleSec(p, sec, on) {
-  const k = sec && sec.dataset.sk;
-  if (!k || !sec.querySelector(":scope > h2 > .shd")) return;
-  const want = on ?? sec.classList.contains("zu");
-  sec.classList.toggle("zu", !want);
-  sec.querySelector(":scope > h2 > .shd").setAttribute("aria-expanded", String(want));
-  if (want) openSet(p).add(k); else openSet(p).delete(k);
-}
-/** Abschnitt öffnen (Sprungleiste, Suche). */
-function openSec(p, sec) { toggleSec(p, sec, true); saveOpen(p); updAll(p); }
-
-/** Punkte „ungespeichert“ an Abschnitten und Reitern nachziehen, ohne die Seite neu aufzubauen. */
-function markDirty(p, tabDirty) {
-  const root = p.shadowRoot;
-  root.querySelectorAll(".set[data-sk]").forEach((s) => s.classList.toggle("dirty", secDirty(p, s.dataset.sk)));
-  if (tabDirty) root.querySelectorAll(".stab[data-tab]").forEach((b) => b.classList.toggle("dirty", tabDirty(b.dataset.tab)));
-}
-
-/* ---------- Suche über alle Reiter ---------- */
-/** Alle Überschriften und Zeilen aller Reiter; wird beim Start einer Suche einmal erstellt. */
-function searchIndex(p, tabs) {
-  if (p._setIdx) return p._setIdx;
-  // Beim Erstellen nichts nachladen (Push-Dienste, Sicherungen): das würde die Seite während des Tippens neu aufbauen
+/** Überschriften aller Bereiche (für die Seitenleiste); einmal je Besuch der Einstellungen erstellt. */
+function secIndex(p, tabs) {
+  if (p._secIdx) return p._secIdx;
+  // Beim Erstellen nichts nachladen (Push-Dienste, Sicherungen): das würde die Seite sofort neu aufbauen
   const pl = p._pushLoading, bk = p._bk;
   p._pushLoading = true;
   if (bk === undefined) p._bk = null;
-  const idx = [], seen = new Set();
-  const add = (e) => { const id = `${e.tab}|${e.sk}|${e.label}`; if (!seen.has(id)) { seen.add(id); idx.push({ ...e, hay: norm(`${e.title} ${e.label} ${e.more || ""}`) }); } };
+  const idx = {};
   try {
-    for (const [tab, tname] of tabs) {
-      for (const chunk of splitSecs(p._setBody(tab))) {
-        const m = chunk.match(SEC_RE);
-        if (!m) continue;
-        const sk = secKey(m[3]), title = plain(noInstant(m[3]));
-        add({ tab, tname, sk, title, label: "" });
-        for (const r of chunk.matchAll(/<span class="lbl">([\s\S]*?)(?=<small>|<span|<\/span>)(?:<small>([\s\S]*?)<\/small>)?/g)) {
-          const label = plain(r[1]);
-          if (label) add({ tab, tname, sk, title, label, more: plain(r[2] || "") });
-        }
-        for (const r of chunk.matchAll(/<div class="fl-title">([^<]+)/g)) add({ tab, tname, sk, title, label: "", more: plain(r[1]) });
-      }
+    for (const [tab] of tabs) {
+      idx[tab] = splitSecs(p._setBody(tab)).map((c) => c.match(SEC_RE)).filter(Boolean).map((m) => ({ k: secKey(m[3]), h2: m[3] }));
     }
   } finally {
     p._pushLoading = pl;
     if (bk === undefined) p._bk = undefined;
   }
-  p._setIdx = idx;
+  p._secIdx = idx;
   return idx;
 }
+/** Bereich, in dem ein Abschnitt steht (für Adressen wie „einstellungen/wallbox“) */
+const tabOfSec = (p, tabs, k) => (Object.entries(secIndex(p, tabs)).find(([, l]) => l.some((s) => s.k === k)) || [])[0] || null;
 
-function searchHTML(p, q, tabs) {
-  const words = norm(q).trim().split(/\s+/).filter(Boolean);
-  if (!words.length || words.join("").length < 2) return "";
-  const hits = searchIndex(p, tabs).filter((e) => words.every((w) => e.hay.includes(w)));
-  // zuerst der ganze Suchtext im Namen der Einstellung, dann alle Wörter im Namen, dann Überschrift oder Erklärung
-  const whole = norm(q).trim().replace(/\s+/g, " ");
-  const score = (e) => { const n = norm(e.label || e.title); return n.includes(whole) ? 0 : words.every((w) => n.includes(w)) ? 1 : 2; };
-  hits.sort((a, b) => score(a) - score(b));
-  if (!hits.length) return '<p class="hint snone">Nichts gefunden.</p>';
-  return hits.slice(0, 10).map((e) => `<button class="sfind" data-act="s-find" data-tab="${e.tab}" data-sk="${esc(e.sk)}" data-lbl="${esc(e.label)}"><b>${esc(e.label || e.title)}</b><small>${esc(e.tname)} › ${esc(e.title)}</small></button>`).join("")
-    + (hits.length > 10 ? `<p class="hint snone">… und ${hits.length - 10} weitere – genauer suchen</p>` : "");
+/** Seitenleiste: je Bereich eine Überschrift (wählt den Bereich) und darunter seine Abschnitte mit Kurzinfo. */
+function sideHTML(p, tabs, cur, curSecs, sel, D, tabDirty, badge) {
+  const idx = secIndex(p, tabs), checks = setupChecks(p._hass, p._layout || D), marks = checkMarks(checks);
+  return tabs.map(([tab, title, ic]) => {
+    const list = tab === cur ? curSecs : (idx[tab] || []).map((s) => ({ ...s, sum: secSummary(s.k, p, D, checks), mark: marks.get(s.k) }));
+    const items = list.map((s) => `<button class="snav${tab === cur && s.k === sel ? " on" : ""}${secDirty(p, s.k) ? " dirty" : ""}" data-act="s-go" data-tab="${tab}" data-sk="${s.k}"${tab === cur && s.k === sel ? ' aria-current="page"' : ""}>
+        <span class="sn">${noInstant(s.h2)}</span>${s.sum ? `<small class="ssum">${esc(s.sum)}</small>` : ""}<i class="sdot" title="Ungespeicherte Änderungen"></i>${markHTML(s.mark)}</button>`).join("");
+    return `<div class="sgrp"><button class="stab${tab === cur ? " on" : ""}${tabDirty(tab) ? " dirty" : ""}" data-act="s-tab" data-tab="${tab}">${icon(ic)}<span>${esc(title)}</span>${badge(tab)}<i></i></button>${items}</div>`;
+  }).join("");
 }
 
-/** Text des Namens einer Zeile (ohne Erklärung und „wirkt sofort“). */
-function lblText(el) {
-  let s = "";
-  for (const n of el.childNodes) {
-    if (n.nodeType === 1 && (n.tagName === "SMALL" || n.tagName === "SPAN")) break;
-    s += n.textContent;
-  }
-  return s.replace(/\s+/g, " ").trim();
+/** Punkte „ungespeichert“ an Abschnitten, Einträgen der Seitenleiste und Bereichen nachziehen, ohne die Seite neu aufzubauen. */
+function markDirty(p, tabDirty) {
+  const root = p.shadowRoot;
+  root.querySelectorAll(".set[data-sk], .snav[data-sk]").forEach((s) => s.classList.toggle("dirty", secDirty(p, s.dataset.sk)));
+  if (tabDirty) root.querySelectorAll(".stab[data-tab]").forEach((b) => b.classList.toggle("dirty", tabDirty(b.dataset.tab)));
 }
 
-/** Treffer der Suche: Reiter wählen, Abschnitt (und ggf. „Erweitert“) öffnen, Zeile hervorheben. */
-function findGo(p, t) {
-  const { tab, sk, lbl } = t.dataset;
-  p._setTabSel = tab;
-  try { localStorage.setItem("hv-settings-tab", tab); } catch (err) { /* egal */ }
-  openSet(p).add(sk); saveOpen(p);
-  p._setQuery = "";
-  p._dirty = true; p._flush();
-  const sec = p.shadowRoot.querySelector(`.set[data-sk="${sk}"]`);
-  if (!sec) return;
-  const row = lbl ? [...sec.querySelectorAll(".srow")].find((r) => { const l = r.querySelector(".lbl"); return l && lblText(l) === lbl; }) : null;
-  const d = row && row.closest("details.sadv");
-  if (d && !d.open) { d.open = true; (p._advOpen || (p._advOpen = new Set())).add(sk); }
-  const target = row || sec;
-  target.scrollIntoView({ block: row ? "center" : "start" });
-  target.classList.add("hit");
-  setTimeout(() => target.classList.remove("hit"), 2200);
-}
-
-/** Tipps auf Abschnitts-Überschriften, „Alle“, „Erweitert“, ⓘ-Hinweise und Suchtreffer. true = erledigt. */
+/** Tipps auf „Erweitert“ und ⓘ-Hinweise. true = erledigt. */
 function settingsNavAction(p, act, t) {
   switch (act) {
-    case "s-sec": toggleSec(p, t.closest(".set")); saveOpen(p); updAll(p); return true;
-    case "s-all": {
-      const secs = foldable(p.shadowRoot), anyClosed = secs.some((s) => s.classList.contains("zu"));
-      secs.forEach((s) => toggleSec(p, s, anyClosed));
-      saveOpen(p); updAll(p);
-      return true;
-    }
     case "s-adv": {
       // der Browser klappt <details> erst nach dem Klick um
       const d = t.closest("details"), sec = t.closest(".set[data-sk]"), s = p._advOpen || (p._advOpen = new Set());
@@ -338,12 +267,10 @@ function settingsNavAction(p, act, t) {
       const sec = t.closest(".set"), box = t.classList.contains("ihead") ? sec : t.closest(".lbl, .hint");
       const on = box.classList.toggle(t.classList.contains("ihead") ? "hopen" : "iopen");
       t.setAttribute("aria-expanded", String(on));
-      if (on && sec && sec.classList.contains("zu")) { toggleSec(p, sec, true); saveOpen(p); updAll(p); }
       return true;
     }
-    case "s-find": findGo(p, t); return true;
     default: return false;
   }
 }
 
-export { advanced, allLabel, markDirty, openSec, searchHTML, secKey, sectionize, settingsNavAction };
+export { advanced, markDirty, secIndex, secKey, sectionize, settingsNavAction, sideHTML, tabOfSec };

@@ -14,7 +14,7 @@ import { clientAction } from "./verbunden.js";
 import { navSheet } from "./navigation.js";
 import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
-import { openSec, settingsNavAction } from "./einstellungen.js";
+import { settingsNavAction } from "./einstellungen.js";
 import { applList } from "./geraete.js";
 import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
@@ -273,21 +273,10 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-disp-bell": testBell(this); return;
       case "s-link-add": D.links = [...(D.links || []), { title: "", icon: "mdi:link", path: "", embed: true, mode: "theme" }]; break;
       case "s-link-del": D.links = D.links.filter((_, i) => i !== Number(t.dataset.i)); break;
-      case "s-tab": {
-        this._setTabSel = t.dataset.tab;
-        try { localStorage.setItem("hv-settings-tab", t.dataset.tab); } catch (err) { /* egal */ }
-        this._dirty = true; this._flush();
-        const mn = this.shadowRoot.querySelector(".main");
-        if (mn) mn.scrollTop = 0;
-        return;
-      }
-      case "s-jump": {
-        // Sprungleiste: zum Abschnitt im aktuellen Reiter
-        const sec = this.shadowRoot.querySelector(`.set[data-jump="${t.dataset.jumpTo}"]`);
-        if (sec) { openSec(this, sec); sec.scrollIntoView({ behavior: "smooth", block: "start" }); }
-        return;
-      }
-      case "s-sec": case "s-all": case "s-adv": case "s-info": case "s-find": settingsNavAction(this, act, t); return;
+      case "s-tab": this._setGo(t.dataset.tab, t.dataset.sk); return;
+      case "s-go": this._setGo(t.dataset.tab, t.dataset.sk); return;
+      case "s-back": this._setList = true; this._dirty = true; this._flush(); return;
+      case "s-adv": case "s-info": settingsNavAction(this, act, t); return;
       case "s-reset": this._draft = null; this._dirtySettings = false; this._dirty = true; this._flush(); return;
       case "s-save": {
         try {

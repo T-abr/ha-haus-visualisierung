@@ -9,9 +9,16 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 - **Einstellungen → Darstellung → „Navigation auf dem Handy“:** 4 bis 8 feste Seiten (Standard 4: Übersicht, Licht, Klima, Sicherheit), die Seite je Platz frei wählbar; wer eine schon belegte Seite wählt, tauscht die Plätze. Ist eine gewählte Seite nicht verfügbar (z. B. Energie ohne Daten), rückt die nächste nach. Ab 6 festen Seiten zeigt die Leiste nur Symbole, beschriftet ist die aktive Seite.
 - **HA-Seitenleiste auch am großen Bildschirm einklappbar:** Ist im HA-Profil „Seitenleiste immer ausblenden“ eingeschaltet, zeigt die Übersicht oben links den Menüknopf (drei Striche) wie am Handy; das Layout für große Bildschirme bleibt erhalten. Bisher fehlte der Knopf dort, und ältere HA-Versionen schalteten auf das Handy-Layout um.
 
+### Geändert
+- **Einstellungen mit Seitenleiste:** Links stehen acht Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik, Geräte & Displays, Darstellung, System) mit ihren Abschnitten, jeweils mit Kurzinfo, Punkt für ungespeicherte Änderungen und Warnzeichen aus dem Einrichtungs-Check. Rechts steht immer nur der gewählte Abschnitt. Am Handy erscheint erst die Liste, ein Tipp öffnet den Abschnitt, „Alle Einstellungen“ führt zurück.
+- „Energie & Technik“ ist geteilt in **Energie** (Energie, Vorhersage, Strompreis, Wallbox) und **Haustechnik** (Heizung, Lüftung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetterwarnungen, Wartung); Einrichtungs-Check und Sicherungen stehen im eigenen Bereich **System**.
+- Der Kopf der Einstellungen entfällt: Hinweissatz zum Speichern, Suche, „Alle aufklappen“ und Sprungleiste.
+- Adressen wie `einstellungen/wallbox` öffnen direkt einen Abschnitt; „Aufgaben bearbeiten“ (Wartung), „Kalender wählen“ und die Knöpfe im Einrichtungs-Check führen zum passenden Abschnitt.
+
 ### Tests
 - Bedienprüfung „navigation“ (Handy 390 px): Standardbelegung, Knopfbreite, Blatt „Mehr“ öffnen/schließen, Kachel öffnet Seite, Zähler an „Mehr“, Einstellung mit 6 Plätzen und Tausch, Computer ohne „Mehr“. Backend: `nav_mobile` wird geprüft gespeichert.
 - Bedienprüfung „Seitenleiste ausgeblendet“ (Menüknopf, Layout, wieder angedockt).
+- Bedienprüfungen auf die Seitenleiste umgestellt (Bereich und Abschnitt wählen, Handy: Liste und Zurück); Prüfungen für Suche, Sprungleiste und Aufklappen entfallen.
 
 ## 2.9.0 – 2026-12-05
 

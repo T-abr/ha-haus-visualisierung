@@ -73,7 +73,7 @@ entscheiden. Gespeichert wird bei jedem Schrittwechsel; „Später“ schließt 
 
 Den Assistenten startest du jederzeit erneut über **Einstellungen → Assistent**, um etwas zu ergänzen – etwa nach
 einer neuen Wallbox oder einem neuen Kalender. Alles Weitere (Warnregeln, Hausmodus, Wanddisplays, Darstellung)
-steht in den Einstellungen; der Einrichtungs-Check (Reiter „Darstellung & System“) meldet, was noch fehlt.
+steht in den Einstellungen; der Einrichtungs-Check (Bereich „System“) meldet, was noch fehlt.
 
 ### Erkennung und Labels
 
@@ -291,11 +291,12 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 - **Einrichtungsassistent** beim ersten Öffnen und jederzeit über Einstellungen → Assistent (siehe
   [Erste Einrichtung](#erste-einrichtung)).
-- **Einstellungen im Panel** mit sechs Reitern (Haus, Sicherheit, Benachrichtigen, Energie & Technik, Geräte,
-  Darstellung & System), Sprungleiste, Suche, klappbaren Abschnitten mit Kurzinfo und Sortieren per Ziehen. Jede
+- **Einstellungen im Panel** mit Seitenleiste: acht Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik,
+  Geräte & Displays, Darstellung, System), darunter die Abschnitte mit Kurzinfo; rechts steht immer nur der gewählte
+  Abschnitt, am Handy erst die Liste, dann der Abschnitt. Sortieren per Ziehen. Jede
   Einstellung gibt es nur an einer Stelle; Erklärungen stehen hinter dem Symbol ⓘ (Tippen zeigt sie, am Computer
   auch als Tooltip). Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
-- **Einrichtungs-Check und Sicherungen** (Reiter „Darstellung & System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
+- **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei
   herunterladen und einspielen.
 - **Als Standard-Dashboard** (Einstellungen → Darstellung & System → „Beim Öffnen von Home Assistant“): Home Assistant

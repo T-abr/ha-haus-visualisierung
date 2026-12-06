@@ -225,7 +225,7 @@ function kalState(p) {
 function kalPageHTML(p, now = new Date()) {
   const h = p._hass, L = p._layout, S = kalState(p);
   const isAdmin = !!(h.user && h.user.is_admin);
-  const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/darstellung" title="Kalender, Farben und Namen">${icon("mdi:pencil")}Kalender wählen</button>` : "";
+  const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/muellabfuhr-und-termine" title="Kalender, Farben und Namen">${icon("mdi:pencil")}Kalender wählen</button>` : "";
   const cals = kalCals(h, L);
   if (!cals.length) return `<style>${CSS}</style><div class="ptitle"><h1>Kalender</h1><span class="sp"></span>${edit}</div>
     <div class="glass empty">${icon("mdi:calendar-question")}Noch kein Kalender gewählt.<br><small>Apple-Kalender: in Home Assistant die Integration „CalDAV“ mit dem Server https://caldav.icloud.com, der Apple-ID und einem app-spezifischen Passwort einrichten, dann unter Einstellungen → Darstellung → Müllabfuhr und Termine den Kalender auf „Termine“ stellen.</small></div>`;
