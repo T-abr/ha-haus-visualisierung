@@ -176,7 +176,7 @@ function shadeHints(h, m, L, now = new Date()) {
     const d = hotToday && now.getHours() < 15 ? today : hotTomorrow ? tomorrow : null;
     if (d && covers.length) out.hints.push({ k: d === today ? "heute" : "morgen", face: "", eids: [],
       title: `${d === today ? "Heute" : "Morgen"} ${tC(d.hi)} und ${condName(d.cond).toLowerCase() || "sonnig"}: Rollos auf der Sonnenseite rechtzeitig schließen`,
-      sub: loc ? "Mit der Ausrichtung der Rollos (Einstellungen → Technik → Beschattung) gibt es Uhrzeiten je Seite." : "Standort in Home Assistant fehlt (Einstellungen → System → Allgemein)." });
+      sub: loc ? "Mit der Ausrichtung der Rollos (Einstellungen → Haustechnik → Beschattung) gibt es Uhrzeiten je Seite." : "Standort in Home Assistant fehlt (Einstellungen → System → Allgemein)." });
     return out;
   }
   for (const [f, eids] of byFace) {

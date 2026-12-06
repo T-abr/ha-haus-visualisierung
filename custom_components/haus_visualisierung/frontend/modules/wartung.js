@@ -1,5 +1,5 @@
 /* Haus Visualisierung – Wartungsplaner: wiederkehrende Aufgaben mit Intervall und Fälligkeit, Seite „Wartung“,
- * Hinweise für die Meldungen und der Abschnitt in den Einstellungen (Energie & Technik).
+ * Hinweise für die Meldungen und der Abschnitt in den Einstellungen (Haustechnik).
  * Die Aufgaben stehen im Layout (maintenance.tasks), wann sie erledigt wurden, schickt das Backend getrennt (MAINT).
  * Batteriewechsel je Gerät (quittiert auf der Batterieseite) stehen in MAINT unter „batt:<entity_id>“. */
 
@@ -135,10 +135,10 @@ function battSectionHTML(h, m) {
 }
 
 function maintPageHTML(L, isAdmin, h, m) {
-  const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/energie">${icon("mdi:pencil")}Aufgaben bearbeiten</button>` : "";
+  const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/wartungsplaner">${icon("mdi:pencil")}Aufgaben bearbeiten</button>` : "";
   const list = maintOn(L) ? maintList(L) : [], batt = battSectionHTML(h, m);
   if (!list.length) return `<div class="ptitle"><h1>Wartung</h1><span class="sp"></span>${edit}</div>
-    ${batt ? `<div class="wgrid">${batt}</div>` : `<div class="glass empty">${icon("mdi:wrench-clock")}Noch keine Wartungsaufgaben.<br><small>Anlegen unter Einstellungen → Technik → Wartungsplaner, z. B. Lüftungsfilter, Rauchmelder oder Kaminkehrer.</small></div>`}`;
+    ${batt ? `<div class="wgrid">${batt}</div>` : `<div class="glass empty">${icon("mdi:wrench-clock")}Noch keine Wartungsaufgaben.<br><small>Anlegen unter Einstellungen → Haustechnik → Wartungsplaner, z. B. Lüftungsfilter, Rauchmelder oder Kaminkehrer.</small></div>`}`;
   const due = list.filter((i) => i.status === "due"), soon = list.filter((i) => i.status === "soon"), ok = list.filter((i) => i.status === "ok");
   const sec = (title, ic, items, cls = "") => items.length ? `<div class="section glass wsec ${cls}${langCls(items)}"><div class="shead${cls === "due" ? " alert" : ""}">${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span></div>
     <div class="wlist">${items.map(rowHTML).join("")}</div></div>` : "";
@@ -169,7 +169,7 @@ async function battCall(p, eid, undo) {
   } catch (err) { p._toast(`Nicht gespeichert: ${err && err.message ? err.message : err}`); }
 }
 
-/* ---------- Einstellungen → Technik ---------- */
+/* ---------- Einstellungen → Haustechnik ---------- */
 function newTask(tpl) {
   const T = TEMPLATES.find(([k]) => k === tpl);
   // Startdatum heute: eine neue Aufgabe ist nicht sofort fällig; das Datum lässt sich anpassen

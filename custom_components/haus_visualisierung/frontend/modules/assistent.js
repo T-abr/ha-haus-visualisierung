@@ -145,7 +145,7 @@ function stepRaeume(p) {
     ${found([[m.floors.length, `${m.floors.filter((f) => !f.virtual).length} Etagen`], [areas.length, `${areas.length} Bereiche`], [cnt("light"), `${cnt("light")} Lichter`], [cnt("cover"), `${cnt("cover")} Rollos`], [temps, `${temps} Räume mit Temperatur`], [cnt("contact"), `${cnt("contact")} Fenster/Türen`]])}
     ${areas.length ? floors : `<p class="hint">${icon("mdi:alert-outline")} Noch keine Bereiche. Lege sie in Home Assistant unter Einstellungen → Bereiche, Labels & Zonen an und ordne die Geräte zu.</p>`}
     <div class="srow"><button class="pbtn" data-act="link" data-path="/config/areas/dashboard">${icon("mdi:open-in-new")}Bereiche in Home Assistant</button></div>
-    <p class="hint">Reihenfolge, Raum-Pins und Favoriten: Einstellungen → Räume.</p>`;
+    <p class="hint">Reihenfolge, Raum-Pins und Favoriten: Einstellungen → Haus.</p>`;
 }
 
 function stepEnergie(p) {

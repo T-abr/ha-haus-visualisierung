@@ -4,6 +4,15 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Geändert
+- **Einstellungen mit Seitenleiste:** Links stehen acht Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik, Geräte & Displays, Darstellung, System) mit ihren Abschnitten, jeweils mit Kurzinfo, Punkt für ungespeicherte Änderungen und Warnzeichen aus dem Einrichtungs-Check. Rechts steht immer nur der gewählte Abschnitt. Am Handy erscheint erst die Liste, ein Tipp öffnet den Abschnitt, „Alle Einstellungen“ führt zurück.
+- „Energie & Technik“ ist geteilt in **Energie** (Energie, Vorhersage, Strompreis, Wallbox) und **Haustechnik** (Heizung, Lüftung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetterwarnungen, Wartung); Einrichtungs-Check und Sicherungen stehen im eigenen Bereich **System**.
+- Der Kopf der Einstellungen entfällt: Hinweissatz zum Speichern, Suche, „Alle aufklappen“ und Sprungleiste.
+- Adressen wie `einstellungen/wallbox` öffnen direkt einen Abschnitt; „Aufgaben bearbeiten“ (Wartung), „Kalender wählen“ und die Knöpfe im Einrichtungs-Check führen zum passenden Abschnitt.
+
+### Tests
+- Bedienprüfungen auf die Seitenleiste umgestellt (Bereich und Abschnitt wählen, Handy: Liste und Zurück); Prüfungen für Suche, Sprungleiste und Aufklappen entfallen.
+
 ## 2.9.0 – 2026-12-05
 
 ### Neu
