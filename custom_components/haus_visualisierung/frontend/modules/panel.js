@@ -1,7 +1,7 @@
 /* Haus Visualisierung – Panel: Navigation, Lebenszyklus, Gerüst und Seitenwahl. Die übrigen Methoden kommen aus den panel-*.js-Teilen. */
 
 import { DOMAIN, VERSION } from "./version.js";
-import { esc, hideHaChrome, icon, installNavGuard, isDense, NAV, panelPathOf, setText, themeFrame, UPD, weit, withDefaults } from "./grundlagen.js";
+import { esc, hideHaChrome, icon, installNavGuard, isDense, panelPathOf, setText, themeFrame, UPD, weit, withDefaults } from "./grundlagen.js";
 import { linkMode } from "./modell.js";
 import { isRing } from "./aktualisierer.js";
 import { trendHover } from "./verlauf.js";
@@ -11,8 +11,9 @@ import { enHover } from "./energie.js";
 import { fcListen, fcUnlisten } from "./wetter.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
-import { kalOn, kalPageHTML } from "./kalender.js";
-import { MAINT, maintDueCount, maintOn, maintPageHTML, maintVisible, setMaint } from "./wartung.js";
+import { kalPageHTML } from "./kalender.js";
+import { MAINT, maintDueCount, maintOn, maintPageHTML, setMaint } from "./wartung.js";
+import { navHTML } from "./navigation.js";
 import { LOGO, STYLES } from "./stile.js";
 import { HvBase } from "./basis.js";
 import { KlingelMixin } from "./panel-klingel.js";
@@ -26,7 +27,7 @@ import { AktionenMixin } from "./panel-aktionen.js";
 import { GuteNachtMixin } from "./gutenacht.js";
 import { SzenenMixin } from "./szenen.js";
 import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
-import { activeLinks, energyPrefs } from "./erkennung.js";
+import { energyPrefs } from "./erkennung.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
@@ -296,12 +297,13 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (view !== "einrichtung") this._as = null;
     const active = view === "raum" ? "overview" : view;
 
-    // Energie nur, wenn es Energiedaten gibt; Wartung nur mit Aufgaben (Zahl = fällige)
-    const navList = NAV.filter(([k]) => (k !== "energie" || (this._model && (this._model.energy || (this._model.water && (this._model.water.water || this._model.water.gas))))) && (k !== "wartung" || maintVisible(L)) && (k !== "kalender" || kalOn(h, L)) && (k !== "automationen" || isAdmin));
+    // Leiste: Energie nur mit Energiedaten, Wartung nur mit Aufgaben (Zahl = fällige); Handy: feste Seiten + „Mehr“ (navigation.js)
     const nDue = maintOn(L) ? maintDueCount(L) : 0;
     const badge = (k) => (k === "alarme" ? `<i class="nbadge" data-u="navbadge"></i>` : k === "wartung" && nDue ? `<i class="nbadge on wbadge">${nDue}</i>` : "");
-    const nav = navList.map(([k, t, i]) => `<button class="nav${active === k ? " active" : ""}" data-act="go" data-to="${k === "overview" ? "" : k}" title="${t}">${icon(i)}${badge(k)}<span>${t}</span></button>`).join("");
-    const links = activeLinks(h, L).map((l) => `<button class="nav${view === "extern" && panelPathOf(l.path) === this._arg ? " active" : ""}" data-act="link" data-path="${esc(l.path)}" title="${esc(l.title)}">${icon(l.icon || "mdi:link")}<span>${esc(l.title)}</span></button>`).join("");
+    const nav = navHTML(h, L, this._model, isAdmin, {
+      active, badge, wall: this._wallIsOn(), logo: `${LOGO}<small>v${VERSION}</small>`,
+      isLink: (path) => view === "extern" && panelPathOf(path) === this._arg,
+    });
 
     let body;
     try {
@@ -321,15 +323,9 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     this.shadowRoot.innerHTML = `<style>${STYLES}</style>
       <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${isDense(L) ? " dense" : ""}">
         <div class="bg"></div>
-        <nav class="rail${navList.length + activeLinks(h, L).length + (isAdmin ? 1 : 0) > 6 ? " many" : ""}">
-          <div class="logo">${LOGO}<small>v${VERSION}</small></div>
-          ${nav}
-          ${links ? `<hr>${links}` : ""}
-          <div class="grow"></div>
-          ${this._wallIsOn() ? `<button class="nav wallbtn" data-act="saver" title="Bildschirmschoner">${icon("mdi:power-sleep")}<span>Ruhe</span></button>` : ""}
-          ${isAdmin ? `<button class="nav${active === "einstellungen" ? " active" : ""}" data-act="go" data-to="einstellungen" title="Einstellungen">${icon("mdi:cog")}<span>Einstellungen</span></button>` : ""}
-        </nav>
+        ${nav.rail}
         <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap">${view === "extern" ? "" : verNote}${body}</div></main>
+        ${nav.sheet}
       </div>`;
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;

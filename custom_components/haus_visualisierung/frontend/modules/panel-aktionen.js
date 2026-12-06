@@ -11,6 +11,7 @@ import { ALARMS, curMode } from "./warnungen.js";
 import { simAction } from "./anwesenheit.js";
 import { defaultAction } from "./standard.js";
 import { clientAction } from "./verbunden.js";
+import { navSheet } from "./navigation.js";
 import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
 import { openSec, settingsNavAction } from "./einstellungen.js";
@@ -38,7 +39,7 @@ const AktionenMixin = (Base) => class extends Base {
   async _actionExtra(act, t) {
     const D = this._draft;
     switch (act) {
-      case "go": this._go(t.dataset.to); return;
+      case "go": navSheet(this.shadowRoot, false); this._go(t.dataset.to); return;
       case "range": {
         // Zeitraum einer Verlaufs-Karte: nur diese Karte neu zeichnen, kein Neuaufbau der Seite
         const card = t.closest("[data-u]"), d = rangeSet(t.dataset.rk, Number(t.dataset.r));
@@ -54,13 +55,15 @@ const AktionenMixin = (Base) => class extends Base {
       case "rb-month": { const card = t.closest('[data-u="rback"]'); if (card) rbShift(card, this, Number(t.dataset.d) || 0); return; }
       case "clim-kind": this._ck = t.dataset.k === "h" ? "h" : "t"; try { localStorage.setItem("hv-clim-kind", this._ck); } catch (err) { /* egal */ } this._render(); return;
       case "nav": this._go(t.dataset.to); return;
-      case "link": this._openLink(t.dataset.path); return;
+      case "link": navSheet(this.shadowRoot, false); this._openLink(t.dataset.path); return;
       case "nav-raw": this._navigate(t.dataset.path); return;
       case "roof": { if (this._model && this._model.energy) { this._go("energie"); return; } const l = (this._layout.links || [])[0]; if (l && l.path) this._openLink(l.path); return; }
       case "menu": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "bell-close": case "bell-live": case "bell-protect": case "bell-unlock": this._bellAction(act, t); return;
       case "s-bell-test": this._closeBell(); this._showBell(true, this._draft ? this._draft.doorbell : null); return;
-      case "saver": this._saverShow(); return;
+      case "saver": navSheet(this.shadowRoot, false); this._saverShow(); return;
+      case "nav-mehr": navSheet(this.shadowRoot); return;
+      case "nav-mehr-zu": navSheet(this.shadowRoot, false); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }
         this._fotoStatus = { ...(this._fotoStatus || {}), busy: true, error: "" }; this._rerenderSettings();

@@ -23,6 +23,7 @@ import { advanced, allLabel, markDirty, openSec, searchHTML, sectionize } from "
 import { headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
+import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
 import { protectCams, pvPanel } from "./kameras.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
@@ -209,6 +210,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Kopfzeile<small>nur in „Kompakt“</small></span><select class="inp" data-set="header_style">${[["kompakt", "Kompakt (Symbol + Zahl)"], ["chips", "Chips mit Text"], ["satz", "Satz + Hinweise"], ["leiste", "Kennzahlen-Leiste"]].map(([k, t]) => `<option value="${k}" ${(D.header_style || "kompakt") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
+      ${navSettingsHTML(this, D)}
       <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>
         <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${D.start_view === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
@@ -941,6 +943,12 @@ const EinstellungenMixin = (Base) => class extends Base {
       const msg = this.shadowRoot.querySelector(".savebar .msg");
       if (msg) msg.textContent = "Ungespeicherte Änderungen";
       markDirty(this, (k) => this._tabDirty(k));
+      return;
+    }
+    if (t.dataset && t.dataset.navm !== undefined && e.type === "change" && this._draft) {
+      navSet(this, this._draft, t.dataset.navm, t.value);
+      this._dirtySettings = true;
+      this._rerenderSettings();
       return;
     }
     if (t.dataset && t.dataset.kampriv && e.type === "change" && this._draft) {

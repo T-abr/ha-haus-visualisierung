@@ -9,6 +9,7 @@ import { ALARMS } from "./warnungen.js";
 import { termCals } from "./termine.js";
 import { applList } from "./geraete.js";
 import { setupChecks } from "./system.js";
+import { navSummary } from "./navigation.js";
 
 const UML = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
 const norm = (s) => String(s).toLowerCase().replace(/[äöüß]/g, (c) => UML[c]);
@@ -58,6 +59,7 @@ const SEC_DATA = {
   wandpanel: (D) => D.wallpanel,
   wanddisplays: (D) => D.displays,
   aussehen: (D) => [D.density, D.header_style, D.overview_style, D.glass],
+  "navigation-auf-dem-handy": (D) => D.nav_mobile,
   "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick, D.camera_interval],
   "muellabfuhr-und-termine": (D) => D.termine,
   verknuepfungen: (D) => D.links,
@@ -143,6 +145,7 @@ function secSummary(k, p, D, checks) {
     case "verbundene-geraete": return clientsSummary();
     case "wanddisplays": return (D.displays || []).length ? n(D.displays.length, "Display", "Displays") : "keins eingerichtet";
     case "aussehen": return D.density === "komfort" ? "Komfort" : `Kompakt · Übersicht ${OVERVIEW[D.overview_style || "auto"] || ""}`;
+    case "navigation-auf-dem-handy": return navSummary(D);
     case "startseite-und-inhalte": {
       const v = [["overview", "Übersicht"], ...NAV.slice(1)].find(([x]) => x === D.start_view);
       return `Start: ${v ? v[1] : "Übersicht"}`;

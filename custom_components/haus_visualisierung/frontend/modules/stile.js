@@ -926,6 +926,23 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .rail.many .nav span{display:none}
 .narrow .rail.many .nav.active{flex-grow:2.2}
 .narrow .rail.many .nav.active span{display:block}
+/* Handy: feste Seiten unten in gewählter Reihenfolge (navigation.js), die übrigen im Blatt „Mehr“ darüber */
+.nmehr,.msheet{display:none}
+.narrow .rail .nav{order:var(--o,99)}
+.narrow .rail .nav.nmore{display:none}
+.narrow .rail .nmehr{display:flex;order:98}
+.narrow .rail .nav ha-icon{--mdc-icon-size:24px}
+.narrow .msheet{display:block;position:fixed;z-index:9;left:var(--hv-rail-left,0px);width:var(--hv-rail-width,100%);top:var(--hv-top,0px);bottom:0;background:rgba(0,0,0,.5);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.narrow .msheet.open{opacity:1;visibility:visible}
+.mpanel{position:absolute;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));max-height:calc(100% - 96px);overflow-y:auto;padding:10px;border-radius:22px;background:rgba(14,19,30,.97);border:1px solid var(--hv-line);box-shadow:0 12px 40px rgba(0,0,0,.5);transform:translateY(14px);transition:transform .18s}
+.msheet.open .mpanel{transform:none}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mtile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px 12px;border-radius:16px;background:rgba(255,255,255,.05);font-size:12.5px;line-height:1.15;text-align:center}
+.mtile ha-icon{--mdc-icon-size:26px;color:var(--hv-dim)}
+.mtile.active{background:rgba(255,255,255,.12)}.mtile.active ha-icon{color:var(--hv-accent)}
+.mtile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtile .nbadge{top:8px}
+@media (prefers-reduced-motion:reduce){.narrow .msheet,.mpanel{transition:none}}
 /* Handy: Personen nebeneinander statt überlappend */
 .narrow .persons.stack{gap:4px}.narrow .persons.stack .person{margin-left:0;box-shadow:none}
 /* Handy: Energieleiste als festes Raster – nichts rutscht beim Umbrechen nach rechts */

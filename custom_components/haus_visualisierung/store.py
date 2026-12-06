@@ -421,6 +421,21 @@ def _lueftung(raw: dict) -> dict:
     return out
 
 
+def _nav_mobile(raw: dict) -> dict:
+    """Leiste unten auf dem Handy: Anzahl fester Seiten (4–8) und ihre Reihenfolge."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["nav_mobile"])
+    count = raw.get("count")
+    if isinstance(count, (int, float)) and not isinstance(count, bool):
+        out["count"] = max(4, min(8, int(count)))
+    if "pages" in raw:
+        pages: list[str] = []
+        for page in _str_list(raw.get("pages")):
+            if page[:300] not in pages:
+                pages.append(page[:300])
+        out["pages"] = pages[:8]
+    return out
+
+
 def _kameras(raw: dict) -> dict:
     """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus."""
     out = copy.deepcopy(DEFAULT_LAYOUT["kameras"])
@@ -607,6 +622,8 @@ def sanitize(raw: Any) -> dict:
         result["price"] = _price(raw["price"])
     if isinstance(raw.get("water"), dict):
         result["water"] = _water(raw["water"])
+    if isinstance(raw.get("nav_mobile"), dict):
+        result["nav_mobile"] = _nav_mobile(raw["nav_mobile"])
     if isinstance(raw.get("lueftung"), dict):
         result["lueftung"] = _lueftung(raw["lueftung"])
     if isinstance(raw.get("kameras"), dict):

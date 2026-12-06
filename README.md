@@ -121,6 +121,10 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Schnellzugriff** mit Szenen, „Gute Nacht“ und „Ich gehe“.
 - **Bedienung:** Lichter per Wischen dimmen, langes Drücken öffnet die Details. Auf großen Monitoren ist alles
   aufgeklappt und lange Listen laufen mehrspaltig, am Handy bleibt alles in einer Spalte.
+- **Navigation:** Am Computer stehen alle Seiten links. Auf dem Handy stehen unten 4 bis 8 feste Seiten mit großen,
+  beschrifteten Knöpfen (Standard: Übersicht, Licht, Klima, Sicherheit), alle übrigen Seiten, Verknüpfungen und die
+  Einstellungen öffnet „Mehr“ als Kacheln; liegt „Alarme“ dort, trägt „Mehr“ den Zähler. Anzahl und Seiten je Platz:
+  Einstellungen → Darstellung → „Navigation auf dem Handy“.
 - **Eingebettete Panels** (z. B. Solar, Protect, eigene Dashboards) mit fester Navigation und Haus-Farben.
   Verknüpfungen auf Panels, die nicht installiert sind, blendet das Menü aus. Solar, Solarthermie (Eintrag „Heizung“), Kameras (Protect
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
