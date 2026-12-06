@@ -4,6 +4,12 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+### Neu
+- **HA-Seitenleiste auch am großen Bildschirm einklappbar:** Ist im HA-Profil „Seitenleiste immer ausblenden“ eingeschaltet, zeigt die Übersicht oben links den Menüknopf (drei Striche) wie am Handy; das Layout für große Bildschirme bleibt erhalten. Bisher fehlte der Knopf dort, und ältere HA-Versionen schalteten auf das Handy-Layout um.
+
+### Tests
+- Bedienprüfung „Seitenleiste ausgeblendet“ (Menüknopf, Layout, wieder angedockt).
+
 ## 2.9.0 – 2026-12-05
 
 ### Neu
