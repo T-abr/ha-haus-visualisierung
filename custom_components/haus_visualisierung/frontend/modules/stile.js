@@ -777,7 +777,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .rail .logo,.narrow .rail hr,.narrow .rail .grow{display:none}
 .narrow .nav{width:auto;min-width:64px;padding:7px 8px 5px;flex:none}
 .narrow .main{padding:14px 12px 28px}
-.narrow .menu{display:flex}
+.narrow .menu,.sbhide .menu{display:flex}
 .narrow .clock{font-size:36px}
 .narrow .rooms{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:9px;padding:10px}
 .narrow .flabel{width:34px}.narrow .fstat{display:none}

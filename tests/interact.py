@@ -715,6 +715,22 @@ def handy_navigation():
     ctx.close()
 
 @gruppe("handy")
+def seitenleiste_ausgeblendet():
+    # ---------- HA-Profil „Seitenleiste immer ausblenden“: großer Bildschirm behält sein Layout, Menüknopf wie am Handy ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(base.split("?")[0] + "?ov=cockpit"); pg.wait_for_timeout(600)
+    ST = f"(() => {{ const p = document.querySelector('{P}'), a = p.shadowRoot.querySelector('.app'), m = p.shadowRoot.querySelector('.menu'); return [a.classList.contains('sbhide'), a.classList.contains('narrow'), !!m && getComputedStyle(m).display]; }})()"
+    check("SB: Seitenleiste angedockt – kein Menüknopf am großen Bildschirm", pg.evaluate(ST) == [False, False, "none"])
+    # Ältere HA-Versionen setzen zusätzlich narrow = true
+    pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p.narrow = true; p.hass = {{ ...window.__api.hass, dockedSidebar: 'always_hidden' }}; }})()"); pg.wait_for_timeout(300)
+    check("SB: ausgeblendet – Menüknopf sichtbar, Layout bleibt groß", pg.evaluate(ST) == [True, False, "flex"])
+    pg.evaluate("window.__hvMenu = 0; window.addEventListener('hass-toggle-menu', () => window.__hvMenu++)")
+    pg.locator(f"{P} .menu").first.click(); pg.wait_for_timeout(100)
+    check("SB: Menüknopf öffnet die HA-Navigation", pg.evaluate("window.__hvMenu") == 1)
+    pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p.narrow = false; p.hass = {{ ...window.__api.hass, dockedSidebar: 'docked' }}; }})()"); pg.wait_for_timeout(300)
+    check("SB: wieder angedockt – Menüknopf verschwindet", pg.evaluate(ST) == [False, False, "none"])
+
+@gruppe("handy")
 def handy_lange_namen():
     # ---------- Handy mit langen Namen (z. B. UniFi Protect): Felder nie breiter als der Bildschirm ----------
     LONG = """(() => { const api = window.__api, H = api.hass, p = document.querySelector('haus-visualisierung-panel');

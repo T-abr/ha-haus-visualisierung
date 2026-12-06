@@ -77,8 +77,16 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       if (bell && h.states[bell] !== old.states[bell] && isRing(old.states[bell], h.states[bell])) this._showBell();
     }
     if (this._bell && this._bell.live) this._bell.live.hass = h;
+    // HA-Profil „Seitenleiste immer ausblenden“: Menüknopf auch auf großen Bildschirmen zeigen
+    if (old && h.dockedSidebar !== old.dockedSidebar) {
+      const app = this.shadowRoot.querySelector(".app");
+      if (app) app.classList.toggle("sbhide", this._sbHidden());
+      this._updateNarrow();
+    }
   }
   get hass() { return this._hass; }
+  /** HA-Seitenleiste ausgeblendet (Profil oder Wandpanel): nur über den Menüknopf erreichbar. */
+  _sbHidden() { return !!(this._hass && this._hass.dockedSidebar === "always_hidden"); }
 
   connectedCallback() {
     super.connectedCallback();
@@ -193,7 +201,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
   }
 
   _updateNarrow() {
-    const n = this._narrowProp || this.clientWidth < 760;
+    // Ältere HA-Versionen melden bei ausgeblendeter Seitenleiste „narrow“; das Layout richtet sich nach der Breite
+    const n = (this._narrowProp && !this._sbHidden()) || this.clientWidth < 760;
     // Seitenfüllend: Höhe = sichtbarer Bereich ab Oberkante des Panels
     const top = `${Math.max(0, Math.round(this.getBoundingClientRect().top + window.scrollY))}px`;
     if (this._top !== top) { this._top = top; this.style.setProperty("--hv-top", top); }
@@ -286,7 +295,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
   /* ---------- Gerüst ---------- */
   _render() {
     const h = this._hass;
-    if (this._isNarrow === undefined) this._isNarrow = !!this._narrowProp || (this.clientWidth || window.innerWidth) < 760;
+    if (this._isNarrow === undefined) this._isNarrow = !!(this._narrowProp && !this._sbHidden()) || (this.clientWidth || window.innerWidth) < 760;
     this._isWide = weit();
     const L = this._layout;
     let view = this._view || startView(this);
@@ -321,7 +330,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       ? `<div class="notice">Der Browser zeigt noch Version ${VERSION}, installiert ist ${esc(this._serverVersion)}. Bitte mit Strg + F5 neu laden bzw. in der App den Frontend-Cache leeren.</div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLES}</style>
-      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${isDense(L) ? " dense" : ""}">
+      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}">
         <div class="bg"></div>
         ${nav.rail}
         <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap">${view === "extern" ? "" : verNote}${body}</div></main>
