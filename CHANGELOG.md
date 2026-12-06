@@ -4,6 +4,8 @@ Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manif
 
 ## Unveröffentlicht
 
+## 2.10.0 – 2026-12-06
+
 ### Neu
 - **Übersichtlichere Navigation auf dem Handy:** Unten stehen nur noch feste Seiten mit großen, beschrifteten Knöpfen und ein Knopf „Mehr“. „Mehr“ öffnet ein Blatt mit allen übrigen Seiten, Verknüpfungen (Solar, Kameras …) und den Einstellungen als Kacheln, mit den Zählern für Alarme und Wartung; liegt „Alarme“ dort, trägt „Mehr“ den Zähler. Ist eine Seite aus dem Blatt offen, ist „Mehr“ markiert. Am Computer bleibt die Leiste links unverändert.
 - **Einstellungen → Darstellung → „Navigation auf dem Handy“:** 4 bis 8 feste Seiten (Standard 4: Übersicht, Licht, Klima, Sicherheit), die Seite je Platz frei wählbar; wer eine schon belegte Seite wählt, tauscht die Plätze. Ist eine gewählte Seite nicht verfügbar (z. B. Energie ohne Daten), rückt die nächste nach. Ab 6 festen Seiten zeigt die Leiste nur Symbole, beschriftet ist die aktive Seite.
