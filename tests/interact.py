@@ -704,7 +704,7 @@ def handy_navigation():
     check("NV: Zähler offener Warnungen an „Mehr“, wenn Alarme dort liegt", "on" in (mp.locator(f"{P} .nmehr .nbadge").get_attribute("class") or ""))
     # Einstellungen: 6 feste Seiten, Platz 1 = Alarme, Klima auf Platz 2 (tauscht mit Licht)
     mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(250)
-    mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); stab(mp, "darstellung")
+    mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); sek(mp, "navigation-auf-dem-handy")
     mp.locator(f"{P} select[data-navm=count]").select_option("6"); mp.wait_for_timeout(250)
     check("NV: Einstellungen zeigen 6 Plätze", mp.locator(f"{P} select[data-navm]").count() == 7)
     mp.locator(f'{P} select[data-navm="0"]').select_option("alarme"); mp.wait_for_timeout(250)
