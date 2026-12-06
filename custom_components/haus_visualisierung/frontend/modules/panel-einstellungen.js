@@ -19,19 +19,20 @@ import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
-import { advanced, allLabel, markDirty, openSec, searchHTML, sectionize } from "./einstellungen.js";
+import { advanced, markDirty, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
 import { headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
+import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
 import { protectCams, pvPanel } from "./kameras.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 
-/* ---------- Einstellungen: Reiter und Sortieren ---------- */
-const SET_TABS = [["raeume", "Haus", "mdi:floor-plan"], ["alarme", "Sicherheit", "mdi:shield-home-outline"], ["meldungen", "Benachrichtigen", "mdi:cellphone-message"], ["energie", "Energie & Technik", "mdi:solar-power-variant"], ["displays", "Geräte", "mdi:tablet-dashboard"], ["darstellung", "Darstellung & System", "mdi:tune-variant"]];
-/** Frühere Reiter (Lesezeichen, gemerkter Reiter) → heutiger Reiter */
-const TAB_ALIAS = { technik: "energie", system: "darstellung" };
-const tabOf = (t) => (SET_TABS.some(([k]) => k === (TAB_ALIAS[t] || t)) ? TAB_ALIAS[t] || t : null);
+/* ---------- Einstellungen: Bereiche (Seitenleiste) und Sortieren ---------- */
+const SET_TABS = [["raeume", "Haus", "mdi:floor-plan"], ["alarme", "Sicherheit", "mdi:shield-home-outline"], ["meldungen", "Benachrichtigen", "mdi:cellphone-message"],
+  ["energie", "Energie", "mdi:solar-power-variant"], ["technik", "Haustechnik", "mdi:home-thermometer-outline"], ["displays", "Geräte & Displays", "mdi:tablet-dashboard"],
+  ["darstellung", "Darstellung", "mdi:palette-outline"], ["system", "System", "mdi:cog-outline"]];
+const tabOf = (t) => (SET_TABS.some(([k]) => k === t) ? t : null);
 /* Feste Warnregeln. Die mit eigener Funktion stehen dort (Haushaltsgeräte, Wartung, Wetter, Wasser), nicht unter „Warnungen“. */
 const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["window_heating", "Fenster offen, während der Raum heizt", "Warnung"], ["safety", "Melder ausgelöst (Rauch, Wasser, Gas …)", "Alarm"],
   ["locks", "Schloss entriegelt", "Warnung"], ["garage", "Garagentor oder Tor offen", "Warnung"], ["battery", "Batterien kritisch", "Warnung"], ["offline", "Geräte nicht erreichbar", "Hinweis"],
@@ -48,9 +49,11 @@ const SET_TAB_KEYS = {
   raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels"],
   alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
-  energie: ["header", "energy", "forecast", "price", "wallbox", "water", "lueftung", "heating", "shading", "weather_alerts", "appliances", "maintenance",
+  energie: ["header", "energy", "forecast", "price", "wallbox"],
+  technik: ["water", "lueftung", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
   displays: ["displays", "wallpanel"],
+  system: [],
 };
 const getPath = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
 /** Wert eines Eintrags aus SET_TAB_KEYS (zum Vergleichen) */
@@ -74,41 +77,39 @@ const EinstellungenMixin = (Base) => class extends Base {
   /* ---------- Einstellungen ---------- */
   _vSettings() {
     // Ausgangsstand merken: Beim Speichern gehen nur die Unterschiede dazu an den Server
-    if (!this._draft) { this._draft = structuredClone(this._layout); this._draftBase = structuredClone(this._layout); }
+    // Neuer Entwurf (Besuch, Verwerfen): Seitenleiste neu erfassen
+    if (!this._draft) { this._draft = structuredClone(this._layout); this._draftBase = structuredClone(this._layout); this._secIdx = null; }
     const D = this._draft, tab = this._settingsTab();
     const nProb = problems(this._hass, this._layout);
-    const tabs = SET_TABS.map(([k, t, i]) => `<button class="altab stab${tab === k ? " on" : ""}${this._tabDirty(k) ? " dirty" : ""}" data-act="s-tab" data-tab="${k}">${icon(i)}<span>${t}</span>${k === "darstellung" && nProb ? `<b class="tprob" title="${nProb} wichtige Punkte im Einrichtungs-Check" style="margin-left:4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--hv-warm);color:#1a1205;font-size:11px;line-height:18px">${nProb}</b>` : ""}<i></i></button>`).join("");
-    // Abschnitte klappbar, mit Kurzinfo und Markierungen; Sprungleiste ab drei Abschnitten
-    const { html: body, jumps } = sectionize(this, this._setBody(tab), D);
-    const anyClosed = /<div class="set glass[^"]* zu"/.test(body);
-    const q = this._setQuery || "";
-    const tools = `<div class="stools"><label class="ssearch">${icon("mdi:magnify")}<input class="inp" type="search" data-set-search="1" value="${esc(q)}" placeholder="Einstellung suchen, z. B. Batterie" aria-label="Einstellungen durchsuchen" autocomplete="off"></label>
-        ${jumps.length > 1 ? `<button class="pbtn sm sall" data-act="s-all">${allLabel(anyClosed)}</button>` : ""}</div>
-      <div class="sresbox">${q ? searchHTML(this, q, SET_TABS) : ""}</div>`;
-    // am Handy eine Auswahl statt der Knöpfe – sonst stünden dort mehrere Zeilen vor dem ersten Abschnitt
-    const jumpBar = jumps.length < 3 ? "" : `<nav class="sjump" aria-label="Abschnitte">${jumps.map((h2, i) => `<button class="altab sm" data-act="s-jump" data-jump-to="${i}">${h2}</button>`).join("")}</nav>
-      <select class="inp sjumpsel" data-jump-sel="1" aria-label="Zum Abschnitt springen"><option value="">Zum Abschnitt springen …</option>${jumps.map((h2, i) => `<option value="${i}">${h2.replace(/<span class="instant"[\s\S]*?<\/span>/g, "").replace(/<[^>]+>/g, "").trim()}</option>`).join("")}</select>`;
-
+    // Rechts steht immer nur ein Abschnitt: der gewählte, sonst der erste des Bereichs
+    const { pre, secs } = sectionize(this, this._setBody(tab), D);
+    const cur = secs.find((s) => s.k === this._setSecSel) || secs[0];
+    const badge = (k) => (k === "system" && nProb ? `<b class="tprob" title="${nProb} wichtige Punkte im Einrichtungs-Check">${nProb}</b>` : "");
+    const side = sideHTML(this, SET_TABS, tab, secs, cur && cur.k, D, (k) => this._tabDirty(k), badge);
+    // Am Handy: erst die Liste, ein Tipp öffnet den Abschnitt, „Zurück“ führt zur Liste
+    const list = this._setList !== false;
     return `<div class="ptitle"><h1>Einstellungen</h1><span class="psub">Version ${VERSION} · gilt für alle Geräte</span><span class="sp"></span>
         <button class="pbtn" data-act="go" data-to="einrichtung" title="Einrichtungsassistent: Erkanntes prüfen und Lücken ergänzen">${icon("mdi:auto-fix")}Assistent</button></div>
-      <div class="altabs stabs" role="tablist">${tabs}</div>
-      <p class="hint savehint">Änderungen gelten erst nach „Speichern“ unten. Was mit ${instant()} gekennzeichnet ist, wirkt direkt.</p>
-      ${tools}
-      ${jumpBar}
-      ${body}
+      <div class="sgrid${list ? " slist" : " sdetail"}">
+        <nav class="sside" aria-label="Einstellungen">${side}</nav>
+        <div class="smain">
+          <button class="pbtn sm sback" data-act="s-back">${icon("mdi:chevron-left")}Alle Einstellungen</button>
+          ${pre}${cur ? cur.html : ""}
+        </div>
+      </div>
       <div class="savebar glass${this._dirtySettings ? " dirty" : ""}"><span class="msg">${this._dirtySettings ? "Ungespeicherte Änderungen" : "Alles gespeichert"}</span>${this._dirtySettings ? this._dirtyWhere() : ""}
         <button class="pbtn" data-act="s-reset"${this._dirtySettings ? "" : " disabled"}>${icon("mdi:undo")}Verwerfen</button>
         <button class="pbtn primary" data-act="s-save">${icon("mdi:content-save")}Speichern</button></div>`;
   }
 
-  /** Inhalt eines Reiters (auch für die Suche, die alle Reiter durchgeht). */
+  /** Inhalt eines Bereichs (auch für die Seitenleiste, die alle Bereiche erfasst). */
   _setBody(tab) {
     const h = this._hass, D = this._draft;
     const m = buildModel(h, { ...D, hidden_areas: [] });
     const allIds = Object.keys(h.states).sort();
     const opt = (e) => `<option value="${esc(e)}">${esc(h.states[e].attributes.friendly_name || "")}</option>`;
-    const dlAll = tab === "raeume" || tab === "alarme" || tab === "energie" ? `<datalist id="dl-all">${allIds.map(opt).join("")}</datalist>` : "";
-    const dlSensor = tab === "energie" ? `<datalist id="dl-sensor">${allIds.filter((e) => e.startsWith("sensor.")).map(opt).join("")}</datalist>` : "";
+    const dlAll = tab === "raeume" || tab === "alarme" || tab === "energie" || tab === "technik" ? `<datalist id="dl-all">${allIds.map(opt).join("")}</datalist>` : "";
+    const dlSensor = tab === "energie" || tab === "technik" ? `<datalist id="dl-sensor">${allIds.filter((e) => e.startsWith("sensor.")).map(opt).join("")}</datalist>` : "";
     const chip = (e, del) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen zum Sortieren">${esc(h.states[e] ? entName(h, e) : e)}<button ${del} data-eid="${esc(e)}" title="Entfernen">${icon("mdi:close")}</button></span>`;
     const pinChips = (list, area) => list.map((e) => chip(e, `data-act="s-pin-del" data-area="${esc(area)}"`)).join("");
 
@@ -187,7 +188,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
       ${this._setPrice(D)}
-      ${this._setTech(D, "wb")}
+      ${this._setTech(D, "wb")}`;
+    else if (tab === "technik") body = `${dlAll}${dlSensor}
       ${this._setTech(D, "heat")}
       ${this._setWater(D)}
       ${this._setVent(D)}
@@ -202,13 +204,14 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setPush(D)}
       ${this._setActions(D)}
       ${this._setBell(D)}`;
-    else body = `
+    else if (tab === "darstellung") body = `
       ${defaultSettingsHTML(this)}
       <div class="set glass"><h2>${icon("mdi:palette-outline")}Aussehen</h2>
         <div class="srow"><span class="lbl">Darstellung<small>Kompakt: mehr auf einen Blick · Komfort: große Kacheln fürs Wandpanel</small></span><select class="inp" data-set="density"><option value="kompakt" ${D.density !== "komfort" ? "selected" : ""}>Kompakt</option><option value="komfort" ${D.density === "komfort" ? "selected" : ""}>Komfort</option></select></div>
         <div class="srow"><span class="lbl">Kopfzeile<small>nur in „Kompakt“</small></span><select class="inp" data-set="header_style">${[["kompakt", "Kompakt (Symbol + Zahl)"], ["chips", "Chips mit Text"], ["satz", "Satz + Hinweise"], ["leiste", "Kennzahlen-Leiste"]].map(([k, t]) => `<option value="${k}" ${(D.header_style || "kompakt") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
+      ${navSettingsHTML(this, D)}
       <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>
         <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${D.start_view === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
@@ -216,8 +219,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sw("show_other", "Bereich „Weitere“", "Auswahlen, Zahlen und Tasten")}
         ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}
         <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div></div>
-      ${this._setTermine(D)}
-      ${systemSettingsHTML(this, D)}`;
+      ${this._setTermine(D)}`;
+    else if (tab === "system") body = systemSettingsHTML(this, D);
 
     return body;
   }
@@ -681,7 +684,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const A = D.alerts;
     const B = A.builtin;
     const h = this._hass, m = this._model, det = m ? detectedSensors(h, m, D) : {}, sOpen = this._sensOpen || new Set();
-    // Wetter, Haushaltsgeräte, Wartung und Dauerfluss stehen bei ihrer Funktion (Energie & Technik)
+    // Wetter, Haushaltsgeräte, Wartung und Dauerfluss stehen bei ihrer Funktion (Haustechnik)
     const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k));
     const allM = HOUSE_MODES.map((x) => x[0]);
     const mchips = (path, cur) => modeChips(path, cur, "gilt in diesen Hausmodi");
@@ -722,26 +725,42 @@ const EinstellungenMixin = (Base) => class extends Base {
   }
 
   _settingsTab() {
-    // Adresse „einstellungen/<reiter>“ wählt den Reiter (z. B. aus einem Lesezeichen)
+    // Adresse „einstellungen/<bereich>“ oder „einstellungen/<abschnitt>“ (z. B. „wallbox“) wählt aus, etwa aus einem Lesezeichen
     if (this._view === "einstellungen" && this._arg && this._arg !== this._setTabArg) {
       this._setTabArg = this._arg;
-      if (tabOf(this._arg)) this._setTabSel = tabOf(this._arg);
+      const t = tabOf(this._arg) || tabOfSec(this, SET_TABS, this._arg);
+      if (t) {
+        this._setTabSel = t; this._setSecSel = tabOf(this._arg) ? null : this._arg; this._setList = false;
+        try { localStorage.setItem("hv-settings-tab", this._setSecSel ? `${t}/${this._setSecSel}` : t); } catch (err) { /* egal */ }
+      }
     }
     if (!this._setTabSel) {
       let t = null;
-      try { t = localStorage.getItem("hv-settings-tab"); } catch (err) { /* egal */ }
-      this._setTabSel = tabOf(t) || "raeume";
+      try { t = (localStorage.getItem("hv-settings-tab") || "").split("/"); } catch (err) { /* egal */ }
+      this._setTabSel = tabOf(t && t[0]) || "raeume";
+      if (t && t[1] && this._setTabSel === t[0]) this._setSecSel = t[1];
     }
     return this._setTabSel;
   }
 
-  /** Speichern-Leiste: in welchen Reitern Änderungen offen sind. */
+  /** Bereich und Abschnitt wählen (Seitenleiste, Einrichtungs-Check); ohne Abschnitt der erste des Bereichs. */
+  _setGo(tab, sk) {
+    this._setTabSel = tabOf(tab) || this._setTabSel;
+    this._setSecSel = sk || null;
+    this._setList = false;
+    try { localStorage.setItem("hv-settings-tab", sk ? `${this._setTabSel}/${sk}` : this._setTabSel); } catch (err) { /* egal */ }
+    this._dirty = true; this._flush();
+    const mn = this.shadowRoot.querySelector(".main");
+    if (mn) mn.scrollTop = 0;
+  }
+
+  /** Speichern-Leiste: in welchen Bereichen Änderungen offen sind. */
   _dirtyWhere() {
     const tabs = SET_TABS.filter(([k]) => this._tabDirty(k)).map(([, t]) => t);
     return tabs.length ? `<small class="where">in ${tabs.map(esc).join(", ")}</small>` : "";
   }
 
-  /** Hat der Reiter ungespeicherte Änderungen? */
+  /** Hat der Bereich ungespeicherte Änderungen? */
   _tabDirty(tab) {
     const D = this._draft, L = this._draftBase || this._layout;
     if (!D || !this._dirtySettings) return false;
@@ -871,22 +890,6 @@ const EinstellungenMixin = (Base) => class extends Base {
     const t = e.target;
     if (t.dataset && t.dataset.bkFile && e.type === "change") { systemFile(this, t); return; }
     if (t.dataset && t.dataset.auto) { autoInput(this, t, e); return; }
-    if (t.dataset && t.dataset.setSearch) {
-      // Suche: Ergebnisliste neu füllen, ohne die Seite neu aufzubauen (Fokus bleibt im Feld)
-      if (e.type !== "input") return;
-      if (!this._setQuery) this._setIdx = null;
-      this._setQuery = t.value;
-      const box = this.shadowRoot.querySelector(".sresbox");
-      if (box) box.innerHTML = t.value ? searchHTML(this, t.value, SET_TABS) : "";
-      return;
-    }
-    if (t.dataset && t.dataset.jumpSel && e.type === "change") {
-      const sec = t.value !== "" && this.shadowRoot.querySelector(`.set[data-jump="${t.value}"]`);
-      t.value = "";
-      if (sec) openSec(this, sec);
-      if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
     if (t.dataset && t.dataset.pushTarget && e.type === "change" && this._draft) {
       const sv = t.dataset.pushTarget, P = this._draft.push;
       P.targets = t.checked ? [...new Set([...P.targets, sv])] : P.targets.filter((x) => x !== sv);
@@ -941,6 +944,12 @@ const EinstellungenMixin = (Base) => class extends Base {
       const msg = this.shadowRoot.querySelector(".savebar .msg");
       if (msg) msg.textContent = "Ungespeicherte Änderungen";
       markDirty(this, (k) => this._tabDirty(k));
+      return;
+    }
+    if (t.dataset && t.dataset.navm !== undefined && e.type === "change" && this._draft) {
+      navSet(this, this._draft, t.dataset.navm, t.value);
+      this._dirtySettings = true;
+      this._rerenderSettings();
       return;
     }
     if (t.dataset && t.dataset.kampriv && e.type === "change" && this._draft) {

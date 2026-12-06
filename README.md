@@ -73,7 +73,7 @@ entscheiden. Gespeichert wird bei jedem Schrittwechsel; „Später“ schließt 
 
 Den Assistenten startest du jederzeit erneut über **Einstellungen → Assistent**, um etwas zu ergänzen – etwa nach
 einer neuen Wallbox oder einem neuen Kalender. Alles Weitere (Warnregeln, Hausmodus, Wanddisplays, Darstellung)
-steht in den Einstellungen; der Einrichtungs-Check (Reiter „Darstellung & System“) meldet, was noch fehlt.
+steht in den Einstellungen; der Einrichtungs-Check (Bereich „System“) meldet, was noch fehlt.
 
 ### Erkennung und Labels
 
@@ -121,6 +121,10 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Schnellzugriff** mit Szenen, „Gute Nacht“ und „Ich gehe“.
 - **Bedienung:** Lichter per Wischen dimmen, langes Drücken öffnet die Details. Auf großen Monitoren ist alles
   aufgeklappt und lange Listen laufen mehrspaltig, am Handy bleibt alles in einer Spalte.
+- **Navigation:** Am Computer stehen alle Seiten links. Auf dem Handy stehen unten 4 bis 8 feste Seiten mit großen,
+  beschrifteten Knöpfen (Standard: Übersicht, Licht, Klima, Sicherheit), alle übrigen Seiten, Verknüpfungen und die
+  Einstellungen öffnet „Mehr“ als Kacheln; liegt „Alarme“ dort, trägt „Mehr“ den Zähler. Anzahl und Seiten je Platz:
+  Einstellungen → Darstellung → „Navigation auf dem Handy“.
 - **Eingebettete Panels** (z. B. Solar, Protect, eigene Dashboards) mit fester Navigation und Haus-Farben.
   Verknüpfungen auf Panels, die nicht installiert sind, blendet das Menü aus. Solar, Solarthermie (Eintrag „Heizung“), Kameras (Protect
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
@@ -287,11 +291,12 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 - **Einrichtungsassistent** beim ersten Öffnen und jederzeit über Einstellungen → Assistent (siehe
   [Erste Einrichtung](#erste-einrichtung)).
-- **Einstellungen im Panel** mit sechs Reitern (Haus, Sicherheit, Benachrichtigen, Energie & Technik, Geräte,
-  Darstellung & System), Sprungleiste, Suche, klappbaren Abschnitten mit Kurzinfo und Sortieren per Ziehen. Jede
+- **Einstellungen im Panel** mit Seitenleiste: acht Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik,
+  Geräte & Displays, Darstellung, System), darunter die Abschnitte mit Kurzinfo; rechts steht immer nur der gewählte
+  Abschnitt, am Handy erst die Liste, dann der Abschnitt. Sortieren per Ziehen. Jede
   Einstellung gibt es nur an einer Stelle; Erklärungen stehen hinter dem Symbol ⓘ (Tippen zeigt sie, am Computer
   auch als Tooltip). Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
-- **Einrichtungs-Check und Sicherungen** (Reiter „Darstellung & System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
+- **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei
   herunterladen und einspielen.
 - **Als Standard-Dashboard** (Einstellungen → Darstellung & System → „Beim Öffnen von Home Assistant“): Home Assistant

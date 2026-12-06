@@ -89,6 +89,10 @@ DEFAULT_LAYOUT: dict = {
     "battery_critical": 15,        # Batterie kritisch unter … %
     "battery_low": 35,             # Batterie schwach unter … %
     "density": "kompakt",          # kompakt | komfort
+    "nav_mobile": {            # Leiste unten auf dem Handy: feste Seiten, der Rest hinter „Mehr“
+        "count": 4,                    # 4 bis 8 feste Seiten
+        "pages": ["overview", "licht", "klima", "sicherheit"],  # Seiten-Schlüssel, Einstellungen oder link:<Pfad>
+    },
     "alerts": {                    # Warnungen (Karte, Kopfzeile)
         "builtin": {
             "contacts": True,          # Fenster/Türen offen

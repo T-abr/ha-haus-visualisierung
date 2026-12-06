@@ -234,29 +234,28 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .pin{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--hv-surface-2);font-size:12px}
 .pin button{width:22px;height:22px;border-radius:50%;display:grid;place-items:center}.pin button:hover{background:rgba(255,107,91,.35)}
 .pin ha-icon{--mdc-icon-size:14px}
-/* Einstellungen: Reiter und Sortieren */
-.stabs{margin:-6px 0 14px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.stabs::-webkit-scrollbar{display:none}
-.stab{flex:none;padding:8px 15px;font-size:13.5px;position:relative}
-.stab i{display:none;width:7px;height:7px;border-radius:50%;background:var(--hv-warm);margin-left:2px}
-.stab.dirty i{display:inline-block}
-.sjump{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
-.sjump .altab{flex:none}
-.sjumpsel{display:none;width:100%;margin:-4px 0 14px}
-.narrow .sjump{display:none}.narrow .sjumpsel{display:block}
-.set[data-jump]{scroll-margin-top:12px}
-/* Einstellungen: klappbare Abschnitte mit Kurzinfo und Markierungen, „Erweitert“, gekürzte Hinweise, Suche */
-.set h2 .shd{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;border-radius:8px;flex-wrap:wrap}
-.set h2 .shd:focus-visible{outline:2px solid var(--hv-accent);outline-offset:4px}
-.set h2 .ssum{margin-left:auto;font-size:12.5px;font-weight:400;color:var(--hv-dim);text-align:right}
-.set h2 .chev{--mdc-icon-size:20px;color:var(--hv-faint);transition:transform .2s}
-.set:not(.zu) h2 .chev{transform:rotate(180deg)}
-.set h2 .sdot{display:none;flex:none;width:8px;height:8px;border-radius:50%;background:var(--hv-warm)}
-.set.dirty h2 .sdot{display:inline-block}
-.set h2 .smark{display:inline-flex}.set h2 .smark ha-icon{--mdc-icon-size:18px}
-.set h2 .smark.warn ha-icon{color:var(--hv-warm)}.set h2 .smark.info ha-icon{color:var(--hv-dim)}
-.set.zu{padding-top:14px;padding-bottom:14px}.set.zu h2{margin:0}
-.set.zu>:not(h2){display:none!important}
+/* Einstellungen: Seitenleiste mit Bereichen und Abschnitten, rechts ein Abschnitt; am Handy Liste → Abschnitt */
+.sgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.sside{position:sticky;top:8px;max-height:calc(100vh - var(--hv-top,0px) - 110px);overflow-y:auto;scrollbar-width:thin;display:grid;gap:10px;padding-right:2px}
+.sgrp{display:grid;gap:1px}
+.stab{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-dim)}
+.stab ha-icon{--mdc-icon-size:16px}.stab:hover,.stab.on{color:var(--hv-text)}.stab:focus-visible,.snav:focus-visible{outline:2px solid var(--hv-accent)}
+.stab i,.snav .sdot{display:none;flex:none;width:7px;height:7px;border-radius:50%;background:var(--hv-warm)}
+.stab.dirty i,.snav.dirty .sdot{display:inline-block}
+.stab .tprob{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--hv-warm);color:#1a1205;font-size:11px;line-height:18px;text-align:center;letter-spacing:0}
+.snav{all:unset;box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;padding:7px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;color:var(--hv-text)}
+.snav:hover{background:var(--hv-surface)}.snav.on{background:var(--hv-surface-2)}
+.snav .sn{display:contents}.snav .sn ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}.snav.on .sn ha-icon{color:var(--hv-accent)}
+.snav .ssum{flex-basis:100%;order:3;padding-left:26px;font-size:11.5px;color:var(--hv-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snav .smark{display:inline-flex}.snav .smark ha-icon,.set h2 .smark ha-icon{--mdc-icon-size:16px}
+.smark.warn ha-icon{color:var(--hv-warm)}.smark.info ha-icon{color:var(--hv-dim)}.set h2 .smark{display:inline-flex}
+.smain{min-width:0}.smain>.set{margin-top:0}
+.sback{display:none;margin-bottom:12px}
+.narrow .sgrid{grid-template-columns:minmax(0,1fr)}
+.narrow .sside{position:static;max-height:none;overflow:visible}
+.narrow .snav{padding:11px 12px;background:var(--hv-surface)}.narrow .snav.on{background:var(--hv-surface)}
+.narrow .slist .smain,.narrow .sdetail .sside{display:none}
+.narrow .sdetail .sback{display:inline-flex}
 .sadv{border-top:1px solid var(--hv-line)}
 .sadv>summary{display:flex;align-items:center;gap:6px;padding:9px 0;cursor:pointer;list-style:none;font-size:13px;color:var(--hv-dim)}
 .sadv>summary::-webkit-details-marker{display:none}
@@ -269,17 +268,6 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .srow .lbl small.itip{display:none}.srow .lbl.iopen small.itip{display:block}
 .hint.hinfo .htxt{display:none}.hint.hinfo.iopen .htxt{display:inline}
 .set>.hint.hinfo.intro{display:none}.set.hopen>.hint.hinfo.intro{display:block}
-.stools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
-.ssearch{flex:1;min-width:200px;display:flex;align-items:center;position:relative}
-.ssearch ha-icon{position:absolute;left:10px;--mdc-icon-size:18px;color:var(--hv-faint);pointer-events:none}
-.ssearch .inp{width:100%;padding-left:34px}
-.sresbox{display:grid;gap:4px;margin:-4px 0 14px}.sresbox:empty{display:none}
-.sfind{all:unset;box-sizing:border-box;display:block;padding:8px 12px;border-radius:10px;background:var(--hv-surface);cursor:pointer}
-.sfind:hover,.sfind:focus-visible{background:var(--hv-surface-2)}
-.sfind b{display:block;font-weight:500;font-size:14px}.sfind small{color:var(--hv-dim);font-size:12px}
-.snone{margin:2px;color:var(--hv-dim);font-size:13px}
-.hit{animation:hvhit 2.2s ease}.srow.hit{border-radius:8px}
-@keyframes hvhit{0%,55%{box-shadow:0 0 0 2px var(--hv-accent);background:rgba(120,170,255,.12)}100%{box-shadow:none;background:transparent}}
 .drag{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:32px;margin:0 -2px 0 -6px;border-radius:8px;color:var(--hv-faint);cursor:grab;touch-action:none}
 .drag:hover,.drag:focus-visible{color:var(--hv-text);background:var(--hv-surface)}
 .drag ha-icon{--mdc-icon-size:20px}
@@ -306,7 +294,7 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .savebar .where{flex:1;min-width:0;color:var(--hv-dim);font-size:12px}.savebar.dirty .msg{flex:0 1 auto;color:var(--hv-text);font-weight:600}
 .savebar .pbtn:disabled{opacity:.45;cursor:default}
 .instant{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:1px 7px 1px 4px;border-radius:999px;font-size:11px;font-weight:500;line-height:16px;vertical-align:middle;white-space:nowrap;color:#ffc457;background:rgba(255,196,87,.12);border:1px solid rgba(255,196,87,.3)}
-.instant ha-icon{--mdc-icon-size:12px}.savehint{margin:-4px 0 10px}
+.instant ha-icon{--mdc-icon-size:12px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:rgba(20,24,34,.95);border:1px solid var(--hv-line);font-size:13px;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 
 /* ====== Kompakt-Modus ====== */
@@ -777,7 +765,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .rail .logo,.narrow .rail hr,.narrow .rail .grow{display:none}
 .narrow .nav{width:auto;min-width:64px;padding:7px 8px 5px;flex:none}
 .narrow .main{padding:14px 12px 28px}
-.narrow .menu{display:flex}
+.narrow .menu,.sbhide .menu{display:flex}
 .narrow .clock{font-size:36px}
 .narrow .rooms{grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:9px;padding:10px}
 .narrow .flabel{width:34px}.narrow .fstat{display:none}
@@ -926,6 +914,23 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .rail.many .nav span{display:none}
 .narrow .rail.many .nav.active{flex-grow:2.2}
 .narrow .rail.many .nav.active span{display:block}
+/* Handy: feste Seiten unten in gewählter Reihenfolge (navigation.js), die übrigen im Blatt „Mehr“ darüber */
+.nmehr,.msheet{display:none}
+.narrow .rail .nav{order:var(--o,99)}
+.narrow .rail .nav.nmore{display:none}
+.narrow .rail .nmehr{display:flex;order:98}
+.narrow .rail .nav ha-icon{--mdc-icon-size:24px}
+.narrow .msheet{display:block;position:fixed;z-index:9;left:var(--hv-rail-left,0px);width:var(--hv-rail-width,100%);top:var(--hv-top,0px);bottom:0;background:rgba(0,0,0,.5);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.narrow .msheet.open{opacity:1;visibility:visible}
+.mpanel{position:absolute;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));max-height:calc(100% - 96px);overflow-y:auto;padding:10px;border-radius:22px;background:rgba(14,19,30,.97);border:1px solid var(--hv-line);box-shadow:0 12px 40px rgba(0,0,0,.5);transform:translateY(14px);transition:transform .18s}
+.msheet.open .mpanel{transform:none}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mtile{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 4px 12px;border-radius:16px;background:rgba(255,255,255,.05);font-size:12.5px;line-height:1.15;text-align:center}
+.mtile ha-icon{--mdc-icon-size:26px;color:var(--hv-dim)}
+.mtile.active{background:rgba(255,255,255,.12)}.mtile.active ha-icon{color:var(--hv-accent)}
+.mtile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mtile .nbadge{top:8px}
+@media (prefers-reduced-motion:reduce){.narrow .msheet,.mpanel{transition:none}}
 /* Handy: Personen nebeneinander statt überlappend */
 .narrow .persons.stack{gap:4px}.narrow .persons.stack .person{margin-left:0;box-shadow:none}
 /* Handy: Energieleiste als festes Raster – nichts rutscht beim Umbrechen nach rechts */

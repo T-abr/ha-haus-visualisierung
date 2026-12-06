@@ -74,7 +74,7 @@ async def async_install(hass: HomeAssistant, device: str) -> str:
         raise HomeAssistantError("In dieser Version der Integration ist keine Firmware enthalten")
     if not hass.services.has_service(ESPHOME, update_service(device)):
         raise HomeAssistantError(f"{device} kann noch kein Update über das Netz (Firmware vor {'.'.join(map(str, OTA_MIN))} "
-                                 "oder offline) – einmal per USB unter Einstellungen → Displays installieren")
+                                 "oder offline) – einmal per USB unter Einstellungen → Geräte & Displays installieren")
     try:
         base = get_url(hass, allow_external=False, allow_cloud=False, prefer_external=False)
     except NoURLAvailableError as err:

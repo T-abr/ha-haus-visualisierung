@@ -35,17 +35,22 @@ def gruppe(name):
     return reg
 
 
-def stab(pg, name):
-    """Reiter in den Einstellungen wählen (und alles aufklappen)."""
+def stab(pg, name, abschnitt=None):
+    """Bereich in der Seitenleiste der Einstellungen wählen (zeigt seinen ersten Abschnitt), optional einen Abschnitt."""
     pg.locator(f"haus-visualisierung-panel .stab[data-tab={name}]").click(); pg.wait_for_timeout(200)
+    if abschnitt:
+        sek(pg, abschnitt)
+    auf(pg)
+
+
+def sek(pg, sk):
+    """Abschnitt in der Seitenleiste der Einstellungen öffnen (Schlüssel wie data-sk, z. B. „wallbox“)."""
+    pg.locator(f"haus-visualisierung-panel .snav[data-sk={sk}]").click(); pg.wait_for_timeout(200)
     auf(pg)
 
 
 def auf(pg):
-    """Einstellungen: alle Abschnitte und „Erweitert“ aufklappen – zugeklappt sind die Felder nicht sichtbar."""
-    b = pg.locator("haus-visualisierung-panel [data-act=s-all]")
-    if b.count() and "aufklappen" in b.inner_text():
-        b.click(); pg.wait_for_timeout(100)
+    """Einstellungen: „Erweitert“ im angezeigten Abschnitt aufklappen – zugeklappt sind die Felder nicht sichtbar."""
     zu = pg.locator("haus-visualisierung-panel details.sadv:not([open]) > summary")
     for _ in range(30):
         if not zu.count():
@@ -178,7 +183,7 @@ def kompakt():
     check("K: Klima-Tabelle Soll +", last[1] == "set_temperature" and abs(last[2]["temperature"] - 21.5) < 0.01)
     pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(500)
     check("K: Sicherheits-Zusammenfassung", pg.locator(f"{P} .acard .sst").inner_text() == "Schlafzimmer · Fenster offen")
-    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'darstellung')
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'darstellung', 'aussehen')
     pg.locator(f"{P} select[data-set=density]").select_option("komfort"); pg.wait_for_timeout(100)
     pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(250)
@@ -419,7 +424,7 @@ def warnungen():
     pg.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'off'); window.__api.set('binary_sensor.bad_fenster', 'off'); window.__api.set('binary_sensor.schlafzimmer_fenster', 'off')"); pg.wait_for_timeout(200)
     check("W: Alles in Ordnung", pg.locator(f"{A} .sst").inner_text() == "Alles in Ordnung" and "ok" in pg.locator(A).get_attribute("class") and pg.locator(f"{P} .kchip[data-k=alerts]").is_hidden())
     # eigene Regel per Vorlage anlegen
-    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(300); stab(pg, 'alarme')
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(300); stab(pg, 'alarme', 'warnungen')
     pg.locator(f'{P} [data-act=s-rule-tpl][data-tpl=kamin]').click(); pg.wait_for_timeout(200)
     ent = pg.locator(f'{P} input[data-set="alerts.rules.0.entity"]'); ent.fill("sensor.kamin_temperatur"); ent.dispatch_event("change")
     val = pg.locator(f'{P} input[data-set="alerts.rules.0.value"]'); val.fill("60"); val.dispatch_event("change")
@@ -431,7 +436,7 @@ def warnungen():
     pg.evaluate("window.__api.set('sensor.kamin_temperatur', 55)"); pg.wait_for_timeout(200)
     check("W: eigene Regel endet", pg.locator(f"{A} .sst").inner_text() == "Alles in Ordnung")
     # feste Regel abschalten + Mindestdauer
-    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(300); stab(pg, 'alarme')
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(300); stab(pg, 'alarme', 'warnungen')
     mn = pg.locator(f'{P} input[data-set="alerts.contacts_min"]'); mn.fill("10"); mn.dispatch_event("change")
     pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(300)
@@ -475,19 +480,19 @@ def schnellzugriff_abfrage():
 @gruppe("push")
 def push_einstellungen():
     # ---------- Push-Einstellungen ----------
-    pg.goto(dense + "?view=einstellungen/meldungen"); pg.wait_for_timeout(600); auf(pg)
+    pg.goto(dense + "?view=einstellungen/push-benachrichtigungen"); pg.wait_for_timeout(600); auf(pg)
     check("P: Empfänger gelistet", pg.locator(f"{P} .tchip").count() == 2 and "Keine Auswahl = alle Handys" in pg.locator(f"{P} .set", has_text="Push-Benachrichtigungen").inner_text())
     pg.locator(f'{P} .tchip', has_text="mobile_app_pixel").click(); pg.wait_for_timeout(200)
     lv = pg.locator(f'{P} input[data-set="push.levels.info"]'); lv.evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} select[data-set="push.resolved"]').select_option("notify"); pg.wait_for_timeout(100)
-    check("S: Reiter mit ungespeicherten Änderungen markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=meldungen]").get_attribute("class") and "dirty" not in pg.locator(f"{P} .stab[data-tab=darstellung]").get_attribute("class"))
-    stab(pg, "darstellung")
-    check("S: Entwurf bleibt beim Reiterwechsel erhalten", pg.locator(f"{P} .savebar .msg").inner_text() == "Ungespeicherte Änderungen")
+    check("S: Bereich mit ungespeicherten Änderungen markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=meldungen]").get_attribute("class") and "dirty" not in pg.locator(f"{P} .stab[data-tab=darstellung]").get_attribute("class"))
+    stab(pg, "darstellung", "startseite-und-inhalte")
+    check("S: Entwurf bleibt beim Bereichswechsel erhalten", pg.locator(f"{P} .savebar .msg").inner_text() == "Ungespeicherte Änderungen")
     pg.locator(f'{P} input[data-set="confirm_quick"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => [r.layout.push, r.layout.confirm_quick])")
     check("P: gespeichert", saved[0]["targets"] == ["mobile_app_pixel"] and saved[0]["levels"]["info"] is False and saved[0]["resolved"] == "notify" and saved[1] is False)
-    stab(pg, "meldungen")
+    stab(pg, "meldungen", "push-benachrichtigungen")
     pg.locator(f'{P} [data-act=s-push-test]').click(); pg.wait_for_timeout(300)
     check("P: Testmeldung", "mobile_app_pixel" in pg.locator(f"{P} .toast").inner_text())
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(300)
@@ -518,7 +523,7 @@ def klingel_overlay():
     pg.locator(f"{P} .bellbg [data-act=bell-protect]").click(); pg.wait_for_timeout(500)
     check("B: Kameras öffnen → Protect eingebettet, Overlay zu", pg.locator(f"{P} .bellbg").count() == 0 and pg.locator(f"{P} protect-test-panel").count() == 1)
     # Einstellungen: Schloss, Zeit, Test
-    pg.goto(dense + "?view=einstellungen/meldungen"); pg.wait_for_timeout(500); auf(pg)
+    pg.goto(dense + "?view=einstellungen/klingel"); pg.wait_for_timeout(500); auf(pg)
     sec = pg.locator(f"{P} .set", has_text="Klingel")
     check("B: Automatik erkannt", "event.g6_entry_doorbell" in sec.text_content() and "camera.g6_entry" in sec.text_content())
     lk = pg.locator(f'{P} input[data-set="doorbell.lock"]'); lk.fill("lock.haustur"); lk.dispatch_event("change")
@@ -590,7 +595,7 @@ def dashboards_einbetten():
 @gruppe("klingel")
 def tueroeffner():
     # ---------- Türöffner: Schalter, Taste, Test mit ungespeicherten Angaben ----------
-    pg.goto(dense + "?view=einstellungen/meldungen"); pg.wait_for_timeout(500); auf(pg)
+    pg.goto(dense + "?view=einstellungen/klingel"); pg.wait_for_timeout(500); auf(pg)
     lk = pg.locator(f'{P} input[data-set="doorbell.lock"]'); lk.fill("switch.tueroeffner"); lk.dispatch_event("change"); pg.wait_for_timeout(200)
     check("T: Impuls-Feld für Schalter", pg.locator(f'{P} input[data-set="doorbell.pulse"]').count() == 1)
     pu = pg.locator(f'{P} input[data-set="doorbell.pulse"]'); pu.fill("1"); pu.dispatch_event("change")
@@ -609,7 +614,7 @@ def tueroeffner():
     check("T: Taste gedrückt", log()[-1] == "button.press")
     pg.locator(f"{P} .bellbg .bacts [data-act=bell-close]").click(); pg.wait_for_timeout(150)
     # Einstellungen: Auswahl „Darstellung“ überlappt nicht mit dem Löschen-Knopf
-    stab(pg, "raeume")
+    stab(pg, "raeume", "verknuepfungen")
     ov = pg.evaluate(f"(() => {{ const R = document.querySelector('{P}').shadowRoot; const e = R.querySelector('.lmode').getBoundingClientRect(); const d = R.querySelector('[data-act=s-link-del]').getBoundingClientRect(); return e.right <= d.left; }})()")
     check("T: Darstellungs-Auswahl überlappt nicht", ov)
 
@@ -650,7 +655,7 @@ def verknuepfte_seiten_farben():
     pg.locator(f'{P} .nav[data-path="/dashboard-import"]').click(); pg.wait_for_timeout(400)
     check("TH: Glas-Effekt aus → Karten ohne Weichzeichner", css(".card", "backdropFilter") == "none")
     # Einstellungen
-    pg.goto(dense + "?view=einstellungen/raeume"); pg.wait_for_timeout(500); auf(pg)
+    pg.goto(dense + "?view=einstellungen/verknuepfungen"); pg.wait_for_timeout(500); auf(pg)
     check("TH: Auswahl Darstellung (Haus-Farben Standard)", pg.locator(f'{P} select[data-set="links.0.mode"]').input_value() == "theme" and pg.locator(f'{P} select[data-set="links.0.mode"] option').count() == 3)
 
 @gruppe("handy")
@@ -666,13 +671,69 @@ def handy_fokus():
             ov = mp.evaluate(OVL)
             check(f"FH-{w}{'-gross' if 'big' in q else ''}: keine überlappenden Symbole/Texte", not ov)
             if ov: print("     ", ov[:5])
-        nav = mp.evaluate(f"(() => {{ const r = document.querySelector('{P}').shadowRoot.querySelector('.rail'); const navs = [...r.querySelectorAll('.nav')]; const R = r.getBoundingClientRect(); return [r.scrollWidth <= r.clientWidth + 1, navs.every(n => {{ const b = n.getBoundingClientRect(); return b.left >= R.left - 1 && b.right <= R.right + 1; }}), r.classList.contains('many'), getComputedStyle(r.querySelector('.nav.active span')).display]; }})()")
-        check(f"FH-{w}: Navigation passt ganz in die Breite, aktiver Eintrag beschriftet", nav == [True, True, True, "block"])
+        nav = mp.evaluate(f"(() => {{ const r = document.querySelector('{P}').shadowRoot.querySelector('.rail'); const navs = [...r.querySelectorAll('.nav')]; const R = r.getBoundingClientRect(); return [r.scrollWidth <= r.clientWidth + 1, navs.every(n => {{ const b = n.getBoundingClientRect(); return b.left >= R.left - 1 && b.right <= R.right + 1; }}), r.classList.contains('many'), getComputedStyle(r.querySelector('.nav.active span')).display, navs.filter(n => n.offsetParent).length]; }})()")
+        check(f"FH-{w}: Navigation passt ganz in die Breite, 4 feste Seiten + Mehr beschriftet", nav == [True, True, False, "block", 5])
         eb = mp.evaluate(f"(() => {{ const e = document.querySelector('{P}').shadowRoot.querySelector('.ebar'); const E = e.getBoundingClientRect(); const kids = [...e.querySelectorAll('.ep,.schip,.pbtn')]; return [getComputedStyle(e).display, kids.every(k => {{ const b = k.getBoundingClientRect(); return b.left >= E.left && b.right <= E.right + 0.5; }}), kids.filter(k => k.matches('.schip,.pbtn')).every(k => Math.abs(k.getBoundingClientRect().left - E.left) < 12 || k.getBoundingClientRect().left > E.left + E.width / 2 - 8)]; }})()")
         check(f"FH-{w}: Energieleiste als Raster, nichts verschoben", eb == ["grid", True, True])
         ps = mp.evaluate(f"(() => {{ const p = [...document.querySelector('{P}').shadowRoot.querySelectorAll('.person')].map(x => x.getBoundingClientRect()); return p.every((r, i) => i === 0 || r.left >= p[i-1].right); }})()")
         check(f"FH-{w}: Personen überlappen nicht", ps)
         ctx.close()
+
+@gruppe("navigation")
+def handy_navigation():
+    # ---------- Handy: feste Seiten unten, übrige im Blatt „Mehr“; Anzahl 4–8 und Seiten einstellbar ----------
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    mp = ctx.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)))
+    mp.goto(dense); mp.wait_for_timeout(600)
+    VIS = f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(n => n.dataset.to ?? n.dataset.path ?? n.dataset.act)"
+    check("NV: Standard – Übersicht, Licht, Klima, Sicherheit + Mehr", mp.evaluate(VIS) == ["", "licht", "klima", "sicherheit", "nav-mehr"])
+    wd = mp.evaluate(f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).map(n => Math.round(n.getBoundingClientRect().width))")
+    check("NV: Knöpfe mindestens 64 px breit und beschriftet", min(wd) >= 64 and mp.evaluate(f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).every(n => getComputedStyle(n.querySelector('span')).display === 'block')"))
+    sh = mp.locator(f"{P} .msheet")
+    check("NV: Blatt „Mehr“ zu", not sh.is_visible() or mp.evaluate(f"getComputedStyle({R}.querySelector('.msheet')).visibility") == "hidden")
+    mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(300)
+    tiles = [x.get_attribute("data-to") or x.get_attribute("data-path") for x in mp.locator(f"{P} .msheet .mtile").all()]
+    check("NV: Mehr öffnet Blatt mit den übrigen Seiten, Verknüpfungen und Einstellungen", "open" in sh.get_attribute("class") and "beschattung" in tiles and "einstellungen" in tiles and "/solar-visualisierung" in tiles and "licht" not in tiles)
+    check("NV: Blatt liegt über dem Inhalt, Leiste bleibt bedienbar", mp.evaluate(f"(() => {{ const b = {R}.querySelector('.nmehr').getBoundingClientRect(); const e = {R}.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!(e && e.closest('.nmehr')); }})()"))
+    mp.locator(f"{P} .msheet .mtile[data-to=beschattung]").click(); mp.wait_for_timeout(400)
+    check("NV: Kachel öffnet die Seite, Blatt zu, „Mehr“ markiert", mp.evaluate("location.pathname").endswith("/beschattung") and "open" not in (mp.locator(f"{P} .msheet").get_attribute("class") or "") and "active" in mp.locator(f"{P} .nmehr").get_attribute("class"))
+    mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(250)
+    mp.mouse.click(195, 80); mp.wait_for_timeout(300)
+    check("NV: Tipp daneben schließt das Blatt", "open" not in mp.locator(f"{P} .msheet").get_attribute("class"))
+    mp.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); mp.wait_for_timeout(1200)
+    check("NV: Zähler offener Warnungen an „Mehr“, wenn Alarme dort liegt", "on" in (mp.locator(f"{P} .nmehr .nbadge").get_attribute("class") or ""))
+    # Einstellungen: 6 feste Seiten, Platz 1 = Alarme, Klima auf Platz 2 (tauscht mit Licht)
+    mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(250)
+    mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); sek(mp, "navigation-auf-dem-handy")
+    mp.locator(f"{P} select[data-navm=count]").select_option("6"); mp.wait_for_timeout(250)
+    check("NV: Einstellungen zeigen 6 Plätze", mp.locator(f"{P} select[data-navm]").count() == 7)
+    mp.locator(f'{P} select[data-navm="0"]').select_option("alarme"); mp.wait_for_timeout(250)
+    mp.locator(f'{P} select[data-navm="1"]').select_option("klima"); mp.wait_for_timeout(250)
+    sel = [mp.locator(f'{P} select[data-navm="{i}"]').input_value() for i in range(6)]
+    check("NV: Platz wählen, doppelte Seite tauscht den Platz", sel[:4] == ["alarme", "klima", "licht", "sicherheit"] and len(set(sel)) == 6)
+    mp.locator(f"{P} [data-act=s-save]").click(); mp.wait_for_timeout(400)
+    v = mp.evaluate(VIS)
+    check("NV: Leiste folgt der Einstellung (6 + Mehr, nur Symbole außer aktivem)", v[:4] == ["alarme", "klima", "licht", "sicherheit"] and len(v) == 7 and v[-1] == "nav-mehr" and mp.evaluate(f"{R}.querySelector('.rail').classList.contains('many')"))
+    # Computer: Leiste links vollständig, ohne „Mehr“
+    mp.set_viewport_size({"width": 1400, "height": 900}); mp.wait_for_timeout(500)
+    check("NV: am Computer alle Einträge links, kein Mehr", not mp.locator(f"{P} .nmehr").is_visible() and mp.locator(f"{P} .rail .nav[data-to=beschattung]").is_visible() and mp.locator(f"{P} .rail .nav[data-to=einstellungen]").is_visible())
+    ctx.close()
+
+@gruppe("handy")
+def seitenleiste_ausgeblendet():
+    # ---------- HA-Profil „Seitenleiste immer ausblenden“: großer Bildschirm behält sein Layout, Menüknopf wie am Handy ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(base.split("?")[0] + "?ov=cockpit"); pg.wait_for_timeout(600)
+    ST = f"(() => {{ const p = document.querySelector('{P}'), a = p.shadowRoot.querySelector('.app'), m = p.shadowRoot.querySelector('.menu'); return [a.classList.contains('sbhide'), a.classList.contains('narrow'), !!m && getComputedStyle(m).display]; }})()"
+    check("SB: Seitenleiste angedockt – kein Menüknopf am großen Bildschirm", pg.evaluate(ST) == [False, False, "none"])
+    # Ältere HA-Versionen setzen zusätzlich narrow = true
+    pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p.narrow = true; p.hass = {{ ...window.__api.hass, dockedSidebar: 'always_hidden' }}; }})()"); pg.wait_for_timeout(300)
+    check("SB: ausgeblendet – Menüknopf sichtbar, Layout bleibt groß", pg.evaluate(ST) == [True, False, "flex"])
+    pg.evaluate("window.__hvMenu = 0; window.addEventListener('hass-toggle-menu', () => window.__hvMenu++)")
+    pg.locator(f"{P} .menu").first.click(); pg.wait_for_timeout(100)
+    check("SB: Menüknopf öffnet die HA-Navigation", pg.evaluate("window.__hvMenu") == 1)
+    pg.evaluate(f"(() => {{ const p = document.querySelector('{P}'); p.narrow = false; p.hass = {{ ...window.__api.hass, dockedSidebar: 'docked' }}; }})()"); pg.wait_for_timeout(300)
+    check("SB: wieder angedockt – Menüknopf verschwindet", pg.evaluate(ST) == [False, False, "none"])
 
 @gruppe("handy")
 def handy_lange_namen():
@@ -706,7 +767,7 @@ def alarmmanager():
     pg.goto(dense); pg.wait_for_timeout(600)
     pg.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); pg.wait_for_timeout(300)
     A = f"{P} .acard"
-    nb = pg.locator(f"{P} .rail .nbadge")
+    nb = pg.locator(f"{P} .rail .nav[data-to=alarme] .nbadge")
     check("AM: Navigation „Alarme“ mit Zähler offener Warnungen", pg.locator(f'{P} .nav[data-to="alarme"]').count() == 1 and nb.inner_text() == "2" and "on" in nb.get_attribute("class"))
     check("AM: Kopfzeilen-Glocke führt zum Alarmmanager", pg.locator(f"{P} .kchip[data-k=alerts]").get_attribute("data-to") == "alarme")
     pg.locator(f"{A} .aitem").first.click(); pg.wait_for_timeout(400)
@@ -824,6 +885,7 @@ def hausmodus():
     pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
     check("HM: Einstellungen „Hausmodus“ mit Automatik, Alarmanlage, Zuordnung je Modus", pg.locator(f"{P} .set h2:has-text('Hausmodus')").count() == 1
           and pg.locator(f'{P} [data-set="house_mode.arm.abwesend"]').input_value() == "arm_away" and pg.locator(f'{P} [data-set="house_mode.auto_away"]').is_checked())
+    sek(pg, "warnungen")
     chips = pg.locator(f'{P} .mchip[data-path="alerts.modes.presence_away"]')
     check("HM: Bewegung standardmäßig nur Abwesend/Urlaub", [("on" in (chips.nth(i).get_attribute("class") or "")) for i in range(4)] == [False, False, True, True])
     pg.locator(f'{P} .mchip[data-path="alerts.modes.contacts"][data-m=nacht]').click(); pg.wait_for_timeout(200)
@@ -832,6 +894,7 @@ def hausmodus():
     pg.locator(f'{P} [data-act=s-rule-add]').click(); pg.wait_for_timeout(200)
     pg.locator(f'{P} .mchip[data-path="alerts.rules.0.modes"][data-m=zuhause]').click(); pg.wait_for_timeout(200)
     check("HM: eigene Regel nur Nacht/Abwesend/Urlaub", pg.evaluate(f"document.querySelector('{P}')._draft.alerts.rules[0].modes") == ["nacht", "abwesend", "urlaub"])
+    sek(pg, "pin-fuer-heikle-aktionen")
     pg.locator(f"{P} #hv-code").fill("4711"); pg.locator(f"{P} [data-act=s-code-save]").click(); pg.wait_for_timeout(300)
     ws = [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "alarm_code"]
     check("HM: Code separat gespeichert, nicht im Layout", ws and ws[-1][2]["code"] == "4711" and "4711" not in pg.evaluate(f"JSON.stringify(document.querySelector('{P}')._draft)") and pg.locator(f"{P} #hv-code").input_value() == "")
@@ -850,7 +913,7 @@ def hausmodus():
 def eskalation():
     # ---------- Eskalation und Aktionen (0.13.0) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?view=einstellungen/meldungen"); pg.wait_for_timeout(600); auf(pg)
+    pg.goto(dense + "?view=einstellungen/eskalation-und-aktionen"); pg.wait_for_timeout(600); auf(pg)
     check("AC: Abschnitt „Eskalation und Aktionen“ mit Standard 5 Min., nur Alarme", pg.locator(f"{P} .set h2:has-text('Eskalation')").count() == 1
           and pg.locator(f'{P} [data-set="escalation.minutes"]').input_value() == "5" and pg.locator(f"{P} [data-act=s-esc-level].on").count() == 1)
     pg.locator(f"{P} [data-act=s-esc-level][data-lvl=warn]").click(); pg.wait_for_timeout(200)
@@ -941,7 +1004,7 @@ def alarm_sensoren():
     # ---------- Sensoren der festen Regeln wählbar ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.evaluate("sessionStorage.removeItem('hv-alarms')")
-    pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
+    pg.goto(dense + "?view=einstellungen/warnungen"); pg.wait_for_timeout(600); auf(pg)
     btn = pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]")
     n0 = int(btn.inner_text().strip())
     check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 10 and n0 >= 3
@@ -969,30 +1032,29 @@ def alarm_sensoren():
 
 @gruppe("einstellungen")
 def einstellungen_reiter():
-    # ---------- Einstellungen mit Reitern und Sortieren per Ziehen (1.1.0) ----------
+    # ---------- Einstellungen mit Seitenleiste und Sortieren per Ziehen ----------
     pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
-    check("ST: sechs Reiter, Adresse wählt „Sicherheit“", pg.locator(f"{P} .stab").count() == 6 and "on" in pg.locator(f"{P} .stab[data-tab=alarme]").get_attribute("class")
-          and pg.locator(f"{P} .set h2:has-text('Hausmodus')").count() == 1 and pg.locator(f"{P} .set h2:has-text('Etagen')").count() == 0)
-    jb = pg.locator(f"{P} .sjump [data-act=s-jump]")
-    check("ST: Sprungleiste nennt jeden Abschnitt des Reiters", jb.count() == pg.locator(f"{P} .set[data-jump]").count() >= 3 and "Hausmodus" in jb.first.inner_text())
-    jb.nth(2).click(); pg.wait_for_timeout(800)
-    last = 2
-    top = pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'), s = {R}.querySelectorAll('.set[data-jump]')[{last}]; return s.getBoundingClientRect().top - m.getBoundingClientRect().top; }})()")
-    check("ST: Sprungleiste scrollt zum Abschnitt", pg.evaluate(f"{R}.querySelector('.main').scrollTop") > 0 and 0 <= top < 60)
-    stab(pg, "energie")
-    check("ST: Reiter „Energie & Technik“ mit Energie, Vorhersage, Strompreis, Wallbox, Heizung, Wasser und Gas …", all(pg.locator(f"{P} .set h2:has-text('{t}')").count() == 1 for t in ("PV-Prognose", "Strompreis", "Wasser und Gas", "Wallbox", "Heizung", "Haushaltsgeräte", "Beschattung", "Wetterwarnungen", "Wartungsplaner"))
-          and pg.locator(f"{P} .sjump [data-act=s-jump]").count() == 10)
-    stab(pg, "displays")
-    check("ST: Wandpanel und Wanddisplays in einem Reiter", pg.locator(f"{P} .set h2:has-text('Wandpanel')").count() == 1 and pg.locator(f"{P} .set h2:has-text('Wanddisplays')").count() == 1)
-    stab(pg, "darstellung")
-    check("ST: Darstellung ohne Energie und Wandpanel", pg.locator(f"{P} .set[data-sec=price]").count() == 0 and pg.locator(f'{P} [data-set="wallpanel.saver_min"]').count() == 0 and pg.locator(f"{P} .set[data-sec=termine]").count() == 1)
+    check("ST: acht Bereiche, Adresse wählt „Sicherheit“ mit erstem Abschnitt", pg.locator(f"{P} .stab").count() == 8 and "on" in pg.locator(f"{P} .stab[data-tab=alarme]").get_attribute("class")
+          and pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Hausmodus')").count() == 1)
+    secs = lambda t: pg.evaluate(f"[...{R}.querySelectorAll('.stab[data-tab={t}] ~ .snav')].map(e => e.dataset.sk)")
+    check("ST: Seitenleiste nennt alle Abschnitte mit Kurzinfo", secs("alarme")[0] == "hausmodus" and "warnungen" in secs("alarme")
+          and pg.locator(f"{P} .snav[data-sk=hausmodus] .ssum").count() == 1 and pg.locator(f"{P} .snav[data-sk=hausmodus].on").count() == 1)
+    check("ST: Kopf ohne Hinweis, Suche, Aufklappen und Sprungleiste", pg.locator(f"{P} .savehint, {P} [data-set-search], {P} [data-act=s-all], {P} .sjump").count() == 0)
+    sek(pg, "warnungen")
+    check("ST: Abschnitt wählen zeigt nur ihn", pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Warnungen')").count() == 1
+          and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
+    check("ST: Energie mit Energie, Vorhersage, Strompreis, Wallbox", secs("energie") == ["energie", "vorhersage-und-pv-prognose", "strompreis", "wallbox"])
+    check("ST: Haustechnik mit Heizung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetter, Wartung",
+          secs("technik") == ["heizung", "wasser-und-gas", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
+    check("ST: Geräte & Displays, Darstellung, System", secs("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
+          and "muellabfuhr-und-termine" in secs("darstellung") and secs("system") == ["einrichtungs-check", "sicherungen"])
     stab(pg, "raeume")
-    check("ST: Reiter „Haus“ zeigt Etagen, Favoriten und Verknüpfungen", all(pg.locator(f"{P} .set h2:has-text('{t}')").count() == 1 for t in ("Etagen", "Favoriten", "Verknüpfungen")) and pg.locator(f"{P} .set h2:has-text('Hausmodus')").count() == 0)
-    pg.goto(dense + "?view=einstellungen/technik"); pg.wait_for_timeout(500)
-    check("ST: alte Adresse „technik“ führt zu „Energie & Technik“", "on" in pg.locator(f"{P} .stab[data-tab=energie]").get_attribute("class"))
+    check("ST: Bereich wählen zeigt seinen ersten Abschnitt", pg.locator(f"{P} .smain .set h2:has-text('Etagen')").count() == 1 and pg.locator(f"{P} .smain .set").count() == 1)
+    pg.goto(dense + "?view=einstellungen/wallbox"); pg.wait_for_timeout(500)
+    check("ST: Adresse mit Abschnitt öffnet ihn", "on" in pg.locator(f"{P} .stab[data-tab=energie]").get_attribute("class") and pg.locator(f"{P} .smain .set h2:has-text('Wallbox')").count() == 1)
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500)
+    check("ST: zuletzt gewählter Abschnitt bleibt (je Gerät)", pg.locator(f"{P} .snav[data-sk=wallbox].on").count() == 1)
     pg.goto(dense + "?view=einstellungen/raeume"); pg.wait_for_timeout(500); auf(pg)
-    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); auf(pg)
-    check("ST: zuletzt gewählter Reiter bleibt (je Gerät)", "on" in pg.locator(f"{P} .stab[data-tab=raeume]").get_attribute("class"))
     D = lambda k: pg.evaluate(f"document.querySelector('{P}')._draft.{k}")
     check("ST: Keller und Außen nicht zwischen die Geschosse ziehbar (eigene Gruppen)", pg.locator(f"{P} [data-sort=floors][data-group=upper] > .sitem").count() == 2 and pg.locator(f"{P} .sitem[data-sort-id=kg] .fl-title .drag").count() == 0)
     drag(pg.locator(f"{P} [data-sort=floors] > .sitem[data-sort-id=og] .fl-title .drag"), pg.locator(f"{P} [data-sort=floors] > .sitem[data-sort-id=eg]"), after=True)
@@ -1007,6 +1069,7 @@ def einstellungen_reiter():
     pg.locator(f"{P} [data-act=s-area-open][data-area=wohnzimmer]").click(); pg.wait_for_timeout(200)
     drag(pg.locator(f'{P} [data-sort=pins] .pin[data-sort-id="sensor.kamin_pumpe_drehzahl"]'), pg.locator(f'{P} [data-sort=pins] .pin[data-sort-id="sensor.kamin_temperatur"]'))
     check("ST: Raum-Pins per Ziehen sortieren", D("pins.wohnzimmer") == ["sensor.kamin_pumpe_drehzahl", "sensor.kamin_temperatur"])
+    sek(pg, "favoriten")
     drag(pg.locator(f'{P} [data-sort=favorites] .pin[data-sort-id="switch.waschmaschine"]'), pg.locator(f'{P} [data-sort=favorites] .pin[data-sort-id="scene.wohnzimmer_gemutlich"]'))
     check("ST: Favoriten per Ziehen sortieren", D("favorites")[0] == "switch.waschmaschine" and len(D("favorites")) == 4)
     pg.locator(f'{P} [data-sort=favorites] .pin[data-sort-id="lock.haustur"] button').click(); pg.wait_for_timeout(200)
@@ -1017,29 +1080,32 @@ def einstellungen_reiter():
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(300)
     fl = pg.evaluate(f"document.querySelector('{P}')._model.floors.map(f => f.id)")
     check("ST: Übersicht folgt der neuen Etagen-Reihenfolge", fl.index("eg") < fl.index("og"))
-    pg.goto(dense + "?view=einstellungen/raeume"); pg.wait_for_timeout(500); auf(pg)
+    pg.goto(dense + "?view=einstellungen/verknuepfungen"); pg.wait_for_timeout(500); auf(pg)
     drag(pg.locator(f"{P} [data-sort=links] > .sitem[data-sort-id='1'] .drag"), pg.locator(f"{P} [data-sort=links] > .sitem[data-sort-id='0']"))
     check("ST: Verknüpfungen per Ziehen sortieren", [l["title"] for l in D("links")][:2] == ["Kameras", "Solar"])
-    stab(pg, "darstellung")
+    stab(pg, "darstellung", "startseite-und-inhalte")
     check("ST: Darstellung – Schalter „Verlauf auf Raumseiten“", pg.locator(f'{P} input[data-set="show_trends"]').count() == 1)
-    stab(pg, "meldungen")
+    stab(pg, "meldungen", "eskalation-und-aktionen")
     for t in ("knx", "siren", "tts"):
         pg.locator(f"{P} [data-act=s-act-tpl][data-tpl={t}]").click(); pg.wait_for_timeout(150)
     drag(pg.locator(f"{P} [data-sort=actions] > .sitem[data-sort-id='2'] .drag"), pg.locator(f"{P} [data-sort=actions] > .sitem[data-sort-id='0']"))
     check("ST: Aktionen per Ziehen sortieren", [a["type"] for a in D("alarm_actions")] == ["tts", "knx", "siren"])
-    check("ST: Entwurf über Reiter hinweg (Verknüpfungen weiter geändert)", [l["title"] for l in D("links")][:2] == ["Kameras", "Solar"])
+    check("ST: Entwurf über Bereiche hinweg (Verknüpfungen weiter geändert)", [l["title"] for l in D("links")][:2] == ["Kameras", "Solar"])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
     mp = ctx.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)))
-    for t in ("raeume", "alarme", "meldungen", "energie", "displays", "darstellung"):
+    for t in ("raeume", "alarme", "meldungen", "energie", "technik", "displays", "darstellung", "system"):
         mp.goto(base.split("?")[0] + f"?view=einstellungen/{t}"); mp.wait_for_timeout(500); auf(mp)
         wide = mp.evaluate(WIDE)
-        check(f"ST-Handy: Reiter {t} – nichts breiter als der Bildschirm", not wide)
+        check(f"ST-Handy: Bereich {t} – nichts breiter als der Bildschirm", not wide)
         if wide: print("     ", wide[:3])
-    mp.goto(base.split("?")[0] + "?view=einstellungen/alarme"); mp.wait_for_timeout(500); auf(mp)
-    sel = mp.locator(f"{P} select[data-jump-sel]")
-    check("ST-Handy: Sprungleiste als Auswahl statt Knöpfen", sel.is_visible() and not mp.locator(f"{P} .sjump").is_visible() and sel.locator("option").count() == 7)  # mit Abschnitt „Kameras“ (Protect-Kameras im Harness)
-    sel.select_option("2"); mp.wait_for_timeout(800)
-    check("ST-Handy: Auswahl springt zum Abschnitt", mp.evaluate(f"{R}.querySelector('.main').scrollTop") > 0 and sel.input_value() == "")
+    mp.goto(base.split("?")[0] + "?view=sicherheit"); mp.wait_for_timeout(400)
+    mp.evaluate(f"{PP}._go('einstellungen')"); mp.wait_for_timeout(500)
+    check("ST-Handy: erst die Liste aller Abschnitte, kein Abschnitt", mp.locator(f"{P} .snav[data-sk=hausmodus]").is_visible() and not mp.locator(f"{P} .smain").is_visible())
+    mp.locator(f"{P} .snav[data-sk=warnungen]").click(); mp.wait_for_timeout(400)
+    check("ST-Handy: Tipp öffnet den Abschnitt ohne Liste", mp.locator(f"{P} .smain .set h2:has-text('Warnungen')").is_visible() and not mp.locator(f"{P} .sside").is_visible()
+          and mp.locator(f"{P} [data-act=s-back]").is_visible())
+    mp.locator(f"{P} [data-act=s-back]").click(); mp.wait_for_timeout(400)
+    check("ST-Handy: „Alle Einstellungen“ führt zur Liste", mp.locator(f"{P} .sside").is_visible() and not mp.locator(f"{P} .smain").is_visible())
     mp.goto(base.split("?")[0] + "?view=raum/bad"); mp.wait_for_timeout(600)
     bx = mp.locator(f"{P} .trend .trc").bounding_box()
     mp.touchscreen.tap(bx["x"] + bx["width"] * 0.3, bx["y"] + bx["height"] / 2); mp.wait_for_timeout(150)
@@ -1050,47 +1116,33 @@ def einstellungen_reiter():
 
 @gruppe("einstellungen")
 def einstellungen_uebersicht():
-    """Klappbare Abschnitte mit Kurzinfo und Markierungen, „Erweitert“, gekürzte Hinweise, Suche über alle Reiter."""
-    pg.goto(dense + "?view=einstellungen/energie"); pg.wait_for_timeout(300)
-    pg.evaluate("localStorage.removeItem('hv-set-open')")
-    pg.goto(dense + "?view=einstellungen/energie"); pg.wait_for_timeout(600)
-    secs = pg.locator(f"{P} .set[data-sk]")
-    check("SU: anfangs alle Abschnitte zugeklappt", secs.count() == 10 and pg.locator(f"{P} .set.zu").count() == 10
-          and not pg.locator(f'{P} input[data-set="price.fixed_ct"]').is_visible())
-    sp = pg.locator(f"{P} .set[data-sk=strompreis]")
-    check("SU: Kurzinfo in der Überschrift", sp.locator(".ssum").inner_text().strip() != "" and pg.locator(f"{P} .set[data-sk=energie] .ssum").inner_text().strip() != "")
-    sp.locator("h2 .shd").click(); pg.wait_for_timeout(150)
-    check("SU: Tipp auf die Überschrift klappt auf", "zu" not in sp.get_attribute("class") and sp.locator("h2 .shd").get_attribute("aria-expanded") == "true"
-          and pg.locator(f'{P} input[data-set="price.fixed_ct"]').is_visible())
-    pg.goto(dense + "?view=einstellungen/energie"); pg.wait_for_timeout(600)
-    check("SU: offener Abschnitt bleibt offen (je Gerät)", "zu" not in pg.locator(f"{P} .set[data-sk=strompreis]").get_attribute("class")
-          and "zu" in pg.locator(f"{P} .set[data-sk=wallbox]").get_attribute("class"))
-    alle = pg.locator(f"{P} [data-act=s-all]")
-    alle.click(); pg.wait_for_timeout(150)
-    check("SU: „Alle aufklappen“", pg.locator(f"{P} .set.zu").count() == 0 and "zuklappen" in alle.inner_text())
-    alle.click(); pg.wait_for_timeout(150)
-    check("SU: „Alle zuklappen“", pg.locator(f"{P} .set.zu").count() == 10 and "aufklappen" in alle.inner_text())
-    pg.locator(f"{P} .sjump [data-act=s-jump]").nth(3).click(); pg.wait_for_timeout(300)
-    check("SU: Sprungleiste klappt das Ziel auf", "zu" not in pg.locator(f"{P} .set[data-jump='3']").get_attribute("class"))
+    """Seitenleiste mit Kurzinfo und Markierungen, „Erweitert“, Hinweise als ⓘ."""
+    pg.goto(dense + "?view=einstellungen/strompreis"); pg.wait_for_timeout(600)
+    sp = pg.locator(f"{P} .snav[data-sk=strompreis]")
+    check("SU: Kurzinfo in der Seitenleiste", sp.locator(".ssum").inner_text().strip() != "" and pg.locator(f"{P} .snav[data-sk=energie] .ssum").inner_text().strip() != "")
+    check("SU: gewählter Abschnitt hervorgehoben und angezeigt", "on" in sp.get_attribute("class") and pg.locator(f'{P} input[data-set="price.fixed_ct"]').is_visible())
     # Erweitert: selten gebrauchte Zeilen eingeklappt, bleiben nach einem Neuaufbau offen
-    pg.locator(f"{P} .set[data-sk=energie] h2 .shd").click(); pg.wait_for_timeout(150)
+    pg.locator(f"{P} .snav[data-sk=energie]").click(); pg.wait_for_timeout(200)
     inv = pg.locator(f'{P} label.tgl:has(input[data-set="energy.grid_invert"])')
     check("SU: „Erweitert“ anfangs zu", not inv.is_visible() and pg.locator(f'{P} input[data-set="header.pv"]').is_visible())
     pg.locator(f"{P} .set[data-sk=energie] details.sadv > summary").click(); pg.wait_for_timeout(150)
     check("SU: „Erweitert“ öffnet", inv.is_visible())
-    pg.locator(f"{P} .set[data-sk=strompreis] h2 .shd").click(); pg.wait_for_timeout(150)
+    sp.click(); pg.wait_for_timeout(200)
+    pg.locator(f"{P} .snav[data-sk=energie]").click(); pg.wait_for_timeout(200)
+    check("SU: „Erweitert“ bleibt nach Abschnittswechsel offen", inv.is_visible())
+    sp.click(); pg.wait_for_timeout(200)
     fx = pg.locator(f'{P} input[data-set="price.fixed_ct"]')
-    if not fx.is_visible():
-        pg.locator(f"{P} .set[data-sk=strompreis] h2 .shd").click(); pg.wait_for_timeout(150)
     fx.fill("33.3"); fx.dispatch_event("change"); pg.wait_for_timeout(150)
-    check("SU: Punkt „ungespeichert“ nur am geänderten Abschnitt", "dirty" in pg.locator(f"{P} .set[data-sk=strompreis]").get_attribute("class")
-          and "dirty" not in pg.locator(f"{P} .set[data-sk=energie]").get_attribute("class") and pg.locator(f"{P} .set[data-sk=strompreis] .sdot").is_visible())
+    check("SU: Punkt „ungespeichert“ nur am geänderten Abschnitt und Bereich", "dirty" in sp.get_attribute("class") and sp.locator(".sdot").is_visible()
+          and "dirty" not in pg.locator(f"{P} .snav[data-sk=energie]").get_attribute("class") and "dirty" in pg.locator(f"{P} .stab[data-tab=energie]").get_attribute("class"))
+    pg.locator(f"{P} .snav[data-sk=wallbox]").click(); pg.wait_for_timeout(200)
     pg.locator(f'{P} input[data-set="wallbox.enabled"]').evaluate("e => e.click()"); pg.wait_for_timeout(250)
-    check("SU: „Erweitert“ bleibt nach Neuaufbau offen, Punkt bleibt", inv.is_visible()
-          and "dirty" in pg.locator(f"{P} .set[data-sk=strompreis]").get_attribute("class") and "dirty" in pg.locator(f"{P} .set[data-sk=wallbox]").get_attribute("class"))
+    check("SU: Entwurf bleibt beim Abschnittswechsel, Punkte an beiden", "dirty" in pg.locator(f"{P} .snav[data-sk=strompreis]").get_attribute("class")
+          and "dirty" in pg.locator(f"{P} .snav[data-sk=wallbox]").get_attribute("class"))
     pg.locator(f"{P} [data-act=s-reset]").click(); pg.wait_for_timeout(200)
-    check("SU: nach „Verwerfen“ keine Punkte", pg.locator(f"{P} .set.dirty").count() == 0)
+    check("SU: nach „Verwerfen“ keine Punkte", pg.locator(f"{P} .snav.dirty, {P} .set.dirty").count() == 0)
     # Hinweise als ⓘ: Einführung in der Überschrift, Erklärung je Zeile, beide erst nach Tippen sichtbar
+    pg.locator(f"{P} .snav[data-sk=strompreis]").click(); pg.wait_for_timeout(200)
     intro = pg.locator(f"{P} .set[data-sk=strompreis] > p.hint.intro")
     ib = pg.locator(f"{P} .set[data-sk=strompreis] h2 .ibtn")
     check("SU: Einführung hinter ⓘ in der Überschrift", intro.count() == 1 and not intro.is_visible() and ib.count() == 1 and len(ib.get_attribute("title")) > 40)
@@ -1100,59 +1152,36 @@ def einstellungen_uebersicht():
     check("SU: Erklärung der Zeile verborgen, ⓘ dahinter", tip.count() == 1 and not tip.locator("small.itip").is_visible() and tip.locator(".ibtn").is_visible())
     tip.locator(".ibtn").click(); pg.wait_for_timeout(100)
     check("SU: ⓘ zeigt die Erklärung", tip.locator("small.itip").is_visible())
-    pg.locator(f"{P} .set[data-sk=strompreis] h2 .shd").click(); pg.wait_for_timeout(100)
-    pg.locator(f"{P} .set[data-sk=wallbox] h2 .ibtn").click(); pg.wait_for_timeout(100)
-    check("SU: ⓘ an zugeklapptem Abschnitt klappt ihn auf", "zu" not in pg.locator(f"{P} .set[data-sk=wallbox]").get_attribute("class")
-          and pg.locator(f"{P} .set[data-sk=wallbox] > p.hint.intro").is_visible())
-    # Warnzeichen aus dem Einrichtungs-Check am Abschnitt
+    # Warnzeichen aus dem Einrichtungs-Check an Abschnitt und Seitenleiste
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, price: {{ ...p._layout.price, sensor: 'sensor.gibt_es_nicht' }} }}; p._draft = null; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
     check("SU: Warnzeichen am Abschnitt mit gelöschter Entität", pg.locator(f"{P} .set[data-sk=strompreis] h2 .smark.warn").count() == 1
-          and pg.locator(f"{P} .set[data-sk=wallbox] h2 .smark").count() == 0)
-    # Darstellung in drei Abschnitte aufgeteilt
-    stab(pg, "darstellung")
-    check("SU: Darstellung aufgeteilt, ohne „Kameras und Batterien“", all(pg.locator(f"{P} .set[data-sk={k}]").count() == 1 for k in ("aussehen", "startseite-und-inhalte", "einrichtungs-check", "sicherungen"))
-          and pg.locator(f"{P} .set[data-sk=kameras-und-batterien]").count() == 0 and pg.locator(f'{P} input[data-set="camera_interval"]').count() == 1)
-    # Suche über alle Reiter
-    pg.goto(dense + "?view=einstellungen/energie"); pg.wait_for_timeout(600)
-    q = pg.locator(f"{P} input[data-set-search]")
-    q.fill("batterie kritisch"); pg.wait_for_timeout(200)
-    res = pg.locator(f"{P} .sresbox .sfind")
-    check("SU: Suche findet Einstellung in anderem Reiter", res.count() >= 1 and "Batterie kritisch" in res.first.inner_text() and "Sicherheit" in res.first.inner_text())
-    res.first.click(); pg.wait_for_timeout(400)
-    row = pg.locator(f"{P} .srow.hit")
-    check("SU: Treffer wählt Reiter, klappt auf und hebt die Zeile hervor", pg.locator(f"{P} .stab[data-tab=alarme].on").count() == 1
-          and "zu" not in pg.locator(f"{P} .set[data-sk=warnungen]").get_attribute("class") and row.count() == 1 and "Batterie kritisch" in row.inner_text()
-          and pg.locator(f"{P} input[data-set-search]").input_value() == "")
-    q = pg.locator(f"{P} input[data-set-search]")
-    q.fill("sperrzeit"); pg.wait_for_timeout(200)
-    pg.locator(f"{P} .sresbox .sfind").first.click(); pg.wait_for_timeout(400)
-    check("SU: Treffer unter „Erweitert“ öffnet es", pg.locator(f'{P} input[data-set="push.cooldown"]').is_visible())
-    q = pg.locator(f"{P} input[data-set-search]")
-    q.fill("xyzzy"); pg.wait_for_timeout(200)
-    check("SU: Suche ohne Treffer", "Nichts gefunden" in pg.locator(f"{P} .sresbox").inner_text())
-    pg.evaluate("localStorage.removeItem('hv-set-open')")
+          and pg.locator(f"{P} .snav[data-sk=strompreis] .smark.warn").count() == 1 and pg.locator(f"{P} .snav[data-sk=wallbox] .smark").count() == 0)
+    # Darstellung ohne „Kameras und Batterien“, System eigener Bereich
+    stab(pg, "darstellung", "startseite-und-inhalte")
+    check("SU: Darstellung aufgeteilt, ohne „Kameras und Batterien“", all(pg.locator(f"{P} .snav[data-sk={k}]").count() == 1 for k in ("aussehen", "startseite-und-inhalte", "einrichtungs-check", "sicherungen"))
+          and pg.locator(f"{P} .snav[data-sk=kameras-und-batterien]").count() == 0 and pg.locator(f'{P} input[data-set="camera_interval"]').count() == 1)
 
 
 @gruppe("einstellungen")
 def einstellungen_speichern():
     # ---------- Speichern klar gekennzeichnet, nur Geändertes speichern, Hausmodus-Legende (1.19.0) ----------
-    pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
+    pg.goto(dense + "?view=einstellungen/pin-fuer-heikle-aktionen"); pg.wait_for_timeout(600); auf(pg)
+    check("SP: Code und PIN mit eigenem Knopf, gekennzeichnet", "Code setzen" in pg.locator(f"{P} [data-act=s-code-save]").inner_text()
+          and "PIN setzen" in pg.locator(f"{P} [data-act=s-pin-save]").inner_text() and pg.locator(f"{P} .instant:has-text('eigener Knopf')").count() == 2)
+    sek(pg, "warnungen")
     leg = pg.locator(f"{P} .mlegend")
     check("SP: Legende der Hausmodi über den Regeln (Handy hat keine Tooltips)", leg.count() >= 1 and all(t in leg.first.inner_text() for t in ("Zuhause", "Nacht", "Abwesend", "Urlaub")))
     check("SP: Hausmodus-Symbole tragen ihren Namen", pg.locator(f'{P} .mchip[data-path="alerts.modes.contacts"][data-m=nacht]').get_attribute("aria-label") == "Nacht")
-    check("SP: Code und PIN mit eigenem Knopf, gekennzeichnet", "Code setzen" in pg.locator(f"{P} [data-act=s-code-save]").inner_text()
-          and "PIN setzen" in pg.locator(f"{P} [data-act=s-pin-save]").inner_text() and pg.locator(f"{P} .instant:has-text('eigener Knopf')").count() == 2)
-    check("SP: Hinweis oben erklärt Speichern-Leiste und Sofort-Kennzeichen", pg.locator(f"{P} .savehint .instant").count() == 1)
     check("SP: ohne Änderungen ist „Verwerfen“ gesperrt", pg.locator(f"{P} [data-act=s-reset]").is_disabled())
     pg.locator(f'{P} .mchip[data-path="alerts.modes.contacts"][data-m=nacht]').click(); pg.wait_for_timeout(200)
-    check("SP: Leiste nennt den Reiter mit offenen Änderungen", "Sicherheit" in pg.locator(f"{P} .savebar .where").inner_text() and not pg.locator(f"{P} [data-act=s-reset]").is_disabled())
+    check("SP: Leiste nennt den Bereich mit offenen Änderungen", "Sicherheit" in pg.locator(f"{P} .savebar .where").inner_text() and not pg.locator(f"{P} [data-act=s-reset]").is_disabled())
     # Ein anderes Gerät speichert inzwischen etwas, das hier nicht geändert wurde
     pg.evaluate("window.__api.hass.callWS({ type: 'x/save', changes: [{ path: ['camera_interval'], value: 42 }] })"); pg.wait_for_timeout(200)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout)")
     check("SP: Speichern schickt nur Geändertes – Wert des anderen Geräts bleibt", saved["camera_interval"] == 42 and saved["alerts"]["modes"]["contacts"] == ["zuhause", "abwesend", "urlaub"])
     check("SP: danach alles gespeichert", pg.locator(f"{P} .savebar .msg").inner_text() == "Alles gespeichert" and pg.locator(f"{P} .savebar .where").count() == 0)
-    stab(pg, "darstellung")
+    stab(pg, "darstellung", "beim-oeffnen-von-home-assistant")
     check("SP: Standard-Dashboard als „wirkt sofort“ gekennzeichnet", pg.locator(f"{P} [data-sec=default-panel] h2 .instant").count() == 1)
     # Karten und Panel: erneutes Einhängen (Ansichtswechsel im Dashboard) hängt keine Maus-Handler doppelt an
     pg.goto(dense); pg.wait_for_timeout(600)
@@ -1167,12 +1196,12 @@ def einstellungen_speichern():
 
 @gruppe("anwesenheit")
 def anwesenheits_simulation():
-    # ---------- Anwesenheits-Simulation (Reiter „Alarme“) ----------
+    # ---------- Anwesenheits-Simulation (Bereich „Sicherheit“) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(700); auf(pg)
+    pg.goto(dense + "?view=einstellungen/anwesenheits-simulation"); pg.wait_for_timeout(700); auf(pg)
     sec = pg.locator(f'{P} .set[data-sec=presence_sim]')
     D = lambda k: pg.evaluate(f"document.querySelector('{P}')._draft.presence_sim.{k}")
-    check("AS: Abschnitt im Reiter „Alarme“, standardmäßig aus, nur Urlaub", sec.count() == 1 and not pg.locator(f'{P} [data-set="presence_sim.enabled"]').is_checked()
+    check("AS: Abschnitt unter „Sicherheit“, standardmäßig aus, nur Urlaub", sec.count() == 1 and not pg.locator(f'{P} [data-set="presence_sim.enabled"]').is_checked()
           and [("on" in (sec.locator(".mchip").nth(i).get_attribute("class") or "")) for i in range(4)] == [False, False, False, True])
     check("AS: Status vom Backend (Vorlage, nächste Schaltvorgänge, Protokoll)", "Läuft" in sec.inner_text() and "Flur Decke an" in sec.inner_text()
           and "Simulation gestartet" in sec.inner_text() and any(x[1] == "presence_sim" for x in pg.evaluate("window.__api.log") if x[0] == "ws"))
@@ -1184,7 +1213,7 @@ def anwesenheits_simulation():
     pg.locator(f"{P} [data-sim-input]").fill("cover.buro_rollo"); pg.locator(f"{P} [data-act=s-sim-add]").click(); pg.wait_for_timeout(150)
     pg.locator(f"{P} [data-sim-input]").fill("sensor.kamin_temperatur"); pg.locator(f"{P} [data-act=s-sim-add]").click(); pg.wait_for_timeout(150)
     check("AS: Licht und Rollo hinzugefügt, Sensor abgelehnt", D("entities") == ["light.wohnzimmer_decke", "cover.buro_rollo"])
-    check("AS: Reiter als ungespeichert markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=alarme]").get_attribute("class"))
+    check("AS: Bereich als ungespeichert markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=alarme]").get_attribute("class"))
     pg.locator(f'{P} [data-act=s-sim-del][data-eid="light.wohnzimmer_decke"]').click(); pg.wait_for_timeout(150)
     check("AS: Gerät entfernen", D("entities") == ["cover.buro_rollo"])
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
@@ -1192,7 +1221,7 @@ def anwesenheits_simulation():
     check("AS: gespeichert", saved["presence_sim"]["enabled"] and saved["presence_sim"]["entities"] == ["cover.buro_rollo"])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     mp = ctx.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)))
-    mp.goto(base.split("?")[0] + "?view=einstellungen/alarme"); mp.wait_for_timeout(700); auf(mp)
+    mp.goto(base.split("?")[0] + "?view=einstellungen/anwesenheits-simulation"); mp.wait_for_timeout(700); auf(mp)
     wide = mp.evaluate(WIDE)
     check("AS-Handy: nichts breiter als der Bildschirm", not wide)
     if wide: print("     ", wide[:3])
@@ -1255,18 +1284,18 @@ def wallbox():
 
 @gruppe("technik")
 def technik_einstellungen():
-    # ---------- Einstellungen → Technik (1.2.0) ----------
+    # ---------- Einstellungen → Haustechnik → Heizung, Energie → Wallbox (1.2.0) ----------
     pg.goto(dense + "?view=einstellungen/technik"); pg.wait_for_timeout(600); auf(pg)
     fd = pg.locator(f"{P} .techfound")
-    check("TE: Reiter Energie & Technik zeigt Erkanntes", pg.locator(f"{P} .stab").count() == 6 and "3 Speicherfühler" in fd.nth(1).inner_text() and "Heizkurve sensor.heizkurve_soll_vorlauftemperatur" in fd.nth(1).inner_text())
+    check("TE: Bereich Haustechnik beginnt mit der Heizung und zeigt Erkanntes", pg.locator(f"{P} .smain .set h2:has-text('Heizung')").count() == 1 and "3 Speicherfühler" in fd.first.inner_text() and "Heizkurve sensor.heizkurve_soll_vorlauftemperatur" in fd.first.inner_text())
     check("TE: Platzhalter nennt automatische Zuordnung", "sensor.kamin_temperatur" in (pg.locator(f'{P} input[data-set="heating.stove"]').get_attribute("placeholder") or ""))
     D = lambda k: pg.evaluate(f"document.querySelector('{P}')._draft.{k}")
     drag(pg.locator(f'{P} [data-sort=tank] .pin[data-sort-id="sensor.speicher_unten"]'), pg.locator(f'{P} [data-sort=tank] .pin[data-sort-id="sensor.speicher_oben"]'))
     check("TE: Speicherfühler per Ziehen sortieren", D("heating.tank") == ["sensor.speicher_unten", "sensor.speicher_oben", "sensor.speicher_mitte"])
     pg.locator(f'{P} input[data-set="heating.manual_curve"]').evaluate("e => e.click()"); pg.wait_for_timeout(200)
     check("TE: eigene Heizkurve – Felder erscheinen", pg.locator(f'{P} input[data-set="heating.manual.slope"]').count() == 1)
-    check("TE: Wallbox und Heizung im selben Reiter", pg.locator(f'{P} select[data-set="wallbox.area"]').count() == 1)
-    check("TE: Wallbox im Reiter Energie zeigt Erkanntes", "Lademodus" in pg.locator(f"{P} .techfound").first.inner_text())
+    stab(pg, "energie", "wallbox")
+    check("TE: Wallbox unter Energie zeigt Erkanntes", pg.locator(f'{P} select[data-set="wallbox.area"]').count() == 1 and "Lademodus" in pg.locator(f"{P} .techfound").first.inner_text())
     pg.locator(f'{P} select[data-set="wallbox.area"]').select_option("garten"); pg.wait_for_timeout(100)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     pg.evaluate(f"document.querySelector('{P}')._go('raum/heizungsraum')"); pg.wait_for_timeout(500)
@@ -1334,7 +1363,7 @@ def verbundene_geraete():
     sec = pg.locator(f"{P} .set[data-sec=clients]")
     check("VG: Abschnitt „Verbundene Geräte“ mit diesem Gerät, verbunden", sec.count() == 1 and "dieses Gerät" in sec.inner_text()
           and "verbunden" in sec.inner_text() and "am Gerät gewählt" in sec.inner_text())
-    check("VG: Kurzinfo in der Überschrift", "1 Gerät · 1 verbunden" in sec.locator("h2").inner_text())
+    check("VG: Kurzinfo in der Seitenleiste", "1 Gerät · 1 verbunden" in pg.locator(f"{P} .snav[data-sk=verbundene-geraete] .ssum").inner_text())
     sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
     ed = sec.locator(".cledit")
     check("VG: Bearbeiten öffnet Name, Rolle, Startseite, Standard-Dashboard und Wandpanel-Zeiten", ed.count() == 1
@@ -1476,11 +1505,11 @@ def wandpanel():
     pg.evaluate("window.__api.set('binary_sensor.flur_bewegung', 'on')"); pg.wait_for_timeout(100)
     pg.evaluate(f"{PP}._wallTick()"); pg.wait_for_timeout(100)
     check("WP: Bewegungsmelder am Panel weckt auf", saver().count() == 0)
-    pg.evaluate(f"{PP}._go('einstellungen/darstellung')"); pg.wait_for_timeout(400); auf(pg)
+    pg.evaluate(f"{PP}._go('einstellungen/startseite-und-inhalte')"); pg.wait_for_timeout(400); auf(pg)
     pg.locator(f'{P} input[data-set="camera_interval"]').fill("12"); pg.locator(f'{P} input[data-set="camera_interval"]').dispatch_event("change")
     idle(3); pg.wait_for_timeout(200)
     check("WP: keine Rückkehr bei ungespeicherten Einstellungen", pg.evaluate(f"{PP}._view") == "einstellungen")
-    stab(pg, "displays")
+    stab(pg, "displays", "wandpanel")
     check("WP: Einstellungen – Abschnitt Wandpanel", pg.locator(f"{P} .set h2:has-text('Wandpanel')").count() == 1)
     check("WP: Einstellung „wandern lassen“, standardmäßig aus", pg.locator(f'{P} input[data-set="wallpanel.wander"]').count() == 1 and not pg.locator(f'{P} input[data-set="wallpanel.wander"]').is_checked())
     check("WP: Einstellungen – Elemente des Schoners, Uhrgröße, Innentemperatur, Nachtzeit, Müll/Termine", all(pg.locator(f'{P} [data-set="{k}"]').count() == 1 for k in ("wallpanel.sv_date", "wallpanel.sv_status", "wallpanel.clock_size", "wallpanel.sv_indoor", "wallpanel.night_from", "wallpanel.night_to"))
@@ -1495,7 +1524,7 @@ def wandpanel():
     check("WP: neue Zeit gilt (10 Min.)", saver().count() == 0)
     check("WP: gespeichert – Rückkehr zur Übersicht wieder erlaubt", pg.evaluate(f"{PP}._view") is None)
     pg.mouse.click(640, 400)
-    pg.evaluate(f"{PP}._go('einstellungen/displays')"); pg.wait_for_timeout(400); auf(pg)
+    pg.evaluate(f"{PP}._go('einstellungen/wandpanel')"); pg.wait_for_timeout(400); auf(pg)
     pg.locator(f"{P} [data-act=s-saver-test]").click(); pg.wait_for_timeout(200)
     check("WP: „Bildschirmschoner zeigen“", saver().count() == 1)
     pg.mouse.click(640, 400); pg.wait_for_timeout(200)
@@ -1580,7 +1609,7 @@ def wandpanel_fotos():
     pg.mouse.click(640, 400); pg.wait_for_timeout(200)
     pg.evaluate("delete window.__api.fotos")
     # Einstellungen: Link, Wechsel, Beschriftung, Stand, „Jetzt laden“
-    pg.evaluate(f"(() => {{ const p = {PP}; p._fotos = null; p._go('einstellungen/displays'); }})()"); pg.wait_for_timeout(400); auf(pg)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._fotos = null; p._go('einstellungen/wandpanel'); }})()"); pg.wait_for_timeout(400); auf(pg)
     lnk = pg.locator(f'{P} input[data-set="wallpanel.photos"]')
     check("FO: Einstellung „Link zum geteilten iCloud-Album“", lnk.count() == 1 and "sharedalbum" in lnk.input_value())
     check("FO: Wechsel und Beschriftung einstellbar", pg.locator(f'{P} [data-set="wallpanel.photo_sec"]').count() == 1 and pg.locator(f'{P} [data-set="wallpanel.photo_caption"]').count() == 1)
@@ -1844,8 +1873,7 @@ def klima_feuchte():
     check("SR: nach Neuladen sofort, wenn das Backend die Meldung führt", "mold:bad" in keys())
     pg.evaluate("(() => { const a = window.__api; delete a.alarmSnap.alarms['mold:bad']; a.alarmPush(); a.set('sensor.bad_feuchte', '64'); a.set('sensor.aussen_temperatur', '6.8'); a.set('sensor.aussen_feuchte', '86'); })()"); pg.wait_for_timeout(1100)
     # Einstellungen
-    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); auf(pg)
-    stab(pg, "alarme")
+    pg.goto(dense + "?view=einstellungen/warnungen"); pg.wait_for_timeout(500); auf(pg)
     srow = pg.locator(f"{P} .srow", has_text="Schimmelrisiko – jetzt lüften")
     check("SR: Einstellungen – feste Regel mit Hausmodi (Standard nur Zuhause)", srow.count() == 1 and srow.locator(".mchip.on").count() == 1 and srow.locator('.mchip.on[data-m="zuhause"]').count() == 1)
     inp = pg.locator(f'{P} input[data-set="alerts.mold_hum"]')
@@ -2059,7 +2087,7 @@ def wetter():
     pg.mouse.click(640, 400); pg.wait_for_timeout(200)
     # Einstellungen: Ausrichtung je Rollo, aus dem Namen geraten
     pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); auf(pg)
-    pg.evaluate("window.__api.set('cover.buro_rollo', 'open', { friendly_name: 'Büro Rollo Südwest' })"); stab(pg, "raeume"); stab(pg, "energie")
+    pg.evaluate("window.__api.set('cover.buro_rollo', 'open', { friendly_name: 'Büro Rollo Südwest' })"); stab(pg, "raeume"); stab(pg, "technik", "beschattung")
     sel = pg.locator(f'{P} select[data-shade-face="cover.buro_rollo"]')
     check("WE: Einstellungen listen Rollos (ohne Garagentor)", sel.count() == 1 and pg.locator(f'{P} select[data-shade-face="cover.garagentor"]').count() == 0)
     check("WE: Ausrichtung aus dem Namen", "Automatisch (Südwest)" in sel.locator("option").first.inner_text())
@@ -2124,7 +2152,7 @@ def termine():
     check("TE: Handy – nur Symbol", w is not None and w[0] != "none" and w[1] == "none")
     tp.set_viewport_size({"width": 1440, "height": 1000})
     # Einstellungen
-    tp.evaluate(f"{TP}._go('einstellungen/darstellung')"); tp.wait_for_timeout(500); auf(tp)
+    tp.evaluate(f"{TP}._go('einstellungen/muellabfuhr-und-termine')"); tp.wait_for_timeout(500); auf(tp)
     sec = tp.locator(f"{P} .set[data-sec=termine]")
     check("TE: Einstellungen – Abschnitt mit Kalendern", sec.count() == 1 and sec.locator("select[data-term-cal]").count() == 3)
     check("TE: Automatisch erkannt – Müllabfuhr", "Automatisch (Müllabfuhr)" in sec.locator('select[data-term-cal="calendar.abfuhr_neu"]').inner_text())
@@ -2212,7 +2240,7 @@ def kalender():
     check("KA: nicht lesbarer Kalender wird genannt", "Nicht lesbar" in kp.locator(f"{P} .main").inner_text())
     kp.evaluate("window.__api.calFail = false")
     # Einstellungen: Seite abschaltbar, Farbe und Name je Termin-Kalender
-    kp.evaluate(f"{KP}._go('einstellungen/darstellung')"); kp.wait_for_timeout(500); auf(kp)
+    kp.evaluate(f"{KP}._go('einstellungen/muellabfuhr-und-termine')"); kp.wait_for_timeout(500); auf(kp)
     sec = kp.locator(f"{P} .set[data-sec=termine]")
     check("KA: Einstellungen – Farbe und Name nur bei Termin-Kalendern", sec.locator("input[data-term-color]").count() == 2 and sec.locator('input[data-term-color="calendar.abfall"]').count() == 0)
     check("KA: Einstellungen – Farbe vorbelegt", sec.locator('input[data-term-color="calendar.icloud_anna"]').input_value() == "#ff0000")
@@ -2276,8 +2304,8 @@ def prognose():
     check("PR: Hausschnitt – Karte da", pg.locator(f"{P} .fcast").count() == 1)
     pg.goto(base); pg.wait_for_timeout(500)
     check("PR: Komfort – Karte da", pg.locator(f"{P} .fcast").count() == 1)
-    # abschalten (Einstellungen → Darstellung)
-    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); auf(pg); stab(pg, "energie")
+    # abschalten (Einstellungen → Energie → Vorhersage)
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); auf(pg); stab(pg, "energie", "vorhersage-und-pv-prognose")
     tg = pg.locator(f'{P} [data-set="forecast.enabled"]')
     check("PR: Einstellungen – Schalter und Sensoren", tg.count() == 1 and pg.locator(f'{P} [data-set="forecast.solar_today"]').count() == 1 and pg.locator(f'{P} [data-set="forecast.solar_tomorrow"]').count() == 1)
     tg.evaluate("e => { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); }"); pg.wait_for_timeout(100)
@@ -2333,9 +2361,9 @@ def geraete():
     check("GE: Aktiv-Fokus – Karte da", c2.count() == 1 and c2.locator(".aplack").count() == 1)
     over = pg.evaluate(f"(() => {{ const c = {R}.querySelector('.appl'); return c.scrollWidth - c.clientWidth; }})()")
     check("GE: Handy – nichts ragt aus der Karte", over <= 1 and pg.evaluate(WIDE) == [])
-    # Einstellungen → Technik: Gerät hinzufügen, speichern
+    # Einstellungen → Haustechnik: Gerät hinzufügen, speichern
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); auf(pg); stab(pg, "energie")
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); auf(pg); stab(pg, "technik", "haushaltsgeraete")
     sec = pg.locator(f'{P} [data-sec="appliances"]')
     check("GE: Einstellungen – Abschnitt Haushaltsgeräte", sec.count() == 1 and sec.locator('[data-set="appliances.enabled"]').count() == 1)
     sec.locator('[data-act="s-appl-add"]').first.click(); pg.wait_for_timeout(200)
@@ -2349,7 +2377,7 @@ def geraete():
     it = (saved or {}).get("items") or [{}]
     check("GE: Gerät gespeichert", it[0].get("name") == "Waschmaschine Keller" and it[0].get("power") == "sensor.waschmaschine_leistung" and it[0].get("stop_min") == 12)
     check("GE: „Fertig melden“ beim Abschnitt Haushaltsgeräte", pg.locator(f'{P} .set[data-sec=appliances] [data-set="alerts.builtin.appliances"]').count() == 1)
-    stab(pg, "alarme")
+    stab(pg, "alarme", "warnungen")
     check("GE: nicht mehr unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.appliances"]').count() == 0)
     # Schoner: Hinweis „… fertig seit …“
     pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(500)
@@ -2475,7 +2503,7 @@ def strompreis():
     check("SP: Wallbox mit festem Preis, ohne Zeitfenster", "32,5 ct/kWh" in wp and "fest" in wp and "Günstig laden" not in wp)
     pg.goto(dense + "?view=energie&norec"); pg.wait_for_timeout(700)
     check("SP: ohne Recorder – Preis da, Kosten mit Hinweis", "ct/kWh" in pg.locator(f"{P} .enpnow").inner_text() and "Noch kein Verlauf" in pg.locator(f"{P} .enpcost").inner_text())
-    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'energie')
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'energie', 'strompreis')
     sec = pg.locator(f'{P} .set[data-sec="price"]')
     check("SP: Einstellungen – Strompreis mit erkanntem Sensor", sec.count() == 1 and "erkannt: sensor.nordpool_kwh_de_eur" in sec.text_content()
           and all(pg.locator(f'{P} [data-set="price.{k}"]').count() == 1 for k in ("sensor", "use_sensor", "fixed_ct", "feed_in_ct", "surcharge_ct", "window_h")))
@@ -2620,7 +2648,7 @@ def gute_nacht_check():
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
     check("GN: Esc schließt", pg.locator(M).count() == 0 and nset() == s1)
     # Einstellungen: abschalten und eigene Geräte
-    pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
+    pg.goto(dense + "?view=einstellungen/gute-nacht-und-verlassen-check"); pg.wait_for_timeout(600); auf(pg)
     check("GN: Einstellungen mit Schalter", pg.locator(f'{P} [data-set="house_mode.check"]').is_checked())
     pg.locator(f"{P} [data-chk-input]").fill("switch.trockner"); pg.locator(f"{P} [data-act=s-chk-add]").click(); pg.wait_for_timeout(200)
     check("GN: Gerät hinzufügen", pg.evaluate(f"{PP}._draft.house_mode.check_devices") == ["switch.trockner"])
@@ -2716,9 +2744,9 @@ def wartung():
     check("WT: ohne Aufgaben keine Seite Wartung in der Navigation", pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
     iv = pg.evaluate("[['2026-01-31', 1, 'monate'], ['2024-02-29', 1, 'jahre'], ['2026-11-23', 2, 'wochen'], ['2026-12-30', 3, 'tage'], ['2026-11-23', 6, 'monate']].map(a => window.__HAUS_VIS__.addInterval(...a))")
     check("WT: Intervalle rechnen (Monatsende, Schaltjahr, Wochen, Jahreswechsel)", iv == ["2026-02-28", "2025-02-28", "2026-12-07", "2027-01-02", "2027-05-23"])
-    # Einstellungen → Technik: zwei Vorlagen und eine eigene Aufgabe
-    pg.goto(dense + "?view=einstellungen/technik"); pg.wait_for_timeout(500); auf(pg)
-    check("WT: Abschnitt in Einstellungen → Technik", pg.locator(f"{P} .set h2:has-text('Wartungsplaner')").count() == 1)
+    # Einstellungen → Haustechnik: zwei Vorlagen und eine eigene Aufgabe
+    pg.goto(dense + "?view=einstellungen/wartungsplaner"); pg.wait_for_timeout(500); auf(pg)
+    check("WT: Abschnitt in Einstellungen → Haustechnik", pg.locator(f"{P} .set h2:has-text('Wartungsplaner')").count() == 1)
     pg.locator(f"{P} [data-act=s-wt-tpl][data-tpl=filter]").click(); pg.wait_for_timeout(150)
     pg.locator(f"{P} [data-act=s-wt-tpl][data-tpl=rauch]").click(); pg.wait_for_timeout(150)
     pg.locator(f"{P} [data-act=s-wt-add]").click(); pg.wait_for_timeout(150)
@@ -2727,7 +2755,7 @@ def wartung():
     rows.nth(2).locator('[data-set$=".title"]').fill("Dachrinne reinigen")
     rows.nth(2).locator('[data-set$=".interval"]').fill("6")
     rows.nth(2).locator('[data-set$=".unit"]').select_option("wochen")
-    check("WT: Entwurf ungespeichert markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=energie]").get_attribute("class"))
+    check("WT: Entwurf ungespeichert markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=technik]").get_attribute("class"))
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.maintenance)")
     today = pg.evaluate("(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })()")
@@ -2775,7 +2803,7 @@ def wartung():
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('maint:')).length; }})()")
     check("WT: Regel aus – keine Meldung, Seite zeigt weiter fällig", al == 0 and pg.locator(f"{P} .wsec.due .wrow").count() == 1)
     # Aufgabe löschen; ohne Aufgaben verschwindet die Seite aus der Navigation
-    pg.locator(f'{P} .nav[data-to="einstellungen"]').click(); pg.wait_for_timeout(300); stab(pg, "energie")
+    pg.locator(f'{P} .nav[data-to="einstellungen"]').click(); pg.wait_for_timeout(300); stab(pg, "technik", "wartungsplaner")
     for _ in range(3):
         pg.locator(f"{P} [data-act=s-wt-del]").first.click(); pg.wait_for_timeout(120)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
@@ -2881,8 +2909,8 @@ def automationen():
 def displays():
     # ---------- Wanddisplays: Reiter „Displays“, Seiten, Kacheln, Entität, Speichern ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?view=einstellungen/displays"); pg.wait_for_timeout(500); auf(pg)
-    check("WD: Reiter Displays mit Hinweis auf die Firmware", pg.locator(f"{P} .set h2:has-text('Wanddisplays')").count() == 1
+    pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(500); auf(pg)
+    check("WD: Abschnitt Wanddisplays mit Hinweis auf die Firmware", pg.locator(f"{P} .set h2:has-text('Wanddisplays')").count() == 1
           and pg.locator(f"{P} .set a[href*='ha-haus-display']").count() == 1)
     pg.locator(f"{P} [data-act=s-disp-add]").click(); pg.wait_for_timeout(150)
     check("WD: neues Display mit Standard-Kacheln und allen Seiten", pg.locator(f"{P} .dcard").count() == 1
@@ -2950,7 +2978,7 @@ def displays():
     check("WD: entfernt", pg.locator(f"{P} .dcard").count() == 0)
     pg.locator(f"{P} [data-act=s-reset]").click(); pg.wait_for_timeout(150)
     pg.set_viewport_size({"width": 390, "height": 844})
-    pg.goto(dense + "?view=einstellungen/displays"); pg.wait_for_timeout(500); auf(pg)
+    pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(500); auf(pg)
     check("WD: Handy ohne Überbreite", not pg.evaluate(WIDE))
     pg.set_viewport_size({"width": 1440, "height": 1000})
 
@@ -2959,7 +2987,7 @@ def displays():
 def displays_einrichten():
     # ---------- Wanddisplays: Assistent (Flashen, Übernehmen, Zuordnen) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?view=einstellungen/displays"); pg.wait_for_timeout(700); auf(pg)
+    pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(700); auf(pg)
     wiz = pg.locator(f"{P} .dwiz")
     check("WE: Assistent mit drei Schritten", wiz.count() == 1 and wiz.locator(".dstep").count() == 3)
     # Testseite läuft über http://localhost (sicherer Kontext); Chromium hat Web Serial → Installationsknopf
@@ -3008,30 +3036,30 @@ def displays_einrichten():
     check("WE: Update an das Gerät geschickt", log and log[-1].get("device") == "haus-display-a1b2c3"
           and "Update läuft" in wiz.locator(".ddev").inner_text())
     pg.set_viewport_size({"width": 390, "height": 844})
-    pg.goto(dense + "?view=einstellungen/displays"); pg.wait_for_timeout(600); auf(pg)
+    pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(600); auf(pg)
     check("WE: Handy ohne Überbreite", not pg.evaluate(WIDE))
     pg.set_viewport_size({"width": 1440, "height": 1000})
 
 
 @gruppe("system")
 def pruefen_und_sichern():
-    # ---------- Reiter „Prüfen & Sichern“: Einrichtungs-Check und Sicherungen ----------
+    # ---------- Bereich „System“: Einrichtungs-Check und Sicherungen ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense + "?view=einstellungen/system"); pg.wait_for_timeout(600); auf(pg)
-    check("SY: Reiter „Prüfen & Sichern“ mit Check und Sicherungen", pg.locator(f"{P} .stab[data-tab=darstellung].on").count() == 1
-          and pg.locator(f"{P} .set[data-sec=check]").count() == 1 and pg.locator(f"{P} .set[data-sec=backup]").count() == 1)
+    check("SY: Bereich „System“ mit Check und Sicherungen", pg.locator(f"{P} .stab[data-tab=system].on").count() == 1
+          and pg.locator(f"{P} .set[data-sec=check]").count() == 1 and pg.locator(f"{P} .snav[data-sk=sicherungen]").count() == 1)
     # gelöschte Entität in den Einstellungen → wichtiger Punkt mit Knopf zum Reiter, Zahl am Reiter
     pg.evaluate(f"""(() => {{ const p = {PP}; return window.__api.hass.callWS({{ type: 'x/save', layout: {{ ...p._layout, favorites: ['light.gibtsnicht'] }} }})
       .then((r) => {{ p._layout = window.__HAUS_VIS__.withDefaults ? window.__HAUS_VIS__.withDefaults(r.layout) : {{ ...p._layout, ...r.layout }}; p._draft = null; p._dirty = true; p._schedule(); }}); }})()""")
     pg.wait_for_timeout(300)
     row = pg.locator(f"{P} .chk.warn:has-text('gibt es nicht mehr')")
     check("SY: gelöschte Entität gemeldet (Fundstelle und ID)", row.count() == 1 and "Favorit: light.gibtsnicht" in row.inner_text())
-    check("SY: Zahl wichtiger Punkte am Reiter", pg.locator(f"{P} .stab[data-tab=darstellung] .tprob").count() == 1)
+    check("SY: Zahl wichtiger Punkte am Bereich", pg.locator(f"{P} .stab[data-tab=system] .tprob").count() == 1)
     checks = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.setupChecks(p._hass, p._layout).map(x => x.title); }})()")
     check("SY: Check liefert eine Liste mit Titeln", isinstance(checks, list) and any("nicht mehr" in t for t in checks))
     row.locator("[data-act=s-tab]").click(); pg.wait_for_timeout(300)
-    check("SY: Knopf führt zum Reiter Räume", pg.locator(f"{P} .stab[data-tab=raeume].on").count() == 1)
-    stab(pg, "darstellung")
+    check("SY: Knopf führt zum Abschnitt Favoriten", pg.locator(f"{P} .stab[data-tab=raeume].on").count() == 1 and pg.locator(f"{P} .snav[data-sk=favoriten].on").count() == 1)
+    stab(pg, "system", "sicherungen")
     # Sicherungen: leer → Jetzt sichern → Liste; Wiederherstellen mit Rückfrage
     check("SY: noch keine Sicherung", "Noch keine Sicherung" in pg.locator(f"{P} .set[data-sec=backup]").text_content())
     pg.locator(f"{P} [data-act=s-bk-create]").click(); pg.wait_for_timeout(300)
@@ -3065,9 +3093,9 @@ def pruefen_und_sichern():
 def pin_abfrage():
     # ---------- PIN für heikle Aktionen: setzen, Tastenfeld am Wandpanel, Tür öffnen ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?wandpanel=0&view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
+    pg.goto(dense + "?wandpanel=0&view=einstellungen/pin-fuer-heikle-aktionen"); pg.wait_for_timeout(600); auf(pg)
     sec = pg.locator(f"{P} .set[data-sec=pin]")
-    check("PIN: Abschnitt unter Alarme, Tür und Alarm aus vorbelegt", sec.count() == 1 and sec.locator("[data-set='pin.door']").is_checked()
+    check("PIN: Abschnitt unter Sicherheit, Tür und Alarm aus vorbelegt", sec.count() == 1 and sec.locator("[data-set='pin.door']").is_checked()
           and sec.locator("[data-set='pin.disarm']").is_checked() and not sec.locator("[data-set='pin.arm']").is_checked())
     pg.locator(f"{P} #hv-pin").fill("12a4"); pg.locator(f"{P} [data-act=s-pin-save]").click(); pg.wait_for_timeout(200)
     check("PIN: ungültige PIN abgelehnt", "4 bis 8 Ziffern" in pg.locator(f"{P} .toast").inner_text())
@@ -3151,9 +3179,9 @@ def wetterwarnungen():
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('wx:')).length; }})()")
     check("WW: Regel „Wetter“ aus → keine Meldungen", al == 0)
     # Einstellungen
-    pg.goto(dense + "?view=einstellungen/technik"); pg.wait_for_timeout(500); auf(pg)
+    pg.goto(dense + "?view=einstellungen/wetterwarnungen"); pg.wait_for_timeout(500); auf(pg)
     sec = pg.locator(f"{P} .set[data-sec=wetterwarnung]")
-    check("WW: Abschnitt in Technik mit Grenzen", sec.count() == 1 and sec.locator("[data-set='weather_alerts.wind_kmh']").input_value() == "50"
+    check("WW: Abschnitt in Haustechnik mit Grenzen", sec.count() == 1 and sec.locator("[data-set='weather_alerts.wind_kmh']").input_value() == "50"
           and sec.locator("[data-set='weather_alerts.dwd_min']").input_value() == "2")
     sec.locator("[data-set='weather_alerts.wind_kmh']").fill("65")
     sec.locator("[data-set='weather_alerts.awnings']").fill("cover.markise_terrasse, cover.markise_balkon")
@@ -3164,7 +3192,7 @@ def wetterwarnungen():
     check("WW: gespeichert (Zahlen, Liste, Stufe)", saved["wind_kmh"] == 65 and saved["awnings"] == ["cover.markise_terrasse", "cover.markise_balkon"] and saved["dwd_min"] == 3)
     check("WW: nur ein Schalter, Hausmodi im Abschnitt Wetterwarnungen", pg.locator(f"{P} [data-set='alerts.builtin.weather']").count() == 0
           and pg.locator(f'{P} .set[data-sec=wetterwarnung] .mchip[data-path="alerts.modes.weather"]').count() == 4)
-    stab(pg, "alarme")
+    stab(pg, "alarme", "warnungen")
     check("WW: nicht mehr unter Warnungen", pg.locator(f'{P} .mchip[data-path="alerts.modes.weather"]').count() == 0)
     pg.evaluate("window.__api.set('sensor.haus_wetter', '0', { warnungen: [], regen: null, wind: null, meldungen: [] })")
 
@@ -3263,7 +3291,7 @@ def zeitleiste():
     mp.close()
     # Einstellungen → Klingel: Standbilder abschaltbar
     pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500)
-    stab(pg, "meldungen")
+    stab(pg, "meldungen", "klingel")
     tg = pg.locator(f'{P} [data-set="doorbell.snapshots"]')
     check("ZL: Einstellung „Standbild bei jedem Klingeln merken“, Standard an", tg.count() == 1 and tg.is_checked() and "7 Tage" in pg.locator(f"{P} .set:has([data-set='doorbell.snapshots'])").text_content())
 
@@ -3332,7 +3360,7 @@ def allgemein_erkennung():
     pg.goto(dense + "?view=einstellungen/technik"); pg.wait_for_timeout(600); auf(pg)
     check("AL: Einstellungen – Bausteine, weitere Werte und Lademodi", pg.locator(f'{P} [data-set="heating.parts.stove"]').count() == 1
           and pg.locator(f'{P} [data-set="heating.extra"]').count() == 1)
-    stab(pg, "energie")
+    stab(pg, "energie", "wallbox")
     check("AL: Lademodi in den Wallbox-Einstellungen", pg.locator(f"{P} [data-wb-mode]").count() == 4)
 
 
@@ -3366,7 +3394,7 @@ def wasser_gas():
     check("WG: ohne Zähler keine Karte", pg.locator(f"{P} .wcard").count() == 0 and pg.locator(f"{P} .eflow").count() == 1)
 
     # Einstellungen: Abschnitt im Reiter Energie, Regel unter Alarme
-    pg.goto(dense + "?wasser&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "energie")
+    pg.goto(dense + "?wasser&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "wasser-und-gas")
     sec = pg.locator(f"{P} .set[data-sec=water]")
     check("WG: Einstellungen – Zähler (automatisch erkannt), Preise, Hauptventil", sec.count() == 1
           and "sensor.wasserzaehler" in pg.locator(f'{P} [data-set="water.meter"]').get_attribute("placeholder")
@@ -3469,16 +3497,16 @@ def lueftung():
           and pg.locator(f"{P} lueftung-test-panel .route").inner_text().endswith("| /einstellungen"))
 
     # Einstellungen: Abschnitt „Lüftung“ im Reiter Energie & Technik, nur mit Anlage
-    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "energie")
-    check("LV: ohne Anlage kein Abschnitt", pg.locator(f"{P} .set[data-sec=lueftung]").count() == 0)
-    pg.goto(dense + "?lueftung&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "energie")
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik")
+    check("LV: ohne Anlage kein Abschnitt", pg.locator(f"{P} .snav[data-sk=lueftung]").count() == 0)
+    pg.goto(dense + "?lueftung&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "lueftung")
     sec = pg.locator(f"{P} .set[data-sec=lueftung]")
     check("LV: Abschnitt mit Karte, Regel (an) und Hausmodus-Kopplung (aus)", sec.count() == 1
           and sec.locator('[data-set="lueftung.enabled"]').is_checked() and sec.locator('[data-set="alerts.builtin.lueftung"]').is_checked()
           and not sec.locator('[data-set="lueftung.house_mode"]').is_checked())
     sec.locator('[data-set="lueftung.house_mode"] + span').click(); pg.wait_for_timeout(100)
     check("LV: Hausmodus-Kopplung landet im Entwurf", pg.evaluate(f"{PP}._draft.lueftung.house_mode") is True)
-    stab(pg, "alarme")
+    stab(pg, "alarme", "warnungen")
     check("LV: Regel steht nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.lueftung"]').count() == 0)
     mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?lueftung&view=klima"); mp.wait_for_timeout(900)
     check("LV: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .lv").count() == 1 and not mp.evaluate(WIDE))
@@ -3577,15 +3605,16 @@ def kameras():
           and pg.locator(f"{P} .kam .kamjump").count() == 0 and pg.locator(f"{P} .kam .kamev").count() == 0)
 
     # Einstellungen: Abschnitt „Kameras“ im Reiter Sicherheit; Karte aus = einfache Kacheln
-    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "alarme")
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "alarme", "warnungen")
+    rule_on = pg.locator(f'{P} [data-set="alerts.builtin.kameras"]').is_checked()
+    sek(pg, "kameras")
     sec = pg.locator(f"{P} .set[data-sec=kameras]")
-    check("KA: Abschnitt mit Karte (an) und Regel unter Warnungen (an)", sec.count() == 1 and sec.locator('[data-set="kameras.enabled"]').is_checked()
-          and pg.locator(f'{P} [data-set="alerts.builtin.kameras"]').is_checked())
+    check("KA: Abschnitt mit Karte (an) und Regel unter Warnungen (an)", sec.count() == 1 and sec.locator('[data-set="kameras.enabled"]').is_checked() and rule_on)
     check("KA: ohne Privatsphäre-Schalter keine Hausmodus-Kopplung", sec.locator('[data-set="kameras.house_mode"]').count() == 0)
     pg.evaluate("""(() => { const a = window.__api, h = a.hass;
       h.entities = { ...h.entities, 'switch.g6_entry_privacy_mode': { entity_id: 'switch.g6_entry_privacy_mode', device_id: 'dev_entry', platform: 'unifiprotect', translation_key: 'privacy_mode' } };
       a.set('switch.g6_entry_privacy_mode', 'on', { friendly_name: 'G6 Entry Privatsphäre-Modus' }); })()"""); pg.wait_for_timeout(200)
-    stab(pg, "raeume"); stab(pg, "alarme")
+    stab(pg, "raeume"); stab(pg, "alarme", "kameras")
     sec = pg.locator(f"{P} .set[data-sec=kameras]")
     chips = sec.locator("[data-kampriv]")
     check("KA: Kamera mit Privatsphäre-Modus wählbar", sec.locator('[data-set="kameras.house_mode"]').count() == 1 and chips.count() == 1

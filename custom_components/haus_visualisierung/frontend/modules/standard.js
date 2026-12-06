@@ -32,7 +32,7 @@ function panelTitle(p, h, path) {
   return (h.localize && h.localize(`panel.${pn.title}`)) || pn.title || (path === "lovelace" || path === "home" ? "Übersicht" : path);
 }
 
-/** Abschnitt „Beim Öffnen von Home Assistant“ im Reiter „Darstellung & System“. */
+/** Abschnitt „Beim Öffnen von Home Assistant“ im Bereich „Darstellung“. */
 function defaultSettingsHTML(p) {
   const h = p._hass, me = ownPath(p), srv = serverSupport(h);
   const user = srv && h.userData ? h.userData.default_panel : undefined;

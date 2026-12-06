@@ -10,7 +10,7 @@ liest es regelmäßig über dieselbe Schnittstelle wie die Album-Webseite, legt 
 - alt (``https://www.icloud.com/sharedalbum/#<Token>``): sharedstreams, ``webstream`` liefert die Fotos,
   ``webasseturls`` die Download-Adressen.
 
-Link: Einstellungen → Geräte → Wandpanel → Bildschirmschoner → „Fotos aus iCloud-Album“ (``wallpanel.photos``).
+Link: Einstellungen → Geräte & Displays → Wandpanel → Bildschirmschoner → „Fotos aus iCloud-Album“ (``wallpanel.photos``).
 
 Abgelegt wird höchstens MAX_EDGE (1920 px, Full HD) an der langen Kante: geladen wird die kleinste Variante ab dieser
 Größe, größere verkleinert Pillow (spart Speicher im Browser, wichtig für den Echo Show mit 2 GB). Aufnahmeort: aus

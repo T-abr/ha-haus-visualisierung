@@ -1,7 +1,7 @@
 /* Haus Visualisierung – Panel: Navigation, Lebenszyklus, Gerüst und Seitenwahl. Die übrigen Methoden kommen aus den panel-*.js-Teilen. */
 
 import { DOMAIN, VERSION } from "./version.js";
-import { esc, hideHaChrome, icon, installNavGuard, isDense, NAV, panelPathOf, setText, themeFrame, UPD, weit, withDefaults } from "./grundlagen.js";
+import { esc, hideHaChrome, icon, installNavGuard, isDense, panelPathOf, setText, themeFrame, UPD, weit, withDefaults } from "./grundlagen.js";
 import { linkMode } from "./modell.js";
 import { isRing } from "./aktualisierer.js";
 import { trendHover } from "./verlauf.js";
@@ -11,8 +11,9 @@ import { enHover } from "./energie.js";
 import { fcListen, fcUnlisten } from "./wetter.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
-import { kalOn, kalPageHTML } from "./kalender.js";
-import { MAINT, maintDueCount, maintOn, maintPageHTML, maintVisible, setMaint } from "./wartung.js";
+import { kalPageHTML } from "./kalender.js";
+import { MAINT, maintDueCount, maintOn, maintPageHTML, setMaint } from "./wartung.js";
+import { navHTML } from "./navigation.js";
 import { LOGO, STYLES } from "./stile.js";
 import { HvBase } from "./basis.js";
 import { KlingelMixin } from "./panel-klingel.js";
@@ -26,7 +27,7 @@ import { AktionenMixin } from "./panel-aktionen.js";
 import { GuteNachtMixin } from "./gutenacht.js";
 import { SzenenMixin } from "./szenen.js";
 import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
-import { activeLinks, energyPrefs } from "./erkennung.js";
+import { energyPrefs } from "./erkennung.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
@@ -76,8 +77,16 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       if (bell && h.states[bell] !== old.states[bell] && isRing(old.states[bell], h.states[bell])) this._showBell();
     }
     if (this._bell && this._bell.live) this._bell.live.hass = h;
+    // HA-Profil „Seitenleiste immer ausblenden“: Menüknopf auch auf großen Bildschirmen zeigen
+    if (old && h.dockedSidebar !== old.dockedSidebar) {
+      const app = this.shadowRoot.querySelector(".app");
+      if (app) app.classList.toggle("sbhide", this._sbHidden());
+      this._updateNarrow();
+    }
   }
   get hass() { return this._hass; }
+  /** HA-Seitenleiste ausgeblendet (Profil oder Wandpanel): nur über den Menüknopf erreichbar. */
+  _sbHidden() { return !!(this._hass && this._hass.dockedSidebar === "always_hidden"); }
 
   connectedCallback() {
     super.connectedCallback();
@@ -192,7 +201,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
   }
 
   _updateNarrow() {
-    const n = this._narrowProp || this.clientWidth < 760;
+    // Ältere HA-Versionen melden bei ausgeblendeter Seitenleiste „narrow“; das Layout richtet sich nach der Breite
+    const n = (this._narrowProp && !this._sbHidden()) || this.clientWidth < 760;
     // Seitenfüllend: Höhe = sichtbarer Bereich ab Oberkante des Panels
     const top = `${Math.max(0, Math.round(this.getBoundingClientRect().top + window.scrollY))}px`;
     if (this._top !== top) { this._top = top; this.style.setProperty("--hv-top", top); }
@@ -285,7 +295,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
   /* ---------- Gerüst ---------- */
   _render() {
     const h = this._hass;
-    if (this._isNarrow === undefined) this._isNarrow = !!this._narrowProp || (this.clientWidth || window.innerWidth) < 760;
+    if (this._isNarrow === undefined) this._isNarrow = !!(this._narrowProp && !this._sbHidden()) || (this.clientWidth || window.innerWidth) < 760;
     this._isWide = weit();
     const L = this._layout;
     let view = this._view || startView(this);
@@ -296,12 +306,13 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (view !== "einrichtung") this._as = null;
     const active = view === "raum" ? "overview" : view;
 
-    // Energie nur, wenn es Energiedaten gibt; Wartung nur mit Aufgaben (Zahl = fällige)
-    const navList = NAV.filter(([k]) => (k !== "energie" || (this._model && (this._model.energy || (this._model.water && (this._model.water.water || this._model.water.gas))))) && (k !== "wartung" || maintVisible(L)) && (k !== "kalender" || kalOn(h, L)) && (k !== "automationen" || isAdmin));
+    // Leiste: Energie nur mit Energiedaten, Wartung nur mit Aufgaben (Zahl = fällige); Handy: feste Seiten + „Mehr“ (navigation.js)
     const nDue = maintOn(L) ? maintDueCount(L) : 0;
     const badge = (k) => (k === "alarme" ? `<i class="nbadge" data-u="navbadge"></i>` : k === "wartung" && nDue ? `<i class="nbadge on wbadge">${nDue}</i>` : "");
-    const nav = navList.map(([k, t, i]) => `<button class="nav${active === k ? " active" : ""}" data-act="go" data-to="${k === "overview" ? "" : k}" title="${t}">${icon(i)}${badge(k)}<span>${t}</span></button>`).join("");
-    const links = activeLinks(h, L).map((l) => `<button class="nav${view === "extern" && panelPathOf(l.path) === this._arg ? " active" : ""}" data-act="link" data-path="${esc(l.path)}" title="${esc(l.title)}">${icon(l.icon || "mdi:link")}<span>${esc(l.title)}</span></button>`).join("");
+    const nav = navHTML(h, L, this._model, isAdmin, {
+      active, badge, wall: this._wallIsOn(), logo: `${LOGO}<small>v${VERSION}</small>`,
+      isLink: (path) => view === "extern" && panelPathOf(path) === this._arg,
+    });
 
     let body;
     try {
@@ -319,17 +330,11 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       ? `<div class="notice">Der Browser zeigt noch Version ${VERSION}, installiert ist ${esc(this._serverVersion)}. Bitte mit Strg + F5 neu laden bzw. in der App den Frontend-Cache leeren.</div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLES}</style>
-      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${isDense(L) ? " dense" : ""}">
+      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}">
         <div class="bg"></div>
-        <nav class="rail${navList.length + activeLinks(h, L).length + (isAdmin ? 1 : 0) > 6 ? " many" : ""}">
-          <div class="logo">${LOGO}<small>v${VERSION}</small></div>
-          ${nav}
-          ${links ? `<hr>${links}` : ""}
-          <div class="grow"></div>
-          ${this._wallIsOn() ? `<button class="nav wallbtn" data-act="saver" title="Bildschirmschoner">${icon("mdi:power-sleep")}<span>Ruhe</span></button>` : ""}
-          ${isAdmin ? `<button class="nav${active === "einstellungen" ? " active" : ""}" data-act="go" data-to="einstellungen" title="Einstellungen">${icon("mdi:cog")}<span>Einstellungen</span></button>` : ""}
-        </nav>
+        ${nav.rail}
         <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap">${view === "extern" ? "" : verNote}${body}</div></main>
+        ${nav.sheet}
       </div>`;
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;
@@ -466,7 +471,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     }
     if (!toSettings) this._draft = null;
     // „einstellungen/<reiter>“ wählt den Reiter auch dann, wenn dieselbe Adresse schon einmal offen war
-    else this._setTabArg = null;
+    else { this._setTabArg = null; if (this._view !== "einstellungen") this._setList = true; }  // am Handy mit der Liste beginnen
     this._navigate(sub ? `${this._base}/${sub}` : this._base);
     // Falls Home Assistant die Route nicht zurückmeldet (z. B. im Test), selbst umschalten.
     const [view, arg] = sub.split("/");
