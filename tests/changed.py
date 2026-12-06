@@ -118,7 +118,7 @@ def plan(base):
     files = geaendert(base)
     gruppen, abschnitte, gruende, pytest = set(), set(), [], False
     for f in files:
-        if f.endswith(".py") and (f.startswith("custom_components/") or f.startswith("tests/backend/")) \
+        if f.endswith(".py") and (f.startswith("custom_components/") or f.startswith("tests/backend/") or f.startswith("scripts/")) \
                 or f in ("pytest.ini", "tests/requirements.txt"):
             pytest = True
         if f.startswith(FRONTEND):

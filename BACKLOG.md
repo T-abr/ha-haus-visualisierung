@@ -3,7 +3,7 @@
 Ideen für spätere Versionen, sortiert nach Priorität und dann Aufwand. Nichts davon ist umgesetzt.
 Aufwand grob: **S** bis ein Abend, **M** ein bis zwei Abende, **L** mehr.
 
-Wenn ein Punkt umgesetzt wird: hier streichen und im `CHANGELOG.md` beschreiben.
+Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben (wird beim Release ins `CHANGELOG.md` übernommen).
 
 ## Übersicht
 

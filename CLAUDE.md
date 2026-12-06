@@ -10,9 +10,11 @@ Tests, Version und ZIP: Abschnitt „Entwicklung“ in `README.md`. Hier steht n
 - Kein Release aus einem Thread: keine Tags pushen, Versionsnummer nicht ändern. Release macht Tobias nach dem Merge
   über Actions → „Release“ → „Run workflow“ mit Eingabe `sprung` (patch/minor/major): Der Workflow setzt die Version
   mit `scripts/bump_version.py --immer` in einem eigenen PR, merged ihn selbst (Ruleset: nur PRs, 0 Freigaben) und taggt.
-- Änderungen ins CHANGELOG unter `## Unveröffentlicht`, gegliedert mit `### Neu`, `### Behoben`, `### Geändert`/`### Verbessert`, `### Tests`.
-  Vor einem Release gehört dort ein Abschnitt `### Performance` hin (Ergebnis von `python3 tests/perf/measure.py`,
-  siehe `PERFORMANCE.md`); fehlt er, warnt der Release-Workflow nur.
+- CHANGELOG-Eintrag nicht in `CHANGELOG.md`, sondern als eigene Datei `changelog.d/<thema>.md` (vermeidet Konflikte
+  beim Mergen), gegliedert mit `### Neu`, `### Behoben`, `### Geändert`/`### Verbessert`, `### Tests`; Aufbau in
+  `changelog.d/README.md`, geprüft von `scripts/check_version.py`. Der Release-Workflow fasst die Dateien unter der
+  neuen Version zusammen und löscht sie. Vor einem Release gehört `changelog.d/performance.md` mit `### Performance`
+  dazu (Ergebnis von `python3 tests/perf/measure.py`, siehe `PERFORMANCE.md`); fehlt er, warnt der Workflow nur.
 - Sparsam arbeiten: ein Thread pro Anforderung, danach schließen. Nach dem Öffnen eines PRs nicht auf die CI warten
   und nicht selbst mergen; gemergt wird gesammelt im Release-Thread. Keine Zwischenstände melden, nur Ergebnis oder
   Frage (Fortschritt nur in der Checkliste). Große Dateien nicht komplett lesen, sondern gezielt suchen (`grep`, Ausschnitte).

@@ -1,6 +1,7 @@
 # Release erstellen, auf zwei Wegen:
 #  - Knopf: GitHub → Actions → „Release“ → „Run workflow“ (Branch main), Eingabe „sprung“ = patch/minor/major.
-#    Der Workflow setzt die neue Version mit scripts/bump_version.py (CHANGELOG „Unveröffentlicht“ → neue Version),
+#    Der Workflow setzt die neue Version mit scripts/bump_version.py (Einträge aus changelog.d/ → neuer
+#    Versionsabschnitt im CHANGELOG.md, die Dateien werden gelöscht),
 #    legt dafür selbst einen Pull Request an und merged ihn sofort (main nimmt per Ruleset nur Pull Requests an,
 #    0 Freigaben nötig). Dafür muss unter Settings → Actions → General → Workflow permissions
 #    „Allow GitHub Actions to create and approve pull requests“ angehakt sein.
@@ -54,6 +55,7 @@ jobs:
             exit 1
           fi
           # Fehlt „### Performance“, gibt es nur eine Warnung (--immer), damit der Knopf immer durchläuft.
+          # git commit -a nimmt auch die gelöschten Dateien aus changelog.d/ mit.
           python3 scripts/bump_version.py "$SPRUNG" --immer
           python3 scripts/check_version.py
           NEU=$(python3 -c 'import json; print(json.load(open("custom_components/haus_visualisierung/manifest.json"))["version"])')
