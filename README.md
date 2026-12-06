@@ -398,6 +398,8 @@ weiterhin offen bleibt.
 
 - Handbuch: Projekt-Dokument „Haus Visualisierung – Benutzerhandbuch“; Änderungen: `CHANGELOG.md`;
   Performance: `PERFORMANCE.md`.
+- CHANGELOG: Jeder Pull Request legt seinen Eintrag als Datei in `changelog.d/` ab (Aufbau: `changelog.d/README.md`),
+  so gibt es beim Mergen keine Konflikte. Vorschau des nächsten Versionsabschnitts: `python3 scripts/changelog.py`.
 - Tests: `pytest` (Backend in echter HA-Instanz), `python3 tests/interact.py` (Bedienung im Browser),
   `python3 tests/perf/measure.py` (Performance). Abhängigkeiten: `pip install -r tests/requirements.txt`.
   Die Browser-Prüfungen laden direkt `custom_components/haus_visualisierung/frontend/haus-visualisierung.js`
@@ -415,8 +417,8 @@ weiterhin offen bleibt.
   die Versionen, die Backend-Tests und die Bedienprüfungen.
 - Version setzen: `python3 scripts/bump_version.py patch|minor|major`, ZIP bauen: `python3 scripts/build_zip.py`.
 - Release: Nach dem Merge auf GitHub → Actions → „Release“ → „Run workflow“, Eingabe `sprung` (patch/minor/major).
-  Der Workflow setzt die neue Version mit `bump_version.py --immer` (CHANGELOG-Abschnitt „Unveröffentlicht“ → neue
-  Version), bringt sie über einen eigenen, sofort gemergten Pull Request auf `main` (das Ruleset nimmt nur Pull
+  Der Workflow setzt die neue Version mit `bump_version.py --immer` (Einträge aus `changelog.d/` → neuer
+  CHANGELOG-Abschnitt, die Dateien werden gelöscht), bringt sie über einen eigenen, sofort gemergten Pull Request auf `main` (das Ruleset nimmt nur Pull
   Requests an), legt den Tag `v<Version>` an, baut das ZIP und veröffentlicht das Release mit dem CHANGELOG-Abschnitt.
   Einmalig nötig: Settings → Actions → General → Workflow permissions → „Allow GitHub Actions to create and approve
   pull requests“. `sprung: keiner` übernimmt die Version aus `manifest.json`; ein von Hand gepushter Tag `vX.Y.Z`

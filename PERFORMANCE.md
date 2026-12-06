@@ -1,6 +1,6 @@
 # Performance-Prüfliste
 
-Jede Version bekommt eine Performance-Runde. Ergebnis gehört ins CHANGELOG unter „### Performance“ –
+Jede Version bekommt eine Performance-Runde. Ergebnis gehört als `changelog.d/performance.md` unter „### Performance“ ins CHANGELOG –
 ohne diesen Abschnitt setzt `scripts/bump_version.py` keine neue Version (`--immer` macht daraus nur eine Warnung).
 
 ## Messen

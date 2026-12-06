@@ -4,10 +4,11 @@
   python3 scripts/bump_version.py patch|minor|major|X.Y.Z [--commit] [--tag] [--immer]
 
 Einzige Quelle ist manifest.json. Das Skript überträgt die Nummer nach const.py und ins
-Frontend (frontend/modules/version.js) und macht aus „## Unveröffentlicht“ im CHANGELOG.md den neuen Versionsabschnitt.
-Ohne Abschnitt „### Performance“ (Ergebnis von tests/perf/measure.py) wird keine Version gesetzt.
---immer: fehlt „### Performance“, gibt es nur eine Warnung; fehlt
-„## Unveröffentlicht“, bekommt die neue Version einen leeren Abschnitt.
+Frontend (frontend/modules/version.js) und fügt die Einträge aus changelog.d/ (plus einen noch vorhandenen
+Abschnitt „## Unveröffentlicht“) als neuen Versionsabschnitt ins CHANGELOG.md ein; die Dateien werden gelöscht
+(siehe scripts/changelog.py). Ohne „### Performance“ (Ergebnis von tests/perf/measure.py) wird keine Version gesetzt.
+--immer: fehlt „### Performance“, gibt es nur eine Warnung; ohne Einträge bekommt die neue Version einen leeren
+Abschnitt. Fehlerhafte Eintragsdateien brechen immer ab.
 """
 import argparse
 import datetime as dt
@@ -16,9 +17,8 @@ import subprocess
 import sys
 
 from _versions import CHANGELOG, ROOT, manifest_version, write_version
+from changelog import dateien, sammeln, unveroeffentlicht
 
-UNRELEASED = "## Unveröffentlicht"
-UNRELEASED_RE = re.compile(r"^## Unveröffentlicht[ \t]*$", re.M)  # nur die Überschrift, nicht Erwähnungen im Text
 
 
 def next_version(cur: str, part: str) -> str:
@@ -46,25 +46,34 @@ def main() -> int:
     new = next_version(cur, args.part)
     text = CHANGELOG.read_text(encoding="utf-8")
     today = dt.date.today().isoformat()
-    m = UNRELEASED_RE.search(text)
-    if m:
-        section = text[m.end():].split("\n## ", 1)[0]
-        if "### Performance" not in section:
-            msg = "Im Abschnitt „Unveröffentlicht“ fehlt „### Performance“ – erst tests/perf/measure.py laufen lassen."
-            if not args.immer:
-                print(msg)
-                return 1
-            print(f"::warning::{msg}")
-        text = f"{text[:m.end()]}\n\n## {new} – {today}{text[m.end():]}"
-    elif args.immer:
-        print("::warning::CHANGELOG.md hat keinen Abschnitt „## Unveröffentlicht“, die neue Version bekommt einen leeren.")
-        head, sep, rest = text.partition("\n## ")
-        text = f"{head.rstrip()}\n\n{UNRELEASED}\n\n## {new} – {today}\n- Keine Einträge.\n\n" + (sep.lstrip("\n") + rest if sep else "")
-    else:
-        print("CHANGELOG.md hat keinen Abschnitt „## Unveröffentlicht“.")
+    body, fehler = sammeln(text)
+    if fehler:
+        print("Einträge für das CHANGELOG fehlerhaft:\n" + "\n".join(fehler))
         return 1
+    if not body:
+        msg = "Keine Einträge in changelog.d/ (und kein Abschnitt „## Unveröffentlicht“ im CHANGELOG.md)."
+        if not args.immer:
+            print(msg)
+            return 1
+        print(f"::warning::{msg} Die neue Version bekommt einen leeren Abschnitt.")
+        body = "- Keine Einträge."
+    elif "### Performance" not in body:
+        msg = "Unter den Einträgen fehlt „### Performance“ – erst tests/perf/measure.py laufen lassen (changelog.d/performance.md)."
+        if not args.immer:
+            print(msg)
+            return 1
+        print(f"::warning::{msg}")
+    abschnitt = f"## {new} – {today}\n\n{body}\n\n"
+    alt = unveroeffentlicht(text)
+    if alt:
+        text = text[:alt[1]] + abschnitt + text[alt[2]:]
+    else:
+        head, sep, rest = text.partition("\n## ")
+        text = f"{head.rstrip()}\n\n{abschnitt}" + (sep.lstrip("\n") + rest if sep else "")
 
-    CHANGELOG.write_text(text, encoding="utf-8")
+    CHANGELOG.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    for p in dateien():
+        p.unlink()
     write_version(new)
     print(f"{cur} → {new}")
 

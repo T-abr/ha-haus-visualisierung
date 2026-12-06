@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Prüft, ob manifest.json, const.py und das Frontend dieselbe Version tragen."""
+"""Prüft, ob manifest.json, const.py und das Frontend dieselbe Version tragen und changelog.d/ in Ordnung ist."""
 import sys
 
 from _versions import found_versions
+from changelog import dateien, pruefen
 
 
 def main() -> int:
@@ -14,6 +15,13 @@ def main() -> int:
     if bad:
         print(f"Versionen stimmen nicht überein (Quelle: manifest.json = {ref}). Mit scripts/bump_version.py {ref} angleichen.")
         return 1
+    fehler = pruefen()
+    for f in fehler:
+        print(f"✗ {f}")
+    if fehler:
+        print("Einträge in changelog.d/ korrigieren (Aufbau: scripts/changelog.py).")
+        return 1
+    print(f"✓ changelog.d: {len(dateien())} Eintragsdatei(en)")
     return 0
 
 
