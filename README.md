@@ -292,8 +292,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Einrichtungsassistent** beim ersten Öffnen und jederzeit über Einstellungen → Assistent (siehe
   [Erste Einrichtung](#erste-einrichtung)).
 - **Einstellungen im Panel** mit Seitenleiste: acht Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik,
-  Geräte & Displays, Darstellung, System), darunter die Abschnitte mit Kurzinfo; rechts steht immer nur der gewählte
-  Abschnitt, am Handy erst die Liste, dann der Abschnitt. Sortieren per Ziehen. Jede
+  Geräte & Displays, Darstellung, System); nur der aktuelle Bereich ist mit seinen Abschnitten ausgeklappt. Rechts steht
+  immer nur der gewählte Abschnitt, am Handy erst die Liste, dann der Abschnitt. Sortieren per Ziehen. Jede
   Einstellung gibt es nur an einer Stelle; Erklärungen stehen hinter dem Symbol ⓘ (Tippen zeigt sie, am Computer
   auch als Tooltip). Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
 - **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und

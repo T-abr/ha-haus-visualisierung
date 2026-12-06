@@ -246,7 +246,7 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .snav{all:unset;box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;padding:7px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;color:var(--hv-text)}
 .snav:hover{background:var(--hv-surface)}.snav.on{background:var(--hv-surface-2)}
 .snav .sn{display:contents}.snav .sn ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}.snav.on .sn ha-icon{color:var(--hv-accent)}
-.snav .ssum{flex-basis:100%;order:3;padding-left:26px;font-size:11.5px;color:var(--hv-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stab .chev{margin-left:auto;--mdc-icon-size:16px;transition:transform .2s}.sgrp.auf .stab .chev{transform:rotate(180deg)}
 .snav .smark{display:inline-flex}.snav .smark ha-icon,.set h2 .smark ha-icon{--mdc-icon-size:16px}
 .smark.warn ha-icon{color:var(--hv-warm)}.smark.info ha-icon{color:var(--hv-dim)}.set h2 .smark{display:inline-flex}
 .smain{min-width:0}.smain>.set{margin-top:0}

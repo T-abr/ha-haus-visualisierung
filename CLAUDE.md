@@ -51,10 +51,10 @@ Frontend (`frontend/`):
 - `karten-loader.js` läuft auf jeder HA-Seite (klein halten!), meldet `haus-raum-card`/`haus-hausschnitt-card` an
   und lädt `modules/karten.js` erst bei Bedarf. Neue Dashboard-Karten dort anmelden, nicht im Panel.
 - Einstellungsseite: `panel-einstellungen.js` (Bereiche `SET_TABS`, Formulare je Bereich in `_setBody`) plus `einstellungen.js`
-  (Seitenleiste `sideHTML`: Bereiche mit ihren Abschnitten, Schlüssel aus der Überschrift; rechts nur ein Abschnitt; Kurzinfo je
-  Schlüssel, Punkte ungespeichert, Warnzeichen aus `sec` des Einrichtungs-Checks, „Erweitert“ per `advanced()`, Hinweise als ⓘ
+  (Seitenleiste `sideHTML`: Bereiche, nur der aktuelle mit seinen Abschnitten ausgeklappt, Schlüssel aus der Überschrift; rechts nur
+  ein Abschnitt; Punkte ungespeichert, Warnzeichen aus `sec` des Einrichtungs-Checks, „Erweitert“ per `advanced()`, Hinweise als ⓘ
   (`tipRows`/`tipHints`; `<small class="st">` = Status, bleibt sichtbar)). Adresse `einstellungen/<bereich|abschnitt>`. Neue
-  Abschnitte: Kurzinfo in `secSummary`, Daten in `SEC_DATA` und Bereichs-Daten in `SET_TAB_KEYS` eintragen.
+  Abschnitte: Daten in `SEC_DATA` und Bereichs-Daten in `SET_TAB_KEYS` eintragen.
   Bedienprüfungen: `stab(pg, bereich, abschnitt)` bzw. `sek(pg, abschnitt)` wählen aus und klappen „Erweitert“ auf.
 - Erkennung: `erkennung.js` (Labels `haus_*`, Plattform, Gerät, Energie-Dashboard, Standard-Links nur mit Panel); Reihenfolge
   Einstellungen → Label → Energie-Dashboard/Integration/Gerät → Name. Neue Rolle: `ROLLEN` dort, Tabelle im README.

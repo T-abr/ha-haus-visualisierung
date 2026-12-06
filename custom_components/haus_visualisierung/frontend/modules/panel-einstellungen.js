@@ -85,7 +85,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const { pre, secs } = sectionize(this, this._setBody(tab), D);
     const cur = secs.find((s) => s.k === this._setSecSel) || secs[0];
     const badge = (k) => (k === "system" && nProb ? `<b class="tprob" title="${nProb} wichtige Punkte im Einrichtungs-Check">${nProb}</b>` : "");
-    const side = sideHTML(this, SET_TABS, tab, secs, cur && cur.k, D, (k) => this._tabDirty(k), badge);
+    const side = sideHTML(SET_TABS, tab, secs, cur && cur.k, (k) => this._tabDirty(k), badge, this);
     // Am Handy: erst die Liste, ein Tipp öffnet den Abschnitt, „Zurück“ führt zur Liste
     const list = this._setList !== false;
     return `<div class="ptitle"><h1>Einstellungen</h1><span class="psub">Version ${VERSION} · gilt für alle Geräte</span><span class="sp"></span>
@@ -743,11 +743,11 @@ const EinstellungenMixin = (Base) => class extends Base {
     return this._setTabSel;
   }
 
-  /** Bereich und Abschnitt wählen (Seitenleiste, Einrichtungs-Check); ohne Abschnitt der erste des Bereichs. */
+  /** Bereich und Abschnitt wählen (Seitenleiste, Einrichtungs-Check); ohne Abschnitt der erste des Bereichs, ausgeklappt ist nur dieser Bereich. */
   _setGo(tab, sk) {
     this._setTabSel = tabOf(tab) || this._setTabSel;
     this._setSecSel = sk || null;
-    this._setList = false;
+    if (sk) this._setList = false;  // am Handy klappt ein Tipp auf den Bereich nur auf; der Abschnitt öffnet sich erst beim Tipp darauf
     try { localStorage.setItem("hv-settings-tab", sk ? `${this._setTabSel}/${sk}` : this._setTabSel); } catch (err) { /* egal */ }
     this._dirty = true; this._flush();
     const mn = this.shadowRoot.querySelector(".main");
