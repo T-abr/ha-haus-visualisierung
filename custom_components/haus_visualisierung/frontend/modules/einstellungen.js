@@ -1,15 +1,9 @@
-/* Haus Visualisierung – Aufbereitung der Einstellungen: Seitenleiste mit Bereichen und Abschnitten, Kurzinfo und
- * Markierungen (ungespeichert, Einrichtungs-Check), Hinweise als ⓘ statt Fließtext und „Erweitert“. Arbeitet auf dem fertigen
+/* Haus Visualisierung – Aufbereitung der Einstellungen: Seitenleiste mit Bereichen (nur der aktuelle ausgeklappt) und
+ * Abschnitten, Markierungen (ungespeichert, Einrichtungs-Check), Hinweise als ⓘ statt Fließtext und „Erweitert“. Arbeitet auf dem fertigen
  * HTML der Bereiche: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`; angezeigt wird immer nur einer. */
 
-import { waterCfg } from "./wasser.js";
-import { esc, icon, NAV } from "./grundlagen.js";
-import { clientsSummary } from "./verbunden.js";
-import { ALARMS } from "./warnungen.js";
-import { termCals } from "./termine.js";
-import { applList } from "./geraete.js";
+import { esc, icon } from "./grundlagen.js";
 import { setupChecks } from "./system.js";
-import { navSummary } from "./navigation.js";
 
 const UML = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
 const norm = (s) => String(s).toLowerCase().replace(/[äöüß]/g, (c) => UML[c]);
@@ -69,95 +63,6 @@ function secDirty(p, k) {
   return !!(f && D && B && p._dirtySettings && JSON.stringify(f(D) ?? null) !== JSON.stringify(f(B) ?? null));
 }
 
-/* ---------- Kurzinfo in der Überschrift ---------- */
-const OVERVIEW = { auto: "automatisch", haus: "Hausschnitt", cockpit: "Cockpit", spalten: "Etagen-Spalten", fokus: "Aktiv-Fokus" };
-function secSummary(k, p, D, checks) {
-  const h = p._hass, off = (o) => !!o && o.enabled === false;
-  const n = (x, one, many) => (x ? `${x} ${x === 1 ? one : many}` : `keine ${many}`);
-  switch (k) {
-    case "etagen-bereiche": {
-      const hid = (D.hidden_areas || []).length, pins = Object.values(D.pins || {}).reduce((s, l) => s + (l || []).length, 0);
-      return [hid ? `${hid} ausgeblendet` : "alle sichtbar", pins && n(pins, "Pin", "Pins")].filter(Boolean).join(" · ");
-    }
-    case "favoriten": return (D.favorites || []).length ? n(D.favorites.length, "Favorit", "Favoriten") : "keine";
-    case "energie": {
-      const c = ["pv", "battery", "power", "grid"].filter((x) => (D.header || {})[x]).length;
-      return c ? `${c} von 4 Sensoren${off(D.energy) ? " · Seite aus" : ""}` : "nicht eingerichtet";
-    }
-    case "vorhersage-und-pv-prognose": return off(D.forecast) ? "aus" : (D.forecast || {}).solar === false ? "an, ohne Solarprognose" : "an";
-    case "strompreis": {
-      const P = D.price || {}, pc = p._model && p._model.price;
-      if (P.use_sensor !== false && P.sensor) return "eigener Preissensor";
-      if (P.use_sensor !== false && pc && pc.sensor) return "Preissensor automatisch";
-      return `fester Preis ${String(P.fixed_ct ?? "").replace(".", ",")} ct/kWh`;
-    }
-    case "wasser-und-gas": {
-      const W = D.water || {}, c = waterCfg(h, { ...D, water: { ...W, enabled: true } });
-      if (W.enabled === false) return "aus";
-      return c && (c.water || c.gas) ? [c.water && "Wasser", c.gas && "Gas", c.valve && "Hauptventil"].filter(Boolean).join(" · ") : "kein Zähler gefunden";
-    }
-    case "kameras": {
-      const K = D.kameras || {};
-      return K.enabled === false ? "einfache Kacheln" : K.house_mode && (K.privacy || []).length ? `Karte · ${n(K.privacy.length, "Kamera", "Kameras")} mit Hausmodus` : "Karte";
-    }
-    case "lueftung": {
-      const V = D.lueftung || {};
-      return V.enabled === false ? "aus" : V.house_mode ? "mit Hausmodus" : "eingerichtet";
-    }
-    case "wallbox": case "heizung": {
-      const T = p._model && p._model.tech;
-      if (off(k === "wallbox" ? D.wallbox : D.heating)) return "aus";
-      return T && T[k === "wallbox" ? "wb" : "heat"] ? "eingerichtet" : "nicht gefunden";
-    }
-    case "haushaltsgeraete": return off(D.appliances) ? "aus" : n(applList(h, D).length, "Gerät", "Geräte");
-    case "beschattung": return off(D.shading) ? "aus" : "an";
-    case "wetterwarnungen": return off(D.weather_alerts) ? "aus" : "an";
-    case "wartungsplaner": {
-      const M = D.maintenance || {};
-      return off(M) ? "aus" : (M.tasks || []).length ? n(M.tasks.length, "Aufgabe", "Aufgaben") : "keine Aufgaben";
-    }
-    case "hausmodus": {
-      const H = D.house_mode || {};
-      if (off(H)) return "aus";
-      return [H.auto_away && "Abwesend automatisch", H.auto_night && `Nacht ab ${H.night_start}`, H.alarmo_sync && "mit Alarmanlage"].filter(Boolean).join(" · ") || "nur von Hand";
-    }
-    case "gute-nacht-und-verlassen-check": {
-      const H = D.house_mode || {}, l = H.check_devices || [];
-      return H.check === false ? "aus" : `an${l.length ? ` · ${n(l.length, "weiteres Gerät", "weitere Geräte")}` : ""}`;
-    }
-    case "pin-fuer-heikle-aktionen": return ALARMS && ALARMS.mode && ALARMS.mode.pin ? "PIN gesetzt" : "keine PIN";
-    case "anwesenheits-simulation": { const S = D.presence_sim || {}; return S.enabled ? `an · ${n((S.entities || []).length, "Gerät", "Geräte")}` : "aus"; }
-    case "warnungen": {
-      const A = D.alerts || {}, B = omit(A.builtin, MOVED), r = (A.rules || []).length;
-      return `${Object.values(B).filter(Boolean).length} von ${Object.keys(B).length} festen Regeln${r ? ` · ${r} eigene` : ""}`;
-    }
-    case "eskalation-und-aktionen": {
-      const E = D.escalation || {}, a = (D.alarm_actions || []).length;
-      return [E.enabled ? `Eskalation nach ${E.minutes} min` : "keine Eskalation", a && n(a, "Aktion", "Aktionen")].filter(Boolean).join(" · ");
-    }
-    case "push-benachrichtigungen": { const P = D.push || {}; return off(P) ? "aus" : (P.targets || []).length ? n(P.targets.length, "Empfänger", "Empfänger") : "alle Handys"; }
-    case "klingel": return (D.doorbell || {}).enabled ? "an" : "aus";
-    case "wandpanel": {
-      const W = D.wallpanel || {};
-      if (p._wallIsOn && p._wallIsOn()) return "dieses Gerät ist ein Wandpanel";
-      return W.saver_min ? `Bildschirmschoner nach ${W.saver_min} min${W.photos ? " mit Fotos" : ""}` : "ohne Bildschirmschoner";
-    }
-    case "verbundene-geraete": return clientsSummary();
-    case "wanddisplays": return (D.displays || []).length ? n(D.displays.length, "Display", "Displays") : "keins eingerichtet";
-    case "aussehen": return D.density === "komfort" ? "Komfort" : `Kompakt · Übersicht ${OVERVIEW[D.overview_style || "auto"] || ""}`;
-    case "navigation-auf-dem-handy": return navSummary(D);
-    case "startseite-und-inhalte": {
-      const v = [["overview", "Übersicht"], ...NAV.slice(1)].find(([x]) => x === D.start_view);
-      return `Start: ${v ? v[1] : "Übersicht"}`;
-    }
-    case "muellabfuhr-und-termine": return off(D.termine) ? "aus" : n(termCals(h, D).length, "Kalender", "Kalender");
-    case "verknuepfungen": return (D.links || []).length ? n(D.links.length, "Verknüpfung", "Verknüpfungen") : "keine";
-    case "einrichtungs-check": return checks.length ? `${n(checks.length, "Punkt", "Punkte")} zum Prüfen` : "alles eingerichtet";
-    case "sicherungen": return p._bk && p._bk.items ? n(p._bk.items.length, "Sicherung", "Sicherungen") : "";
-    default: return "";
-  }
-}
-
 /* ---------- Hinweise als ⓘ: Erklärungen erscheinen erst beim Tippen (am Computer auch als Tooltip) ---------- */
 const TIP_MIN = 30;  // kürzere Unterzeilen (Einheiten wie „in %“, „Minuten; 0 = nie“) bleiben sichtbar
 const attr = (t) => esc(t.length > 600 ? `${t.slice(0, 597)}…` : t);
@@ -179,8 +84,8 @@ function tipHints(rest) {
 }
 
 /* ---------- Abschnitte eines Bereichs ---------- */
-/** Bereichs-HTML aufbereiten: Kurzinfo, Markierungen, Hinweise als ⓘ. Liefert die Abschnitte einzeln
- *  ({ k, h2, sum, mark, html }) und alles außerhalb der Abschnitte (z. B. Auswahllisten) als pre. */
+/** Bereichs-HTML aufbereiten: Markierungen, Hinweise als ⓘ. Liefert die Abschnitte einzeln
+ *  ({ k, h2, mark, html }) und alles außerhalb der Abschnitte (z. B. Auswahllisten) als pre. */
 function sectionize(p, body, D) {
   const checks = setupChecks(p._hass, p._layout || D), marks = checkMarks(checks);
   const adv = p._advOpen || (p._advOpen = new Set());
@@ -195,7 +100,7 @@ function sectionize(p, body, D) {
     const { intro, rest: body2 } = tipHints(tipRows(chunk.slice(all.length)));
     const ib = intro ? infoBtn(intro, "ibtn ihead") : "";
     const rest = body2.replace(/<details class="sadv">/g, `<details class="sadv"${adv.has(k) ? " open" : ""}>`);
-    secs.push({ k, h2, sum: secSummary(k, p, D, checks), mark: w,
+    secs.push({ k, h2, mark: w,
       html: `<div class="set glass${cls}${secDirty(p, k) ? " dirty" : ""}"${attrs} data-sk="${k}"><h2>${h2}${markHTML(w)}${ib}</h2>${rest}` });
   }
   return { pre, secs };
@@ -213,7 +118,7 @@ function checkMarks(checks) {
 }
 const markHTML = (w) => (w ? `<span class="smark ${w.lvl}" title="Einrichtungs-Check: ${esc(w.t.join(" · "))}">${icon(w.lvl === "warn" ? "mdi:alert-outline" : "mdi:information-outline")}</span>` : "");
 
-/** Überschriften aller Bereiche (für die Seitenleiste); einmal je Besuch der Einstellungen erstellt. */
+/** Abschnitte aller Bereiche (für Adressen wie „einstellungen/wallbox“); einmal je Besuch der Einstellungen erstellt. */
 function secIndex(p, tabs) {
   if (p._secIdx) return p._secIdx;
   // Beim Erstellen nichts nachladen (Push-Dienste, Sicherungen): das würde die Seite sofort neu aufbauen
@@ -235,14 +140,13 @@ function secIndex(p, tabs) {
 /** Bereich, in dem ein Abschnitt steht (für Adressen wie „einstellungen/wallbox“) */
 const tabOfSec = (p, tabs, k) => (Object.entries(secIndex(p, tabs)).find(([, l]) => l.some((s) => s.k === k)) || [])[0] || null;
 
-/** Seitenleiste: je Bereich eine Überschrift (wählt den Bereich) und darunter seine Abschnitte mit Kurzinfo. */
-function sideHTML(p, tabs, cur, curSecs, sel, D, tabDirty, badge) {
-  const idx = secIndex(p, tabs), checks = setupChecks(p._hass, p._layout || D), marks = checkMarks(checks);
+/** Seitenleiste: je Bereich eine Überschrift (wählt den Bereich), unter dem aktuellen Bereich seine Abschnitte. */
+function sideHTML(tabs, cur, curSecs, sel, tabDirty, badge, p) {
   return tabs.map(([tab, title, ic]) => {
-    const list = tab === cur ? curSecs : (idx[tab] || []).map((s) => ({ ...s, sum: secSummary(s.k, p, D, checks), mark: marks.get(s.k) }));
-    const items = list.map((s) => `<button class="snav${tab === cur && s.k === sel ? " on" : ""}${secDirty(p, s.k) ? " dirty" : ""}" data-act="s-go" data-tab="${tab}" data-sk="${s.k}"${tab === cur && s.k === sel ? ' aria-current="page"' : ""}>
-        <span class="sn">${noInstant(s.h2)}</span>${s.sum ? `<small class="ssum">${esc(s.sum)}</small>` : ""}<i class="sdot" title="Ungespeicherte Änderungen"></i>${markHTML(s.mark)}</button>`).join("");
-    return `<div class="sgrp"><button class="stab${tab === cur ? " on" : ""}${tabDirty(tab) ? " dirty" : ""}" data-act="s-tab" data-tab="${tab}">${icon(ic)}<span>${esc(title)}</span>${badge(tab)}<i></i></button>${items}</div>`;
+    // Ausgeklappt ist nur der aktuelle Bereich; die anderen stehen nur mit ihrer Überschrift da
+    const items = tab !== cur ? "" : curSecs.map((s) => `<button class="snav${s.k === sel ? " on" : ""}${secDirty(p, s.k) ? " dirty" : ""}" data-act="s-go" data-tab="${tab}" data-sk="${s.k}"${s.k === sel ? ' aria-current="page"' : ""}>
+        <span class="sn">${noInstant(s.h2)}</span><i class="sdot" title="Ungespeicherte Änderungen"></i>${markHTML(s.mark)}</button>`).join("");
+    return `<div class="sgrp${tab === cur ? " auf" : ""}"><button class="stab${tab === cur ? " on" : ""}${tabDirty(tab) ? " dirty" : ""}" data-act="s-tab" data-tab="${tab}" aria-expanded="${tab === cur}">${icon(ic)}<span>${esc(title)}</span>${badge(tab)}<i></i>${icon("mdi:chevron-down", "chev")}</button>${items}</div>`;
   }).join("");
 }
 

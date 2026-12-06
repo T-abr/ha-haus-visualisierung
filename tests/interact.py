@@ -704,7 +704,7 @@ def handy_navigation():
     check("NV: Zähler offener Warnungen an „Mehr“, wenn Alarme dort liegt", "on" in (mp.locator(f"{P} .nmehr .nbadge").get_attribute("class") or ""))
     # Einstellungen: 6 feste Seiten, Platz 1 = Alarme, Klima auf Platz 2 (tauscht mit Licht)
     mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(250)
-    mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); sek(mp, "navigation-auf-dem-handy")
+    mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); stab(mp, "darstellung", "navigation-auf-dem-handy")
     mp.locator(f"{P} select[data-navm=count]").select_option("6"); mp.wait_for_timeout(250)
     check("NV: Einstellungen zeigen 6 Plätze", mp.locator(f"{P} select[data-navm]").count() == 7)
     mp.locator(f'{P} select[data-navm="0"]').select_option("alarme"); mp.wait_for_timeout(250)
@@ -1037,17 +1037,20 @@ def einstellungen_reiter():
     check("ST: acht Bereiche, Adresse wählt „Sicherheit“ mit erstem Abschnitt", pg.locator(f"{P} .stab").count() == 8 and "on" in pg.locator(f"{P} .stab[data-tab=alarme]").get_attribute("class")
           and pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Hausmodus')").count() == 1)
     secs = lambda t: pg.evaluate(f"[...{R}.querySelectorAll('.stab[data-tab={t}] ~ .snav')].map(e => e.dataset.sk)")
-    check("ST: Seitenleiste nennt alle Abschnitte mit Kurzinfo", secs("alarme")[0] == "hausmodus" and "warnungen" in secs("alarme")
-          and pg.locator(f"{P} .snav[data-sk=hausmodus] .ssum").count() == 1 and pg.locator(f"{P} .snav[data-sk=hausmodus].on").count() == 1)
+    check("ST: nur der aktuelle Bereich ausgeklappt, ohne Kurzinfo", secs("alarme")[0] == "hausmodus" and "warnungen" in secs("alarme")
+          and pg.locator(f"{P} .snav").count() == len(secs("alarme")) and pg.locator(f"{P} .sgrp.auf").count() == 1 and pg.locator(f"{P} .snav .ssum").count() == 0
+          and pg.locator(f"{P} .snav[data-sk=hausmodus].on").count() == 1)
     check("ST: Kopf ohne Hinweis, Suche, Aufklappen und Sprungleiste", pg.locator(f"{P} .savehint, {P} [data-set-search], {P} [data-act=s-all], {P} .sjump").count() == 0)
     sek(pg, "warnungen")
     check("ST: Abschnitt wählen zeigt nur ihn", pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Warnungen')").count() == 1
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
-    check("ST: Energie mit Energie, Vorhersage, Strompreis, Wallbox", secs("energie") == ["energie", "vorhersage-und-pv-prognose", "strompreis", "wallbox"])
+    sec_of = lambda t: (stab(pg, t), secs(t))[1]
+    check("ST: Energie mit Energie, Vorhersage, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "strompreis", "wallbox"])
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetter, Wartung",
-          secs("technik") == ["heizung", "wasser-und-gas", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
-    check("ST: Geräte & Displays, Darstellung, System", secs("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
-          and "muellabfuhr-und-termine" in secs("darstellung") and secs("system") == ["einrichtungs-check", "sicherungen"])
+          sec_of("technik") == ["heizung", "wasser-und-gas", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
+    check("ST: Geräte & Displays, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
+          and "muellabfuhr-und-termine" in sec_of("darstellung") and sec_of("system") == ["einrichtungs-check", "sicherungen"])
+    check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
     stab(pg, "raeume")
     check("ST: Bereich wählen zeigt seinen ersten Abschnitt", pg.locator(f"{P} .smain .set h2:has-text('Etagen')").count() == 1 and pg.locator(f"{P} .smain .set").count() == 1)
     pg.goto(dense + "?view=einstellungen/wallbox"); pg.wait_for_timeout(500)
@@ -1100,7 +1103,9 @@ def einstellungen_reiter():
         if wide: print("     ", wide[:3])
     mp.goto(base.split("?")[0] + "?view=sicherheit"); mp.wait_for_timeout(400)
     mp.evaluate(f"{PP}._go('einstellungen')"); mp.wait_for_timeout(500)
-    check("ST-Handy: erst die Liste aller Abschnitte, kein Abschnitt", mp.locator(f"{P} .snav[data-sk=hausmodus]").is_visible() and not mp.locator(f"{P} .smain").is_visible())
+    check("ST-Handy: erst die Liste, kein Abschnitt", mp.locator(f"{P} .stab[data-tab=alarme]").is_visible() and not mp.locator(f"{P} .smain").is_visible())
+    mp.locator(f"{P} .stab[data-tab=alarme]").click(); mp.wait_for_timeout(400)
+    check("ST-Handy: Tipp auf den Bereich klappt ihn in der Liste auf", mp.locator(f"{P} .snav[data-sk=warnungen]").is_visible() and not mp.locator(f"{P} .smain").is_visible())
     mp.locator(f"{P} .snav[data-sk=warnungen]").click(); mp.wait_for_timeout(400)
     check("ST-Handy: Tipp öffnet den Abschnitt ohne Liste", mp.locator(f"{P} .smain .set h2:has-text('Warnungen')").is_visible() and not mp.locator(f"{P} .sside").is_visible()
           and mp.locator(f"{P} [data-act=s-back]").is_visible())
@@ -1119,7 +1124,7 @@ def einstellungen_uebersicht():
     """Seitenleiste mit Kurzinfo und Markierungen, „Erweitert“, Hinweise als ⓘ."""
     pg.goto(dense + "?view=einstellungen/strompreis"); pg.wait_for_timeout(600)
     sp = pg.locator(f"{P} .snav[data-sk=strompreis]")
-    check("SU: Kurzinfo in der Seitenleiste", sp.locator(".ssum").inner_text().strip() != "" and pg.locator(f"{P} .snav[data-sk=energie] .ssum").inner_text().strip() != "")
+    check("SU: Seitenleiste ohne Kurzinfo", sp.locator(".ssum").count() == 0 and pg.locator(f"{P} .snav[data-sk=energie]").count() == 1)
     check("SU: gewählter Abschnitt hervorgehoben und angezeigt", "on" in sp.get_attribute("class") and pg.locator(f'{P} input[data-set="price.fixed_ct"]').is_visible())
     # Erweitert: selten gebrauchte Zeilen eingeklappt, bleiben nach einem Neuaufbau offen
     pg.locator(f"{P} .snav[data-sk=energie]").click(); pg.wait_for_timeout(200)
@@ -1158,7 +1163,7 @@ def einstellungen_uebersicht():
           and pg.locator(f"{P} .snav[data-sk=strompreis] .smark.warn").count() == 1 and pg.locator(f"{P} .snav[data-sk=wallbox] .smark").count() == 0)
     # Darstellung ohne „Kameras und Batterien“, System eigener Bereich
     stab(pg, "darstellung", "startseite-und-inhalte")
-    check("SU: Darstellung aufgeteilt, ohne „Kameras und Batterien“", all(pg.locator(f"{P} .snav[data-sk={k}]").count() == 1 for k in ("aussehen", "startseite-und-inhalte", "einrichtungs-check", "sicherungen"))
+    check("SU: Darstellung aufgeteilt, ohne „Kameras und Batterien“", all(pg.locator(f"{P} .snav[data-sk={k}]").count() == 1 for k in ("aussehen", "startseite-und-inhalte"))
           and pg.locator(f"{P} .snav[data-sk=kameras-und-batterien]").count() == 0 and pg.locator(f'{P} input[data-set="camera_interval"]').count() == 1)
 
 
@@ -1363,7 +1368,7 @@ def verbundene_geraete():
     sec = pg.locator(f"{P} .set[data-sec=clients]")
     check("VG: Abschnitt „Verbundene Geräte“ mit diesem Gerät, verbunden", sec.count() == 1 and "dieses Gerät" in sec.inner_text()
           and "verbunden" in sec.inner_text() and "am Gerät gewählt" in sec.inner_text())
-    check("VG: Kurzinfo in der Seitenleiste", "1 Gerät · 1 verbunden" in pg.locator(f"{P} .snav[data-sk=verbundene-geraete] .ssum").inner_text())
+    check("VG: Abschnitt in der Seitenleiste, ohne Kurzinfo", pg.locator(f"{P} .snav[data-sk=verbundene-geraete].on").count() == 1 and pg.locator(f"{P} .snav .ssum").count() == 0)
     sec.locator(f"[data-act=s-cl-edit][data-cl='{cid}']").click(); pg.wait_for_timeout(200)
     ed = sec.locator(".cledit")
     check("VG: Bearbeiten öffnet Name, Rolle, Startseite, Standard-Dashboard und Wandpanel-Zeiten", ed.count() == 1
