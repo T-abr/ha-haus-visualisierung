@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+from functools import partial
 from pathlib import Path
 
 import voluptuous as vol
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, callback
@@ -16,7 +18,6 @@ from homeassistant.helpers.typing import ConfigType
 
 from .alerts import AlertMonitor
 from .const import (
-    CARDS_URL,
     CONF_ICON,
     CONF_NAME,
     CONF_REQUIRE_ADMIN,
@@ -26,8 +27,6 @@ from .const import (
     DEFAULT_REQUIRE_ADMIN,
     DEFAULT_THEME,
     DOMAIN,
-    FRONTEND_URL,
-    MODULE_URL,
     PANEL_COMPONENT,
     PANEL_URL_PATH,
     VERSION,
@@ -42,6 +41,7 @@ from .fotos import FotoView, PhotoAlbum
 from .grundriss import GrundrissUploadView, GrundrissView, cleanup as grundriss_cleanup, img_dir as grundriss_dir
 from .klingel import KlingelBildView, RingBook
 from .maintenance import MaintenanceBook
+from .oberflaeche import ISSUE_NEUSTART, FrontendTausch, cards_url, drop_stale_gz, frontend_url, module_url
 from .store import LayoutStore
 from .websocket import async_register_websocket
 
@@ -51,20 +51,6 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 TAP_SCHEMA = vol.Schema({vol.Required("display"): vol.All(str, vol.Length(max=40)), vol.Required("ziel"): vol.All(str, vol.Length(max=200))})
 PLATFORMS = ["scene", "select", "sensor", "update"]
 
-
-def _drop_stale_gz(frontend_dir: Path) -> None:
-    """Vorgepackte .js.gz (aus dem Release-ZIP) entfernen, wenn die .js daneben neuer ist.
-
-    aiohttp liefert die .gz bevorzugt aus; nach einer Installation ohne ZIP (z. B. Dateien von Hand kopiert)
-    bekäme der Browser sonst den alten Stand.
-    """
-    for gz in frontend_dir.rglob("*.js.gz"):
-        js = gz.with_suffix("")
-        try:
-            if not js.is_file() or js.stat().st_mtime > gz.stat().st_mtime:
-                gz.unlink()
-        except OSError:
-            pass
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -91,15 +77,21 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, callback(lambda _e: clients.async_stop()))
 
     frontend_dir = Path(__file__).parent / "frontend"
-    await hass.async_add_executor_job(_drop_stale_gz, frontend_dir)
-    # Die Adresse enthält die Version (FRONTEND_URL), also darf der Browser die Dateien lange zwischenspeichern:
+    await hass.async_add_executor_job(drop_stale_gz, frontend_dir)
+    # Die Adresse enthält die Version, also darf der Browser die Dateien lange zwischenspeichern:
     # Nach einem Update ändert sich die Adresse, alte Stände werden nie ausgeliefert.
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(FRONTEND_URL, str(frontend_dir), True)]
+        [StaticPathConfig(frontend_url(VERSION), str(frontend_dir), True)]
     )
     # Auf jeder Seite nur der kleine Lader der Karten (haus-raum-card, haus-hausschnitt-card); deren Code und
     # das Panel (module_url) lädt der Browser erst, wenn er sie braucht.
-    frontend.add_extra_js_url(hass, CARDS_URL)
+    frontend.add_extra_js_url(hass, cards_url(VERSION))
+    # Reine Frontend-Updates (HACS) ohne Neustart übernehmen, sonst Reparaturhinweis „Neustart nötig“
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_NEUSTART)
+    tausch = FrontendTausch(hass, VERSION)
+    await tausch.async_start()
+    data["tausch"] = tausch
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, callback(lambda _e: tausch.async_stop()))
 
     # Wanddisplays: zuletzt aus GitHub geladene Firmware (Flashen aus dem Browser, Update über das Netz)
     firmware = FirmwareStore(hass)
@@ -130,22 +122,32 @@ def _options(entry: ConfigEntry) -> dict:
     }
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Panel in der Seitenleiste anlegen."""
-    opts = _options(entry)
-    hass.data[DOMAIN]["options"] = opts
-
+async def _async_panel(hass: HomeAssistant, neu: bool = False) -> None:
+    """Panel anmelden; nach einem Frontend-Update ohne Neustart (neu=True) mit der neuen Adresse ersetzen."""
+    opts = hass.data[DOMAIN]["options"]
+    version = hass.data[DOMAIN]["tausch"].version
+    if neu:
+        frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL_PATH,
         webcomponent_name=PANEL_COMPONENT,
         sidebar_title=opts[CONF_NAME],
         sidebar_icon=opts[CONF_ICON],
-        module_url=MODULE_URL,
+        module_url=module_url(version),
         embed_iframe=False,
         require_admin=opts[CONF_REQUIRE_ADMIN],
-        config={"theme": opts[CONF_THEME], "version": VERSION},
+        config={"theme": opts[CONF_THEME], "version": version},
     )
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Panel in der Seitenleiste anlegen."""
+    opts = _options(entry)
+    hass.data[DOMAIN]["options"] = opts
+
+    await _async_panel(hass)
+    hass.data[DOMAIN]["tausch"].panel_neu = partial(_async_panel, hass, True)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     # Warnungen im Hintergrund auswerten und per Push melden
@@ -191,6 +193,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Panel entfernen."""
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
+    hass.data[DOMAIN]["tausch"].panel_neu = None
     hass.data[DOMAIN].pop("monitor", None)
     hass.data[DOMAIN].pop("displays", None)
     hass.data[DOMAIN].pop("rings", None)
