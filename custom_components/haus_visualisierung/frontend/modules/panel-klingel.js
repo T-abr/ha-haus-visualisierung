@@ -5,6 +5,33 @@ import { dc, dom, entName, esc, icon, setText } from "./grundlagen.js";
 import { pinOk } from "./pin.js";
 import { findLink, labelled } from "./erkennung.js";
 import { pvPanel, pvPath } from "./kameras.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("panel-klingel", `
+/* ====== Klingel-Overlay ====== */
+.bellbg{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,6,12,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:mfade .2s ease}
+.bhead{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.bic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,196,87,.2);color:var(--hv-warm);animation:bring 1.2s ease-in-out infinite}
+.bic ha-icon{--mdc-icon-size:26px}
+.bt{font-size:19px;font-weight:500}
+.bs{font-size:12.5px;color:var(--hv-dim)}
+.bcount{font-size:12px;color:var(--hv-dim);font-variant-numeric:tabular-nums;margin-right:4px}
+.bcam{position:relative;aspect-ratio:16/9;background:#05070c;min-height:0}
+.bimg{width:100%;height:100%;object-fit:contain;display:block;opacity:0;transition:opacity .3s}
+.bimg.ready{opacity:1}
+.blive{position:absolute;inset:0;display:none}
+.bell.islive .blive{display:block}
+.bell.islive .bimg{visibility:hidden}
+.blive ha-camera-stream{display:block;width:100%;height:100%}
+.bnone{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--hv-dim);font-size:13px}
+.bnone ha-icon{--mdc-icon-size:40px}
+.bacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px}
+.bacts .pbtn{padding:10px 14px}
+.bunlock[data-armed="1"]{background:rgba(255,107,91,.25);border-color:rgba(255,107,91,.6);color:#ffb0a6}
+.narrow .bellbg{padding:8px}
+.narrow .bt{font-size:17px}
+`);
 
 const KlingelMixin = (Base) => class extends Base {
   /* ---------- Klingel-Overlay ---------- */
@@ -36,6 +63,7 @@ const KlingelMixin = (Base) => class extends Base {
   }
 
   _showBell(test = false, override = null) {
+    useCss(STIL);
     const h = this._hass, cfg = override || this._layout.doorbell || {};
     const cam = this._bellCamera();
     if (this._bell) {                       // klingelt erneut, während das Overlay offen ist
@@ -86,6 +114,7 @@ const KlingelMixin = (Base) => class extends Base {
   }
 
   _bellSnap() {
+    useCss(STIL);
     const b = this._bell, st = b && b.cam && this._hass.states[b.cam];
     const img = b && b.el.querySelector(".bimg");
     if (!img || !st || !st.attributes.access_token || b.loading) return;
@@ -132,6 +161,7 @@ const KlingelMixin = (Base) => class extends Base {
   }
 
   _bellAction(act, t) {
+    useCss(STIL);
     const b = this._bell;
     if (!b) return;
     switch (act) {

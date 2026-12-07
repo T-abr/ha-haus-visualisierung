@@ -1163,6 +1163,9 @@ def einstellungen_uebersicht():
           and pg.locator(f"{P} .snav[data-sk=strompreis] .smark.warn").count() == 1 and pg.locator(f"{P} .snav[data-sk=wallbox] .smark").count() == 0)
     # Darstellung ohne „Kameras und Batterien“, System eigener Bereich
     stab(pg, "darstellung", "startseite-und-inhalte")
+    check("SU: Warnzeichen am eingeklappten Bereich", pg.locator(f"{P} .stab[data-tab=energie] .smark.warn").count() == 1
+          and (pg.locator(f"{P} .stab[data-tab=energie] .smark").get_attribute("title") or "").startswith("Einrichtungs-Check")
+          and pg.locator(f"{P} .stab[data-tab=darstellung] .smark").count() == 0)
     check("SU: Darstellung aufgeteilt, ohne „Kameras und Batterien“", all(pg.locator(f"{P} .snav[data-sk={k}]").count() == 1 for k in ("aussehen", "startseite-und-inhalte"))
           and pg.locator(f"{P} .snav[data-sk=kameras-und-batterien]").count() == 0 and pg.locator(f'{P} input[data-set="camera_interval"]').count() == 1)
 

@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.haus_visualisierung.const import DOMAIN
+from hilfen import aenderungen
 
 
 def _ent(hass, reg, area_id, domain, obj, state, attrs, category=None):
@@ -96,9 +97,9 @@ async def test_push_flow(hass: HomeAssistant, hass_ws_client) -> None:
 
     # eigene Regel (Hinweis) und Stufen-Filter, Diagnose-Batterie über feste Regel
     client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "layout": {
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "changes": aenderungen({
         "alerts": {"builtin": {"battery": True}, "rules": [{"title": "Kamin sehr heiß", "entity": ids["kamin"], "op": "gt", "value": "85", "level": "info"}]},
-        "push": {"levels": {"info": False}, "resolved": "notify"}}})
+        "push": {"levels": {"info": False}, "resolved": "notify"}})})
     await client.receive_json()
     await _tick(hass)
     n = len(calls)
@@ -125,7 +126,7 @@ async def test_push_flow(hass: HomeAssistant, hass_ws_client) -> None:
     assert len(calls) == n + 1 and calls[-1].data["title"] == "🏠 Testmeldung der Haus Visualisierung"
 
     # Push aus → keine Meldungen mehr
-    await client.send_json({"id": 4, "type": f"{DOMAIN}/save", "layout": {"push": {"enabled": False}}})
+    await client.send_json({"id": 4, "type": f"{DOMAIN}/save", "changes": aenderungen({"push": {"enabled": False}})})
     await client.receive_json()
     n = len(calls)
     hass.states.async_set(ids["rauch"], "on", {"device_class": "smoke"})
@@ -139,7 +140,7 @@ async def test_contacts_delay_also_when_heating(hass: HomeAssistant, hass_ws_cli
     ids = await _house(hass)
     await _setup(hass)
     client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "layout": {"alerts": {"contacts_min": 10}}})
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "changes": aenderungen({"alerts": {"contacts_min": 10}})})
     await client.receive_json()
     await _tick(hass)
     hass.states.async_set(ids["badheiz"], "heat", {"hvac_action": "heating"})

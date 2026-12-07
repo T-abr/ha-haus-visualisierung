@@ -32,7 +32,8 @@ from .const import (
     PANEL_URL_PATH,
     VERSION,
 )
-from .display import SERVICE_TAP, DisplayHub
+from .display import SERVICE_TAP
+from .display_hub import DisplayHub
 from .display_setup import list_devices
 from .firmware import FirmwareStore, FirmwareView
 from .backup import BackupBook

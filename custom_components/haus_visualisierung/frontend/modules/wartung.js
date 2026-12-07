@@ -6,6 +6,22 @@
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon } from "./grundlagen.js";
 import { langCls } from "./bausteine.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("wartung", `
+/* Wartungsplaner */
+.wrow.soon .wic{color:var(--hv-warm)}
+.wrow.due .wdue{color:#ffa046;font-weight:600}
+.wrow.soon .wdue{color:var(--hv-warm)}
+.wnote{font-style:italic}
+.wbar{display:block;height:4px;border-radius:2px;background:var(--hv-surface-2);margin-top:5px;overflow:hidden;max-width:320px}
+.wbar i{display:block;height:100%;border-radius:2px;background:var(--hv-ok)}
+.wrow.soon .wbar i{background:var(--hv-warm)}
+.wrow.due .wbar i{background:#ffa046}
+.wrow.due .wdone{background:var(--hv-accent);border-color:transparent;color:#fff}
+.wtask .wsi{color:var(--hv-dim);display:inline-flex}
+`);
 
 /** {Aufgaben-ID: {last, by, history}} aus dem Backend (Abo …/subscribe, Feld „maintenance“) */
 let MAINT = {};
@@ -55,6 +71,7 @@ function lastDone(t) {
   return a > b ? { date: a, by: s.by || "" } : { date: b, by: b && b === a ? s.by || "" : "" };
 }
 function taskInfo(t, L, now = today()) {
+  useCss(STIL);
   const last = lastDone(t), n = Math.max(1, Number(t.interval) || 1), unit = t.unit || "monate";
   const due = last.date ? addInterval(last.date, n, unit) : "";
   const days = due ? dayDiff(due, now) : null;
@@ -82,6 +99,7 @@ const maintDueCount = (L) => maintList(L).filter((i) => i.status === "due").leng
 
 /* ---------- Seite „Wartung“ ---------- */
 function rowHTML(i) {
+  useCss(STIL);
   const t = i.t, last = i.last.date ? `zuletzt ${fmtDay(i.last.date)}${i.last.by ? ` · ${esc(i.last.by)}` : ""}` : "";
   return `<div class="wrow ${i.status}" data-task="${esc(t.id)}">
     <span class="wic">${icon(t.icon || "mdi:wrench-clock")}</span>
@@ -117,6 +135,7 @@ function battOpts(b, room, L) {
   return { sub: w ? `${room} · ${w}` : room, btn: battBtnHTML(b.eid, b.v !== null && b.v < L.battery_low) };
 }
 function battSectionHTML(h, m) {
+  useCss(STIL);
   const now = today();
   const items = battKeys().map((k) => ({ eid: k.slice(BATT.length), s: MAINT[k] })).sort((a, b) => (b.s.last > a.s.last ? 1 : b.s.last < a.s.last ? -1 : 0));
   if (!items.length) return "";
@@ -135,6 +154,7 @@ function battSectionHTML(h, m) {
 }
 
 function maintPageHTML(L, isAdmin, h, m) {
+  useCss(STIL);
   const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/wartungsplaner">${icon("mdi:pencil")}Aufgaben bearbeiten</button>` : "";
   const list = maintOn(L) ? maintList(L) : [], batt = battSectionHTML(h, m);
   if (!list.length) return `<div class="ptitle"><h1>Wartung</h1><span class="sp"></span>${edit}</div>
@@ -176,6 +196,7 @@ function newTask(tpl) {
   return { id: `w${Date.now().toString(36)}`, title: T ? T[1] : "", icon: T ? T[2] : "mdi:wrench-clock", interval: T ? T[3] : 12, unit: T ? T[4] : "monate", since: today(), note: "" };
 }
 function maintSettingsHTML(D, ruleRow = "") {
+  useCss(STIL);
   const M = D.maintenance || { enabled: true, lead_days: 14, tasks: [] };
   const rows = (M.tasks || []).map((t, i) => {
     const p = `maintenance.tasks.${i}`, s = MAINT[t.id] || {};

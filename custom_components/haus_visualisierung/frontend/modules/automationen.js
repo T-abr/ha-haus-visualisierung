@@ -7,6 +7,21 @@
 import { DOMAIN } from "./version.js";
 import { esc, icon, relTime, setText } from "./grundlagen.js";
 import { langCls } from "./bausteine.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("automationen", `
+/* Wartungsplaner */
+.aurow[hidden],.auempty[hidden]{display:none}
+.aurow:not(.on) .wtx b{color:var(--hv-dim)}
+.aurow.on .wic{color:var(--hv-accent)}
+.ausearch{width:100%;box-sizing:border-box}
+.auempty{padding:0 16px 12px}
+.aubody{padding:4px 16px 14px}
+.auform .srow{flex-wrap:wrap;gap:8px}
+.auform .shead .sbtn{margin-left:auto}
+.auform .srow .lbl{flex:0 0 110px;min-width:0}
+`);
 
 const NEW_PATH = "/config/automation/edit/new";
 /** Stand vom Backend: { items, at, loading, error } */
@@ -42,6 +57,7 @@ async function autoLoad(p, force) {
 }
 
 function rowHTML(a, h) {
+  useCss(STIL);
   const st = h.states[a.entity_id], on = (st ? st.state : a.state) === "on", unav = st && st.state === "unavailable";
   const sub = [a.area, a.description].filter(Boolean).map(esc).join(" · ");
   const edit = a.id != null && a.id !== ""
@@ -60,6 +76,7 @@ const entOpts = (h, pick) => Object.keys(h.states).filter(pick).sort()
   .map((e) => `<option value="${esc(e)}">${esc(h.states[e].attributes.friendly_name || e)}</option>`).join("");
 
 function formHTML(h) {
+  useCss(STIL);
   const F = FORM, inp = (k, ph, extra = "") => `<input class="inp" data-auto="${k}" value="${esc(F[k])}" placeholder="${esc(ph)}" ${extra}>`;
   let trig = "";
   if (F.trig === "time") trig = `<input class="inp s" type="time" data-auto="at" value="${esc(F.at)}" aria-label="Uhrzeit">`;
@@ -144,6 +161,7 @@ async function autoCreate(p) {
 
 /** Formular öffnen/schließen bzw. Feld übernehmen; Auswahl von Auslöser/Aktion baut das Formular neu auf */
 function autoForm(p, open) {
+  useCss(STIL);
   FORM = open ? newForm() : null;
   p._dirty = true; p._flush();
   if (open) { const n = p.shadowRoot.querySelector('.auform [data-auto="name"]'); if (n) n.focus(); }
@@ -157,6 +175,7 @@ function autoInput(p, t, e) {
 }
 
 function autoPageHTML(p) {
+  useCss(STIL);
   const h = p._hass;
   autoLoad(p, false);
   const add = `<button class="pbtn" data-act="auto-form" data-open="1">${icon("mdi:plus")}Neue Automation</button>
@@ -212,6 +231,7 @@ async function autoSet(p, cb) {
 
 /** Suche: nur Zeilen ein-/ausblenden, kein Neuaufbau (Fokus bleibt im Feld) */
 function autoSearch(root, value) {
+  useCss(STIL);
   QUERY = String(value || "").trim().toLowerCase();
   let any = false;
   root.querySelectorAll(".aurow").forEach((r) => { const hit = !QUERY || r.dataset.q.includes(QUERY); r.hidden = !hit; any = any || hit; });

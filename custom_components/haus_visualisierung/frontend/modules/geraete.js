@@ -5,6 +5,37 @@
 import { esc, icon, NF0, NF1, num, powerW, setHtml } from "./grundlagen.js";
 import { priceInfo } from "./strompreis.js";
 import { solarCfg, solarVals } from "./prognose.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("geraete", `
+/* Breite Monitore: Räume im Raster statt Mehrspaltensatz (der stapelte wenige Räume in 2 Spalten), große Räume doppelt breit */
+.aplh{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-height:26px}
+.aplh>ha-icon{--mdc-icon-size:20px;color:var(--hv-dim)}
+.aplh b{font-size:15px;font-weight:600}
+.aplsum{font-size:12.5px;color:var(--hv-dim)}
+.appl.done .aplsum{color:var(--hv-ok);font-weight:600}
+.apls{display:flex;flex-direction:column;gap:4px}
+.apl{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:var(--hv-surface-2)}
+.aplic{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:none;border:0;border-radius:10px;background:none;color:var(--hv-dim);cursor:pointer}
+.aplic ha-icon{--mdc-icon-size:22px}
+.apl.laeuft .aplic{color:var(--hv-accent)}
+.apl.fertig .aplic{color:var(--hv-ok)}
+.apl.laeuft .aplic ha-icon{animation:aplspin 3s linear infinite}
+.apln{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.apln b{font-size:14px;font-weight:600}
+.apln small{font-size:12px;color:var(--hv-dim);overflow-wrap:anywhere}
+.apl.fertig .aplst{color:var(--hv-ok);font-weight:600}
+.apl.laeuft .aplst{color:var(--hv-text)}
+.aplack{flex:none}
+.apltip:empty{display:none}
+.apltip{margin-top:8px}
+.apltp{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--hv-surface-2);font-size:12.5px}
+.apltp ha-icon{--mdc-icon-size:18px;color:var(--hv-dim);flex:none}
+.apltp.pv{background:rgba(255,196,87,.12)}
+.apltp.pv ha-icon{color:var(--hv-warm)}
+@media (prefers-reduced-motion:reduce){.apl.laeuft .aplic ha-icon{animation:none}}
+`);
 
 const GERAETE = "sensor.haus_geraete";
 const NF2 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -55,6 +86,7 @@ function remainMin(h, a) {
 
 /** Zeile je Gerät: Hauptzeile und Unterzeile. */
 function rowText(h, a) {
+  useCss(STIL);
   const pw = a.power ? powerW(h.states[a.power]) : null;
   if (a.state === "laeuft") {
     const r = remainMin(h, a);
@@ -69,6 +101,7 @@ function rowText(h, a) {
 /* ---------- Tipp: wann starten? ---------- */
 /** Wichtigster Tipp für Geräte, die gerade aus sind: PV-Überschuss jetzt, günstiges Zeitfenster, Solarprognose. */
 function startTip(h, m, L, list) {
+  useCss(STIL);
   const idle = list.filter((a) => a.state !== "laeuft");
   if (!idle.length) return null;
   // typische Leistung der Geräte, die gerade frei sind (aus früheren Durchgängen), sonst 1 kW
@@ -103,12 +136,14 @@ function startTip(h, m, L, list) {
 /* ---------- Karte ---------- */
 /** Karte „Geräte“ (data-u="appl"); variant: "side" (Cockpit-Spalte) oder "" (volle Breite). */
 function applCardHTML(h, L, variant = "") {
+  useCss(STIL);
   if (!applShown(h, L)) return "";
   return `<div class="glass appl${variant ? ` ${variant}` : ""}" data-u="appl"><div class="aplh">${icon("mdi:washing-machine")}<b>Geräte</b><span class="sp"></span><small class="aplsum"></small></div>
     <div class="apls"></div><div class="apltip"></div></div>`;
 }
 
 function updateAppl(el, ctx) {
+  useCss(STIL);
   const h = ctx._hass, list = applList(h, ctx._layout);
   const run = list.filter((a) => a.state === "laeuft").length, done = list.filter((a) => a.state === "fertig").length;
   el.querySelector(".aplsum").textContent = [done ? `${done} fertig` : "", run ? `${run} ${run === 1 ? "läuft" : "laufen"}` : ""].filter(Boolean).join(" · ");
@@ -132,6 +167,7 @@ function applWatch(el, c) {
 /* ---------- Meldungen und Bildschirmschoner ---------- */
 /** Kurzer Hinweis für den Bildschirmschoner: „Waschmaschine fertig seit 12 min“ bzw. „Spülmaschine noch ca. 20 min“. */
 function applSaverHint(h, L) {
+  useCss(STIL);
   const list = applList(h, L), done = list.filter((a) => a.state === "fertig");
   if (done.length) return { icon: "mdi:check-circle-outline", text: done.map((a) => `${a.name} fertig seit ${durTxt(sinceMin(a.end || a.since))}`).join(" · ") };
   const run = list.filter((a) => a.state === "laeuft").map((a) => { const r = remainMin(h, a); return r ? `${a.name} noch ${r.est ? "ca. " : ""}${durTxt(r.min)}` : `${a.name} läuft`; });

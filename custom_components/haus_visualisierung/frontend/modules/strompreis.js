@@ -3,6 +3,30 @@
 import { esc, icon, NF0, NF1, num, powerW, setHidden, setHtml, setText } from "./grundlagen.js";
 import { finite, TREND_BUCKET } from "./verlauf.js";
 import { labelled } from "./erkennung.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("strompreis", `
+/* Zeitraum der Verläufe: 24 h, Woche, Monat, Jahr */
+.enprice .cts.plv.teuer b{color:var(--hv-alert)}
+.enpbars{position:relative;margin:2px 0 14px;padding-bottom:18px}
+/* Kameras (Karte auf der Seite Sicherheit, kameras.js) */
+.enpb{position:relative;height:64px;border-bottom:1px solid var(--hv-line)}
+.enpb i{position:absolute;bottom:0;display:block;box-sizing:border-box;border-left:1px solid transparent;border-right:1px solid transparent;background-clip:padding-box;border-radius:2px 2px 0 0;opacity:.55}
+.enpb i.billig{background-color:var(--hv-ok)}
+.enpb i.mittel{background-color:#9aa6b8}
+.enpb i.teuer{background-color:var(--hv-alert)}
+.enpb i.best{opacity:1}
+.enpb i.now{opacity:1;box-shadow:0 0 0 1px var(--hv-text)}
+.enpx{position:absolute;left:0;right:0;bottom:0;height:16px;font-size:11px;color:var(--hv-faint)}
+.enpx span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.enpx span:first-child{transform:none}
+.wbp{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.wbp ha-icon{--mdc-icon-size:16px}
+.wbp b{color:var(--hv-text);font-weight:500}
+.wbp.plv.billig b,.wbp.best b,.wbp.own{color:var(--hv-ok)}
+.wbp.plv.teuer b{color:var(--hv-alert)}
+`);
 
 /* ---------- Preissensor erkennen ---------- */
 /* Erkannt wird ein Sensor mit Einheit „…/kWh“ oder „…/MWh“ (z. B. Tibber, Nordpool, EPEX Spot, Energi Data Service, evcc).
@@ -105,6 +129,7 @@ function priceSlots(st) {
 
 /** Alles, was die Anzeige braucht; zwischengespeichert je Zustand des Sensors. */
 function priceInfo(h, p) {
+  useCss(STIL);
   const st = p && p.sensor ? h.states[p.sensor] : null;
   // neu gerechnet bei neuem Zustandsobjekt, sonst höchstens jede Minute (laufender Abschnitt, günstigstes Fenster)
   if (p._info && p._info.st === st && Date.now() - p._info.at < 60000) return p._info;
@@ -167,6 +192,7 @@ function windowTxt(w, now = Date.now()) {
 
 /* ---------- Energie-Seite: Karte „Strompreis und Kosten“ ---------- */
 function enPriceHTML() {
+  useCss(STIL);
   return `<div class="glass enprice" data-u="enprice">
     <div class="trh"><span class="trt">${icon("mdi:currency-eur")}Strompreis</span><span class="enhint enpsrc"></span></div>
     <div class="ctstats enpnow"></div>
@@ -195,6 +221,7 @@ function costToday(E, info, p, hist) {
 }
 
 function updateEnPrice(el, ctx, E, hist) {
+  useCss(STIL);
   const p = ctx._model.price, h = ctx._hass;
   if (!p) return;
   const info = priceInfo(h, p), now = Date.now();
@@ -218,6 +245,7 @@ function updateEnPrice(el, ctx, E, hist) {
 
 /** Balken der Preise ab der laufenden Stunde, günstigstes Fenster hervorgehoben. */
 function drawBars(box, info, now) {
+  useCss(STIL);
   const from = Math.floor(now / 3600000) * 3600000, sl = info.slots.filter((r) => r.e > from).slice(0, 200);
   const show = sl.length >= 4;
   setHidden(box, !show);
@@ -244,6 +272,7 @@ function wbPriceHTML() {
 }
 
 function updateWbPrice(el, ctx) {
+  useCss(STIL);
   const p = ctx._model.price, wb = ctx._model.tech && ctx._model.tech.wb, h = ctx._hass;
   if (!p || !wb) { setHtml(el, ""); return; }
   const info = priceInfo(h, p), c = ctx._model.energy;

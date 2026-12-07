@@ -9,6 +9,7 @@ from test_push import _setup, _tick
 from custom_components.haus_visualisierung.const import DOMAIN
 from custom_components.haus_visualisierung.maintenance import add_interval, due_info, due_text
 from custom_components.haus_visualisierung.store import sanitize
+from hilfen import aenderungen
 
 
 def test_intervalle() -> None:
@@ -52,9 +53,9 @@ async def test_erledigt_und_meldung(hass: HomeAssistant, hass_ws_client, hass_st
     assert (await client.receive_json())["success"]
     first = await client.receive_json()
     assert first["event"]["maintenance"] == {}
-    await client.send_json({"id": 2, "type": f"{DOMAIN}/save", "layout": {"maintenance": {"tasks": [
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/save", "changes": aenderungen({"maintenance": {"tasks": [
         {"id": "filter", "title": "Lüftungsfilter", "interval": 6, "unit": "monate", "since": old},
-        {"id": "rauch", "title": "Rauchmelder", "interval": 12, "unit": "monate", "since": today.isoformat()}]}}})
+        {"id": "rauch", "title": "Rauchmelder", "interval": 12, "unit": "monate", "since": today.isoformat()}]}})})
     got = [await client.receive_json(), await client.receive_json()]
     assert any(m["id"] == 2 and m["success"] for m in got)
     await _tick(hass)
@@ -97,8 +98,8 @@ async def test_erledigt_und_meldung(hass: HomeAssistant, hass_ws_client, hass_st
     assert hass_storage[f"{DOMAIN}.wartung"]["data"]["tasks"]["rauch"]["last"] == day
 
     # Regel abgeschaltet → keine Meldung; Aufgabe gelöscht → Stand verworfen
-    await client.send_json({"id": 9, "type": f"{DOMAIN}/save", "layout": {"alerts": {"builtin": {"maintenance": False}}, "maintenance": {"tasks": [
-        {"id": "filter", "title": "Lüftungsfilter", "interval": 6, "unit": "monate", "since": old}]}}})
+    await client.send_json({"id": 9, "type": f"{DOMAIN}/save", "changes": aenderungen({"alerts": {"builtin": {"maintenance": False}}, "maintenance": {"tasks": [
+        {"id": "filter", "title": "Lüftungsfilter", "interval": 6, "unit": "monate", "since": old}]}})})
     got = [await client.receive_json() for _ in range(3)]  # Ergebnis, Layout-Ereignis, Wartungs-Ereignis (rauch verworfen)
     assert any(m.get("event", {}).get("maintenance") == {} for m in got)
     await _tick(hass)

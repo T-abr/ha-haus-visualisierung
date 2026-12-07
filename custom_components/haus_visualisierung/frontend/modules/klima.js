@@ -2,6 +2,42 @@
 
 import { esc, icon, NF0, NF1, num, OUTDOOR_RE, outdoorSensor, setHidden, setHtml, setText, UPD } from "./grundlagen.js";
 import { DAY_MS, finite, longEnsure, longSeries, rangeAxis, rangeChips, rangeClock, rangeGap, rangeGet, RANGES, TREND, TREND_BUCKET, TREND_GAP, TREND_MS, TREND_TTL, trendAt, trendFetch, trendPath, trendPush, trendScale } from "./verlauf.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("klima", `
+/* Breite Monitore: Räume im Raster statt Mehrspaltensatz (der stapelte wenige Räume in 2 Spalten), große Räume doppelt breit */
+.kspark .spnight rect{fill:rgba(140,160,230,.07)}
+.kspark .sptick line{stroke:rgba(255,255,255,.07);stroke-width:1;vector-effect:non-scaling-stroke}
+.kspark .spband{fill:rgba(79,209,139,.09)}
+.kspark .spov{fill:none;stroke:#ff6b5b;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.kspark .spdot{position:absolute;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#e26a1c;box-shadow:0 0 0 2px rgba(10,14,23,.85);pointer-events:none}
+.kspark.k-h .spdot{background:#2a9ad8}
+.kspark.k-h.over .spdot{background:#ff6b5b}
+.kspark .spl{fill:none;stroke:#e26a1c;stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.kspark .spset{fill:none;stroke:var(--hv-faint);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.kspark .sprg{flex:none;display:flex;flex-direction:column;line-height:1.25;font-size:11px;color:var(--hv-dim);font-variant-numeric:tabular-nums;min-width:62px}
+.kspark .spv{font-size:12.5px;font-weight:600;color:var(--hv-text)}
+.kspark.k-h.over .spv{color:#ff8a7d}
+.kspark.empty .sprg::after{content:"–"}
+.sptip{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);display:none;padding:3px 8px;border-radius:8px;background:rgba(10,14,23,.94);border:1px solid var(--hv-line);font-size:11.5px;white-space:nowrap;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
+.sptip.on{display:block}
+.room .kspark .spv{display:none}
+.ctband{fill:rgba(79,209,139,.08)}
+.ctlim{fill:none;stroke:var(--hv-warm);stroke-width:1;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;opacity:.8}
+.ctlimt{position:absolute;right:4px;transform:translateY(-120%);font-size:10.5px;color:var(--hv-warm);opacity:.9;pointer-events:none}
+.kspark.k-h .spl{stroke:#2a9ad8}
+.kspark.k-h .spset{stroke:var(--hv-warm);opacity:.7}
+.ctp{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.ctp.in{stroke:#e26a1c}
+.ctp.out{stroke:#2a9ad8}
+.ctend{position:absolute;left:calc(100% + 6px);transform:translateY(-50%);font-size:11px;color:var(--hv-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.trcur i.cin{background:#e26a1c}
+.trcur i.cout{background:#2a9ad8}
+/* Zeitraum der Verläufe: 24 h, Woche, Monat, Jahr */
+.trbr{flex-basis:100%;height:0}
+.narrow .trbr{display:none}
+`);
 
 /* ---------- Klimaseite: Temperaturen 24 h (Haus Ø und Außen) und Verlauf je Raum ---------- */
 /* Eine Recorder-Abfrage für alle Räume und die Außentemperatur (über die Kopfkarte), danach fortgeschrieben.
@@ -99,6 +135,7 @@ function climPageIds(h, m, L) {
 const moldLimit = (L) => (L.alerts && L.alerts.mold_hum) || 65;
 
 function climTrendHTML(k = "t") {
+  useCss(STIL);
   const K = CLIM_KIND[k];
   return `<div class="glass ctrend k-${k}" data-u="climtrend" data-kind="${k}">
     <div class="trh"><span class="trt">${icon(K.ic)}${K.title} <span class="trr">${RANGES[rangeGet(`klima-${k}`)].label}</span></span>${rangeChips(`klima-${k}`)}<i class="trbr"></i>
@@ -167,6 +204,7 @@ function climStatsH(h, m, rooms, L) {
 }
 
 function updateClimTrend(el, ctx) {
+  useCss(STIL);
   const h = ctx._hass, m = ctx._model, L = ctx._layout, now = Date.now();
   const k = el.dataset.kind || "t", K = CLIM_KIND[k];
   const days = rangeGet(`klima-${k}`), span = days * DAY_MS, start = now - span, R = RANGES[days], gap = rangeGap(days);
@@ -257,6 +295,7 @@ function updateClimTrend(el, ctx) {
 }
 
 function climHover(el, frac) {
+  useCss(STIL);
   const T = el._ct, tip = el.querySelector(".trtip"), cur = el.querySelector(".trcur");
   if (!T || frac === null) { el._hover = undefined; cur.classList.remove("on"); tip.classList.remove("on"); return; }
   el._hover = frac;
@@ -280,6 +319,7 @@ function climHover(el, frac) {
 const SPARK_W = 200, SPARK_H = 40, SPARK_T_SPAN = 6, SPARK_H_LO = 30, SPARK_H_HI = 80, NIGHT_FROM = 22, NIGHT_TO = 6;
 let sparkSeq = 0;
 function sparkHTML(a, k = "t") {
+  useCss(STIL);
   const id = k === "h" ? a.humId : a.tempId;
   if (!id) return `<span class="kspark none"></span>`;
   const cid = `spc${++sparkSeq}`;
@@ -317,6 +357,7 @@ function sparkTimes(start, now) {
 }
 
 function updateSpark(el, ctx) {
+  useCss(STIL);
   const a = ctx._model.areas.get(el.dataset.area), k = el.dataset.kind || "t";
   const eid = a && (k === "h" ? a.humId : a.tempId);
   if (!eid) return;
@@ -375,6 +416,7 @@ function updateSpark(el, ctx) {
 }
 
 function sparkHover(el, frac) {
+  useCss(STIL);
   const T = el._sp, tip = el.querySelector(".sptip");
   if (!T || frac === null) { tip.classList.remove("on"); return; }
   const t = T.start + frac * TREND_MS, p = trendAt(T.pts, t);

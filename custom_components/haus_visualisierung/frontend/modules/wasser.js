@@ -6,6 +6,29 @@
 import { dc, DEFAULT_LAYOUT, dom, esc, icon, NF0, NF1, setHtml } from "./grundlagen.js";
 import { energyPrefs, labelled, prefsSources } from "./erkennung.js";
 import { rangeGet } from "./verlauf.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("wasser", `
+/* Zeitraum der Verläufe: 24 h, Woche, Monat, Jahr */
+.wcard{padding:12px 16px 14px;margin-bottom:16px;min-width:0}
+.dense .wcard{padding:9px 12px 12px;margin-bottom:12px;border-radius:16px}
+.wmeter+.wmeter{margin-top:14px}
+.wmeter .cts b{font-size:20px}
+.wmeter .cts.more b{color:var(--hv-heat)}
+.wmeter .cts.less b{color:var(--hv-ok)}
+.wmsg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--hv-dim);padding:6px 0}
+.wch{position:relative;margin-top:8px;padding-bottom:16px}
+.wch svg{display:block;width:100%;height:64px;overflow:visible}
+.wch rect{opacity:.8}
+.wch rect.water{fill:#63c7ff}
+.wch rect.gas{fill:#ff9f5a}
+.wch rect.cur{opacity:1}
+/* Kameras (Karte auf der Seite Sicherheit, kameras.js) */
+.wref{stroke:var(--hv-dim);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.wax{position:absolute;left:0;right:0;bottom:0;height:14px;font-size:10.5px;color:var(--hv-dim)}
+.wax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+`);
 
 const NF2 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const DAY_MS = 24 * 3600 * 1000;
@@ -115,6 +138,7 @@ const KIND = {
 };
 
 function waterCardHTML(c) {
+  useCss(STIL);
   if (!c || (!c.water && !c.gas)) return "";
   const cur = rangeGet("wasser");
   const chips = Object.entries(LABEL).map(([d, t]) => `<button class="altab sm${Number(d) === cur ? " on" : ""}" data-act="range" data-rk="wasser" data-r="${d}" aria-pressed="${Number(d) === cur}"><span>${t}</span></button>`).join("");
@@ -140,6 +164,7 @@ const bucketTip = (a, days) => {
 };
 
 function meterHTML(kind, c, vals, B, days, refDay, now, has) {
+  useCss(STIL);
   const W = c.W, K = KIND[kind], n = B.length;
   // Statistik vorhanden, aber im Zeitraum noch nichts (z. B. kurz nach Mitternacht): 0 statt Hinweis
   const sum = total(vals) ?? (has ? 0 : null);
@@ -173,6 +198,7 @@ function meterHTML(kind, c, vals, B, days, refDay, now, has) {
 }
 
 function updateWater(el, ctx) {
+  useCss(STIL);
   const c = ctx._model.water, h = ctx._hass;
   if (!c) return;
   const days = rangeGet("wasser"), now = Date.now();
