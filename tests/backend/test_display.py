@@ -192,23 +192,6 @@ def test_device_field() -> None:
     assert device_service("haus-display-a1b2c3") == "haus_display_a1b2c3_haus_daten"
 
 
-async def test_firmware_served(hass: HomeAssistant, hass_client) -> None:
-    """Mitgelieferte Firmware: Version im Assistenten, Manifest und Bin über den statischen Pfad (ESP Web Tools)."""
-    from custom_components.haus_visualisierung.display_setup import FIRMWARE_URL, firmware_version
-
-    await _setup(hass)
-    ver = hass.data[DOMAIN]["firmware"]
-    assert ver and ver == await hass.async_add_executor_job(firmware_version)
-    client = await hass_client()
-    r = await client.get(f"{FIRMWARE_URL}/manifest.json")
-    assert r.status == 200
-    man = json.loads(await r.text())
-    assert man["version"] == ver and man["builds"][0]["chipFamily"] == "ESP32-S3"
-    part = man["builds"][0]["parts"][0]["path"]
-    r = await client.get(f"{FIRMWARE_URL}/{part}")
-    assert r.status == 200 and (await r.read())[:1] == b"\xe9"  # ESP-Abbild beginnt mit 0xE9
-
-
 async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
     """Firmware 0.2: Gerät finden, übernehmen, zuordnen; Inhalte per Push, „hallo“, Tipp mit Gerätenamen."""
     calls = async_mock_service(hass, "esphome", "haus_display_a1b2c3_haus_daten")
@@ -233,7 +216,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": f"{DOMAIN}/display_devices"})
     res = (await ws.receive_json())["result"]
-    assert res["firmware"]["manifest"].endswith("/manifest.json")
+    assert "version" in res["firmware"] and "checked" in res["firmware"]
     devs = {d["name"]: d for d in res["devices"]}
     assert set(devs) == {"haus-display-a1b2c3", "haus-display-b2c3d4"}
     assert devs["haus-display-a1b2c3"]["ready"] is True and devs["haus-display-a1b2c3"]["allowed"] is False
@@ -257,7 +240,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     assert sent["protokoll"] == str(PROTOCOL) and json.loads(sent["einstellungen"])["name"] == "Flur"
     # leeres Haus ohne Meldungen: ruhige Hinweiszeile statt leerer Fläche
     assert json.loads(sent["hinweis"]) == {"i": "shield-check", "f": "#4fd18b", "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
-    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine"}
+    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "wetter"}
     assert json.loads(sent["schoner"]) is None
     assert json.loads(sent["eigene"]) == []
     assert json.loads(sent["klingel"]) is None
@@ -271,7 +254,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     # „hallo“ nach dem Verbinden → alles neu; Tipp mit Gerätenamen wirkt auf das zugeordnete Display
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "hallo"}, blocking=True)
     await hass.async_block_till_done()
-    assert len(calls) == n + 17
+    assert len(calls) == n + 18
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "modus:abwesend"}, blocking=True)
     await _tick(hass)
     assert monitor.house.mode == "abwesend"
@@ -329,7 +312,9 @@ async def test_display_firmware_update(hass: HomeAssistant, hass_ws_client) -> N
     dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:a1:b2:c3")},
                                            name="Haus Display a1b2c3", sw_version="0.3.0 (ESPHome 2026.11.0)")
     await _setup(hass)
-    hass.data[DOMAIN]["firmware"] = "0.4.0"  # unabhängig von der mitgelieferten Version
+    fw = hass.data[DOMAIN]["firmware_store"]  # wie aus GitHub geladen (firmware.py)
+    fw.meta, fw.md5 = {"version": "0.4.0", "protokoll": PROTOCOL}, "0123456789abcdef0123456789abcdef"
+    fw._publish()
     await _tick(hass, 31)
     eid = er.async_get(hass).async_get_entity_id("update", DOMAIN, "haus_display_firmware_haus-display-a1b2c3")
     assert eid
@@ -346,9 +331,9 @@ async def test_display_firmware_update(hass: HomeAssistant, hass_ws_client) -> N
     calls = async_mock_service(hass, "esphome", "haus_display_a1b2c3_haus_update")
     await hass.services.async_call("update", "install", {"entity_id": eid}, blocking=True)
     assert len(calls) == 1
-    assert calls[0].data["adresse"].startswith("http://10.0.0.2:8123/haus_visualisierung_static/firmware/")
+    assert calls[0].data["adresse"].startswith("http://10.0.0.2:8123/haus_visualisierung_firmware/0.4.0/")
     assert calls[0].data["adresse"].endswith("/haus-display.ota.bin")
-    assert calls[0].data["pruefsumme"] == hass.data[DOMAIN]["firmware_md5"] and len(calls[0].data["pruefsumme"]) == 32
+    assert calls[0].data["pruefsumme"] == "0123456789abcdef0123456789abcdef"
     assert hass.states.get(eid).attributes["in_progress"] is True
 
     ws = await hass_ws_client(hass)
@@ -749,3 +734,43 @@ async def test_termine_ganztags_und_uhrzeit(hass: HomeAssistant, freezer: Frozen
     await store.async_save({"termine": {"cals": {"calendar.familie": "event", "calendar.tobias": "event"}}})
     await hub._load_calendars(hub.calendars())
     assert hub.termine()["events"] == ["Urlaub", "10:00 Zahnarzt", "morgen 18:00 Training"]
+
+
+async def test_display_wetter_und_was_war_los(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Seite „Wetter“ (Stundenverlauf skaliert auf 0–100) und „Was war los?“ auf der Seite Haus (Firmware ab 0.11.0)."""
+    freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=10, minutes=20))
+    start = dt_util.start_of_local_day() + timedelta(hours=10)
+    hass.states.async_set("weather.home", "rainy", {"friendly_name": "Zuhause", "temperature": 6.4, "supported_features": 3})
+    hourly = [{"datetime": (start + timedelta(hours=h)).isoformat(), "temperature": 4 + h, "precipitation": 0.4 if h in (2, 3) else 0}
+              for h in range(14)]
+    async_mock_service(hass, "weather", "get_forecasts", supports_response=SupportsResponse.ONLY,
+                       response={"weather.home": {"forecast": hourly}})
+    monitor = await _setup(hass)
+    hub = hass.data[DOMAIN]["displays"]
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({"displays": [{"name": "Flur", "pages": ["start", "wetter", "haus"]}]})
+    await hub._load_hourly("weather.home")
+    w = hub.wetter()
+    assert w["i"] == "weather-rainy" and w["jetzt"] == "6° · Regen"
+    assert w["h"] == [f"{10 + h:02d}" for h in range(12)]
+    assert w["t"][0] < w["t"][-1] and min(w["t"]) >= 0 and max(w["t"]) <= 100 and w["t_v"] == "4° bis 15°"
+    assert w["r"] == [0, 0, 40, 40] + [0] * 8 and w["r_v"] == "0,8 mm · ab 12 Uhr"
+    assert w["p"] == [] and w["p_v"] == "keine Prognose"
+    # Solarprognose je Stunde (Wh) wie aus dem Energie-Dashboard
+    hub._pv["wh"] = {(start + timedelta(hours=h)).timestamp(): v for h, v in ((0, 1200.0), (1, 2400.0), (2, 0.0))}
+    w = hub.wetter()
+    assert w["p"][:3] == [50, 100, 0] and w["p"][3] == -1 and w["p_v"] == "3,6 kWh · bis 2,4 kW"
+
+    # „Was war los?“: Klingel und Alarm aus Klingel-Protokoll und Alarmprotokoll, neueste zuerst
+    now = time.time()
+    hass.data[DOMAIN]["rings"].rings.append({"ts": now - 600})
+    monitor.book.log.append({"ts": now - 60, "type": "neu", "title": "Wasser im Keller", "level": "alarm", "key": "x"})
+    monitor.book.log.append({"ts": now - 30, "type": "modus", "title": "Hausmodus Nacht", "mode": "nacht"})  # gehört nicht dazu
+    await hub._load_los()
+    los = hub.los()
+    assert los == [{"z": "10:19", "i": "alert", "f": "#ff6b5b", "t": "Wasser im Keller"},
+                   {"z": "10:10", "i": "doorbell-video", "f": "#5aa0ff", "t": "Es hat geklingelt"}]
+    d = hub.displays[0]
+    payload = hub.build(d)
+    assert json.loads(payload["haus"])["los"] == los and json.loads(payload["wetter"])["h"]
+    assert json.loads(hub.build({**d, "pages": ["start"]})["wetter"]) is None

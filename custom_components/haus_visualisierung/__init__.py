@@ -33,7 +33,8 @@ from .const import (
     VERSION,
 )
 from .display import SERVICE_TAP, DisplayHub
-from .display_setup import FIRMWARE_DIR, FIRMWARE_URL, firmware_md5, firmware_version
+from .display_setup import list_devices
+from .firmware import FirmwareStore, FirmwareView
 from .backup import BackupBook
 from .clients import ClientBook
 from .fotos import FotoView, PhotoAlbum
@@ -98,11 +99,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # das Panel (module_url) lädt der Browser erst, wenn er sie braucht.
     frontend.add_extra_js_url(hass, CARDS_URL)
 
-    # Wanddisplays: mitgelieferte Firmware zum Flashen aus dem Browser (ESP Web Tools lädt Manifest und Bin von hier)
-    data["firmware"] = await hass.async_add_executor_job(firmware_version)
-    data["firmware_md5"] = await hass.async_add_executor_job(firmware_md5) if data["firmware"] else None
-    if data["firmware"]:
-        await hass.http.async_register_static_paths([StaticPathConfig(FIRMWARE_URL, str(FIRMWARE_DIR), True)])
+    # Wanddisplays: zuletzt aus GitHub geladene Firmware (Flashen aus dem Browser, Update über das Netz)
+    firmware = FirmwareStore(hass)
+    await firmware.async_load()
+    data["firmware_store"] = firmware
+    hass.http.register_view(FirmwareView())
 
     # Klingel-Standbilder für die Zeitleiste (nur angemeldet bzw. per signierter Adresse)
     hass.http.register_view(KlingelBildView())
@@ -166,6 +167,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     fotos.async_start(hass.data[DOMAIN]["store"])
     hass.data[DOMAIN]["fotos"] = fotos
     entry.async_on_unload(fotos.async_stop)
+    # Display-Firmware: Releases von ha-haus-display regelmäßig prüfen, solange es ein Display oder Gerät gibt
+    fw_store: FirmwareStore = hass.data[DOMAIN]["firmware_store"]
+    fw_store.async_start(lambda: bool(hub.displays or list_devices(hass)))
+    entry.async_on_unload(fw_store.async_stop)
     # Hausmodus (select.hausmodus) und Anzahl aktiver Meldungen (sensor.haus_alarme_aktiv)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

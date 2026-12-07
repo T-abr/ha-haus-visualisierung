@@ -21,7 +21,8 @@ Tests, Version und ZIP: Abschnitt „Entwicklung“ in `README.md`. Hier steht n
 - Ideen und Prioritäten: `BACKLOG.md` (umgesetzte Punkte dort streichen).
 - Wanddisplay-Firmware liegt im Repo `T-abr/ha-haus-display`. Schnittstelle: `DISPLAY_PROTOKOLL.md`; wer das
   Protokoll ändert, passt beide Repos an (`PROTOCOL` in `display.py`, `hd::PROTOKOLL` in der Firmware).
-  Fertige Firmware (Zweig `firmware` im Display-Repo) wird nach `custom_components/haus_visualisierung/firmware/` kopiert.
+  Die Firmware liegt nicht mehr in der Integration: `firmware.py` lädt sie aus den GitHub-Releases des Display-Repos
+  (Workflow „Firmware bauen“ per Knopf) in `<config>/haus_visualisierung/firmware/`.
 
 ## Aufbau (`custom_components/haus_visualisierung/`)
 Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
@@ -45,7 +46,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf alle 6 h, Ablage, signierte Auslieferung)
-- `display.py` Inhalte fürs Wanddisplay, `display_setup.py` Einrichten/Flashen, `update.py` Firmware-Update je Display
+- `display.py` Inhalte fürs Wanddisplay, `display_setup.py` Einrichten/Flashen, `update.py` Firmware-Update je Display,
+  `firmware.py` Firmware aus GitHub-Releases (prüfen, laden, zwischenspeichern, ausliefern)
 
 Frontend (`frontend/`):
 - `karten-loader.js` läuft auf jeder HA-Seite (klein halten!), meldet `haus-raum-card`/`haus-hausschnitt-card` an
