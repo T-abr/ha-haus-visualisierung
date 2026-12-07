@@ -13,6 +13,72 @@ import { outdoorTemp } from "./klima.js";
 import { applSaverHint } from "./geraete.js";
 import { isSilk } from "./echo.js";
 import { clientWall, startView } from "./verbunden.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("panel-wandpanel", `
+/* Breite Monitore: Räume im Raster statt Mehrspaltensatz (der stapelte wenige Räume in 2 Spalten), große Räume doppelt breit */
+.svcal{display:flex;gap:10px 22px;flex-wrap:wrap;justify-content:center;margin-top:12px;font-size:clamp(14px,2vw,19px);color:rgba(233,238,247,.8)}
+.svcal:empty{display:none}
+.svcal span{display:inline-flex;align-items:center;gap:8px}
+.svcal ha-icon{--mdc-icon-size:1.2em;color:rgba(233,238,247,.55)}
+.svhint{font-size:clamp(14px,2vw,19px);color:#ffc277}
+.svhint:empty{display:none}
+.svhint span{display:inline-flex;align-items:center;gap:8px}
+.svhint ha-icon{--mdc-icon-size:1.2em}
+/* Wandpanel: Bildschirmschoner */
+.svbox{display:flex;flex-direction:column;align-items:center;gap:10px;transition:transform 2s ease;color:#e9eef7;text-align:center;padding:24px}
+.svclock{font-size:clamp(72px,18vw,180px);font-weight:200;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.saver[data-clock=m] .svclock{font-size:clamp(56px,13vw,130px)}
+.saver[data-clock=s] .svclock{font-size:clamp(40px,8vw,84px)}
+.svdate{font-size:clamp(16px,2.6vw,26px);color:rgba(233,238,247,.7)}
+.svrow{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;margin-top:14px;font-size:clamp(16px,2.4vw,24px);color:rgba(233,238,247,.85)}
+.svrow span,.svstat span{display:inline-flex;align-items:center;gap:8px}
+.svrow ha-icon{--mdc-icon-size:1.3em;color:rgba(233,238,247,.6)}
+.svstat{margin-top:16px;font-size:clamp(14px,2vw,19px)}
+.svstat span{padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.06)}
+.svstat .ok{color:#7fdcaa}
+.svstat .alarm{color:#fff;background:rgba(255,80,60,.35);animation:svpulse 1.6s ease-in-out infinite}
+.svstat .warn{color:#ffc277}
+.svstat .info{color:#8fd0ff}
+.saver.night .svbox{opacity:.4}
+.saver.black .svbox{opacity:0}
+/* Fotos im Schoner: Querformat Vollbild mit Ken-Burns, Hochformat im Rahmen vor weichgezeichnetem Hintergrund */
+.svph,.svcap{display:none}
+.saver.ph .svph{display:block;position:absolute;inset:0;overflow:hidden}
+.svslide{position:absolute;inset:0;opacity:0;transition:opacity 1.5s ease}
+.svslide.in{opacity:1}
+.svslide i{position:absolute;inset:0;background-size:cover;background-position:center}
+.svslide .kb{animation:svkb linear forwards}
+.svslide .blur{inset:-40px;filter:blur(36px) brightness(.5) saturate(1.2)}
+/* Rahmen: Bild endet spätestens bei 49vw, die Infos beginnen bei 53vw (mind. 4vw Abstand auch bei breiten Hochformaten) */
+.svslide img{position:absolute;left:5vw;top:50%;transform:translateY(-50%);max-width:44vw;max-height:90vh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.saver[data-ph=fill] .svph::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.25) 38%,transparent 60%)}
+.saver.ph .svbox{position:absolute;z-index:2;padding:0;align-items:flex-start;text-align:left;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.saver.ph .svrow,.saver.ph .svcal{justify-content:flex-start}
+.svside{display:contents}
+.saver.ph .svside{display:flex;gap:12px 14px}
+.saver.ph .svside>*{margin-top:0}
+.saver[data-ph=fill] .svbox{left:4vw;right:4vw;bottom:5vh;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4vw;row-gap:10px;align-items:end}
+.saver[data-ph=fill] .svbox>*{grid-column:1}
+.saver[data-ph=fill] .svside{grid-column:2;grid-row:1/span 3;align-self:end;flex-direction:column;align-items:flex-end;text-align:right}
+.saver[data-ph=fill] .svside .svcal{justify-content:flex-end}
+.saver[data-ph=frame] .svbox{left:53vw;right:4vw;top:50%;transform:translateY(-50%)}
+/* Wandern (transition) nur ohne Fotos: sonst gleitet die Box 2 s von Rahmen- zu Vollbildlage, und solange sie transformiert ist, hängt die feste Beschriftung an ihr statt oben rechts */
+.saver.ph .svbox{transition:none}
+.saver[data-ph=frame] .svclock{font-size:clamp(56px,11vw,132px)}
+.saver[data-ph=frame] .svrow{flex-direction:column;gap:12px}
+.saver[data-ph=frame] .svside{flex-wrap:wrap;align-items:center;margin-top:16px}
+.saver[data-ph=frame] .svhint{flex-basis:100%}
+.saver.ph .svcap{display:block;font-size:clamp(12px,1.6vw,16px);color:rgba(255,255,255,.75);text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.saver.ph .svcap:empty{display:none}
+.saver[data-ph=fill] .svcap{position:fixed;right:4vw;top:4vh;max-width:50vw;text-align:right}
+.saver[data-ph=frame] .svcap{margin-top:14px;color:rgba(255,255,255,.6)}
+@media (orientation:portrait){.svslide img{left:50%;top:5vh;transform:translateX(-50%);max-width:90vw;max-height:52vh}
+  .saver[data-ph=frame] .svbox{left:6vw;right:6vw;top:auto;bottom:6vh;transform:none}
+  .saver[data-ph=fill] .svbox{display:flex}.saver[data-ph=fill] .svside{align-items:flex-start;text-align:left}.saver[data-ph=fill] .svside .svcal{justify-content:flex-start}}
+@media (prefers-reduced-motion:reduce){.svslide .kb{animation:none}}
+`);
 
 /** Liegt die Uhrzeit in der Nachtzeit „von–bis“ (HH:MM, auch über Mitternacht)? */
 const hm = (v, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || "")); return m ? +m[1] * 60 + +m[2] : d; };
@@ -170,6 +236,7 @@ const WandpanelMixin = (Base) => class extends Base {
 
   /** Nach jedem Neuaufbau wieder einhängen (das Gerüst ersetzt den ganzen Inhalt). */
   _saverMount() {
+    useCss(STIL);
     if (!this._saverOn || this.shadowRoot.querySelector(".saver")) return;
     const d = document.createElement("div");
     d.className = "saver";
@@ -199,6 +266,7 @@ const WandpanelMixin = (Base) => class extends Base {
 
   /** Nächstes Foto vorladen und überblenden; Querformat als Vollbild mit langsamem Zoom, Hochformat im Rahmen. */
   _fotoNext() {
+    useCss(STIL);
     clearTimeout(this._fotoTimer); this._fotoTimer = null;
     const el = this.shadowRoot.querySelector(".saver");
     const list = this._fotos || [];
@@ -245,6 +313,7 @@ const WandpanelMixin = (Base) => class extends Base {
   }
 
   _saverUpdate(idle, force = false) {
+    useCss(STIL);
     const el = this.shadowRoot.querySelector(".saver");
     if (!el || !this._hass) return;
     const W = this._wallCfg(), h = this._hass, now = new Date();

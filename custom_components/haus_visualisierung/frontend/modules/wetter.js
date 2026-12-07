@@ -2,6 +2,43 @@
  * Nur Hinweise: geschaltet wird erst, wenn jemand auf „Schließen“ tippt (mit Rückfrage). */
 
 import { esc, icon, isOn, NF0, setHtml, weit } from "./grundlagen.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("wetter", `
+/* Breite Monitore: Räume im Raster statt Mehrspaltensatz (der stapelte wenige Räume in 2 Spalten), große Räume doppelt breit */
+.shd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.shd h3{margin:0;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.shd h3 ha-icon{--mdc-icon-size:20px;color:var(--hv-warm)}
+.shsun{display:inline-flex;align-items:center;gap:6px;color:var(--hv-dim);font-size:12px}
+.shsun ha-icon{--mdc-icon-size:16px}
+.swarns{display:flex;flex-direction:column;gap:8px;margin:4px 0 10px}
+.swarns:empty{display:none}
+.swarn{border-radius:12px;background:rgba(255,196,87,.12);padding:9px 12px}
+.swarn.info{background:var(--hv-surface-2)}
+.swarn.severe{background:rgba(255,92,92,.16)}
+.swarn .swh{display:flex;align-items:center;gap:12px;list-style:none}
+.swarn summary{cursor:pointer}
+.swarn summary::-webkit-details-marker{display:none}
+.swarn .swh>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.swarn b{font-size:14px;font-weight:600}
+.swarn small{font-size:12px;color:var(--hv-dim)}
+.swarn .swh>ha-icon{--mdc-icon-size:22px;color:var(--hv-warm);flex:none}
+.swarn.severe .swh>ha-icon{color:var(--hv-alert)}
+.swarn.info .swh>ha-icon{color:var(--hv-dim)}
+.swarn p{margin:8px 0 0 34px;font-size:13px;line-height:1.4;color:var(--hv-dim)}
+.swarn p.tip{color:var(--hv-text)}
+.shints{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.shints:empty{display:none}
+.shint{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;background:var(--hv-surface-2)}
+.shint>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.shint b{font-size:14px;font-weight:600}
+.shint small{font-size:12px;color:var(--hv-dim)}
+.shint>ha-icon{--mdc-icon-size:22px;color:var(--hv-dim);flex:none}
+.shint.jetzt>ha-icon,.shint.heute>ha-icon{color:var(--hv-warm)}
+.shint.calm>ha-icon{color:var(--hv-ok)}
+.shint.jetzt{background:rgba(255,196,87,.12)}
+`);
 
 /* ---------- Wetterlagen ---------- */
 const W_COND = {
@@ -222,10 +259,12 @@ const weatherIdOf = (h, L) => { const w = L && L.wallpanel && L.wallpanel.weathe
 const WD = (d, i) => (i === 0 ? "Heute" : i === 1 ? "Morgen" : d.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", ""));
 /** Karte „Sonne & Wetter“ auf der Seite Beschattung (data-u="shade"). */
 function shadeCardHTML(wid) {
+  useCss(STIL);
   return `<div class="glass shade" data-u="shade" data-eid="${esc(wid || "")}"><div class="shd"><h3>${icon("mdi:weather-sunny")}Sonne & Wetter</h3><span class="sp"></span><small class="shsun"></small></div>
     <div class="swarns"></div><div class="fcs"></div><div class="shints"></div></div>`;
 }
 function updateShade(el, ctx) {
+  useCss(STIL);
   const h = ctx._hass, res = shadeHints(h, ctx._model, ctx._layout);
   const sun = h.states["sun.sun"], loc = homeLoc(h);
   let az = sun && fin(sun.attributes.azimuth) ? sun.attributes.azimuth : null, elv = sun && fin(sun.attributes.elevation) ? sun.attributes.elevation : null;

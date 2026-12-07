@@ -6,6 +6,67 @@ import { trendEnsure, trendSeries } from "./klima.js";
 import { enPriceHTML, priceInfo, unitFactor, updateEnPrice } from "./strompreis.js";
 import { headerOf } from "./solar.js";
 import { energieAuto } from "./erkennung.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("energie", `
+/* Energie */
+.eflow,.enside{padding:12px 16px 14px;min-width:0}
+.dense .eflow,.dense .enside{padding:9px 12px 12px;border-radius:16px}
+.efwrap{position:relative;height:350px;max-width:560px;margin:0 auto}
+.dense .efwrap{height:330px}
+.efwrap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.eft{stroke:var(--hv-line);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.efd{stroke-width:6;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-dasharray:0 16;animation:hvflow 1.2s linear infinite}
+.efd.pv{stroke:#ffc457}
+.efd.grid{stroke:#b39cff}
+.efd.bat{stroke:var(--hv-ok)}
+.efd.wb{stroke:var(--hv-cool)}
+.efd.rev{animation-direction:reverse}
+.efd.off{display:none}
+@media (prefers-reduced-motion:reduce){.efd{animation:none;stroke-dasharray:none;stroke-width:3;opacity:.8}}
+.enode{position:absolute;transform:translate(-50%,-50%);width:112px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:16px;background:rgba(16,22,34,.88);border:1px solid var(--hv-line);text-align:center}
+.enode:hover{border-color:rgba(255,255,255,.22)}
+.enic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-dim)}
+.enic ha-icon{--mdc-icon-size:22px}
+.enode b{font-size:17px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+.enode small{font-size:11.5px;color:var(--hv-dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.enode.pv .enic{color:#ffc457;background:rgba(255,196,87,.14)}
+.eflow.producing .enode.pv .enic{box-shadow:0 0 16px rgba(255,196,87,.35)}
+.enode.grid .enic{color:#b39cff;background:rgba(179,156,255,.14)}
+.enode.bat .enic{color:var(--hv-ok);background:rgba(79,209,139,.14)}
+.enode.wb .enic{color:var(--hv-cool);background:rgba(99,199,255,.14)}
+.enode.hub{width:128px;padding:10px 6px}
+.enode.hub .enic{width:48px;height:48px;color:var(--hv-text);background:rgba(255,255,255,.12)}
+.enode.hub b{font-size:20px}
+.enside .trh+.ctstats{margin-bottom:14px}
+.enside .cts b{font-size:20px}
+.ensplit{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--hv-surface-2);margin:2px 0 6px}
+.ensplit i{display:block;height:100%}
+.ensplit .own{background:var(--hv-ok)}
+.ensplit .imp{background:#b39cff}
+.ensplitl{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--hv-dim)}
+.ensplitl span{display:inline-flex;align-items:center;gap:6px}
+.ensplitl i{width:9px;height:9px;border-radius:50%}
+.ensplitl .own i{background:var(--hv-ok)}
+.ensplitl .imp i{background:#b39cff}
+.enp{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.enp.pv{stroke:#ffc457}
+.enp.use{stroke:#63c7ff}
+.enp.grid{stroke:#b39cff;stroke-width:1.6;opacity:.9}
+.ena.pv{fill:rgba(255,196,87,.14);stroke:none}
+.enzero{stroke:rgba(255,255,255,.3);stroke-width:1;vector-effect:non-scaling-stroke}
+/* Zeitraum der Verläufe: 24 h, Woche, Monat, Jahr */
+.enbars rect.pv{fill:#ffc457;opacity:.9}
+.enbars rect.use{fill:#63c7ff;opacity:.85}
+.enper{margin-bottom:12px}
+/* Rückblick: Monat gegen Vormonat und Vorjahr, Rekorde */
+.narrow .efwrap{height:310px}
+.narrow .enode{width:92px;padding:6px 4px}
+.narrow .enode.hub{width:104px}
+.narrow .enic{width:34px;height:34px}
+.narrow .enode b{font-size:15px}
+`);
 
 /* ---------- Energie-Seite: Fluss, Kennzahlen, Bilanz heute, Verlauf 24 h bzw. Energie je Tag/Monat ---------- */
 /* Quellen: „Energie auf dem Dach“ (PV, Akku-Ladestand, Hausverbrauch, Netz), Speicher-Leistung und Wallbox.
@@ -60,6 +121,7 @@ function energyNow(h, c) {
 }
 
 function energyFlowHTML(c) {
+  useCss(STIL);
   const has = { pv: !!c.pv, grid: !!c.grid, bat: !!(c.bat || c.soc), wb: !!c.wb };
   const node = (k, ic, lbl, eid) => (has[k] ? `<button class="enode ${k}" style="left:${EN_POS[k][0]}%;top:${EN_POS[k][1]}%" data-act="more" data-eid="${esc(eid)}"><span class="enic">${icon(ic)}</span><b></b><small>${lbl}</small></button>` : "");
   const line = (k) => (has[k] ? `<line class="eft ${k}" x1="${EN_POS[k][0]}" y1="${EN_POS[k][1]}" x2="50" y2="50"/><line class="efd ${k} off" x1="${EN_POS[k][0]}" y1="${EN_POS[k][1]}" x2="50" y2="50"/>` : "");
@@ -76,6 +138,7 @@ function energyFlowHTML(c) {
 
 /** Fluss und Kennzahlen „jetzt“ – sofort bei jedem neuen Wert. */
 function updateEnergy(el, ctx) {
+  useCss(STIL);
   const c = ctx._model.energy;
   if (!c) return;
   const h = ctx._hass, F = energyNow(h, c), soc = num(h.states[c.soc]);
@@ -169,6 +232,7 @@ function enLoad(el, ctx) {
 }
 
 function enDayHTML(withDay = true) {
+  useCss(STIL);
   return `<div class="glass enside" data-u="enday"${withDay ? "" : ` data-noday="1"`}>
     <div class="trh"><span class="trt">${icon("mdi:gauge")}Jetzt</span></div><div class="ctstats ennow"></div>
     ${withDay ? `<div class="trh"><span class="trt">${icon("mdi:calendar-today")}Heute</span><span class="enhint">seit Mitternacht, aus dem Verlauf berechnet</span></div>
@@ -177,6 +241,7 @@ function enDayHTML(withDay = true) {
 }
 
 function updateEnDay(el, ctx) {
+  useCss(STIL);
   const c = ctx._model.energy;
   if (!c || el.dataset.noday) return;
   if (enLoad(el, ctx)) return;
@@ -207,6 +272,7 @@ function updateEnDay(el, ctx) {
 }
 
 function enTrendHTML(c) {
+  useCss(STIL);
   return `<div class="glass ctrend entrend" data-u="entrend">
     <div class="trh"><span class="trt">${icon("mdi:chart-areaspline")}<span class="trn">${rangeGet("energie") > 1 ? "Energie" : "Leistung"}</span> <span class="trr">${RANGES[rangeGet("energie")].label}</span></span>${rangeChips("energie")}
       ${c.pv ? `<span class="ctl pv"><i></i>PV<b></b></span>` : ""}<span class="ctl use"><i></i>Verbrauch<b></b></span>${c.grid ? `<span class="ctl grid" title="unter null = Einspeisung"><i></i>Netz<b></b></span>` : ""}</div>
@@ -218,6 +284,7 @@ function enTrendHTML(c) {
 }
 
 function updateEnTrend(el, ctx) {
+  useCss(STIL);
   const c = ctx._model.energy;
   if (!c) return;
   const h = ctx._hass, msg = el.querySelector(".trmsg");
@@ -337,6 +404,7 @@ const bucketName = (a, days, long = false) => {
 };
 
 function enBars(el, ctx, days) {
+  useCss(STIL);
   const msg = el.querySelector(".trmsg"), R = RANGES[days], now = Date.now();
   // Tageswerte ändern sich langsam: höchstens jede Minute neu zeichnen (außer nach dem Laden oder Umschalten)
   if (el._barsAt && el._barsDays === days && now - el._barsAt < 60000 && !el._force) return;

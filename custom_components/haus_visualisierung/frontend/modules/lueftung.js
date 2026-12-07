@@ -7,6 +7,22 @@
 
 import { DEFAULT_LAYOUT, esc, icon, isOn, NF0, NF1, num, setText } from "./grundlagen.js";
 import { sideCardHTML, sideRow } from "./heizung.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("lueftung", `
+/* ====== Übersicht-Varianten ====== */
+.erow.lv-mode ha-icon,.erow.lv-out ha-icon{color:var(--hv-cool)}
+/* Lüftung (Karte auf der Klima-Seite, lueftung.js) */
+.lv .lvst{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.lv .lvst.on b{color:var(--hv-cool)}
+.lvfil{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px}
+.lvfil .socbar{flex:1 1 120px}
+.lvfl{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--hv-dim);font:inherit;font-size:13px;cursor:pointer}
+.lvfil.due .lvfl{color:var(--hv-warm)}
+.lvfil.due .socbar em{background:var(--hv-warm)}
+.lvjump{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:12px}
+`);
 
 const LV_PANEL = "lueftung-cw300";
 const LV_PLATFORM = "lueftung_cw300";
@@ -50,6 +66,7 @@ const ventWatch = (c) => (c ? Object.values(c) : []);
 const lvPanel = (h) => !!(h && h.panels && h.panels[LV_PANEL]);
 
 function ventCardHTML(c, h) {
+  useCss(STIL);
   if (!c) return "";
   const jumps = lvPanel(h) ? `<span class="lvjump">${LV_VIEWS.map(([id, t, ic]) => `<button class="pbtn" data-act="link" data-path="/${LV_PANEL}/${id}" title="Lüftung: ${esc(t)}">${icon(ic)}${esc(t)}</button>`).join("")}</span>` : "";
   return `<div class="glass tech lv" data-u="lueftung"><div class="techh">${icon("mdi:hvac")}<span>Lüftung</span><span class="techs"></span></div><div class="lvbody"></div>${jumps}</div>`;
@@ -59,6 +76,7 @@ const deg = (v) => (v === null ? "–" : `${NF1.format(v)}°`);
 const hhmm = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); };
 
 function updateVent(el, ctx) {
+  useCss(STIL);
   const c = ctx._model.lueftung, h = ctx._hass;
   if (!c) return;
   const S = (k) => (c[k] ? h.states[c[k]] : null);
@@ -94,6 +112,7 @@ function updateVent(el, ctx) {
 const ventSideHTML = (c, h) => (c ? sideCardHTML("lueftside", "mdi:hvac", "Lüftung", lvPanel(h) ? `/${LV_PANEL}` : "", "klima") : "");
 
 function updateVentSide(el, ctx) {
+  useCss(STIL);
   const c = ctx._model.lueftung, h = ctx._hass;
   if (!c) return;
   const S = (k) => (c[k] ? h.states[c[k]] : null);

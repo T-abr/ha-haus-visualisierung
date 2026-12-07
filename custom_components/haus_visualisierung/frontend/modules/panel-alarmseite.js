@@ -5,10 +5,120 @@ import { DOMAIN } from "./version.js";
 import { dom, entName, esc, HOUSE_MODES, icon, isOn, MODE_ICON, MODE_NAME, UPD } from "./grundlagen.js";
 import { valveFor } from "./wasser.js";
 import { ALARMO_TXT, ALARMS, clockOf, dayOf, durTxt, evalAlertsAll, LEVEL_ICON, LEVEL_TXT, logRow, setAlarms, sinceTs, statusTxt } from "./warnungen.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("panel-alarmseite", `
+/* ---------- Hausmodus ---------- */
+.hmnow{font-weight:500;font-size:13px}
+.hmseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.hmb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 7px;border-radius:12px;background:var(--hv-surface);border:1px solid var(--hv-line);font-size:11.5px;color:var(--hv-dim);min-width:0}
+.hmb span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hmb ha-icon{--mdc-icon-size:20px}
+.hmb.on{color:var(--hv-text);border-color:rgba(124,196,255,.5);background:rgba(124,196,255,.14)}
+.hmcard.m-nacht .hmb.on{background:rgba(154,134,255,.18);border-color:rgba(154,134,255,.5)}
+.hmcard.m-nacht .hmb.on ha-icon{color:#b8a8ff}
+.hmcard.m-abwesend .hmb.on{background:rgba(255,160,70,.16);border-color:rgba(255,160,70,.5)}
+.hmcard.m-abwesend .hmb.on ha-icon{color:#ffa046}
+.hmcard.m-urlaub .hmb.on{background:rgba(99,199,255,.16);border-color:rgba(99,199,255,.5)}
+.hmcard.m-urlaub .hmb.on ha-icon{color:var(--hv-cool)}
+.hmcard.m-zuhause .hmb.on ha-icon{color:var(--hv-ok)}
+.hminfo{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--hv-text);margin-top:8px}
+.hminfo ha-icon{--mdc-icon-size:15px;color:var(--hv-dim);flex:none}
+.hminfo.dim{color:var(--hv-dim)}
+.hminfo.warn{color:#ffc890}
+/* ---------- Aktionen ---------- */
+.alsu em.esc{color:#ffb3a8}
+.alstat.esc{color:#ffb3a8}
+.alstat.esc ha-icon{color:var(--hv-alert)}
+.alstatrow .t small{display:block;color:var(--hv-dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alstatrow.sus .n{color:#ffa046}
+/* ---------- Alarmmanager ---------- */
+.altabs{display:flex;gap:6px;flex-wrap:wrap}
+.algrid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.85fr);gap:14px;align-items:start}
+.algrid.proto{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.alside{display:flex;flex-direction:column;gap:14px;min-width:0}
+.alcol{border-radius:16px;padding:10px 12px 12px;min-width:0}
+.alh{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;padding:2px 2px 8px}
+.alh ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
+.alh .cnt{color:var(--hv-dim);font-weight:400}
+.alh.sub{margin-top:10px;padding-top:10px;border-top:1px solid var(--hv-line);font-size:13px}
+.alin{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:var(--hv-surface);border:1px solid var(--hv-line);border-left:3px solid transparent;transform:translateX(var(--sx,0));transition:transform .2s}
+.alrow.swiping .alin{transition:none}
+.alrow.alarm .alin{border-left-color:var(--hv-alert);background:rgba(255,107,91,.1)}
+.alrow.warn .alin{border-left-color:#ffa046}
+.alrow.info .alin{border-left-color:var(--hv-cool)}
+.alrow.sel .alin{border-color:rgba(124,196,255,.55);box-shadow:0 0 0 1px rgba(124,196,255,.35) inset}
+.alrow.st-quittiert .alin{border-left-style:dashed;opacity:.85}
+.alrow.st-stumm .alin{opacity:.6;border-left-color:var(--hv-line)}
+.alic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--hv-surface-2)}
+.alic ha-icon{--mdc-icon-size:19px}
+.alrow.alarm .alic{background:rgba(255,107,91,.22);color:var(--hv-alert)}
+.alrow.alarm.st-neu .alic{animation:apulse 1.6s infinite}
+.alrow.warn .alic{background:rgba(255,160,70,.18);color:#ffa046}
+.alrow.info .alic{background:rgba(99,199,255,.16);color:var(--hv-cool)}
+.altx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.alti{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alsu{font-size:11.5px;color:var(--hv-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alsu em{font-style:normal;color:var(--hv-text)}
+.alq{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--hv-surface-2);border:1px solid var(--hv-line)}
+.alq ha-icon{--mdc-icon-size:18px}
+.alq:hover{background:rgba(79,209,139,.2);color:var(--hv-ok)}
+.alsw{position:absolute;top:0;bottom:0;display:flex;align-items:center;gap:6px;padding:0 16px;font-size:12.5px;font-weight:500;opacity:0;transition:opacity .15s}
+.alsw ha-icon{--mdc-icon-size:18px}
+.alsw.ack{left:0;right:50%;background:rgba(79,209,139,.25);color:var(--hv-ok);border-radius:12px 0 0 12px}
+.alsw.mute{right:0;left:50%;justify-content:flex-end;background:rgba(160,170,190,.22);color:var(--hv-text);border-radius:0 12px 12px 0}
+.alsw{visibility:hidden}
+.alrow.swiping .alsw{visibility:visible;opacity:.6}
+.alrow.go-ack .alsw.ack,.alrow.go-mute .alsw.mute{opacity:1}
+.alok{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 10px;color:var(--hv-dim);font-size:12.5px}
+.alok ha-icon{--mdc-icon-size:38px;color:var(--hv-ok);margin-bottom:4px}
+.alok b{color:var(--hv-text);font-size:15px;font-weight:500}
+.alhint{font-size:11.5px;color:var(--hv-faint);padding:6px 4px 0}
+.alnone{font-size:12.5px;color:var(--hv-dim);padding:10px 4px}
+.alempty{align-items:center;justify-content:center;min-height:200px;color:var(--hv-dim);font-size:13px}
+.alempty ha-icon{--mdc-icon-size:30px}
+.alclose{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--hv-surface)}
+.aldh{display:flex;gap:12px;align-items:center;padding-right:30px}
+.aldh .ssic{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;background:var(--hv-surface-2)}
+.aldh .ssic ha-icon{--mdc-icon-size:26px}
+.aldt{min-width:0}
+.ald{font-size:12px;color:var(--hv-dim);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.alinfo{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.alinfo>div{display:flex;gap:8px;align-items:flex-start}
+.alinfo ha-icon{--mdc-icon-size:17px;color:var(--hv-dim);flex:none}
+.alstat.st-neu{color:#ffc890}
+.alstat.st-neu ha-icon{color:#ffa046}
+.alstat.st-quittiert ha-icon{color:var(--hv-ok)}
+.albtns{display:flex;flex-wrap:wrap;gap:6px}
+.albtns .pbtn{padding:8px 12px;font-size:12.5px}
+.albtns.sec:empty{display:none}
+.alsub{font-size:12px;color:var(--hv-dim);border-top:1px solid var(--hv-line);padding-top:10px}
+.lglist{display:flex;flex-direction:column}
+.lgday{font-size:11.5px;font-weight:500;color:var(--hv-dim);text-transform:none;padding:10px 2px 4px}
+.lgday:first-child{padding-top:0}
+.alkpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.alkpi .k{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:var(--hv-surface)}
+.alkpi b{font-size:20px;font-weight:400}
+.alkpi span{font-size:11px;color:var(--hv-dim)}
+.alkpi .alarm.n b{color:var(--hv-alert)}
+.alkpi .warn.n b{color:#ffa046}
+.alkpi .info.n b{color:var(--hv-cool)}
+.alfilter{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
+.alstatrow{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px}
+.alstatrow .n{flex:none;width:34px;font-variant-numeric:tabular-nums;color:var(--hv-dim)}
+.alstatrow .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alstatrow .fa{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,160,70,.2);color:#ffc890}
+.alstatrow.alarm .n{color:var(--hv-alert)}
+@media (max-width:1180px){.algrid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.alside{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+.narrow .algrid,.narrow .algrid.proto{grid-template-columns:minmax(0,1fr)}
+.narrow .alside{display:flex}
+`);
 
 const AlarmseiteMixin = (Base) => class extends Base {
   /* ---------- Alarmmanager ---------- */
   _vAlarme() {
+    useCss(STIL);
     const tab = this._alTab || "leitstelle";
     return `<div class="ptitle"><h1>Alarme</h1><span class="sp"></span>
       <div class="altabs">${[["leitstelle", "Leitstelle", "mdi:monitor-dashboard"], ["protokoll", "Protokoll", "mdi:timeline-clock-outline"]].map(([k, t, i]) =>
@@ -29,6 +139,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
   }
 
   _alLeitstelleHTML(all) {
+    useCss(STIL);
     const h = this._hass;
     const open = all.filter((a) => a.status !== "stumm"), muted = all.filter((a) => a.status === "stumm");
     if (this._alSel && !all.some((a) => a.key === this._alSel)) this._alSel = null;
@@ -54,6 +165,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
   }
 
   _alDetailHTML(a) {
+    useCss(STIL);
     const h = this._hass, since = sinceTs(h, a);
     const area = a.eid ? this._model.eidArea.get(a.eid) : a.to && a.to.startsWith("raum/") ? this._model.areas.get(a.to.slice(5)) : null;
     const target = a.to ? `data-act="go" data-to="${esc(a.to)}"` : a.eid ? `data-act="more" data-eid="${esc(a.eid)}"` : "";
@@ -83,6 +195,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
   }
 
   _alSideHTML() {
+    useCss(STIL);
     const h = this._hass, t = (ALARMS && ALARMS.today) || { alarm: 0, warn: 0, info: 0 };
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const today = ((ALARMS && ALARMS.log) || []).filter((e) => e.ts * 1000 >= start.getTime()).slice(-8).reverse();
@@ -100,6 +213,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
   }
 
   _hmCardHTML() {
+    useCss(STIL);
     const H = this._layout.house_mode || {};
     if (H.enabled === false) return "";
     const M = (ALARMS && ALARMS.mode) || { mode: "zuhause" };
@@ -116,6 +230,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
   }
 
   _alProtocolHTML() {
+    useCss(STIL);
     const days = this._alDays || 7, lvl = this._alLvl || "";
     const L = this._alLog;
     if (!L || L.days !== days || (ALARMS && L.rev !== ALARMS.rev)) this._alFetchLog(days);
@@ -195,6 +310,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
     this._alSw = { row, x0: e.clientX, y0: e.clientY, dx: 0, active: false, id: e.pointerId };
   }
   _alSwipeMove(e) {
+    useCss(STIL);
     const s = this._alSw;
     if (!s) return;
     const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
@@ -211,6 +327,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
     s.row.classList.toggle("go-mute", s.dx < -80);
   }
   _alSwipeEnd() {
+    useCss(STIL);
     const s = this._alSw;
     this._alSw = null;
     if (!s || !s.active) return;
