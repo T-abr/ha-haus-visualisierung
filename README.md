@@ -133,9 +133,12 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 - **Grundriss je Etage:** eigenes Bild (PNG, JPG, WebP oder SVG) hochladen oder ohne Bild auf einem Raster zeichnen
   und die Räume als Flächen markieren (Rechteck aufziehen, Vieleck Ecke für Ecke, bei SVG eine Fläche per Klick
-  übernehmen; Ecken rasten an Raster und Nachbarräumen ein). Auf dem Plan: Temperatur als Flächenfarbe (abschaltbar),
-  offene Fenster, Licht, Bewegung und Kameras. Ein Tipp auf den Raum öffnet die Raumseite, aufs Licht schaltet das
-  Raumlicht, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
+  übernehmen; Ecken rasten an Raster und Nachbarräumen ein). Auf dem Plan: Temperatur als Flächenfarbe nach Abweichung
+  vom Soll des Thermostats im Raum (ohne Thermostat vom Bereich 20–23 °C): grün im Ziel (±0,5°), türkis/blau zu kühl,
+  gelb/orange zu warm, Abweichung als Zahl unter dem Wert, Flamme beim Heizen (abschaltbar). Dazu offene Fenster, Licht,
+  Bewegung und Kameras, als Symbolreihe unter dem Raumnamen oder frei an ihrer echten Stelle (Editor-Werkzeug „Geräte“:
+  Gerät wählen, Stelle antippen, Symbol ziehen; rastet an Wänden ein). Ein Tipp auf den Raum öffnet die Raumseite, aufs
+  Licht schaltet das Raumlicht bzw. die platzierte Lampe, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
   breiten Monitor zwei Etagen nebeneinander), wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
   Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
 

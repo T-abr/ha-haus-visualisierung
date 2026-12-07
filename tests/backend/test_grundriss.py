@@ -22,7 +22,7 @@ def _png(w: int, h: int) -> bytes:
 
 
 def test_sanitize() -> None:
-    """Unbekanntes fliegt raus, Punkte werden begrenzt, leere Etagen entfallen."""
+    """Unbekanntes fliegt raus, Punkte und Geräte werden begrenzt, leere Etagen entfallen."""
     g = sanitize_grundriss({
         "temp_color": False,
         "floors": {
@@ -30,7 +30,9 @@ def test_sanitize() -> None:
                    "rooms": [{"area": "wohnzimmer", "pts": [[0, 0], [900, 0], [900, -5], [0, 500.04]]},
                              {"area": "wohnzimmer", "pts": [[1, 1], [2, 2], [3, 3]]},       # doppelt
                              {"area": "kuche", "pts": [[0, 0], [1, 1]]},                     # zu wenig Ecken
-                             {"area": "../x", "pts": [[0, 0], [1, 1], [2, 2]]}]},
+                             {"area": "../x", "pts": [[0, 0], [1, 1], [2, 2]]}],
+                   "items": [{"e": "light.decke", "x": 900, "y": 20.04}, {"e": "light.decke", "x": 1, "y": 1},   # doppelt
+                             {"e": "kein-entity", "x": 1, "y": 1}, {"e": "camera.flur"}, "x"]},
             "og": {"img": "../geheim.svg", "rooms": []},                                    # leer → weg
             "kg": {"img": "", "look": "bunt", "w": "x", "rooms": [{"area": "keller", "pts": [[0, 0], [10, 0], [10, 10]]}]},
             "../böse": {"rooms": [{"area": "a", "pts": [[0, 0], [1, 0], [1, 1]]}]},
@@ -39,7 +41,9 @@ def test_sanitize() -> None:
     assert g["temp_color"] is False and set(g["floors"]) == {"eg", "kg"}
     eg = g["floors"]["eg"]
     assert eg == {"img": "eg-0123456789ab.svg", "w": 800, "h": 500, "look": "invert",
-                  "rooms": [{"area": "wohnzimmer", "pts": [[0, 0], [800, 0], [800, 0], [0, 500]]}]}
+                  "rooms": [{"area": "wohnzimmer", "pts": [[0, 0], [800, 0], [800, 0], [0, 500]]}],
+                  "items": [{"e": "light.decke", "x": 800, "y": 20}, {"e": "camera.flur", "x": 0, "y": 0}]}
+    assert g["floors"]["kg"]["items"] == []
     assert g["floors"]["kg"]["look"] == "dim" and (g["floors"]["kg"]["w"], g["floors"]["kg"]["h"]) == (1000, 700)
     assert sanitize({})["grundriss"] == {"temp_color": True, "floors": {}}
     assert sanitize({"grundriss": {"floors": {"eg": eg}}})["grundriss"]["floors"]["eg"] == eg

@@ -3695,6 +3695,25 @@ def grundriss():
     pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(400); setl(); pg.wait_for_timeout(300)
     pos = pg.evaluate(f"""(() => {{ const s = {R}.querySelector('.gpl[data-area="wohnzimmer"]').style; return [parseFloat(s.left), parseFloat(s.top)]; }})()""")
     check("GR: Beschriftung im L-förmigen Raum innen", not (pos[0] > 30 and pos[1] > 57))
+    # Farbe nach Abweichung vom Soll des Thermostats (ohne Thermostat: 20–23°)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._gpFloor = 'og'; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    dv = lambda a: pg.locator(f"{lbl(a)} .gpdv").inner_text()
+    gpc = lambda a: pg.evaluate(f"""{R}.querySelector('.gpr[data-area="{a}"]').style.getPropertyValue('--gpc')""")
+    check("GR: Wohnzimmer 0,9° über Soll → gelb mit Abweichung", gpc("wohnzimmer") == "#f2c94c" and dv("wohnzimmer") == "+0,9°")
+    check("GR: ohne Thermostat Abstand zum Wohlfühlbereich; im Ziel ohne Abweichung", dv("schlafzimmer") == "−1,4°" and dv("buro") == "" and gpc("buro") == "#4fd18b")
+    # Frei platzierte Geräte: eigenes Symbol, fallen aus der Symbolreihe
+    items = """og: [{ e: "light.buro_decke", x: 600, y: 100 }, { e: "binary_sensor.schlafzimmer_fenster", x: 250, y: 0 }, { e: "binary_sensor.buro_bewegung", x: 900, y: 300 }, { e: "light.unbekannt", x: 1, y: 1 }]"""
+    pg.evaluate(f"(() => {{ const p = {PP}; const g = {plan}; Object.entries({{ {items} }}).forEach(([k, v]) => {{ g.floors[k].items = v; }}); p._layout = {{ ...p._layout, grundriss: g }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    gpd = lambda e: pg.locator(f'{P} .gpd[data-eid="{e}"]')
+    check("GR: platzierte Geräte an ihrer Stelle (unbekannte nicht)", pg.locator(f"{P} .gpd").count() == 3
+          and gpd("light.buro_decke").get_attribute("style").startswith("left:60%;top:14.3%"))
+    check("GR: platziertes Fenster offen rot, Bewegung pulsiert, nicht mehr in der Reihe", "on" in gpd("binary_sensor.schlafzimmer_fenster").get_attribute("class")
+          and "on" in gpd("binary_sensor.buro_bewegung").get_attribute("class")
+          and not pg.locator(f"{lbl('schlafzimmer')} .gpwin").is_visible() and not pg.locator(f"{lbl('buro')} .gpmot").is_visible())
+    check("GR: Raumlicht in der Reihe nur noch für nicht platzierte", pg.locator(f"{lbl('buro')} .gpli").get_attribute("data-eids") == "light.buro_schreibtisch")
+    gpd("light.buro_decke").click(); pg.wait_for_timeout(200)
+    a = pg.evaluate("window.__api.log").pop()
+    check("GR: Tipp aufs platzierte Licht schaltet nur dieses", a[:2] == ["light", "turn_off"] and a[2]["entity_id"] == "light.buro_decke")
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ ...p._layout.grundriss, temp_color: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
     check("GR: Temperaturfarbe abschaltbar", pg.locator(f"{P} .gpr.tc").count() == 0)
     # Handy: eine Etage, Wischen wechselt
@@ -3776,6 +3795,27 @@ def grundriss():
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ temp_color: true, floors: {{ kg: {json.dumps(L)} }} }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
     check("GR: Plan mit hochgeladenem Bild", pg.locator(f"{P} .gpimg.look-invert").count() == 1
           and (pg.locator(f"{P} .gpimg").get_attribute("href") or "").startswith("blob:"))
+    # Editor: Geräte frei platzieren, ziehen, vom Plan nehmen
+    pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("og"); pg.wait_for_timeout(150)
+    pg.locator(f"{E} .gper[data-v=buro]").click(); pg.wait_for_timeout(100)
+    pg.locator(f"{E} [data-gpe=tool][data-v=dev]").click(); pg.wait_for_timeout(150)
+    chips = pg.evaluate(f"[...{R}.querySelectorAll('.gpe-dc')].map(b => b.dataset.v)")
+    check("GR-Editor: Geräte des Raums zur Auswahl (Lichter, Bewegung), erstes gewählt", sorted(chips) == ["binary_sensor.buro_bewegung", "light.buro_decke", "light.buro_schreibtisch"]
+          and pg.locator(f"{E} .gpe-dc.on").get_attribute("data-v") == chips[0])
+    e0, e1 = chips[0], chips[1]
+    pg.locator(f"{E} .gpe-svg").scroll_into_view_if_needed()
+    pg.mouse.click(*at(0.5, 0.5)); pg.wait_for_timeout(200)
+    it = lambda: D()["floors"]["og"]["items"]
+    check("GR-Editor: Tipp setzt das Gerät, weiter zum nächsten", it() == [{"e": e0, "x": 500, "y": 350}]
+          and pg.locator(f"{E} .gpe-dc.on").get_attribute("data-v") == e1 and pg.locator(f"{E} .gpe-dv").count() == 1)
+    b0 = pg.locator(f'{E} .gpe-dv[data-eid="{e0}"]').bounding_box()
+    sx, sy = b0["x"] + b0["width"] / 2, b0["y"] + b0["height"] / 2
+    tx, ty = at(0.2, 0.2)
+    pg.mouse.move(sx, sy); pg.mouse.down(); pg.mouse.move((sx + tx) / 2, (sy + ty) / 2); pg.mouse.move(tx, ty); pg.mouse.up(); pg.wait_for_timeout(200)
+    check("GR-Editor: Symbol gezogen und gewählt", it() == [{"e": e0, "x": 200, "y": 140}] and pg.locator(f"{E} .gpe-dv.sel").count() == 1)
+    pg.locator(f"{E} [data-gpe=unplace]").click(); pg.wait_for_timeout(150)
+    check("GR-Editor: vom Plan genommen", it() == [] and pg.locator(f"{E} .gpe-dv").count() == 0)
 
 
 def auswahl(args):
