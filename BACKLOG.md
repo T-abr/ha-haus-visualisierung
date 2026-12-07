@@ -17,7 +17,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 6 | Garten und Bewässerung mit Regenvorhersage | mittel | M | neu |
 | 7 | ~~Wartungsplaner fürs Haus~~ | mittel | M | umgesetzt |
 | 8 | ~~Rückblick und Vorjahresvergleich~~ | mittel | M | umgesetzt (Rest offen) |
-| 9 | Grundriss-Ansicht je Etage | niedrig | L | neu |
+| 9 | Grundriss-Ansicht je Etage | hoch | L | für 3.0.0 |
 | 10 | ~~Anwesenheits-Simulation im Urlaub~~ | niedrig | M | umgesetzt |
 | 11 | Nachtmodus fürs Wandpanel | später | S | vorgemerkt |
 | 12 | Geräte-Warnungen (offline, Updates) | später | S | vorgemerkt |
@@ -25,7 +25,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 14 | Täglicher bzw. wöchentlicher Push-Bericht | später | M | vorgemerkt |
 | 15 | Intelligentes Laden der Wallbox | später | L | vorgemerkt |
 | 16 | Musik- und Medienseite | später | L | vorgemerkt |
-| 17 | Display-Firmware aus GitHub-Releases statt mitgeliefert | mittel | M | neu |
+| 17 | Display-Firmware aus GitHub-Releases statt mitgeliefert | hoch | M | für 3.0.0 |
 | 18 | ~~Unwetter und „Regen kommt, Fenster offen“~~ | hoch | M | umgesetzt |
 | 19 | ~~Einstellungen sichern und wiederherstellen~~ | hoch | S | umgesetzt |
 | 20 | ~~Einrichtungs-Check~~ | hoch | S–M | umgesetzt |
@@ -37,15 +37,24 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 26 | ~~Display: Wecken über Bewegungsmelder im Raum~~ | mittel | S | umgesetzt |
 | 27 | ~~Display: kurze Meldungen als Popup~~ | mittel | S–M | umgesetzt |
 | 28 | ~~Display: Raumbezug je Display~~ | mittel | M | umgesetzt |
-| 29 | Display: Wetter-/PV-Seite mit Stundenverlauf | niedrig | M | neu |
+| 29 | Display: Wetter-/PV-Seite mit Stundenverlauf | mittel | M | für 3.0.0 |
 | 30 | ~~Display-Speicher: Schriften, gemeinsame Stile~~, interner Puffer | später | M–L | teilweise umgesetzt |
 | 31 | ~~Display-Firmware in kleinere Dateien aufteilen~~ | mittel | M | umgesetzt |
 | 32 | „Jetzt lüften“-Hinweis aus innen/außen Feuchte | mittel | S–M | neu |
-| 33 | Display: „Was war los?“ kurz auf der Seite Haus | mittel | S–M | neu |
+| 33 | Display: „Was war los?“ kurz auf der Seite Haus | mittel | S–M | für 3.0.0 |
+| 34 | Aufräumen für 3.0.0 (Mindestversion HA, Altlasten, große Dateien) | hoch | M | für 3.0.0 |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
-angehen, wenn die genannte Bedingung eintritt.
+angehen, wenn die genannte Bedingung eintritt. „Für 3.0.0“: von Tobias am 2026-12-07 für Version 3.0.0 ausgewählt.
+
+## Version 3.0.0
+
+Ausgewählt von Tobias (2026-12-07), je Punkt ein eigener Thread:
+- **A Grundriss** (Idee 9): neue Variante der Übersicht, auch fürs Wandpanel.
+- **B Aufräumen** (Idee 34): bricht bewusst Altes, rechtfertigt den Hauptversionssprung.
+- **C Displays entkoppeln** (Idee 17) plus ein gesammelter Firmware-Stand mit den Ideen 29 und 33.
+Danach als 3.x: „Jetzt lüften“ mit CW300-Kopplung (32) sowie Garten und Bewässerung (6).
 
 ## Neue Ideen
 
@@ -184,6 +193,13 @@ optional in den Meldungen. Regel im Backend (`alerts.py`), passt auch ohne Heizu
 Die letzten drei bis vier Ereignisse der Zeitleiste (Klingeln, Tür, Alarm, Kamera-Erkennung) als Zeilen auf der
 Seite „Haus“, Quelle wie die Zeitleiste (zeitleiste.py). Braucht neue Firmware. Vorgeschlagen beim Angleichen des
 Displays (Tobias, 2026-12-05: vorerst Backlog).
+
+### 34. Aufräumen für 3.0.0
+Bewusst nicht abwärtskompatibel, deshalb in der Hauptversion: Mindestversion von Home Assistant anheben (bisher
+2025.1.0 in `hacs.json`), Übergangslösungen und Migrationen aus der 1.x-Zeit entfernen (erst prüfen und Tobias die
+Liste vorlegen), große Dateien nach Themen teilen (`display.py` 1.785 Zeilen, `frontend/modules/stile.js` 1.248
+Zeilen; Stile je Modul nachladen, damit das Panel schneller startet). Dazu: Warnzeichen eingeklappter Bereiche in
+der Seitenleiste der Einstellungen wieder sichtbar machen (fehlen seit PR #134).
 
 ## Vorgemerkt (früher vorgeschlagen)
 
