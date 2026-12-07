@@ -45,7 +45,10 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf alle 6 h, Ablage, signierte Auslieferung)
-- `display.py` Inhalte fürs Wanddisplay, `display_setup.py` Einrichten/Flashen, `update.py` Firmware-Update je Display
+- Wanddisplay: `display.py` Schnittstelle (`PROTOCOL`, `DISPLAY_ICONS`), Konstanten, Hilfen, Bereinigen; `display_hub.py`
+  (`DisplayHub`: Auslöser, Push) mit Mixins `display_daten.py` (Daten sammeln), `display_inhalte.py` (Seiten, Kacheln),
+  `display_meldungen.py` (Wecken, Popups, Klingel), `display_tippen.py` (Tippen, PIN); `display_setup.py` Einrichten/Flashen,
+  `update.py` Firmware-Update je Display
 
 Frontend (`frontend/`):
 - `karten-loader.js` läuft auf jeder HA-Seite (klein halten!), meldet `haus-raum-card`/`haus-hausschnitt-card` an
@@ -67,6 +70,9 @@ Frontend (`frontend/`):
   `wetterwarnung`, `zeitleiste`, `termine`, `heizung` (Karten Heizung/Lüftung rechts im Cockpit, Erkennung Solarthermie), `kalender` (Seite Familienkalender), `automationen`, `wartung`, `geraete`, `gutenacht`, `anwesenheit`, `pin`, `system`, `standard`,
   `technik`, `wanddisplay`, `warnungen`, `szenen` (Mixin: Raumkopf-Knöpfe und Editor). Gemeinsam genutzt: `basis`, `grundlagen`, `bausteine`, `modell`,
   `bindungen`, `aktualisierer`, `stile` (Änderungen daran lösen alle Bedienprüfungen aus).
+- Stile: `stile.js` nur Gemeinsames (Rahmen, Navigation, Kacheln, Räume, Übersicht, Warnungen, Handy). CSS einer Seite oder
+  Karte steht im Modul selbst (`const STIL = defCss("<modul>", …)`) und kommt erst per `useCss(STIL)` in Funktionen, die
+  HTML bauen, in die Seite (bleibt danach drin). Neue Klassen, die nur ein Modul nutzt, dorthin, nicht in `stile.js`.
 - Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP legt `.js.gz` daneben.
 
 Tests: `tests/backend/` (pytest mit echter HA-Instanz), `tests/interact.py` (Playwright gegen `tests/harness/`

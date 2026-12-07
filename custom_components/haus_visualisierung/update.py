@@ -98,12 +98,6 @@ class HausDisplayFirmware(UpdateEntity):
     def in_progress(self) -> bool:
         return bool(self._busy)
 
-    @property
-    def release_summary(self) -> str | None:
-        if self._installed and vtuple(self._installed) < (0, 3, 0) and self.latest_version != self._installed:
-            return "Diese Firmware kann noch kein Update über das Netz: einmal per USB unter Einstellungen → Geräte & Displays installieren."
-        return None
-
     async def async_added_to_hass(self) -> None:
         for d in list_devices(self.hass):
             if d["name"] == self.device:

@@ -85,7 +85,7 @@ class TippenMixin:
         req["k"] = "".join(secrets.choice("0123456789") for _ in range(PIN_KEY_LEN))
 
     def _pin_start(self, d: dict, did: str, ziel: str, kind: str) -> None:
-        """Geschützter Tipp: Tastenfeld am Display öffnen (neue Firmware), ältere zeigen den Hinweis."""
+        """Geschützter Tipp: Tastenfeld am Display öffnen."""
         self._pin_n += 1
         wait = self._pin_throttle.locked_for(f"display:{d['id']}")
         req = {"n": self._pin_n, "t": PIN_TXT.get(kind, "Aktion"), "f": self._pin_wait_txt(wait) if wait else "",
@@ -169,7 +169,7 @@ class TippenMixin:
             return
         if (kind := self._pin_kind(d, ziel)) and pin_needs(self.layout.get("pin") or {}, kind, True) \
                 and self.monitor.book.pin.get("hash") and self._unlocked.get(d["id"], 0.0) <= time.time():
-            # Mit PIN geschützt: nicht ausführen, sondern das Tastenfeld am Display öffnen (bzw. Hinweis bei alter Firmware)
+            # Mit PIN geschützt: nicht ausführen, sondern das Tastenfeld am Display öffnen
             self._pin_start(d, did, ziel, kind)
             return
         if ziel.startswith("gn:") or ziel == "gn_alle":

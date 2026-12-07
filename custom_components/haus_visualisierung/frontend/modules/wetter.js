@@ -54,7 +54,7 @@ const condIcon = (c) => (W_COND[c] || [, "mdi:weather-partly-cloudy"])[1];
 const SUNNY = new Set(["sunny", "partlycloudy", "clear-night", "windy", "windy-variant"]);
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 
-/* ---------- Vorhersage: Abo „weather/subscribe_forecast“ (seit HA 2023.9), sonst Attribut forecast ---------- */
+/* ---------- Vorhersage: Abo „weather/subscribe_forecast“ ---------- */
 /* Je Wetter-Entität ein Abo, solange ein Panel offen ist. Ergebnis: Tage mit Lage, Höchst-/Tiefstwert, Regen. */
 const FC = new Map(); // eid → { days, unsub, pending }
 const FC_LISTENERS = new Set();
@@ -87,7 +87,7 @@ function fcNotify() { for (const cb of FC_LISTENERS) { try { cb(); } catch (err)
 function fcEnsure(h, eid) {
   if (!eid || !h || !h.states[eid] || FC.has(eid)) return;
   const st = h.states[eid], sf = Number(st.attributes.supported_features) || 0;
-  const rec = { days: Array.isArray(st.attributes.forecast) ? toDays(st.attributes.forecast, false) : null, unsub: null };
+  const rec = { days: null, unsub: null };
   FC.set(eid, rec);
   const type = sf & 1 ? "daily" : sf & 2 ? "hourly" : sf & 4 ? "twice_daily" : null;
   if (!type || !h.connection || !h.connection.subscribeMessage) return;

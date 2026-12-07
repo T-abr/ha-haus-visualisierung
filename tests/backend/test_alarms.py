@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import async_mock_service
 from test_push import _house, _setup, _tick
 
 from custom_components.haus_visualisierung.alarms import next_morning
+from hilfen import aenderungen
 
 W = {"device_class": "window", "friendly_name": "Schlafzimmer Fenster"}
 S = {"device_class": "smoke", "friendly_name": "Wohnzimmer Rauchmelder"}
@@ -158,8 +159,8 @@ async def test_snapshot_for_panel(hass: HomeAssistant, hass_ws_client) -> None:
     ids = await _house(hass)
     monitor = await _setup(hass)
     client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": "haus_visualisierung/save", "layout": {
-        "alerts": {"builtin": {"battery": True}, "rules": [{"title": "Kamin sehr heiß", "entity": ids["kamin"], "op": "gt", "value": "85"}]}}})
+    await client.send_json({"id": 1, "type": "haus_visualisierung/save", "changes": aenderungen({
+        "alerts": {"builtin": {"battery": True}, "rules": [{"title": "Kamin sehr heiß", "entity": ids["kamin"], "op": "gt", "value": "85"}]}})})
     await client.receive_json()
     await hass.async_block_till_done()
     hass.states.async_set(ids["fenster"], "on", W)
