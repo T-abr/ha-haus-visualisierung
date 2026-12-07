@@ -124,8 +124,8 @@ heruntergeladen, zwischengespeichert und über die vorhandene Update-Entität je
 heruntergeladene Datei. Prüfen: Version und Protokoll passen zusammen, Prüfsumme, Fallback auf die zuletzt
 geladene Firmware ohne Internet.
 
-**Offene Entscheidung:** ha-haus-display ist privat. Entweder ein GitHub-Token mit Lesezugriff in den
-Einstellungen hinterlegen oder das Firmware-Repo öffentlich machen (dann ohne Token).
+**Entscheidung (Tobias, 2026-12-07):** ha-haus-display wird öffentlich (schaltet Tobias selbst um); die
+Releases werden ohne Token geladen.
 
 ### 18.–21. ~~Wetterwarnungen, Sicherungen, Einrichtungs-Check, PIN~~ (umgesetzt, siehe CHANGELOG 1.17.0)
 ~~Offen bei 21: Tastenfeld für die PIN am Wanddisplay~~ (umgesetzt, Firmware ab 0.7.0; ältere Firmware sperrt
