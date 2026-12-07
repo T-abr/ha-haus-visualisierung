@@ -19,9 +19,10 @@ import { applList } from "./geraete.js";
 import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
+import { gpAction } from "./grundriss.js";
 import { valveService } from "./wasser.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
-import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice } from "./wanddisplay.js";
+import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice, checkFirmware } from "./wanddisplay.js";
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 /** Unterschiede Entwurf ↔ Ausgangsstand als Liste von Pfaden; Objekte werden durchlaufen, Listen als Ganzes ersetzt. */
@@ -91,6 +92,7 @@ const AktionenMixin = (Base) => class extends Base {
         return;
       }
       case "kal-shift": case "kal-today": case "kal-day": kalAction(this, act, t); return;
+      case "gp-floor": case "gp-light": gpAction(this, act, t); return;
       case "auto-set": autoSet(this, t); return;
       case "auto-form": autoForm(this, t.dataset.open === "1"); return;
       case "auto-create": autoCreate(this); return;
@@ -270,6 +272,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-disp-page": { const d = D.displays[Number(t.dataset.i)]; if (d) d.pages = togglePage(d, t.dataset.page); break; }
       case "s-disp-adopt": case "s-disp-ip": adoptDevice(this, t); return;
       case "s-disp-update": updateDevice(this, t); return;
+      case "s-disp-fwcheck": checkFirmware(this); return;
       case "s-disp-bell": testBell(this); return;
       case "s-link-add": D.links = [...(D.links || []), { title: "", icon: "mdi:link", path: "", embed: true, mode: "theme" }]; break;
       case "s-link-del": D.links = D.links.filter((_, i) => i !== Number(t.dataset.i)); break;

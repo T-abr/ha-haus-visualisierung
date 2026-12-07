@@ -20,6 +20,7 @@ import { updateWater, waterWatch } from "./wasser.js";
 import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { camWatch, updateKam } from "./kameras.js";
+import { gpWatch, mountEditor, updatePlan } from "./grundriss.js";
 
 Object.assign(UPD, {
   alerts: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlerts },
@@ -57,6 +58,9 @@ Object.assign(UPD, {
   heizside: { watch: (el, c) => heatSideWatch(c._model.heizung), run: updateHeatSide },
   lueftside: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVentSide },
   kameras: { watch: (el, c) => camWatch(el, c._hass), run: updateKam },
+  // Grundriss: Plan einer Etage (Temperatur, Licht, Fenster, Bewegung) und Editor in den Einstellungen
+  gplan: { watch: gpWatch, run: updatePlan },
+  gpedit: { watch: () => [], run: mountEditor },
   // Rückblick: keine Bindung an Messwerte, gezeichnet beim Aufbau, nach dem Laden und beim Blättern
   rback: { watch: () => [], run: updateRback },
   // Zeitleiste: ebenso ohne Bindung (Abfrage beim Aufbau, beim Filtern und per „Neu laden“)

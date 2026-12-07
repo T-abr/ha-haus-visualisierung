@@ -10,6 +10,7 @@ from test_push import _ent, _setup, _tick
 
 from custom_components.haus_visualisierung.alerts import abs_hum, dew_point, vent_advice
 from custom_components.haus_visualisierung.const import DOMAIN
+from hilfen import aenderungen
 
 HUM = {"device_class": "humidity", "unit_of_measurement": "%", "state_class": "measurement"}
 TEMP = {"device_class": "temperature", "unit_of_measurement": "°C", "state_class": "measurement"}
@@ -88,7 +89,7 @@ async def test_mold_window_outdoor_modes(hass: HomeAssistant, hass_ws_client, fr
     ids = await _house(hass)
     monitor = await _setup(hass)
     client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "layout": {"alerts": {"mold_hum": 70, "mold_min": 5}, "push": {"cooldown": 0}}})
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "changes": aenderungen({"alerts": {"mold_hum": 70, "mold_min": 5}, "push": {"cooldown": 0}})})
     assert (await client.receive_json())["success"]
     await _tick(hass)
     # Fenster offen: es wird schon gelüftet
@@ -113,7 +114,7 @@ async def test_mold_window_outdoor_modes(hass: HomeAssistant, hass_ws_client, fr
     await _tick(hass)
     assert "mold:bad" not in monitor._active
     # Einstellungen: Grenzen werden begrenzt und gespeichert
-    await client.send_json({"id": 3, "type": f"{DOMAIN}/save", "layout": {"alerts": {"mold_hum": 120, "mold_min": -5, "builtin": {"mold": False}}}})
+    await client.send_json({"id": 3, "type": f"{DOMAIN}/save", "changes": aenderungen({"alerts": {"mold_hum": 120, "mold_min": -5, "builtin": {"mold": False}}})})
     assert (await client.receive_json())["success"]
     a = hass.data[DOMAIN]["store"].data["alerts"]
     assert a["mold_hum"] == 90 and a["mold_min"] == 0 and a["builtin"]["mold"] is False

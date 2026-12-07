@@ -2,10 +2,11 @@
  * Das Display ist ein Client der Visualisierung: Seiten und Kacheln stehen hier (Layout-Schlüssel „displays“), die
  * Inhalte rechnet das Backend (display.py) und schickt sie ans zugeordnete Gerät (Feld „device“).
  * Einrichten ohne Handarbeit: Assistent oben im Reiter – Firmware aus dem Browser flashen (ESP Web Tools, mitgeliefert
- * unter vendor/), WLAN per Improv, Gerät übernehmen und zuordnen (display_setup.py).
+ * unter vendor/), WLAN per Improv, Gerät übernehmen und zuordnen (display_setup.py). Die Firmware lädt das Backend aus
+ * den GitHub-Releases von ha-haus-display (firmware.py); Zeile „Firmware“ mit Knopf „Nach Firmware suchen“.
  * Schnittstelle: DISPLAY_PROTOKOLL.md; Firmware: Repository ha-haus-display. */
 
-import { entName, esc, icon, instant } from "./grundlagen.js";
+import { entName, esc, icon, instant, relTime } from "./grundlagen.js";
 import { DOMAIN } from "./version.js";
 
 /* Muss zu display.py passen (TILES, PAGES, Protokoll) */
@@ -13,7 +14,7 @@ const DISPLAY_PROTOCOL = 1;
 const DISPLAY_TILES = [["pv_jetzt", "PV jetzt"], ["energie_heute", "Energie heute"], ["klima_mittel", "Raumklima Ø"], ["morgen", "Müll und Termine"],
   ["wetter", "Wetter"], ["meldungen", "Meldungen"], ["geraete", "Haushaltsgeräte"], ["strompreis", "Strompreis"],
   ["heizung", "Heizung"], ["lueftung", "Lüftung"], ["wasser", "Wasser heute"], ["kameras", "Kameras"]];
-const DISPLAY_PAGES = [["start", "Start"], ["energie", "Energie"], ["klima", "Klima"], ["haus", "Haus"], ["termine", "Termine"]];
+const DISPLAY_PAGES = [["start", "Start"], ["energie", "Energie"], ["wetter", "Wetter"], ["klima", "Klima"], ["haus", "Haus"], ["termine", "Termine"]];
 const DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"];
 const FIRMWARE_URL = "https://github.com/T-abr/ha-haus-display";
 /* Eigene Seiten: Grenzen wie display.py (CUSTOM_PAGES, CUSTOM_TILES); Symbole nur aus der Firmware (DISPLAY_ICONS) */
@@ -136,6 +137,8 @@ function displaySettingsHTML(ctx, D) {
       ${rows || '<p class="hint">Noch kein Display eingerichtet.</p>'}
       <div class="srow"><button class="pbtn" data-act="s-disp-add" ${list.length >= 6 ? "disabled" : ""}>${icon("mdi:plus")}Display hinzufügen</button>
         ${list.some((d) => d.device && d.bell !== false) ? `<button class="pbtn" data-act="s-disp-bell">${icon("mdi:bell-ring-outline")}Klingel testen</button>` : ""}</div>
+      <div class="srow dfw"><span class="lbl">Firmware<small class="st dfw-st">${fwStateHTML(wiz(ctx).firmware)}</small></span>
+        <button class="pbtn sm" data-act="s-disp-fwcheck" ${wiz(ctx).fwBusy ? "disabled" : ""}>${icon("mdi:cloud-search-outline")}Nach Firmware suchen</button></div>
       ${wizardHTML(ctx, D)}
     </div>`;
 }
@@ -155,10 +158,24 @@ function serialSupport() {
   return { ok: secure && serial, secure, serial };
 }
 
+const ts = (sec) => (sec ? relTime(new Date(sec * 1000).toISOString()) : "");
+
+/** Stand der Firmware aus GitHub: Version, wann geladen und geprüft, Fehler oder Hinweis der letzten Abfrage */
+function fwStateHTML(fw) {
+  if (fw === undefined) return "Lade …";
+  if (!fw) return "nicht verfügbar";
+  const parts = [fw.version ? `<a href="${esc(fw.release)}" target="_blank" rel="noreferrer">${esc(fw.version)}</a>${fw.loaded ? ` · geladen ${ts(fw.loaded)}` : ""}`
+    : "noch keine aus GitHub geladen"];
+  if (fw.busy) parts.push("suche …");
+  else if (fw.checked) parts.push(`geprüft ${ts(fw.checked)}`);
+  const warn = fw.error || fw.note;
+  return parts.join(" · ") + (warn ? `<br><span class="warn">${esc(warn)}${fw.error && fw.version ? ` – es bleibt ${esc(fw.version)}` : ""}</span>` : "");
+}
+
 function flashHTML(W) {
   const fw = W.firmware;
   if (fw === undefined) return '<p class="hint">Lade …</p>';
-  if (!fw) return `<p class="hint">In dieser Version der Integration ist keine Firmware enthalten. Firmware selbst bauen: Repository <a href="${FIRMWARE_URL}" target="_blank" rel="noreferrer">ha-haus-display</a>.</p>`;
+  if (!fw || !fw.version) return `<p class="hint">Noch keine Firmware geladen. Home Assistant lädt sie aus den Releases von <a href="${FIRMWARE_URL}" target="_blank" rel="noreferrer">ha-haus-display</a> (braucht Internet), oben „Nach Firmware suchen“.</p>`;
   const S = serialSupport();
   const why = !S.secure ? "Flashen aus dem Browser braucht eine HTTPS-Verbindung zu Home Assistant (z. B. über Home Assistant Cloud oder eine eigene HTTPS-Adresse); über http:// sperrt der Browser den USB-Zugriff."
     : !S.serial ? "Flashen aus dem Browser geht nur in Chrome oder Edge am Computer (Web Serial), nicht in Firefox, Safari oder der App." : "";
@@ -247,6 +264,10 @@ function refreshWizard(ctx, flash = false) {
   if (el) el.innerHTML = devicesHTML(ctx, ctx._draft);
   const f = flash && R && R.querySelector(".dw-flash");
   if (f) f.innerHTML = flashHTML(W);
+  const st = R && R.querySelector(".dfw-st");
+  if (st) st.innerHTML = fwStateHTML(W.firmware);
+  const fb = R && R.querySelector("[data-act=s-disp-fwcheck]");
+  if (fb) fb.disabled = !!W.fwBusy;
   if (R) R.querySelectorAll(".dwiz [data-act=s-disp-ip]").forEach((b) => { b.disabled = !!W.busy; });
 }
 
@@ -274,7 +295,25 @@ async function adoptDevice(ctx, t) {
   refreshWizard(ctx);
 }
 
-/** „Update auf …“: mitgelieferte Firmware über das Netz installieren (Gerät lädt sie von Home Assistant) */
+/** „Nach Firmware suchen“: Releases von ha-haus-display jetzt abfragen, neuere passende Firmware laden */
+async function checkFirmware(ctx) {
+  const W = wiz(ctx);
+  W.fwBusy = true;
+  W.firmware = { ...(W.firmware || {}), busy: true };
+  refreshWizard(ctx, true);
+  try {
+    const before = W.firmware.version, r = await ctx._hass.callWS({ type: `${DOMAIN}/display_firmware_check` });
+    W.firmware = r;
+    ctx._toast(r.error ? `Keine Firmware geladen: ${r.error}` : r.version && r.version !== before ? `Firmware ${r.version} geladen` : `Firmware ${r.version} ist aktuell`);
+  } catch (err) {
+    ctx._toast(`Keine Firmware geladen: ${err && err.message ? err.message : err}`);
+  }
+  W.fwBusy = false; W.sig = "";
+  await loadDevices(ctx);
+  refreshWizard(ctx, true);
+}
+
+/** „Update auf …“: geladene Firmware über das Netz installieren (Gerät lädt sie von Home Assistant) */
 async function updateDevice(ctx, t) {
   const W = wiz(ctx), dev = t.dataset.dev;
   W.busy = `upd:${dev}`;
@@ -375,6 +414,7 @@ const DISPLAY_CSS = `
 .dwiz .dstep{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--hv-line)}.dwiz .dstep:first-of-type{border-top:0}
 .dnum{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--hv-accent);color:#06142b;font-weight:600;flex:none}
 .dbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.dbody>small{color:var(--hv-dim)}
+.dfw .lbl small .warn{color:var(--hv-warm)}.dfw .lbl small a{color:var(--hv-accent)}
 .dflash{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dwarn{display:flex;gap:8px;align-items:flex-start;margin:0;padding:8px 10px;border-radius:10px;background:rgba(255,196,87,.12);color:var(--hv-text);font-size:13px}
 .dwarn a,.dbody small a{color:var(--hv-accent)}.dflash a.pbtn{text-decoration:none;color:inherit}
@@ -396,4 +436,4 @@ const DISPLAY_CSS = `
 @media (max-width:600px){.dslots{grid-template-columns:1fr}}
 `;
 
-export { adoptDevice, assignDevice, customAction, testBell, updateDevice, DISPLAY_CSS, DISPLAY_PAGES, DISPLAY_PROTOCOL, DISPLAY_TILES, displayInput, displaySettingsHTML, displaysForSave, newDisplay, togglePage };
+export { adoptDevice, assignDevice, checkFirmware, customAction, testBell, updateDevice, DISPLAY_CSS, DISPLAY_PAGES, DISPLAY_PROTOCOL, DISPLAY_TILES, displayInput, displaySettingsHTML, displaysForSave, newDisplay, togglePage };

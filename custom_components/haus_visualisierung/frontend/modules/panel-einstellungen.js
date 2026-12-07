@@ -26,7 +26,69 @@ import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
 import { protectCams, pvPanel } from "./kameras.js";
+import { planSettingsHTML } from "./grundriss.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("panel-einstellungen", `
+/* Einstellungen */
+.srow.hiddenarea .lbl{opacity:.45;text-decoration:line-through}
+/* Einstellungen: Seitenleiste mit Bereichen und Abschnitten, rechts ein Abschnitt; am Handy Liste → Abschnitt */
+.sside{position:sticky;top:8px;max-height:calc(100vh - var(--hv-top,0px) - 110px);overflow-y:auto;scrollbar-width:thin;display:grid;gap:10px;padding-right:2px}
+.smain{min-width:0}
+.smain>.set{margin-top:0}
+.sback{display:none;margin-bottom:12px}
+.narrow .sside{position:static;max-height:none;overflow:visible}
+.narrow .slist .smain,.narrow .sdetail .sside{display:none}
+.narrow .sdetail .sback{display:inline-flex}
+.drag{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:32px;margin:0 -2px 0 -6px;border-radius:8px;color:var(--hv-faint);cursor:grab;touch-action:none}
+.drag:hover,.drag:focus-visible{color:var(--hv-text);background:var(--hv-surface)}
+.drag ha-icon{--mdc-icon-size:20px}
+.fl-title .drag{width:24px;height:24px;margin:0 -4px 0 -4px}
+.fl-title .drag ha-icon{--mdc-icon-size:18px}
+.sortl{position:relative}
+.sortl>.sitem+.sitem>.srow:first-child,.sortl>.srow.sitem+.srow.sitem{border-top:1px solid var(--hv-line)}
+.sitem.dragging{position:relative;z-index:5;cursor:grabbing;border-radius:12px;background:rgba(30,40,60,.92);box-shadow:0 10px 30px rgba(0,0,0,.45);transition:none}
+.sitem.dragging>.srow{border-top-color:transparent!important}
+.pin.sitem{cursor:grab;touch-action:pan-y;user-select:none}
+.pin.sitem.dragging{background:rgba(124,196,255,.3)}
+.actcard.dragging{background:rgba(30,40,60,.95)}
+.sorting .sitem:not(.dragging){transition:transform .12s}
+.flb+.flb{margin-top:4px}
+.techfound{color:var(--hv-text)!important;background:var(--hv-surface);border-radius:10px;padding:7px 10px}
+.techman{gap:10px}
+.tml{display:flex;flex-direction:column;gap:3px}
+.tml small{font-size:11px;color:var(--hv-dim)}
+.savebar{position:sticky;bottom:12px;display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:12px 16px;margin-top:8px;z-index:3}
+.savebar .msg{flex:1;color:var(--hv-dim);font-size:13px}
+.savebar .where{flex:1;min-width:0;color:var(--hv-dim);font-size:12px}
+.savebar.dirty .msg{flex:0 1 auto;color:var(--hv-text);font-weight:600}
+.savebar .pbtn:disabled{opacity:.45;cursor:default}
+/* ====== Eingebettete Panels ====== */
+.lmode{width:auto;min-width:150px}
+/* Schmal (Handy, kleines Tablet) */
+.narrow .savebar{bottom:calc(76px + env(safe-area-inset-bottom))}
+.narrow .savebar .where{display:none}
+.narrow .savebar .msg{min-width:0;font-size:12px}
+.narrow .savebar.dirty .msg{flex:1}
+/* ---------- Hausmodus ---------- */
+.mlegend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:2px 0 6px;color:var(--hv-dim)}
+.mlegend small{color:var(--hv-dim)}
+.mlist{display:inline-flex;flex-wrap:wrap;gap:4px 12px}
+.mleg{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--hv-text)}
+.mleg ha-icon{--mdc-icon-size:15px;color:var(--hv-dim)}
+/* ---------- Aktionen ---------- */
+.actcard{border:1px solid var(--hv-line);border-radius:14px;padding:8px 10px;margin:8px 0;background:var(--hv-surface)}
+.actcard.off{opacity:.55}
+.actrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.actrow.sub{margin-top:6px;padding-top:6px;border-top:1px dashed var(--hv-line)}
+.actrow .inp.xs{width:64px}
+.actrow select.wide{max-width:230px}
+.actg{display:inline-flex;align-items:center;gap:6px}
+.actg small{color:var(--hv-dim);font-size:11.5px}
+.lvchips{display:inline-flex;gap:6px;flex-wrap:wrap}
+`);
 
 /* ---------- Einstellungen: Bereiche (Seitenleiste) und Sortieren ---------- */
 const SET_TABS = [["raeume", "Haus", "mdi:floor-plan"], ["alarme", "Sicherheit", "mdi:shield-home-outline"], ["meldungen", "Benachrichtigen", "mdi:cellphone-message"],
@@ -46,7 +108,7 @@ const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "l
 const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
 const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const SET_TAB_KEYS = {
-  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels"],
+  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
   alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox"],
@@ -76,6 +138,7 @@ const sortIds = (list) => [...list.children].filter((c) => c.classList.contains(
 const EinstellungenMixin = (Base) => class extends Base {
   /* ---------- Einstellungen ---------- */
   _vSettings() {
+    useCss(STIL);
     // Ausgangsstand merken: Beim Speichern gehen nur die Unterschiede dazu an den Server
     // Neuer Entwurf (Besuch, Verwerfen): Seitenleiste neu erfassen
     if (!this._draft) { this._draft = structuredClone(this._layout); this._draftBase = structuredClone(this._layout); this._secIdx = null; }
@@ -104,6 +167,7 @@ const EinstellungenMixin = (Base) => class extends Base {
 
   /** Inhalt eines Bereichs (auch für die Seitenleiste, die alle Bereiche erfasst). */
   _setBody(tab) {
+    useCss(STIL);
     const h = this._hass, D = this._draft;
     const m = buildModel(h, { ...D, hidden_areas: [] });
     const allIds = Object.keys(h.states).sort();
@@ -166,7 +230,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><input class="inp w" list="dl-all" placeholder="Entität hinzufügen" data-fav-input="1"><button class="pbtn" data-act="s-fav-add">${icon("mdi:plus")}Hinzufügen</button></div></div>
       <div class="set glass"><h2>${icon("mdi:link-variant")}Verknüpfungen</h2>
         <p class="hint">Erscheinen in der Navigation, z. B. Solar Visualisierung, Protect Visualisierung oder Solarthermie. Die Seiten öffnen sich innerhalb der Haus Visualisierung, die Navigation links bleibt. Layout und Inhalt bleiben wie im Original. „Haus-Farben“ übernimmt Hintergrund, Karten- und Textfarben der Haus Visualisierung, „Original-Farben“ lässt das Design der Seite unverändert, „Eigene Seite“ öffnet sie außerhalb. Funktioniert für eigene Panels (z. B. Solar, Protect, Solarthermie) und für Dashboards (z. B. <code>/dashboard-kameras</code>).</p>
-        <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>`;
+        <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>
+      ${planSettingsHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
       ${pinSettingsHTML(D, this._alarmCodeRow())}
@@ -209,7 +274,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="set glass"><h2>${icon("mdi:palette-outline")}Aussehen</h2>
         <div class="srow"><span class="lbl">Darstellung<small>Kompakt: mehr auf einen Blick · Komfort: große Kacheln fürs Wandpanel</small></span><select class="inp" data-set="density"><option value="kompakt" ${D.density !== "komfort" ? "selected" : ""}>Kompakt</option><option value="komfort" ${D.density === "komfort" ? "selected" : ""}>Komfort</option></select></div>
         <div class="srow"><span class="lbl">Kopfzeile<small>nur in „Kompakt“</small></span><select class="inp" data-set="header_style">${[["kompakt", "Kompakt (Symbol + Zahl)"], ["chips", "Chips mit Text"], ["satz", "Satz + Hinweise"], ["leiste", "Kennzahlen-Leiste"]].map(([k, t]) => `<option value="${k}" ${(D.header_style || "kompakt") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-        <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ (Grundriss immer) · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus · Grundriss: sobald unter Haus → Grundriss Räume markiert sind</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"], ["grundriss", "Grundriss"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
       ${navSettingsHTML(this, D)}
       <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>
@@ -382,6 +447,7 @@ const EinstellungenMixin = (Base) => class extends Base {
 
   /** Heizung (part "heat", Reiter Technik) oder Wallbox (part "wb", Reiter Energie). */
   _setTech(D, part) {
+    useCss(STIL);
     const h = this._hass, m = buildModel(h, { ...D, hidden_areas: [] }), T = m.tech;
     // automatisch erkannte Zuordnung (ohne eigene Einträge) für die Platzhalter
     const blankH = Object.fromEntries(Object.entries(D.heating).map(([k, v]) => [k, typeof v === "string" ? "" : k === "tank" ? [] : v]));
@@ -462,6 +528,7 @@ const EinstellungenMixin = (Base) => class extends Base {
   /* Beschattung: Hinweise nach Wettervorhersage, Sonnenstand und Ausrichtung der Rollos */
   /* Haushaltsgeräte: Erkennung über Leistung oder Status, Tür zum Quittieren, Restzeit */
   _setAppl(D) {
+    useCss(STIL);
     const A = D.appliances || { enabled: true, auto: true, items: [] }, h = this._hass;
     const found = applList(h, { appliances: { enabled: true } });
     const auto = found.filter((a) => a.auto);
@@ -608,6 +675,7 @@ const EinstellungenMixin = (Base) => class extends Base {
   }
 
   _setActions(D) {
+    useCss(STIL);
     const E = D.escalation, h = this._hass, ids = Object.keys(h.states);
     const opt = (e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`;
     const dl = (id, re) => `<datalist id="${id}">${ids.filter((e) => re.test(e)).map(opt).join("")}</datalist>`;
@@ -770,6 +838,7 @@ const EinstellungenMixin = (Base) => class extends Base {
 
   /* Ziehen: das Element wandert live an die neue Stelle und folgt dem Zeiger; beim Loslassen wird die Reihenfolge übernommen. */
   _sortStart(e) {
+    useCss(STIL);
     const hd = e.target.closest && e.target.closest("[data-drag]");
     if (!hd || this._view !== "einstellungen" || e.button > 0) return;
     if (e.target.closest("button:not([data-drag]), input, select")) return;
@@ -814,6 +883,7 @@ const EinstellungenMixin = (Base) => class extends Base {
   }
 
   _sortPlace(S) {
+    useCss(STIL);
     const { item, list, axis } = S;
     if (S.px === undefined) return;
     const sibs = [...list.children].filter((c) => c !== item && c.classList.contains("sitem"));
@@ -839,6 +909,7 @@ const EinstellungenMixin = (Base) => class extends Base {
 
   /** Tastatur: Pfeiltasten auf dem Griff verschieben um eine Stelle. */
   _sortKey(e) {
+    useCss(STIL);
     const hd = e.target.closest && e.target.closest("[data-drag]");
     if (!hd || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
     const item = hd.closest(".sitem"), list = item && item.parentElement;
@@ -886,6 +957,7 @@ const EinstellungenMixin = (Base) => class extends Base {
   }
 
   _onChange(e) {
+    useCss(STIL);
     super._onChange(e);
     const t = e.target;
     if (t.dataset && t.dataset.bkFile && e.type === "change") { systemFile(this, t); return; }

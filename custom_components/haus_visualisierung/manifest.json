@@ -2,6 +2,7 @@
   "domain": "haus_visualisierung",
   "name": "Haus Visualisierung",
   "after_dependencies": [
+    "energy",
     "mobile_app",
     "notify",
     "recorder"

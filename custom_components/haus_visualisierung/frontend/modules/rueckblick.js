@@ -4,6 +4,40 @@ import { icon, NF0, NF1, setHidden, setHtml, setText } from "./grundlagen.js";
 import { finite, tsMs } from "./verlauf.js";
 import { climRooms, outdoorTempId } from "./klima.js";
 import { priceCfg, unitFactor } from "./strompreis.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("rueckblick", `
+/* Rückblick: Monat gegen Vormonat und Vorjahr, Rekorde */
+.rbnav{display:inline-flex;align-items:center;gap:8px}
+.rbnav b{font-weight:500;font-size:13.5px;min-width:9em;text-align:center}
+.rbnav .pbtn.sm{padding:4px 6px}
+.rbnav .pbtn:disabled{opacity:.35;cursor:default}
+.rbr{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,170px));gap:4px 12px;align-items:baseline;padding:6px 0;border-top:1px solid var(--hv-line)}
+.rbhd{border-top:0;padding-top:0;align-items:end}
+.rbc{display:flex;flex-direction:column;align-items:flex-end;min-width:0;text-align:right}
+.rbc small{font-size:11px;color:var(--hv-dim)}
+.rbc span{font-size:12px;color:var(--hv-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rbc b{font-size:16px;font-weight:400;font-variant-numeric:tabular-nums}
+.rbc em{font-style:normal;font-size:11px;color:var(--hv-faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rbc em.good{color:var(--hv-ok)}
+.rbc em.bad{color:var(--hv-warm)}
+.rbc.part b{color:var(--hv-faint)}
+.rbl{display:flex;flex-direction:column;min-width:0;font-size:13px}
+.rbl small{font-size:11px;color:var(--hv-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbsec{margin:10px 0 2px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--hv-dim)}
+.rbtab .rbsec:first-of-type{margin-top:4px}
+.rbmsg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--hv-dim);padding:6px 0}
+.rbrecw{margin-top:12px}
+.rbrec .cts.pv b{color:#ffc457}
+.rbrec .cts.warm b{color:var(--hv-warm)}
+.rbrec .cts.cold b{color:#63c7ff}
+.rbnote:empty{display:none}
+.rbnote{margin-top:6px}
+.narrow .rbr{gap:2px 8px}
+.narrow .rbc b{font-size:14px}
+.narrow .rbl{font-size:12px}
+`);
 
 /* Daten aus der Langzeitstatistik des Recorders (nur Sensoren mit state_class):
    - je Zeitraum (Monat, Vormonat, Vorjahresmonat) eine Abfrage der Stundenmittel. Leistung in W je Stunde ergibt Wh;
@@ -149,6 +183,7 @@ function colHead(w, role, k) {
 }
 
 function rbTableHTML(cfg, W, F) {
+  useCss(STIL);
   const has = (k) => F.some((f) => f && f[k] !== null);
   const roles = ["Dieser Monat", "Vormonat", "Vorjahr"];
   if (OFF !== 0) roles[0] = "Monat";
@@ -176,6 +211,7 @@ function rbTableHTML(cfg, W, F) {
 
 /* ---------- Rekorde des Jahres aus Tagesmitteln ---------- */
 function rbRecords(cfg, rows, year) {
+  useCss(STIL);
   const c = cfg.c, today = new Date(); today.setHours(0, 0, 0, 0);
   const a = new Date(year, 0, 1).getTime(), e = Math.min(new Date(year + 1, 0, 1).getTime(), today.getTime());
   const day = (eid) => rowsOf(rows, eid, a, e);
@@ -205,6 +241,7 @@ function rbRecords(cfg, rows, year) {
 
 /* ---------- Karte ---------- */
 function rbCardHTML() {
+  useCss(STIL);
   return `<div class="glass rback" data-u="rback">
     <div class="trh"><span class="trt">${icon("mdi:calendar-month-outline")}Rückblick</span>
       <span class="rbnav"><button class="pbtn sm" data-act="rb-month" data-d="-1" title="Monat zurück" aria-label="Monat zurück">${icon("mdi:chevron-left")}</button><b class="rbm"></b><button class="pbtn sm" data-act="rb-month" data-d="1" title="Monat vor" aria-label="Monat vor">${icon("mdi:chevron-right")}</button></span></div>
@@ -215,6 +252,7 @@ function rbCardHTML() {
 }
 
 function updateRback(el, ctx) {
+  useCss(STIL);
   const cfg = rbCfg(ctx), h = ctx._hass;
   if (!cfg) return;
   const now = Date.now(), W = rbWindows(OFF, now);

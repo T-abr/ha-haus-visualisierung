@@ -4,6 +4,91 @@ import { dc, dom, entName, esc, fmtState, icon, isOn, NF0, NF1, num, outdoorSens
 import { finite } from "./verlauf.js";
 import { wbPriceHTML } from "./strompreis.js";
 import { isWallboxPlatform, labelled, labelledAreas, sameDevice } from "./erkennung.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("technik", `
+/* Technik: Heizung und Wallbox */
+.heatgrid{display:grid;grid-template-columns:minmax(170px,.8fr) minmax(170px,.8fr) minmax(300px,2fr);gap:12px}
+.heatgrid[data-n="2"]{grid-template-columns:minmax(170px,1fr) minmax(300px,2fr)}
+.heatgrid[data-n="1"]{grid-template-columns:minmax(0,1fr)}
+.heatgrid .hextra{grid-column:1/-1}
+.hxl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.hx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border-radius:10px;background:var(--hv-surface2,rgba(255,255,255,.04));border:1px solid var(--hv-line);color:inherit;font:inherit;cursor:pointer;text-align:left;min-width:0}
+.hx small{color:var(--hv-dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.hx b{font-size:15px}
+.hpanel{background:var(--hv-surface);border:1px solid var(--hv-line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.hpt{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.hpt ha-icon{--mdc-icon-size:17px;color:var(--hv-dim)}
+.hpt .chip{margin-left:auto;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--hv-surface-2);color:var(--hv-dim)}
+.hpt .chip.on{background:rgba(255,138,61,.2);color:#ffb27a}
+.hpf{font-size:12px;color:var(--hv-dim);font-variant-numeric:tabular-nums}
+.hpf b{color:var(--hv-text);font-weight:500}
+.hpf .lnk{color:var(--hv-text);text-decoration:underline dotted;text-underline-offset:3px}
+.tkwrap{position:relative;display:flex;gap:10px;align-items:stretch;flex:1;min-height:150px}
+.tkwrap svg{width:62px;flex:none;height:150px}
+.tkls{position:relative;flex:1}
+.tkl{position:absolute;left:0;transform:translateY(-50%);display:flex;align-items:baseline;gap:6px;text-align:left;white-space:nowrap}
+.tkl b{font-size:17px;font-weight:400;font-variant-numeric:tabular-nums}
+.tkl small{font-size:11.5px;color:var(--hv-dim)}
+.stv{display:flex;align-items:center;gap:10px;text-align:left}
+.stv .flame{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-faint)}
+.stv .flame ha-icon{--mdc-icon-size:28px}
+.stv b{font-size:26px;font-weight:300;font-variant-numeric:tabular-nums}
+.stv small{display:block;font-size:12px;color:var(--hv-dim)}
+.stove.burn .flame{background:rgba(255,120,50,.22);color:#ff9a4d;animation:hvflame 1.6s ease-in-out infinite}
+.stove.warm .flame{color:#ffb27a}
+.flowto{display:flex;align-items:center;gap:2px;color:var(--hv-cool)}
+.flowto ha-icon{--mdc-icon-size:18px}
+.hkv{display:flex;gap:6px 16px;flex-wrap:wrap}
+.hkv>*{display:flex;flex-direction:column;text-align:left}
+.hkv small{font-size:11px;color:var(--hv-dim)}
+.hkv b{font-size:18px;font-weight:400;font-variant-numeric:tabular-nums}
+.hkv .dev.ok b{color:var(--hv-ok)}
+.hkv .dev.mid b{color:var(--hv-warm)}
+.hkv .dev.bad b{color:var(--hv-alert)}
+.hcp{fill:none;stroke:var(--hv-heat);stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.hcm{stroke:var(--hv-faint);stroke-dasharray:4 4;stroke-width:1;vector-effect:non-scaling-stroke}
+.hcl{stroke:var(--hv-cool);stroke-dasharray:3 5;stroke-width:1.2;vector-effect:non-scaling-stroke;opacity:.8}
+.hcg{stroke:var(--hv-line);stroke-width:1;vector-effect:non-scaling-stroke}
+.hcn{stroke:rgba(255,255,255,.3);stroke-width:1;vector-effect:non-scaling-stroke}
+.hcpt{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none}
+.hcpt.soll{background:var(--hv-heat);box-shadow:0 0 0 3px rgba(255,138,61,.25)}
+.hcpt.ist{border:2px solid #fff;width:16px;height:16px;margin:-8px 0 0 -8px}
+.hcy{position:absolute;right:calc(100% + 6px);font-size:10.5px;color:var(--hv-faint);font-variant-numeric:tabular-nums}
+.hcy.hi{top:0}
+.hcy.lo{bottom:0}
+.hcx{position:absolute;top:calc(100% + 3px);font-size:10.5px;color:var(--hv-faint);transform:translateX(-50%)}
+.hcx[style*="left:0"]{transform:none}
+.hcx[style*="right:0"]{transform:none}
+.hctip{position:absolute;top:-4px;transform:translate(-50%,-100%);display:none;padding:4px 9px;border-radius:9px;background:rgba(10,14,23,.92);border:1px solid var(--hv-line);font-size:12px;white-space:nowrap;pointer-events:none;z-index:2}
+.hctip.on{display:block}
+.hctip b{font-weight:500}
+.wbmain{display:grid;grid-template-columns:minmax(180px,1fr) minmax(200px,1.4fr) minmax(110px,.6fr);gap:12px;align-items:stretch}
+.wbmain>button{background:var(--hv-surface);border:1px solid var(--hv-line);border-radius:14px;padding:10px 12px;text-align:left;min-width:0}
+.wbpow{display:flex;align-items:center;gap:12px}
+.wbic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-faint);flex:none}
+.wbic ha-icon{--mdc-icon-size:26px}
+.wb.charging .wbic{background:rgba(79,209,139,.2);color:var(--hv-ok);animation:hvcharge 2s ease-in-out infinite}
+.wbpow b{font-size:26px;font-weight:300;font-variant-numeric:tabular-nums}
+.wbpow small{display:block;font-size:12px;color:var(--hv-dim)}
+.wbcar{display:flex;flex-direction:column;justify-content:center;gap:8px}
+.wbct{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.wbct ha-icon{--mdc-icon-size:20px;color:var(--hv-dim);align-self:center}
+.wbct b{font-size:20px;font-weight:400;font-variant-numeric:tabular-nums}
+.wbct small{font-size:12px;color:var(--hv-dim)}
+.wbses{display:flex;flex-direction:column;justify-content:center}
+.wbses small{font-size:11.5px;color:var(--hv-dim)}
+.wbses b{font-size:18px;font-weight:400;font-variant-numeric:tabular-nums}
+.wblim{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:13px}
+.wblim small{color:var(--hv-dim)}
+.wblim b{min-width:42px;text-align:center;font-variant-numeric:tabular-nums}
+.narrow .heatgrid,.narrow .heatgrid[data-n]{grid-template-columns:minmax(0,1fr)}
+.narrow .wbmain{grid-template-columns:repeat(2,minmax(0,1fr))}
+.narrow .wbpow,.narrow .wbcar{grid-column:1/-1}
+.narrow .wblim{margin-left:0}
+@media (max-width:1100px){.heatgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.heatgrid .curve{grid-column:1/-1}.heatgrid[data-n="1"] .curve{grid-column:auto}}
+`);
 
 /* ------------------------------------------------------------------------ */
 /*  Technik: Heizung (Speicher, Kamin, Heizkurve) und Wallbox (EVCC)          */
@@ -140,10 +225,12 @@ const techWatch = (cfg) => (cfg ? Object.values(cfg).flat().filter((e) => typeof
 const deg = (v, d = 1) => (v === null || v === undefined ? "–" : `${(d ? NF1 : NF0).format(v)}°`);
 
 function heatCardHTML(a) {
+  useCss(STIL);
   return `<div class="glass tech heat" data-u="heat" data-area="${esc(a.id)}"><div class="techh">${icon("mdi:heating-coil")}<span>Heizung</span><span class="techs"></span></div><div class="heatgrid"></div></div>`;
 }
 
 function updateHeat(el, ctx) {
+  useCss(STIL);
   const cfg = ctx._model.tech && ctx._model.tech.heat;
   if (!cfg) return;
   const h = ctx._hass, L = ctx._layout, H = L.heating || {};
@@ -236,6 +323,7 @@ function updateHeat(el, ctx) {
 
 /** Wert der Heizkurve unter dem Zeiger. */
 function heatHover(c, frac) {
+  useCss(STIL);
   const tip = c.querySelector(".hctip");
   if (frac === null) { tip.classList.remove("on"); return; }
   const pts = JSON.parse(c.dataset.pts || "[]"), t = Math.round(-20 + frac * 40);
@@ -252,6 +340,7 @@ function wbCardHTML(a) {
 }
 
 function updateWallbox(el, ctx) {
+  useCss(STIL);
   const cfg = ctx._model.tech && ctx._model.tech.wb;
   if (!cfg) return;
   const h = ctx._hass, S = (e) => (e ? h.states[e] : null);

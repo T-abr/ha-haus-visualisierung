@@ -4,6 +4,47 @@
 
 import { esc, icon } from "./grundlagen.js";
 import { setupChecks } from "./system.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("einstellungen", `
+/* Einstellungen: Seitenleiste mit Bereichen und Abschnitten, rechts ein Abschnitt; am Handy Liste → Abschnitt */
+.sgrp{display:grid;gap:1px}
+.stab{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-dim)}
+.stab ha-icon{--mdc-icon-size:16px}
+.stab:hover,.stab.on{color:var(--hv-text)}
+.stab:focus-visible,.snav:focus-visible{outline:2px solid var(--hv-accent)}
+.stab i,.snav .sdot{display:none;flex:none;width:7px;height:7px;border-radius:50%;background:var(--hv-warm)}
+.stab.dirty i,.snav.dirty .sdot{display:inline-block}
+.snav{all:unset;box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;padding:7px 10px;border-radius:10px;cursor:pointer;font-size:13.5px;color:var(--hv-text)}
+.snav:hover{background:var(--hv-surface)}
+.snav.on{background:var(--hv-surface-2)}
+.snav .sn{display:contents}
+.snav .sn ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
+.snav.on .sn ha-icon{color:var(--hv-accent)}
+.stab .chev{margin-left:auto;--mdc-icon-size:16px;transition:transform .2s}
+.sgrp.auf .stab .chev{transform:rotate(180deg)}
+.snav .smark,.stab .smark{display:inline-flex}
+.snav .smark ha-icon,.stab .smark ha-icon,.set h2 .smark ha-icon{--mdc-icon-size:16px}
+.smark.warn ha-icon{color:var(--hv-warm)}
+.smark.info ha-icon{color:var(--hv-dim)}
+.set h2 .smark{display:inline-flex}
+.narrow .snav{padding:11px 12px;background:var(--hv-surface)}
+.narrow .snav.on{background:var(--hv-surface)}
+.ibtn,.hbtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--hv-faint);border-radius:50%;vertical-align:middle}
+.ibtn{margin-left:4px;padding:2px}
+.ibtn ha-icon,.hbtn ha-icon{--mdc-icon-size:16px}
+.set h2 .ibtn ha-icon{--mdc-icon-size:18px;color:inherit}
+.ibtn:hover,.hbtn:hover,.ibtn[aria-expanded=true],.hbtn[aria-expanded=true]{color:var(--hv-accent)}
+.ibtn:focus-visible,.hbtn:focus-visible{outline:2px solid var(--hv-accent)}
+.hbtn{border-radius:6px;font-size:12.5px}
+.srow .lbl small.itip{display:none}
+.srow .lbl.iopen small.itip{display:block}
+.hint.hinfo .htxt{display:none}
+.hint.hinfo.iopen .htxt{display:inline}
+.set>.hint.hinfo.intro{display:none}
+.set.hopen>.hint.hinfo.intro{display:block}
+`);
 
 const UML = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
 const norm = (s) => String(s).toLowerCase().replace(/[äöüß]/g, (c) => UML[c]);
@@ -30,6 +71,7 @@ const alertsHere = (D) => {
 const SEC_DATA = {
   "etagen-bereiche": (D) => [D.area_order, D.hidden_areas, D.floor_order, D.outdoor_floors, D.pins, D.hide_labels],
   favoriten: (D) => D.favorites,
+  grundriss: (D) => D.grundriss,
   energie: (D) => [D.header, D.energy],
   "vorhersage-und-pv-prognose": (D) => D.forecast,
   strompreis: (D) => D.price,
@@ -75,6 +117,7 @@ const tipRows = (html) => html.replace(/(<span class="lbl">)((?:(?!<small|<span 
 });
 /** Hinweis-Absätze: der erste direkt unter der Überschrift wandert als ⓘ in die Überschrift, lange weitere werden zu „ⓘ Hinweis“. */
 function tipHints(rest) {
+  useCss(STIL);
   let intro = "";
   const m = rest.match(/^\s*<p class="hint"([^>]*)>([\s\S]*?)<\/p>/);
   if (m) { intro = m[2]; rest = rest.slice(m[0].length); }
@@ -87,6 +130,7 @@ function tipHints(rest) {
 /** Bereichs-HTML aufbereiten: Markierungen, Hinweise als ⓘ. Liefert die Abschnitte einzeln
  *  ({ k, h2, mark, html }) und alles außerhalb der Abschnitte (z. B. Auswahllisten) als pre. */
 function sectionize(p, body, D) {
+  useCss(STIL);
   const checks = setupChecks(p._hass, p._layout || D), marks = checkMarks(checks);
   const adv = p._advOpen || (p._advOpen = new Set());
   // Stile und Auswahllisten gelten für alle Abschnitte; sie stehen oft vor dem nächsten Abschnitt und landeten sonst im vorigen
@@ -140,18 +184,27 @@ function secIndex(p, tabs) {
 /** Bereich, in dem ein Abschnitt steht (für Adressen wie „einstellungen/wallbox“) */
 const tabOfSec = (p, tabs, k) => (Object.entries(secIndex(p, tabs)).find(([, l]) => l.some((s) => s.k === k)) || [])[0] || null;
 
-/** Seitenleiste: je Bereich eine Überschrift (wählt den Bereich), unter dem aktuellen Bereich seine Abschnitte. */
+/** Seitenleiste: je Bereich eine Überschrift (wählt den Bereich), unter dem aktuellen Bereich seine Abschnitte;
+ *  eingeklappte Bereiche zeigen die Warnzeichen ihrer Abschnitte an der Überschrift. */
 function sideHTML(tabs, cur, curSecs, sel, tabDirty, badge, p) {
+  useCss(STIL);
+  // Eingeklappte Bereiche tragen die Warnzeichen ihrer Abschnitte zusammengefasst an der Überschrift
+  const idx = secIndex(p, tabs), marks = checkMarks(setupChecks(p._hass, p._layout || {}));
+  const tabMark = (tab) => {
+    const ws = (idx[tab] || []).map((s) => marks.get(s.k)).filter(Boolean);
+    return ws.length ? { lvl: ws.some((w) => w.lvl === "warn") ? "warn" : "info", t: ws.flatMap((w) => w.t) } : null;
+  };
   return tabs.map(([tab, title, ic]) => {
     // Ausgeklappt ist nur der aktuelle Bereich; die anderen stehen nur mit ihrer Überschrift da
     const items = tab !== cur ? "" : curSecs.map((s) => `<button class="snav${s.k === sel ? " on" : ""}${secDirty(p, s.k) ? " dirty" : ""}" data-act="s-go" data-tab="${tab}" data-sk="${s.k}"${s.k === sel ? ' aria-current="page"' : ""}>
         <span class="sn">${noInstant(s.h2)}</span><i class="sdot" title="Ungespeicherte Änderungen"></i>${markHTML(s.mark)}</button>`).join("");
-    return `<div class="sgrp${tab === cur ? " auf" : ""}"><button class="stab${tab === cur ? " on" : ""}${tabDirty(tab) ? " dirty" : ""}" data-act="s-tab" data-tab="${tab}" aria-expanded="${tab === cur}">${icon(ic)}<span>${esc(title)}</span>${badge(tab)}<i></i>${icon("mdi:chevron-down", "chev")}</button>${items}</div>`;
+    return `<div class="sgrp${tab === cur ? " auf" : ""}"><button class="stab${tab === cur ? " on" : ""}${tabDirty(tab) ? " dirty" : ""}" data-act="s-tab" data-tab="${tab}" aria-expanded="${tab === cur}">${icon(ic)}<span>${esc(title)}</span>${badge(tab) || (tab !== cur ? markHTML(tabMark(tab)) : "")}<i></i>${icon("mdi:chevron-down", "chev")}</button>${items}</div>`;
   }).join("");
 }
 
 /** Punkte „ungespeichert“ an Abschnitten, Einträgen der Seitenleiste und Bereichen nachziehen, ohne die Seite neu aufzubauen. */
 function markDirty(p, tabDirty) {
+  useCss(STIL);
   const root = p.shadowRoot;
   root.querySelectorAll(".set[data-sk], .snav[data-sk]").forEach((s) => s.classList.toggle("dirty", secDirty(p, s.dataset.sk)));
   if (tabDirty) root.querySelectorAll(".stab[data-tab]").forEach((b) => b.classList.toggle("dirty", tabDirty(b.dataset.tab)));
@@ -159,6 +212,7 @@ function markDirty(p, tabDirty) {
 
 /** Tipps auf „Erweitert“ und ⓘ-Hinweise. true = erledigt. */
 function settingsNavAction(p, act, t) {
+  useCss(STIL);
   switch (act) {
     case "s-adv": {
       // der Browser klappt <details> erst nach dem Klick um

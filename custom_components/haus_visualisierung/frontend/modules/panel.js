@@ -12,9 +12,10 @@ import { fcListen, fcUnlisten } from "./wetter.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
+import { planPageHTML } from "./grundriss.js";
 import { MAINT, maintDueCount, maintOn, maintPageHTML, setMaint } from "./wartung.js";
 import { navHTML } from "./navigation.js";
-import { LOGO, STYLES } from "./stile.js";
+import { LOGO, pageCss, setCssRoot, STYLES } from "./stile.js";
 import { HvBase } from "./basis.js";
 import { KlingelMixin } from "./panel-klingel.js";
 import { WandpanelMixin } from "./panel-wandpanel.js";
@@ -294,6 +295,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
 
   /* ---------- Gerüst ---------- */
   _render() {
+    setCssRoot(null);  // Stile, die beim Aufbau gebraucht werden, kommen mit pageCss() in den neuen Stand
     const h = this._hass;
     if (this._isNarrow === undefined) this._isNarrow = !!(this._narrowProp && !this._sbHidden()) || (this.clientWidth || window.innerWidth) < 760;
     this._isWide = weit();
@@ -329,13 +331,14 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const verNote = this._serverVersion && this._serverVersion !== VERSION
       ? `<div class="notice">Der Browser zeigt noch Version ${VERSION}, installiert ist ${esc(this._serverVersion)}. Bitte mit Strg + F5 neu laden bzw. in der App den Frontend-Cache leeren.</div>` : "";
 
-    this.shadowRoot.innerHTML = `<style>${STYLES}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLES}</style>${pageCss()}
       <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}">
         <div class="bg"></div>
         ${nav.rail}
         <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap">${view === "extern" ? "" : verNote}${body}</div></main>
         ${nav.sheet}
       </div>`;
+    setCssRoot(this.shadowRoot);
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;
     this._saverMount();
@@ -453,6 +456,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "alarme": return this._vAlarme();
       case "batterien": return d ? this._vBatteriesDense() : this._vBatteries();
       case "kalender": return kalPageHTML(this);
+      case "grundriss": return planPageHTML(this);
       case "wartung": return maintPageHTML(this._layout, !!(this._hass.user && this._hass.user.is_admin), this._hass, this._model);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : this._vOverview();
       case "einstellungen": return this._vSettings();

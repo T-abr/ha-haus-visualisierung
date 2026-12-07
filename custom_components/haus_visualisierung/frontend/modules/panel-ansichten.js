@@ -24,6 +24,7 @@ import { headerOf, svJumpsHTML } from "./solar.js";
 import { battOpts } from "./wartung.js";
 import { energyPills, houseHTML, pageEmpty, sectionHTML } from "./hausschnitt.js";
 import { activeLinks, findLink } from "./erkennung.js";
+import { planOn, planPageHTML } from "./grundriss.js";
 
 const AnsichtenMixin = (Base) => class extends Base {
   _topbar() {
@@ -92,6 +93,8 @@ const AnsichtenMixin = (Base) => class extends Base {
     const fav = (L.favorites || []).filter((e) => h.states[e]);
     // Automatisch: Cockpit auf großen Bildschirmen, Aktiv-Fokus auf dem Handy
     const ov = !L.overview_style || L.overview_style === "auto" ? (this._isNarrow ? "fokus" : "cockpit") : L.overview_style;
+    // Grundriss als Übersicht (beide Darstellungen); ohne markierte Räume die übliche Übersicht
+    if (ov === "grundriss" && planOn(L)) return `${isDense(L) ? this._topbarDense() : this._topbar()}${alertsCardHTML("slim")}${planPageHTML(this, true)}`;
     if (isDense(L) && ov === "cockpit") return this._ovCockpit(fav);
     if (isDense(L) && ov === "spalten") return this._ovSpalten(fav);
     if (isDense(L) && ov === "fokus") return this._ovFokus(fav);

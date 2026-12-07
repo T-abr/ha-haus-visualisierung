@@ -22,6 +22,7 @@ from .const import (
 )
 from .display import sanitize_displays
 from .maintenance import UNITS as MAINT_UNITS
+from .grundriss import sanitize_grundriss
 from .scenes import sanitize_scenes
 
 _LIST_OF_STR = (
@@ -510,12 +511,7 @@ def _wallpanel(raw: dict) -> dict:
 
 def _link_mode(link: dict) -> str:
     """theme = Original mit Haus-Farben, embed = Original-Farben, open = eigene Seite."""
-    mode = link.get("mode")
-    if mode == "haus":  # 0.10.0
-        return "theme"
-    if mode in ("theme", "embed", "open"):
-        return mode
-    return "open" if link.get("embed", True) is False else "theme"
+    return link["mode"] if link.get("mode") in ("theme", "embed", "open") else "theme"
 
 
 def sanitize(raw: Any) -> dict:
@@ -638,20 +634,15 @@ def sanitize(raw: Any) -> dict:
         result["displays"] = sanitize_displays(raw["displays"])
     if isinstance(raw.get("scenes"), dict):
         result["scenes"] = sanitize_scenes(raw["scenes"])
+    if isinstance(raw.get("grundriss"), dict):
+        result["grundriss"] = sanitize_grundriss(raw["grundriss"])
     if isinstance(raw.get("confirm_quick"), bool):
         result["confirm_quick"] = raw["confirm_quick"]
     if isinstance(raw.get("setup"), dict) and isinstance(raw["setup"].get("done"), bool):
         result["setup"]["done"] = raw["setup"]["done"]
-    # Wetterwarnungen haben nur noch einen Schalter (weather_alerts.enabled); der frühere zweite Schalter
-    # (feste Regel „Wetter“ unter Warnungen) wandert dorthin
-    builtin = result["alerts"].get("builtin", {})
-    if builtin.get("weather") is False:
-        builtin["weather"] = True
-        result["weather_alerts"]["enabled"] = False
-
     if raw.get("header_style") in ("chips", "kompakt", "satz", "leiste"):
         result["header_style"] = raw["header_style"]
-    if raw.get("overview_style") in ("auto", "haus", "cockpit", "spalten", "fokus"):
+    if raw.get("overview_style") in ("auto", "haus", "cockpit", "spalten", "fokus", "grundriss"):
         result["overview_style"] = raw["overview_style"]
     if raw.get("density") in ("kompakt", "komfort"):
         result["density"] = raw["density"]

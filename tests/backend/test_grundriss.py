@@ -1,0 +1,89 @@
+"""Grundriss je Etage: Layout prüfen, Bilder hochladen, ausliefern und aufräumen (pytest tests/backend)."""
+import io
+import os
+import time
+
+from homeassistant.core import HomeAssistant
+from test_push import _setup
+
+from custom_components.haus_visualisierung.const import DOMAIN
+from custom_components.haus_visualisierung.grundriss import cleanup, img_dir, sanitize_grundriss
+from custom_components.haus_visualisierung.store import sanitize
+
+SVG = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><rect width="800" height="500"/></svg>'
+
+
+def _png(w: int, h: int) -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), "white").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_sanitize() -> None:
+    """Unbekanntes fliegt raus, Punkte werden begrenzt, leere Etagen entfallen."""
+    g = sanitize_grundriss({
+        "temp_color": False,
+        "floors": {
+            "eg": {"img": "eg-0123456789ab.svg", "w": 800, "h": 500, "look": "invert", "x": 1,
+                   "rooms": [{"area": "wohnzimmer", "pts": [[0, 0], [900, 0], [900, -5], [0, 500.04]]},
+                             {"area": "wohnzimmer", "pts": [[1, 1], [2, 2], [3, 3]]},       # doppelt
+                             {"area": "kuche", "pts": [[0, 0], [1, 1]]},                     # zu wenig Ecken
+                             {"area": "../x", "pts": [[0, 0], [1, 1], [2, 2]]}]},
+            "og": {"img": "../geheim.svg", "rooms": []},                                    # leer → weg
+            "kg": {"img": "", "look": "bunt", "w": "x", "rooms": [{"area": "keller", "pts": [[0, 0], [10, 0], [10, 10]]}]},
+            "../böse": {"rooms": [{"area": "a", "pts": [[0, 0], [1, 0], [1, 1]]}]},
+        },
+    })
+    assert g["temp_color"] is False and set(g["floors"]) == {"eg", "kg"}
+    eg = g["floors"]["eg"]
+    assert eg == {"img": "eg-0123456789ab.svg", "w": 800, "h": 500, "look": "invert",
+                  "rooms": [{"area": "wohnzimmer", "pts": [[0, 0], [800, 0], [800, 0], [0, 500]]}]}
+    assert g["floors"]["kg"]["look"] == "dim" and (g["floors"]["kg"]["w"], g["floors"]["kg"]["h"]) == (1000, 700)
+    assert sanitize({})["grundriss"] == {"temp_color": True, "floors": {}}
+    assert sanitize({"grundriss": {"floors": {"eg": eg}}})["grundriss"]["floors"]["eg"] == eg
+    assert sanitize({"overview_style": "grundriss"})["overview_style"] == "grundriss"
+
+
+async def test_upload_and_serve(hass: HomeAssistant, hass_client, hass_admin_user) -> None:
+    """Hochladen (Größe aus viewBox bzw. Bild), Ausliefern mit CSP, falsches Format, nur Admins."""
+    await _setup(hass)
+    client = await hass_client()
+    url = f"/api/{DOMAIN}/grundriss_upload/eg"
+    resp = await client.post(url, data=SVG)
+    res = await resp.json()
+    assert resp.status == 200 and res["name"].startswith("eg-") and res["name"].endswith(".svg") and (res["w"], res["h"]) == (800, 500)
+    got = await client.get(f"/api/{DOMAIN}/grundriss/{res['name']}")
+    assert got.status == 200 and await got.read() == SVG
+    assert got.headers["Content-Type"] == "image/svg+xml" and "default-src 'none'" in got.headers["Content-Security-Policy"]
+
+    resp = await client.post(url, data=_png(40, 20))                 # zu klein → auf 100 px hochgerechnet
+    res = await resp.json()
+    assert res["name"].endswith(".png") and (res["w"], res["h"]) == (200, 100)
+    assert (await client.get(f"/api/{DOMAIN}/grundriss/{res['name']}")).headers["Content-Type"] == "image/png"
+
+    assert (await client.post(url, data=b"kein Bild")).status == 400
+    assert (await client.post(f"/api/{DOMAIN}/grundriss_upload/..%2Fx", data=SVG)).status in (400, 404)
+    assert (await client.get(f"/api/{DOMAIN}/grundriss/fehlt-0123456789ab.svg")).status == 404
+    assert (await client.get(f"/api/{DOMAIN}/grundriss/..%2Fsecret.svg")).status in (400, 404)
+
+    hass_admin_user.groups = []                                       # kein Admin mehr
+    assert (await client.post(url, data=SVG)).status == 401
+
+
+async def test_cleanup(hass: HomeAssistant) -> None:
+    """Nicht genannte Bilder verschwinden erst nach einem Tag, genannte bleiben."""
+    await _setup(hass)
+    folder = img_dir(hass)
+    await hass.async_add_executor_job(lambda: folder.mkdir(parents=True, exist_ok=True))
+    names = ["eg-000000000001.svg", "eg-000000000002.svg", "eg-000000000003.svg"]
+    for n in names:
+        await hass.async_add_executor_job((folder / n).write_bytes, SVG)
+    old = time.time() - 2 * 86400
+    for n in names[:2]:
+        os.utime(folder / n, (old, old))
+    layout = {"grundriss": {"floors": {"eg": {"img": names[0]}}}}
+    await hass.async_add_executor_job(cleanup, folder, layout)
+    left = sorted(p.name for p in folder.iterdir() if p.name in names)
+    assert left == [names[0], names[2]]

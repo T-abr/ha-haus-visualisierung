@@ -6,6 +6,7 @@ from test_push import _setup, _tick
 
 from custom_components.haus_visualisierung import backup as bk
 from custom_components.haus_visualisierung.const import DOMAIN, VERSION
+from hilfen import aenderungen
 
 
 def test_datei_pruefen() -> None:
@@ -34,12 +35,12 @@ async def test_sicherungen(hass: HomeAssistant, hass_ws_client, hass_storage) ->
     assert len(res) == 1 and res[0]["summary"]["raeume"] == 2 and "layout" not in res[0]
 
     # Speichern: die Sicherung beim Update ist jünger als ein Tag → keine neue
-    await client.send_json({"id": 2, "type": f"{DOMAIN}/save", "layout": {"area_order": ["kueche"]}})
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/save", "changes": aenderungen({"area_order": ["kueche"]})})
     assert (await client.receive_json())["success"]
     assert len(b.items) == 1
     # einen Tag später → Stand vor dem Speichern wird gesichert
     b.items[0]["ts"] = time.time() - 25 * 3600
-    await client.send_json({"id": 3, "type": f"{DOMAIN}/save", "layout": {"area_order": ["bad"]}})
+    await client.send_json({"id": 3, "type": f"{DOMAIN}/save", "changes": aenderungen({"area_order": ["bad"]})})
     assert (await client.receive_json())["success"]
     assert b.items[-1]["reason"] == "taeglich" and b.items[-1]["layout"]["area_order"] == ["kueche"]
 

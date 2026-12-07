@@ -7,7 +7,7 @@ Dashboard-Strategy selbst aus Etagen, Bereichen und Geräten auf. Ein **Einricht
 Panel nutzt nur die Zustände, die Home Assistant ohnehin an den Browser schickt.
 
 [![HACS](https://img.shields.io/badge/HACS-Benutzerdefiniert-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-ab%202025.1-18BCF2.svg)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-ab%202026.12-18BCF2.svg)
 ![Sprache](https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch-lightgrey.svg)
 
 | Übersicht | Heizung | Einrichtungsassistent |
@@ -24,7 +24,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 
 | Bereich | Was die Visualisierung kann |
 | --- | --- |
-| **Haus und Räume** | Übersicht in vier Varianten, Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
+| **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko |
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
@@ -61,7 +61,7 @@ Updates kommen danach über HACS.
 2. `custom_components/haus_visualisierung` nach `/config/custom_components/` kopieren.
 3. Home Assistant neu starten und die Integration hinzufügen (wie oben, Schritt 3).
 
-Voraussetzung: Home Assistant ab 2025.1, Bereiche (und am besten Etagen) angelegt und Geräte zugeordnet.
+Voraussetzung: Home Assistant ab 2026.12, Bereiche (und am besten Etagen) angelegt und Geräte zugeordnet.
 
 ## Erste Einrichtung
 
@@ -111,7 +111,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 ### Übersicht und Bedienung
 
-- **Übersicht** in vier Varianten: Hausschnitt, Cockpit, Etagen-Spalten und Aktiv-Fokus. Ohne Wahl erscheint am
+- **Übersicht** in fünf Varianten: Hausschnitt, Cockpit, Etagen-Spalten, Aktiv-Fokus und Grundriss. Ohne Wahl erscheint am
   Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl.
   Im Cockpit stehen rechts unter „Energie“ kurze Karten für **Heizung** (Speicher oben/unten, Solar mit Leistung,
   Vorlauf Ist/Soll, Kamin, Störung; aus der Integration Solarthermie oder der Heizungskarte) und **Lüftung** (Modus,
@@ -130,6 +130,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
 
 ### Räume und Sammelseiten
+
+- **Grundriss je Etage:** eigenes Bild (PNG, JPG, WebP oder SVG) hochladen oder ohne Bild auf einem Raster zeichnen
+  und die Räume als Flächen markieren (Rechteck aufziehen, Vieleck Ecke für Ecke, bei SVG eine Fläche per Klick
+  übernehmen; Ecken rasten an Raster und Nachbarräumen ein). Auf dem Plan: Temperatur als Flächenfarbe (abschaltbar),
+  offene Fenster, Licht, Bewegung und Kameras. Ein Tipp auf den Raum öffnet die Raumseite, aufs Licht schaltet das
+  Raumlicht, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
+  breiten Monitor zwei Etagen nebeneinander), wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
+  Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.
@@ -277,15 +285,18 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   nicht, erscheint eine Warnung. Die Steuerung läuft in Home Assistant, auch wenn am Panel nichts geöffnet ist.
 - **Eigene Wanddisplays** (z. B. 4-Zoll-ESP32-S3 mit ESPHome): Das Display ist ein Client der Visualisierung, Seiten
   und Kacheln stehen in Einstellungen → Geräte → Wanddisplays. Einrichten ohne Handarbeit: Firmware aus dem Browser
-  flashen (Chrome/Edge über HTTPS, die Firmware liegt der Integration bei), WLAN per Improv, Gerät übernehmen und
-  zuordnen, Firmware-Updates über das Netz (Update-Entität je Display). Die Inhalte kommen fertig gerechnet per Push
+  flashen (Chrome/Edge über HTTPS), WLAN per Improv, Gerät übernehmen und zuordnen, Firmware-Updates über das Netz
+  (Update-Entität je Display). Die Firmware lädt Home Assistant selbst aus den GitHub-Releases von ha-haus-display (alle
+  6 Stunden und per Knopf „Nach Firmware suchen“), prüft Version, Protokoll und Prüfsummen und hält die zuletzt
+  geladene für den Fall ohne Internet bereit. Die Inhalte kommen fertig gerechnet per Push
   ans Gerät; neue Alarme füllen den Bildschirm rot, mit „Quittieren“ und „1 h stumm“ am Gerät, die PIN fragt ein
   Tastenfeld ab. Je Display lassen sich ein Raum (eigene Seite mit Klima, Hausmodus, Szenen, Licht und Rollos des Bereichs), ein
   Bewegungsmelder zum Aufwecken und Popups für kurze Meldungen („Waschmaschine fertig“, „Person an der Tür“) einstellen.
   Kacheln der Startseite auch für Heizung, Lüftung, Wasser und Kameras; eine Seite „Termine“ zeigt heute und morgen in
-  den Farben der Kalender. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
+  den Farben der Kalender, eine Seite „Wetter“ Temperatur, Regen und PV-Prognose der nächsten 12 Stunden, die Seite
+  „Haus“ unter den Meldungen „Was war los?“ (Klingel, Türen, Kamera-Erkennungen, Alarme). Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0).
 
 ### Einstellungen und Pflege
 

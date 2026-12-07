@@ -167,6 +167,7 @@ DEFAULT_LAYOUT: dict = {
     },
     "alarm_actions": [],           # Aktionen (KNX, Schalter, Sirene, Durchsage, Skript) – siehe actions.py
     "confirm_quick": True,         # Schnellzugriff vor dem Ausführen bestätigen
+    "grundriss": {"temp_color": True, "floors": {}},  # Grundriss je Etage: Bild + Raumflächen – siehe grundriss.py
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,
@@ -245,7 +246,7 @@ DEFAULT_LAYOUT: dict = {
         "done": False,                 # False = Assistent beim ersten Öffnen zeigen (bestehende Installationen: True, siehe store.py)
     },
     "header_style": "kompakt",     # kompakt | chips | satz | leiste
-    "overview_style": "auto",      # auto | haus | cockpit | spalten | fokus (nur Kompakt)
+    "overview_style": "auto",      # auto | haus | cockpit | spalten | fokus (nur Kompakt) | grundriss (immer)
 }
 
 

@@ -1,6 +1,23 @@
 /* Haus Visualisierung – Verlauf 24 h auf Raumseiten (Temperatur, Luftfeuchte) aus dem Recorder. */
 
 import { esc, icon, NF0, NF1, num, setHidden, setText } from "./grundlagen.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("verlauf", `
+/* Verlauf 24 h */
+.trl{display:inline-flex;align-items:baseline;gap:6px;font-size:13px;color:var(--hv-dim);padding:2px 4px;border-radius:8px;font-variant-numeric:tabular-nums}
+.trl:hover{background:var(--hv-surface)}
+.trl i{width:10px;height:3px;border-radius:2px;align-self:center}
+.trl.t i{background:var(--hv-heat)}
+.trl.h i{background:var(--hv-cool)}
+.trl b{color:var(--hv-text);font-weight:500;font-size:15px}
+.trl small{font-size:11.5px;color:var(--hv-faint)}
+.trp{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.trp.t{stroke:var(--hv-heat)}
+.trp.h{stroke:var(--hv-cool);stroke-width:1.6;opacity:.9}
+.narrow .trl small{display:none}
+`);
 
 /* ------------------------------------------------------------------------ */
 /*  Verlauf 24 h auf Raumseiten (Temperatur, Luftfeuchte)                     */
@@ -106,6 +123,7 @@ const TREND_KIND = [["t", "temperature", "Temperatur"], ["h", "humidity", "Luftf
 const trendFmt = (k, v) => (k === "t" ? `${NF1.format(v)}°` : `${NF0.format(v)} %`);
 
 function trendCardHTML(a) {
+  useCss(STIL);
   if (!a || (!a.tempId && !a.humId)) return "";
   const leg = (k, label, eid) => (eid ? `<button class="trl ${k}" data-act="more" data-eid="${esc(eid)}"><i></i><span>${label}</span><b></b><small></small></button>` : "");
   return `<div class="glass trend" data-u="trend" data-area="${esc(a.id)}">
@@ -119,6 +137,7 @@ function trendCardHTML(a) {
 }
 
 function updateTrend(el, ctx) {
+  useCss(STIL);
   const a = ctx._model.areas.get(el.dataset.area);
   if (!a) return;
   const h = ctx._hass, now = Date.now();

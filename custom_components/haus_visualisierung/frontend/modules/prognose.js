@@ -5,6 +5,32 @@
 import { esc, icon, NF0, NF1, num, setHtml } from "./grundlagen.js";
 import { condIcon, condName, fcDays, shadeHeadline, shadeHints, weatherIdOf } from "./wetter.js";
 import { outdoorTemp } from "./klima.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("prognose", `
+/* Breite Monitore: Räume im Raster statt Mehrspaltensatz (der stapelte wenige Räume in 2 Spalten), große Räume doppelt breit */
+.fch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;min-height:30px}
+.fcnow{display:flex;align-items:baseline;gap:7px;background:none;border:0;color:inherit;font:inherit;padding:2px 4px;margin:-2px -4px;border-radius:10px;cursor:pointer}
+.fcnow ha-icon{--mdc-icon-size:22px;color:var(--hv-dim);align-self:center}
+.fcnow b{font-size:17px;font-weight:600}
+.fcnow small{font-size:12.5px;color:var(--hv-dim)}
+.fcpv{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--hv-dim)}
+.fcpv:empty{display:none}
+.fcpv b{color:var(--hv-text);font-weight:600}
+.fcpv ha-icon{--mdc-icon-size:18px;color:var(--hv-warm)}
+.fpv{display:flex;align-items:center;gap:2px;font-style:normal;font-size:11px;color:var(--hv-dim);white-space:nowrap}
+.fpv ha-icon{--mdc-icon-size:12px!important;color:var(--hv-faint)!important}
+.fpv.hi,.fpv.hi ha-icon{color:var(--hv-warm)!important}
+.fcast.side .fch{margin-bottom:6px}
+.fcast.side .fcpv{flex-basis:100%}
+.fchint:empty{display:none}
+.fchint{margin-top:8px}
+.fchb{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:10px;background:rgba(255,196,87,.12);color:inherit;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.fchb>span{flex:1;min-width:0}
+.fchb ha-icon{--mdc-icon-size:18px;color:var(--hv-warm);flex:none}
+.fchb ha-icon:last-child{color:var(--hv-dim)}
+`);
 
 const fin = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -87,6 +113,7 @@ function fcastShown(h, L) {
 }
 /** Karte „Vorhersage“ (data-u="fcast"); variant: "side" (Cockpit-Spalte) oder "" (volle Breite). */
 function fcastCardHTML(h, L, variant = "") {
+  useCss(STIL);
   if (!fcastShown(h, L)) return "";
   const wid = weatherIdOf(h, L);
   return `<div class="glass fcast${variant ? ` ${variant}` : ""}" data-u="fcast" data-eid="${esc(wid)}">
@@ -99,6 +126,7 @@ const WD = (d, i) => (i === 0 ? "Heute" : i === 1 ? "Morgen" : d.toLocaleDateStr
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 function updateFcast(el, ctx) {
+  useCss(STIL);
   const h = ctx._hass, L = ctx._layout, wid = el.dataset.eid, st = wid && h.states[wid];
   // jetzt
   if (wid) {

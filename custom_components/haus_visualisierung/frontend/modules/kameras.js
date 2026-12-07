@@ -7,6 +7,25 @@
 
 import { DEFAULT_LAYOUT, esc, icon, setHtml, setText } from "./grundlagen.js";
 import { tileHTML } from "./bausteine.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
+const STIL = defCss("kameras", `
+/* Kameras (Karte auf der Seite Sicherheit, kameras.js) */
+.kam.off .kams{color:var(--hv-warm);font-weight:600}
+.kamjump{display:flex;flex-wrap:wrap;gap:6px}
+.kamev{padding:0 16px 14px}
+.dense .kamev{padding:0 12px 12px}
+.kamevh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:var(--hv-dim);padding:4px 2px;border-bottom:1px solid var(--hv-line);margin-bottom:4px}
+.kamevl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.kamr{display:flex;align-items:center;gap:10px;min-width:0;background:var(--hv-surface-2);border:0;border-radius:12px;padding:6px;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.kamth{width:64px;height:40px;flex:none;object-fit:cover;border-radius:8px;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-dim)}
+.kamx{min-width:0}
+.kamx b{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:500}
+.kamx b ha-icon{--mdc-icon-size:15px;color:var(--hv-dim)}
+.kamx small{display:block;color:var(--hv-dim);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kammsg{display:flex;align-items:center;gap:8px;color:var(--hv-dim);font-size:13px;padding:6px 2px;grid-column:1/-1}
+`);
 
 const PV_PANEL = "protect";
 const PV_PLATFORM = "unifiprotect";
@@ -49,6 +68,7 @@ function camCfg(L) {
 
 /** Karte „Kameras“ mit den Kacheln `pairs` ([Bereich, Entität]); leer ohne Kameras. Nur bei eingeschalteter Karte (camCfg). */
 function camCardHTML(h, pairs, dense) {
+  useCss(STIL);
   if (!pairs.length) return "";
   const tiles = pairs.map(([a, e]) => tileHTML(h, e, a, dense ? {} : { sub: a.name })).join("");
   const pv = pvPanel(h);
@@ -84,6 +104,7 @@ function evLoad(h, cb) {
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
 function evRowsHTML(h, list) {
+  useCss(STIL);
   if (!list.length) return `<div class="kammsg">${icon("mdi:sleep")}Heute und gestern nichts erkannt.</div>`;
   const today = new Date().toDateString();
   return list.map((e) => {
@@ -99,6 +120,7 @@ function evRowsHTML(h, list) {
 }
 
 function updateKam(el, ctx) {
+  useCss(STIL);
   const h = ctx._hass;
   const cams = [...el.querySelectorAll(".tiles > [data-u=\"tile\"]")].map((t) => t.dataset.eid);
   const list = protectCams(h).length ? protectCams(h) : cams;

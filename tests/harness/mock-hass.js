@@ -230,6 +230,25 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     user: { is_admin: true, name: "Tobias" }, userData: {}, systemData: {}, language: "de", themes: { darkMode: true, themes: {} },
     formatEntityState: fmt,
     callService: async (d, svc, data) => { api.log.push([d, svc, data]); api.applyService(d, svc, data); },
+    // Grundriss (wie grundriss.py): Hochladen gibt Namen und Größe zurück, Abruf liefert das Bild
+    fetchWithAuth: async (url, opts = {}) => {
+      const method = opts.method || "GET";
+      api.log.push(["fetch", method, url]);
+      api.gpFiles = api.gpFiles || {};
+      const up = String(url).match(/\/grundriss_upload\/([^/?]+)$/);
+      if (method === "POST" && up) {
+        const body = opts.body, txt = await body.text();
+        const svg = txt.includes("<svg"), vb = txt.match(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/);
+        const n = Object.keys(api.gpFiles).length;
+        const name = `${decodeURIComponent(up[1])}-${String(n).padStart(12, "0")}.${svg ? "svg" : "png"}`;
+        api.gpFiles[name] = new Blob([txt], { type: svg ? "image/svg+xml" : "image/png" });
+        const w = vb ? Math.round(Number(vb[1])) : 1200, hh = vb ? Math.round(Number(vb[2])) : 800;
+        return new Response(JSON.stringify({ name, w, h: hh }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      const get = String(url).match(/\/grundriss\/([^/?]+)$/);
+      if (get && api.gpFiles[decodeURIComponent(get[1])]) return new Response(api.gpFiles[decodeURIComponent(get[1])], { status: 200 });
+      return new Response("", { status: 404 });
+    },
     // Kalender-API: GET calendars/<entity>?start=…&end=… → Termine aus api.calEvents (Tests setzen sie)
     callApi: async (method, path, data) => {
       api.log.push(["api", method, path]);
@@ -357,6 +376,11 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { devices: api.dispDevices.map((x) => ({ ...x, display: own[x.name] || null })), firmware: api.dispFirmware, service: "haus_daten" };
       }
       if (msg.type.endsWith("/display_bell_test")) { api.log.push(["ws", "display_bell_test", msg]); return { ok: true }; }
+      if (msg.type.endsWith("/display_firmware_check")) {
+        api.log.push(["ws", "display_firmware_check", msg]);
+        api.dispFirmware = { ...api.dispFirmware, ...(api.dispFirmwareNext || {}), checked: Math.round(Date.now() / 1000) };
+        return api.dispFirmware;
+      }
       if (msg.type.endsWith("/display_update")) { api.log.push(["ws", "display_update", msg]); return { ok: true, version: api.dispFirmware.version }; }
       if (msg.type.endsWith("/display_adopt")) {
         api.log.push(["ws", "display_adopt", msg]);
@@ -574,7 +598,11 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     /* nachgebautes Alarm-Backend (alarms.py) */
     // Wanddisplays: gefundene Geräte und mitgelieferte Firmware (wie display_setup.py)
     dispDevices: [{ name: "haus-display-a1b2c3", title: "Haus Display a1b2c3", flow_id: "f1", entry_id: null, host: "", online: true, allowed: false, ready: false, version: "", display: null, hello: false, disabled: false, update: false, ota: false }],
-    dispFirmware: { version: "0.2.0", manifest: "/haus_visualisierung_static/firmware/1.13.0/manifest.json", bin: "/haus_visualisierung_static/firmware/1.13.0/haus-display.factory.bin" },
+    // Stand der Firmware aus GitHub (firmware.py status()); dispFirmwareNext = Ergebnis von „Nach Firmware suchen“
+    dispFirmware: { version: "0.2.0", loaded: Math.round(Date.now() / 1000) - 7200, checked: Math.round(Date.now() / 1000) - 600, error: null, note: null, busy: false,
+      release: "https://github.com/T-abr/ha-haus-display/releases/tag/v0.2.0",
+      manifest: "/haus_visualisierung_firmware/0.2.0/manifest.json", bin: "/haus_visualisierung_firmware/0.2.0/haus-display.factory.bin" },
+    dispFirmwareNext: null,
     alarmSnap: (() => { try { const s = JSON.parse(sessionStorage.getItem("hv-alarms")); if (s) return s; } catch (e) { /* neu */ } return { rev: 0, alarms: {}, log: [], today: { alarm: 0, warn: 0, info: 0 }, mode: { mode: "zuhause", since: 0, by: "Automatik", panel: null, sync: false, code: false } }; })(),
     mold: MOLD,
     flow: FLOW,
