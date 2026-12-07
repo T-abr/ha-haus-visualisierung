@@ -7,7 +7,7 @@ Dashboard-Strategy selbst aus Etagen, Bereichen und Geräten auf. Ein **Einricht
 Panel nutzt nur die Zustände, die Home Assistant ohnehin an den Browser schickt.
 
 [![HACS](https://img.shields.io/badge/HACS-Benutzerdefiniert-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-ab%202025.1-18BCF2.svg)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-ab%202026.12-18BCF2.svg)
 ![Sprache](https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch-lightgrey.svg)
 
 | Übersicht | Heizung | Einrichtungsassistent |
@@ -61,7 +61,7 @@ Updates kommen danach über HACS.
 2. `custom_components/haus_visualisierung` nach `/config/custom_components/` kopieren.
 3. Home Assistant neu starten und die Integration hinzufügen (wie oben, Schritt 3).
 
-Voraussetzung: Home Assistant ab 2025.1, Bereiche (und am besten Etagen) angelegt und Geräte zugeordnet.
+Voraussetzung: Home Assistant ab 2026.12, Bereiche (und am besten Etagen) angelegt und Geräte zugeordnet.
 
 ## Erste Einrichtung
 

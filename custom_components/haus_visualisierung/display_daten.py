@@ -1,0 +1,390 @@
+"""Wanddisplay: Daten sammeln (Energie heute, Wetter, Kalender, Wasser, Termine, Raumklima, Gute Nacht).
+
+Teil von ``DisplayHub`` (``display_hub.py``).
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import time
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.core import callback
+from homeassistant.util import dt as dt_util
+
+from .alerts import UNAV, is_on, num
+from .const import DEFAULT_LAYOUT
+from .display import (
+    BAT_NOT,
+    BAT_RE,
+    C_ACCENT,
+    CAL_PALETTE,
+    CAL_TTL,
+    HOT_RE,
+    TERMINE_ROWS,
+    WASTE_RE,
+    WATER_TTL,
+    WEATHER_TTL,
+    bin_of,
+    power_w,
+)
+from .erkennung import WASTE_PLATFORMS, labelled, platform_of
+from .wasser import is_flow, water_meters
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class DatenMixin:
+    """Wanddisplay: Daten sammeln (Energie heute, Wetter, Kalender, Wasser, Termine, Raumklima, Gute Nacht)."""
+
+    # ---------- Energie ----------
+    def energy_cfg(self) -> dict | None:
+        """Wie energyCfg im Panel: Kopfzeilen-Sensoren, Speicher-Leistung (eingestellt oder nach Namen)."""
+        get, L = self.hass.states.get, self.layout
+        H, E = L.get("header") or {}, L.get("energy") or {}
+        if E.get("enabled") is False:
+            return None
+        S = lambda e: e if e and get(e) else ""
+        pv, grid, house, soc = S(H.get("pv")), S(H.get("grid")), S(H.get("power")), S(H.get("battery"))
+        bat = S(E.get("battery_power"))
+        if not bat:
+            for st in self.hass.states.async_all("sensor"):
+                lbl = f"{st.entity_id} {st.attributes.get('friendly_name') or ''}"
+                if (st.attributes.get("device_class") == "power" and st.entity_id not in (pv, grid, house)
+                        and BAT_RE.search(lbl) and not BAT_NOT.search(lbl)):
+                    bat = st.entity_id
+                    break
+        if not (pv or grid or house or bat):
+            return None
+        return {"pv": pv, "grid": grid, "house": house, "soc": soc, "bat": bat,
+                "grid_inv": bool(E.get("grid_invert")), "bat_inv": bool(E.get("battery_invert"))}
+
+    def energy_now(self) -> dict | None:
+        c = self.energy_cfg()
+        if c is None:
+            return None
+        get = self.hass.states.get
+        W = lambda e: power_w(get(e)) if e else None
+        pv, grid, bat, house = W(c["pv"]), W(c["grid"]), W(c["bat"]), W(c["house"])
+        if grid is not None and c["grid_inv"]:
+            grid = -grid
+        if bat is not None and c["bat_inv"]:
+            bat = -bat
+        p = None if pv is None else max(0.0, pv)
+        total = max(0.0, (p or 0) + grid - (bat or 0)) if grid is not None else house
+        home = max(0.0, house) if house is not None else total
+        imp = None if grid is None else max(0.0, grid)
+        exp = None if grid is None else max(0.0, -grid)
+        autark = (min(1.0, max(0.0, 1 - imp / total)) if total else 1.0 if total == 0 and imp is not None else None) if imp is not None else None
+        own = min(1.0, max(0.0, 1 - exp / p)) if p is not None and p > 50 and exp is not None else None
+        soc = num(get(c["soc"])) if c["soc"] else None
+        return {"pv": p, "grid": grid, "bat": bat, "home": home, "total": total, "imp": imp, "exp": exp,
+                "autark": autark, "own": own, "soc": soc}
+
+    @callback
+    def _integrate(self) -> None:
+        """Wh seit Mitternacht aufsummieren (alle 30 s, höchstens 5 min Lücke)."""
+        now, today = time.time(), dt_util.now().date().isoformat()
+        if self._day["date"] != today:
+            self._day.update(date=today, pv=0.0, imp=0.0, exp=0.0, use=0.0)
+        F = self.energy_now()
+        last, self._day["last"] = self._day["last"], now
+        if F is None or last is None or now - last > 300:
+            return
+        h = (now - last) / 3600
+        for key, val in (("pv", F["pv"]), ("imp", F["imp"]), ("exp", F["exp"]), ("use", F["total"])):
+            if val is not None:
+                self._day[key] += val * h
+        self._store.async_delay_save(self._day_data, 300)
+
+    def energy_day(self) -> dict:
+        d = self._day
+        autark = min(1.0, max(0.0, 1 - d["imp"] / d["use"])) if d["use"] > 0 else None
+        own = min(1.0, max(0.0, 1 - d["exp"] / d["pv"])) if d["pv"] > 50 else None
+        return {"pv": d["pv"], "use": d["use"], "autark": autark, "own": own}
+
+    def price_ct(self) -> float | None:
+        P = self.layout.get("price") or {}
+        st = self.hass.states.get(P.get("sensor") or "")
+        if P.get("use_sensor", True) and st is not None and (v := num(st)) is not None:
+            unit = str(st.attributes.get("unit_of_measurement") or "").lower()
+            f = 100 if unit.startswith(("eur", "€")) and "mwh" not in unit else 0.1 if "mwh" in unit else 1
+            return v * f + float(P.get("surcharge_ct") or 0)
+        return float(P.get("fixed_ct") or 0) or None
+
+    # ---------- Wetter und Kalender (asynchron, zwischengespeichert) ----------
+    def weather_eid(self) -> str | None:
+        w = (self.layout.get("wallpanel") or {}).get("weather")
+        if w and self.hass.states.get(w):
+            return w
+        return next(iter(sorted(self.hass.states.async_entity_ids("weather"))), None)
+
+    def _fetch(self, key: str, coro_fn: Callable[[], Any]) -> None:
+        if key in self._fetching:
+            return
+        self._fetching.add(key)
+
+        async def _run() -> None:
+            try:
+                await coro_fn()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Display: %s nicht lesbar: %s", key, err)
+            finally:
+                self._fetching.discard(key)
+                self.schedule(0)
+
+        self.hass.async_create_task(_run())
+
+    async def _load_weather(self, eid: str) -> None:
+        res = await self.hass.services.async_call("weather", "get_forecasts", {"entity_id": eid, "type": "daily"},
+                                                  blocking=True, return_response=True)
+        days = ((res or {}).get(eid) or {}).get("forecast") or []
+        self._weather = {"at": time.time(), "eid": eid, "days": days}
+
+    def calendars(self) -> list[tuple[str, str]]:
+        T = self.layout.get("termine") or {}
+        if T.get("enabled") is False:
+            return []
+        out = []
+        waste_lab = set(labelled(self.hass, "haus_muell", ("calendar",)))
+        for eid in sorted(self.hass.states.async_entity_ids("calendar")):
+            kind = (T.get("cals") or {}).get(eid)
+            if kind == "-":
+                continue
+            if kind not in ("waste", "event"):
+                st = self.hass.states.get(eid)
+                kind = "waste" if eid in waste_lab or platform_of(self.hass, eid) in WASTE_PLATFORMS or WASTE_RE.search(
+                    f"{eid} {(st.attributes.get('friendly_name') if st else '') or ''}") else ""
+            if kind:
+                out.append((eid, kind))
+        return out
+
+    async def _load_calendars(self, cals: list[tuple[str, str]]) -> None:
+        start = dt_util.start_of_local_day()
+        end = start + timedelta(days=3)
+        res = await self.hass.services.async_call(
+            "calendar", "get_events", {"entity_id": [e for e, _k in cals], "start_date_time": start.isoformat(),
+                                       "end_date_time": end.isoformat()}, blocking=True, return_response=True)
+        kinds = dict(cals)
+        events = []
+        for eid, val in (res or {}).items():
+            for ev in (val or {}).get("events", []):
+                s, e = str(ev.get("start") or ""), str(ev.get("end") or "")
+                all_day = len(s) == 10
+                when = dt_util.parse_datetime(s) if not all_day else None
+                day = dt_util.parse_date(s[:10]) if all_day else (dt_util.as_local(when).date() if when else None)
+                if day is None:
+                    continue
+                # Ende wie termEvents im Panel: Ganztägige bis Mitternacht des End-Tags (ohne Ende ein Tag), sonst 1 h
+                if all_day:
+                    end_day = dt_util.parse_date(e[:10]) if len(e) >= 10 else None
+                    end_day = end_day if end_day and end_day > day else day + timedelta(days=1)
+                    end = dt_util.start_of_local_day(end_day).timestamp()
+                else:
+                    until = dt_util.parse_datetime(e) if e else None
+                    end = until.timestamp() if until and until > when else when.timestamp() + 3600
+                events.append({"eid": eid, "kind": kinds.get(eid, "event"), "title": str(ev.get("summary") or "Termin").strip(),
+                               "day": day.isoformat(), "end": end,
+                               "time": "" if all_day or not when else dt_util.as_local(when).strftime("%H:%M")})
+        self._cal = {"at": time.time(), "events": events}
+
+    def _ensure_async(self) -> None:
+        eid = self.weather_eid()
+        if eid and (self._weather["eid"] != eid or time.time() - self._weather["at"] > WEATHER_TTL):
+            self._weather["at"] = time.time()  # nicht in jeder Runde neu versuchen
+            self._fetch("weather", lambda: self._load_weather(eid))
+        cals = self.calendars()
+        if cals and time.time() - self._cal["at"] > CAL_TTL:
+            self._cal["at"] = time.time()
+            self._fetch("calendar", lambda: self._load_calendars(cals))
+        meter = self.water_meter() if any("wasser" in d["tiles"] for d in self.displays) else None
+        if meter and (self._water["eid"] != meter or time.time() - self._water["at"] > WATER_TTL):
+            self._water["at"] = time.time()
+            self._fetch("water", lambda: self._load_water(meter))
+
+    # ---------- Wasser heute (Kachel „Wasser heute“) ----------
+    def water_cfg(self) -> dict:
+        return {**DEFAULT_LAYOUT["water"], **(self.layout.get("water") or {})}
+
+    def water_meter(self) -> str | None:
+        """Wasserzähler wie waterCfg im Panel: Einstellung, Label „Haus Wasser“, sonst der erste Zähler (kein Durchfluss)."""
+        W = self.water_cfg()
+        if W.get("enabled") is False:
+            return None
+        if W.get("meter"):
+            return W["meter"] if self.hass.states.get(W["meter"]) else None
+        cands = labelled(self.hass, "haus_wasser", ("sensor",)) or sorted(water_meters(self.hass, self.layout), key=lambda e: (len(e), e))
+        return next((e for e in cands if (st := self.hass.states.get(e)) and not is_flow(st)), None)
+
+    def water_valve(self) -> str | None:
+        W = self.water_cfg()
+        if W.get("valve") and self.hass.states.get(W["valve"]):
+            return W["valve"]
+        return next((e for e in labelled(self.hass, "haus_hauptventil") if e.split(".", 1)[0] in ("valve", "switch", "input_boolean")), None)
+
+    async def _load_water(self, eid: str) -> None:
+        """Verbrauch seit Mitternacht aus der Langzeitstatistik (wie die Karte Wasser & Gas im Panel)."""
+        from homeassistant.components.recorder import (
+            get_instance,  # noqa: PLC0415 – Recorder ist optional
+        )
+        from homeassistant.components.recorder.statistics import (
+            statistic_during_period,  # noqa: PLC0415
+        )
+
+        res = await get_instance(self.hass).async_add_executor_job(
+            statistic_during_period, self.hass, dt_util.start_of_local_day(), None, eid, {"change"}, None)
+        self._water = {"at": time.time(), "eid": eid, "change": (res or {}).get("change")}
+
+    def _soon(self) -> list[dict]:
+        """Termine heute und morgen, mit `rel` (0 = heute); wie termEvents im Panel: vorbei ist ein Termin erst mit
+        seinem Ende, laufende (mehrtägig, schon begonnen) zählen zu heute, derselbe Termin aus zwei Kalendern nur einmal."""
+        now = dt_util.now()
+        today = now.date()
+        evs, seen = [], set()
+        for e in self._cal["events"]:
+            rel = max(0, (datetime.fromisoformat(e["day"]).date() - today).days)
+            key = (e["kind"], rel, e["title"].lower(), e["time"])
+            if e.get("end", float("inf")) > now.timestamp() and rel <= 1 and key not in seen:
+                seen.add(key)
+                evs.append({**e, "rel": rel})
+        return evs
+
+    def cal_style(self) -> dict[str, tuple[str, str]]:
+        """Farbe und Name je Kalender wie kalCals im Panel (Einstellungen, sonst feste Farbreihe bzw. Name der Entität)."""
+        T = self.layout.get("termine") or {}
+        C, N = T.get("colors") or {}, T.get("names") or {}
+        out = {}
+        for i, (eid, _k) in enumerate(self.calendars()):
+            st = self.hass.states.get(eid)
+            c = C.get(eid) if re.match(r"^#[0-9a-f]{6}$", str(C.get(eid) or ""), re.I) else CAL_PALETTE[i % len(CAL_PALETTE)]
+            out[eid] = (c, str(N.get(eid) or "").strip() or str((st.name if st else "") or eid))
+        return out
+
+    def termine_liste(self) -> list[dict]:
+        """Seite „Termine“: Zeilen für heute und morgen, je Tag eine Überschrift {k: 1, t}; Termine {z, t, s, f}
+        (Uhrzeit bzw. „ganztags“, Titel, Kalender, Farbe), Abfuhren mit der Farbe der Tonne."""
+        style = self.cal_style()
+        evs = self._soon()
+        rows: list[dict] = []
+        for day, word in ((0, "Heute"), (1, "Morgen")):
+            items = sorted((e for e in evs if e["rel"] == day), key=lambda e: (e["time"] or "", e["kind"] != "waste", e["title"].lower()))
+            if not items:
+                continue
+            rows.append({"k": 1, "t": word})
+            for e in items:
+                if e["kind"] == "waste":
+                    rows.append({"z": "Abfuhr", "t": e["title"], "s": "Müllabfuhr", "f": bin_of(e["title"])[0]})
+                else:
+                    color, name = style.get(e.get("eid", ""), (C_ACCENT, ""))
+                    rows.append({"z": e["time"] or "ganztags", "t": e["title"], "s": name, "f": color})
+        return rows[:TERMINE_ROWS]
+
+    def termine(self) -> dict | None:
+        """Nächste Abfuhr (heute bis 12 Uhr oder morgen) und Termine heute/morgen – wie termSummary im Panel."""
+        now = dt_util.now()
+        eve = int((self.layout.get("termine") or {}).get("evening", 17))
+
+        def rel(ev: dict) -> int:
+            return ev["rel"]
+
+        evs = self._soon()
+        waste_day = next((rel(e) for e in sorted(evs, key=rel) if e["kind"] == "waste"
+                          and ((rel(e) == 0 and now.hour < 12) or rel(e) == 1)), None)
+        waste = [e["title"] for e in evs if e["kind"] == "waste" and rel(e) == waste_day] if waste_day is not None else []
+        events = sorted((e for e in evs if e["kind"] == "event"), key=lambda e: (rel(e), e["time"] or "00:00"))
+        if not waste and not events:
+            return None
+        hot = bool(waste) and (now.hour >= eve if waste_day == 1 else now.hour < 10)
+        word = {0: "Heute", 1: "Morgen"}
+        return {"waste": list(dict.fromkeys(waste)), "waste_word": word.get(waste_day, ""), "hot": hot,
+                "events": [f"{'' if rel(e) == 0 else 'morgen '}{e['time'] + ' ' if e['time'] else ''}{e['title']}" for e in events[:3]]}
+
+    # ---------- Raumklima ----------
+    def climate(self) -> dict:
+        get = self.hass.states.get
+        rooms = []
+        for r in self.monitor._rooms:
+            if not r.indoor or not r.temp_id:
+                continue
+            t, h = num(get(r.temp_id)), num(get(r.hum_id)) if r.hum_id else None
+            if t is None:
+                continue
+            mold = bool(self.monitor._mold.get(r.area_id, {}).get("on"))
+            rooms.append({"n": r.name, "t": t, "h": h, "w": mold})
+        rooms.sort(key=lambda x: x["n"].lower())
+        ts = [x["t"] for x in rooms]
+        hs = [x["h"] for x in rooms if x["h"] is not None]
+        t_out, _rh = self.monitor._outdoor_now()
+        return {"rooms": rooms, "t": sum(ts) / len(ts) if ts else None, "h": sum(hs) / len(hs) if hs else None,
+                "vent": [x["n"] for x in rooms if x["w"]], "out": t_out}
+
+    # ---------- Gute Nacht (wie checkItems im Panel) ----------
+    def _short(self, eid: str) -> tuple[str, str]:
+        st = self.hass.states.get(eid)
+        room = self.monitor._area_of.get(eid)
+        name = str((st.attributes.get("friendly_name") if st else None) or eid)
+        if room and name.lower().startswith(room.name.lower() + " ") and len(name) > len(room.name) + 1:
+            name = name[len(room.name) + 1:]
+        return name[:1].upper() + name[1:], room.name if room else ""
+
+    def check_items(self, mode: str = "nacht") -> list[dict]:
+        hm = self.layout.get("house_mode") or {}
+        if hm.get("enabled") is False or hm.get("check") is False:
+            return []
+        get, out, seen = self.hass.states.get, [], set()
+        rooms = self.monitor._rooms
+
+        def all_(k: str) -> list[str]:
+            return [e for r in rooms for e in r.groups.get(k, [])]
+
+        def add(eid: str, kind: str, ic: str, state: str, act: tuple[str, str, str] | None) -> None:
+            if eid in seen:
+                return
+            seen.add(eid)
+            name, room = self._short(eid)
+            out.append({"eid": eid, "kind": kind, "i": ic, "n": name, "r": room, "z": state, "act": act})
+
+        garages = [e for e in all_("cover") if (get(e) and get(e).attributes.get("device_class")) in ("garage", "gate")]
+        for e in garages:
+            st = get(e)
+            if is_on(st):
+                add(e, "garage", "garage-open-variant", "öffnet" if st.state == "opening" else "offen",
+                    ("cover", "close_cover", "Schließen"))
+        garage_rooms = {self._short(e)[1] for e in garages}
+        for e in all_("contact"):
+            st = get(e)
+            if not st or st.state != "on":
+                continue
+            c = st.attributes.get("device_class")
+            if c == "garage_door" and self._short(e)[1] in garage_rooms:
+                continue
+            ic = {"garage_door": "garage-open-variant", "door": "door-open"}.get(c, "window-open-variant")
+            add(e, "contact", ic, "offen", None)
+        for e in all_("lock"):
+            st = get(e)
+            if not st or st.state in UNAV or st.state in ("locked", "locking"):
+                continue
+            jam = st.state == "jammed"
+            add(e, "lock", "lock-alert" if jam else "lock-open-variant",
+                "klemmt" if jam else "offen" if st.state == "open" else "nicht verriegelt", ("lock", "lock", "Verriegeln"))
+        extra = hm.get("check_devices") or []
+        for e in [*(x for x in all_("switch") if HOT_RE.search(self._short(x)[0])), *extra]:
+            st = get(e)
+            if not st or not is_on(st):
+                continue
+            d = e.split(".", 1)[0]
+            act = (("homeassistant", "turn_off", "Ausschalten") if d in ("light", "switch", "fan", "input_boolean", "climate", "media_player", "water_heater", "humidifier")
+                   else ("cover", "close_cover", "Schließen") if d == "cover" else ("lock", "lock", "Verriegeln") if d == "lock" else None)
+            add(e, "device", "power-plug-outline", "an", act)
+        for e in all_("light"):
+            if is_on(get(e)):
+                add(e, "light", "lightbulb-on", "an", ("light", "turn_off", "Aus"))
+        if mode == "abwesend":
+            for e in all_("media"):
+                st = get(e)
+                if st and st.state == "playing":
+                    add(e, "media", "speaker-play", "spielt", ("media_player", "media_pause", "Pause"))
+        return out
