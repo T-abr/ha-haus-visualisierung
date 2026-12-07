@@ -12,8 +12,9 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 - Aufräumen: Dateien, die das Layout nicht mehr nennt, werden nach einem Tag gelöscht (frisch hochgeladene, noch nicht
   gespeicherte bleiben so erhalten).
 
-Layout ``grundriss``: {temp_color, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}]}}};
-Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h).
+Layout ``grundriss``: {temp_color, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
+items: [{e, x, y}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
+platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera); nicht platzierte erscheinen als Symbolreihe unter dem Raumnamen.
 """
 
 from __future__ import annotations
@@ -43,7 +44,8 @@ KEEP_UNUSED = 86400            # nicht gespeicherte Uploads einen Tag behalten
 ID_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,64}-[0-9a-f]{12}\.(png|jpg|webp|svg)$")
 LOOKS = ("orig", "dim", "invert")
-MAX_FLOORS, MAX_ROOMS, MAX_PTS = 20, 80, 64
+ENTITY_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]{1,200}$")
+MAX_FLOORS, MAX_ROOMS, MAX_PTS, MAX_ITEMS = 20, 80, 64, 300
 SIZE_MIN, SIZE_MAX, SIZE_DEFAULT = 100, 20000, (1000, 700)
 CTYPE = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}
 SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
@@ -60,7 +62,7 @@ def _num(v: Any, lo: float, hi: float, default: float) -> float:
 
 
 def sanitize_grundriss(raw: Any) -> dict:
-    """Layout „grundriss“ prüfen: Etagen, Bildname, Größe, Darstellung, Raumflächen."""
+    """Layout „grundriss“ prüfen: Etagen, Bildname, Größe, Darstellung, Raumflächen, platzierte Geräte."""
     out: dict = {"temp_color": True, "floors": {}}
     if not isinstance(raw, dict):
         return out
@@ -90,7 +92,16 @@ def sanitize_grundriss(raw: Any) -> dict:
                 break
         if not img and not rooms:
             continue
-        out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim", "rooms": rooms}
+        items, used = [], set()
+        for it in f.get("items") or []:
+            if not isinstance(it, dict) or not isinstance(it.get("e"), str) or not ENTITY_RE.match(it["e"]) or it["e"] in used:
+                continue
+            used.add(it["e"])
+            items.append({"e": it["e"], "x": round(_num(it.get("x"), 0, w, 0), 1), "y": round(_num(it.get("y"), 0, h, 0), 1)})
+            if len(items) >= MAX_ITEMS:
+                break
+        out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim",
+                              "rooms": rooms, "items": items}
     return out
 
 
