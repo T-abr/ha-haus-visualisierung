@@ -231,7 +231,12 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (!this._hass || !this._hass.connection) return;
     this._sub = this._hass.connection
       .subscribeMessage((msg) => {
-        if (msg.version) this._serverVersion = msg.version;
+        // Neue Version installiert (auch ohne Neustart von Home Assistant): Hinweis mit Knopf „Neu laden“
+        if (msg.version && msg.version !== this._serverVersion) {
+          const first = !this._serverVersion;
+          this._serverVersion = msg.version;
+          if (!first && msg.version !== VERSION) { this._dirty = true; this._schedule(); }
+        }
         if (msg.maintenance) {
           // Wartungsplaner: neuer Erledigt-Stand (auch von anderen Geräten); gleicher Stand wie nach eigenem Tipp → nichts tun
           const same = JSON.stringify(msg.maintenance) === JSON.stringify(MAINT);
@@ -329,7 +334,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     this._lastView = `${view}/${this._arg}`;
 
     const verNote = this._serverVersion && this._serverVersion !== VERSION
-      ? `<div class="notice">Der Browser zeigt noch Version ${VERSION}, installiert ist ${esc(this._serverVersion)}. Bitte mit Strg + F5 neu laden bzw. in der App den Frontend-Cache leeren.</div>` : "";
+      ? `<div class="notice">Version ${esc(this._serverVersion)} ist installiert, angezeigt wird noch ${VERSION}. <button class="pbtn sm" data-act="neu-laden">${icon("mdi:refresh")}Neu laden</button></div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLES}</style>${pageCss()}
       <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}">

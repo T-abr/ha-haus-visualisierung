@@ -52,7 +52,11 @@ im Backend weiter, auch wenn gerade kein Panel offen ist.
 2. „Haus Visualisierung“ suchen, **Herunterladen**, Home Assistant neu starten.
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → „Haus Visualisierung“.
 
-Updates kommen danach über HACS.
+Updates kommen danach über HACS. Ändert ein Update nur die Oberfläche (kein Python-Code, keine Übersetzungen), ist
+kein Neustart nötig: Die Integration merkt das Update binnen etwa einer Minute, stellt auf die neuen Dateien um, und
+Wandpanels laden von selbst neu (andere Browser zeigen einen Hinweis mit Knopf „Neu laden“). Den Hinweis
+„Neustart erforderlich“ von HACS kann man dann ignorieren. Ändert das Update auch das Backend, erscheint unter
+Einstellungen → Reparaturen „Haus Visualisierung: Neustart nötig“; bis dahin läuft die alte Version unverändert weiter.
 
 ### Von Hand
 

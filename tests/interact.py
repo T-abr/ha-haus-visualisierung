@@ -287,6 +287,17 @@ def seitenfuellend():
     pg.set_viewport_size({"width": 1440, "height": 1000})
 
 @gruppe("basis")
+def neue_version_ohne_neustart():
+    """Meldet das Abo eine neue Version (Frontend-Update ohne Neustart), zeigt das Panel sofort den Hinweis mit Knopf."""
+    pg.goto(base); pg.wait_for_timeout(500)
+    check("NV: anfangs kein Versionshinweis", pg.locator(f"{P} .notice [data-act=neu-laden]").count() == 0)
+    pg.evaluate("window.__api.layoutCb({ version: '99.0.0' })"); pg.wait_for_timeout(300)
+    btn = pg.locator(f"{P} .notice [data-act=neu-laden]")
+    check("NV: Hinweis mit Knopf „Neu laden“ ohne Seitenwechsel", btn.count() == 1 and "99.0.0" in pg.locator(f"{P} .notice").first.inner_text())
+    btn.click(); pg.wait_for_timeout(600)
+    check("NV: Knopf lädt die Seite neu", pg.locator(f"{P} .notice [data-act=neu-laden]").count() == 0)
+
+@gruppe("basis")
 def grosse_monitore_ausgeklappt():
     """Ab 1200 px sind klappbare Bereiche (Kompakt-Seiten) immer offen und ohne Aufklapp-Knopf; darunter klappbar."""
     pg.set_viewport_size({"width": 1440, "height": 1000})

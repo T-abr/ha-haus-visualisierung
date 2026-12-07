@@ -75,7 +75,7 @@ async def test_jede_seite_laedt_nur_den_lader(hass: HomeAssistant, hass_client) 
 
 
 def test_veraltete_gz_werden_entfernt(tmp_path: Path) -> None:
-    from custom_components.haus_visualisierung import _drop_stale_gz
+    from custom_components.haus_visualisierung.oberflaeche import drop_stale_gz as _drop_stale_gz
     import os
 
     (tmp_path / "modules").mkdir()

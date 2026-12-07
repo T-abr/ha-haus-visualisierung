@@ -58,6 +58,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "nav": this._go(t.dataset.to); return;
       case "link": navSheet(this.shadowRoot, false); this._openLink(t.dataset.path); return;
       case "nav-raw": this._navigate(t.dataset.path); return;
+      case "neu-laden": location.reload(); return;
       case "roof": { if (this._model && this._model.energy) { this._go("energie"); return; } const l = (this._layout.links || [])[0]; if (l && l.path) this._openLink(l.path); return; }
       case "menu": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "bell-close": case "bell-live": case "bell-protect": case "bell-unlock": this._bellAction(act, t); return;

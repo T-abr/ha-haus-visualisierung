@@ -8,7 +8,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
-
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
 from . import automations, clients, display_setup
@@ -16,6 +16,7 @@ from .backup import export_doc, parse_doc
 from .pin import PIN_RE, Throttle, make_hash, verify
 from .const import DOMAIN, HOUSE_MODES, VERSION
 from .maintenance import BATT, parse_date
+from .oberflaeche import SIGNAL_VERSION
 from .scenes import async_apply, sanitize_scenes
 from .fotos import IMG_URL as FOTO_URL
 from .klingel import IMG_URL
@@ -58,7 +59,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
 def _payload(hass: HomeAssistant) -> dict[str, Any]:
     data = hass.data[DOMAIN]
     return {
-        "version": VERSION,
+        "version": data["tausch"].version if "tausch" in data else VERSION,
         "options": data.get("options", {}),
         "layout": data["store"].data,
         "maintenance": data["maintenance"].snapshot() if "maintenance" in data else {},
@@ -106,7 +107,14 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     def _forward_maint(state: dict) -> None:
         connection.send_message(websocket_api.event_message(msg_id, {"maintenance": state}))
 
-    unsubs = [hass.data[DOMAIN]["store"].async_add_listener(_forward)]
+    @callback
+    def _forward_version(version: str) -> None:
+        connection.send_message(websocket_api.event_message(msg_id, {"version": version}))
+
+    unsubs = [
+        hass.data[DOMAIN]["store"].async_add_listener(_forward),
+        async_dispatcher_connect(hass, SIGNAL_VERSION, _forward_version),
+    ]
     if "maintenance" in hass.data[DOMAIN]:
         unsubs.append(hass.data[DOMAIN]["maintenance"].async_add_listener(_forward_maint))
 

@@ -45,5 +45,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "neustart_noetig": {
+      "title": "Haus Visualisierung: restart required",
+      "description": "Version {neu} is installed, but it also changes the backend. Home Assistant keeps running version {alt} until it is restarted."
+    }
   }
 }

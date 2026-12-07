@@ -27,6 +27,9 @@ Tests, Version und ZIP: Abschnitt „Entwicklung“ in `README.md`. Hier steht n
 ## Aufbau (`custom_components/haus_visualisierung/`)
 Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `__init__.py` Einrichtung, Panel/Lader registrieren, Dienste; `const.py`; `config_flow.py`
+- `oberflaeche.py` Frontend-Updates ohne Neustart (Version in manifest.json beobachten, Fingerabdruck des Backends
+  vergleichen, Panel/Karten-Lader auf neuen Pfad umstellen, sonst Reparaturhinweis); Frontend-Adressen nur über
+  `frontend_url()`/`module_url()`/`cards_url()` mit `hass.data[DOMAIN]["tausch"].version`, nicht `VERSION`
 - `store.py` Layout-Einstellungen (`.storage/haus_visualisierung`); `websocket.py` alle Befehle `haus_visualisierung/*`
   (`save` nimmt `changes` = Liste geänderter Pfade, gespeichert per `store.async_patch`)
 - `alerts.py` alle Warnregeln (nur hier, das Frontend zeigt nur an), `alarms.py` Zustand/Protokoll, `actions.py` Eskalation
