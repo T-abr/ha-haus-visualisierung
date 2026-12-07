@@ -26,6 +26,7 @@ import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
 import { protectCams, pvPanel } from "./kameras.js";
+import { planSettingsHTML } from "./grundriss.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -107,7 +108,7 @@ const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "l
 const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
 const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const SET_TAB_KEYS = {
-  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels"],
+  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
   alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox"],
@@ -229,7 +230,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><input class="inp w" list="dl-all" placeholder="Entität hinzufügen" data-fav-input="1"><button class="pbtn" data-act="s-fav-add">${icon("mdi:plus")}Hinzufügen</button></div></div>
       <div class="set glass"><h2>${icon("mdi:link-variant")}Verknüpfungen</h2>
         <p class="hint">Erscheinen in der Navigation, z. B. Solar Visualisierung, Protect Visualisierung oder Solarthermie. Die Seiten öffnen sich innerhalb der Haus Visualisierung, die Navigation links bleibt. Layout und Inhalt bleiben wie im Original. „Haus-Farben“ übernimmt Hintergrund, Karten- und Textfarben der Haus Visualisierung, „Original-Farben“ lässt das Design der Seite unverändert, „Eigene Seite“ öffnet sie außerhalb. Funktioniert für eigene Panels (z. B. Solar, Protect, Solarthermie) und für Dashboards (z. B. <code>/dashboard-kameras</code>).</p>
-        <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>`;
+        <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>
+      ${planSettingsHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
       ${pinSettingsHTML(D, this._alarmCodeRow())}
@@ -272,7 +274,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="set glass"><h2>${icon("mdi:palette-outline")}Aussehen</h2>
         <div class="srow"><span class="lbl">Darstellung<small>Kompakt: mehr auf einen Blick · Komfort: große Kacheln fürs Wandpanel</small></span><select class="inp" data-set="density"><option value="kompakt" ${D.density !== "komfort" ? "selected" : ""}>Kompakt</option><option value="komfort" ${D.density === "komfort" ? "selected" : ""}>Komfort</option></select></div>
         <div class="srow"><span class="lbl">Kopfzeile<small>nur in „Kompakt“</small></span><select class="inp" data-set="header_style">${[["kompakt", "Kompakt (Symbol + Zahl)"], ["chips", "Chips mit Text"], ["satz", "Satz + Hinweise"], ["leiste", "Kennzahlen-Leiste"]].map(([k, t]) => `<option value="${k}" ${(D.header_style || "kompakt") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-        <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ (Grundriss immer) · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus · Grundriss: sobald unter Haus → Grundriss Räume markiert sind</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"], ["grundriss", "Grundriss"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
       ${navSettingsHTML(this, D)}
       <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>

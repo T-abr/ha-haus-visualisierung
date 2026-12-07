@@ -71,6 +71,7 @@ const alertsHere = (D) => {
 const SEC_DATA = {
   "etagen-bereiche": (D) => [D.area_order, D.hidden_areas, D.floor_order, D.outdoor_floors, D.pins, D.hide_labels],
   favoriten: (D) => D.favorites,
+  grundriss: (D) => D.grundriss,
   energie: (D) => [D.header, D.energy],
   "vorhersage-und-pv-prognose": (D) => D.forecast,
   strompreis: (D) => D.price,

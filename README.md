@@ -24,7 +24,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 
 | Bereich | Was die Visualisierung kann |
 | --- | --- |
-| **Haus und Räume** | Übersicht in vier Varianten, Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
+| **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko |
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
@@ -111,7 +111,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 ### Übersicht und Bedienung
 
-- **Übersicht** in vier Varianten: Hausschnitt, Cockpit, Etagen-Spalten und Aktiv-Fokus. Ohne Wahl erscheint am
+- **Übersicht** in fünf Varianten: Hausschnitt, Cockpit, Etagen-Spalten, Aktiv-Fokus und Grundriss. Ohne Wahl erscheint am
   Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl.
   Im Cockpit stehen rechts unter „Energie“ kurze Karten für **Heizung** (Speicher oben/unten, Solar mit Leistung,
   Vorlauf Ist/Soll, Kamin, Störung; aus der Integration Solarthermie oder der Heizungskarte) und **Lüftung** (Modus,
@@ -130,6 +130,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
 
 ### Räume und Sammelseiten
+
+- **Grundriss je Etage:** eigenes Bild (PNG, JPG, WebP oder SVG) hochladen oder ohne Bild auf einem Raster zeichnen
+  und die Räume als Flächen markieren (Rechteck aufziehen, Vieleck Ecke für Ecke, bei SVG eine Fläche per Klick
+  übernehmen; Ecken rasten an Raster und Nachbarräumen ein). Auf dem Plan: Temperatur als Flächenfarbe (abschaltbar),
+  offene Fenster, Licht, Bewegung und Kameras. Ein Tipp auf den Raum öffnet die Raumseite, aufs Licht schaltet das
+  Raumlicht, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
+  breiten Monitor zwei Etagen nebeneinander), wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
+  Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.

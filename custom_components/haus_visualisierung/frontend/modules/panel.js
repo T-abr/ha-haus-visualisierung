@@ -12,6 +12,7 @@ import { fcListen, fcUnlisten } from "./wetter.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
+import { planPageHTML } from "./grundriss.js";
 import { MAINT, maintDueCount, maintOn, maintPageHTML, setMaint } from "./wartung.js";
 import { navHTML } from "./navigation.js";
 import { LOGO, pageCss, setCssRoot, STYLES } from "./stile.js";
@@ -455,6 +456,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "alarme": return this._vAlarme();
       case "batterien": return d ? this._vBatteriesDense() : this._vBatteries();
       case "kalender": return kalPageHTML(this);
+      case "grundriss": return planPageHTML(this);
       case "wartung": return maintPageHTML(this._layout, !!(this._hass.user && this._hass.user.is_admin), this._hass, this._model);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : this._vOverview();
       case "einstellungen": return this._vSettings();

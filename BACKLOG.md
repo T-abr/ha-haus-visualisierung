@@ -17,7 +17,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 6 | Garten und Bewässerung mit Regenvorhersage | mittel | M | neu |
 | 7 | ~~Wartungsplaner fürs Haus~~ | mittel | M | umgesetzt |
 | 8 | ~~Rückblick und Vorjahresvergleich~~ | mittel | M | umgesetzt (Rest offen) |
-| 9 | Grundriss-Ansicht je Etage | hoch | L | für 3.0.0 |
+| 9 | ~~Grundriss-Ansicht je Etage~~ | niedrig | L | umgesetzt |
 | 10 | ~~Anwesenheits-Simulation im Urlaub~~ | niedrig | M | umgesetzt |
 | 11 | Nachtmodus fürs Wandpanel | später | S | vorgemerkt |
 | 12 | Geräte-Warnungen (offline, Updates) | später | S | vorgemerkt |
@@ -105,7 +105,7 @@ Umgesetzt als Karte „Rückblick“ auf der Energie-Seite (siehe `CHANGELOG.md`
 für PV, Verbrauch, Bezug, Einspeisung, Autarkie, Kosten, Temperaturen und Heizgradtage, dazu Rekorde des Jahres.
 Offen: Heizenergie mit Heizgradtagen bereinigt (braucht einen Wärme- bzw. Gaszähler) und Wasser im Rückblick (die Zähler gibt es seit Idee 4, Layout `water`).
 
-### 9. Grundriss-Ansicht je Etage
+### 9. ~~Grundriss-Ansicht je Etage~~ (umgesetzt, siehe CHANGELOG)
 Eigenes Bild oder SVG des Grundrisses je Etage hochladen, Räume als Flächen markieren. Darauf Temperatur als
 Farbe, offene Fenster, Licht an, Bewegung; Tipp auf einen Raum öffnet die Raumseite. Als fünfte Variante der
 Übersicht oder eigene Seite. Größter Aufwand ist der Editor zum Markieren der Räume.
