@@ -91,6 +91,20 @@ def verify_file(name: str, body: bytes, meta: dict, digest: str | None) -> None:
         raise FirmwareError(f"{name}: Prüfsumme weicht von GitHub ab")
 
 
+async def read_all(resp: Any) -> bytes:
+    """Ganze Antwort lesen, höchstens MAX_BYTES + 1 Byte.
+
+    ``resp.content.read(n)`` liefert nur, was gerade im Puffer liegt (oft der erste Block), nicht n Byte;
+    damit wurde die Firmware abgeschnitten und als „Prüfsumme falsch“ verworfen.
+    """
+    buf = bytearray()
+    async for chunk in resp.content.iter_chunked(1 << 16):
+        buf.extend(chunk)
+        if len(buf) > MAX_BYTES:
+            break
+    return bytes(buf)
+
+
 class FirmwareStore:
     """Zwischengespeicherte Firmware und Abfrage der Releases."""
 
@@ -196,7 +210,7 @@ class FirmwareStore:
                 if resp.status in (HTTPStatus.FORBIDDEN, HTTPStatus.TOO_MANY_REQUESTS):
                     raise FirmwareError("GitHub lässt gerade keine Abfrage zu (Limit), später noch einmal")
                 raise FirmwareError(f"GitHub antwortet mit {resp.status}")
-            body = await resp.content.read(MAX_BYTES + 1)
+            body = await read_all(resp)
             if len(body) > MAX_BYTES:
                 raise FirmwareError("Datei zu groß")
             return json.loads(body) if json_ else body
