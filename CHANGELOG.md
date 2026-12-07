@@ -2,6 +2,54 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 3.0.0 – 2026-12-07
+
+### Neu
+- Display-Firmware aus GitHub: Home Assistant lädt die Firmware der Wanddisplays selbst aus den Releases von
+  ha-haus-display, kurz nach dem Start und dann alle 6 Stunden (nur mit Display) sowie per Knopf „Nach Firmware
+  suchen“ in Einstellungen → Displays. Geprüft werden Version, Protokoll und Prüfsummen; ohne Internet bleibt die
+  zuletzt geladene Firmware. Flashen im Browser und Update-Entität nutzen die geladene Datei.
+- Wanddisplay, Seite „Wetter“ (Firmware ab 0.11.0): Temperatur, Regen und PV-Prognose der nächsten 12 Stunden als
+  kleine Kurven; Tipp aufs Wetter der Startseite öffnet sie. Einschalten unter Einstellungen → Displays → Seiten.
+- Wanddisplay, Seite „Haus“ (Firmware ab 0.11.0): „Was war los?“ mit den letzten Ereignissen (Klingel, Türen und
+  Schlösser, Kamera-Erkennungen, Alarme) unter den Meldungen.
+- Grundriss je Etage: Bild des Grundrisses hochladen (PNG, JPG, WebP, SVG) oder ohne Bild auf einem Raster zeichnen
+  und die Räume als Flächen markieren (Einstellungen → Haus → Grundriss). Rechteck aufziehen, Vieleck Ecke für Ecke
+  oder bei SVG eine Fläche per Klick übernehmen; Ecken rasten an Raster und Nachbarräumen ein und lassen sich
+  verschieben. Darstellung des Bildes je Etage: gedimmt, Original oder invertiert.
+- Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am breiten Monitor zwei Etagen nebeneinander): Temperatur
+  als Flächenfarbe (abschaltbar), offene Fenster, Licht, Bewegung, Kameras. Tipp auf den Raum öffnet die Raumseite,
+  aufs Licht schaltet das Raumlicht, auf die Kamera öffnet das Livebild (Protect Visualisierung bzw. Details).
+- Grundriss als fünfte Variante der Übersicht (in Kompakt und Komfort) und als Startseite je Gerät, etwa fürs Wandpanel.
+
+### Behoben
+- **Einstellungen:** Eingeklappte Bereiche der Seitenleiste zeigen wieder die Warnzeichen des Einrichtungs-Checks ihrer Abschnitte (fehlten seit 2.10.0).
+
+### Geändert
+- **Home Assistant ab 2026.12.0** (`hacs.json`, README). Ältere Versionen bekommen das Update in HACS nicht mehr angeboten.
+- **Altlasten aus der 1.x-Zeit entfernt** (nicht abwärtskompatibel):
+  - Link-Modus „haus“ aus 0.10.0 und der alte Schalter `embed: false` werden nicht mehr umgerechnet; Links ohne gültigen Modus gelten als „Original mit Haus-Farben“.
+  - Die frühere feste Regel „Wetter“ unter Warnungen wird nicht mehr auf den Schalter der Wetterwarnungen umgestellt.
+  - `haus_visualisierung/save` nimmt nur noch `changes` (geänderte Einstellungen), nicht mehr den ganzen Stand als `layout`.
+  - Kein Hinweis mehr auf Firmware vor 0.3.0 (Update nur per USB) im Update-Eintrag der Wanddisplays.
+  - Wettervorhersage nur noch über das Abo `weather/subscribe_forecast`, nicht mehr aus dem Attribut `forecast`.
+- `display.py` nach Themen geteilt: Schnittstelle und Hilfen bleiben in `display.py`, `DisplayHub` steht in `display_hub.py` mit den Teilen `display_daten.py`, `display_inhalte.py`, `display_meldungen.py` und `display_tippen.py`.
+- Die Integration liefert keine Display-Firmware mehr mit (Ordner `firmware/` entfällt, das ZIP wird kleiner). Die erste
+  Einrichtung eines Displays braucht einmal Internet. Firmware-Adresse jetzt `/haus_visualisierung_firmware/<version>/`.
+
+### Verbessert
+- **Stile je Modul nachgeladen:** `stile.js` enthält nur noch die gemeinsamen Stile (≈ 74 statt ≈ 117 kB). Die Stile einzelner Seiten und Karten (Alarmmanager, Haustechnik, Energie, Klima, Einstellungen, Bildschirmschoner, Klingel, Wartung, Automationen u. a.) stehen im jeweiligen Modul und kommen erst in die Seite, wenn das Modul etwas anzeigt. Der erste Aufbau des Panels muss damit deutlich weniger CSS verarbeiten.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 12–14 ms, Raumseite 11 ms, Licht 19 ms, Klima 21 ms, Energie 12 ms, Alarme 6 ms; hass-Setter Übersicht 22–24 µs, Unterseiten 0,3–18 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 2.10 im Rahmen der Messschwankung gleich oder schneller; die Modul-Stile werden erst mit ihrer Seite geladen.
+
+### Tests
+- Bedienprüfung „Warnzeichen am eingeklappten Bereich“; Backend-Tests speichern über `changes` (Hilfe `aenderungen` in `tests/backend/hilfen.py`), Prüfungen der entfernten Umrechnungen angepasst.
+- Firmware aus GitHub (neueste passende Version, anderes Protokoll, falsche Prüfsumme, ohne Internet, Zwischenspeicher),
+  Seite „Wetter“ und „Was war los?“ im Backend; Zeile „Firmware“ mit „Nach Firmware suchen“ in den Bedienprüfungen.
+- Bedienprüfungen „grundriss“ (Seite, Farben, Licht, Kamera, Reiter, Wischen, Übersicht, Editor mit Rechteck, Vieleck,
+  Einrasten, Ecke ziehen, SVG-Upload und „Aus SVG“) und Backend-Tests für Prüfung, Hochladen, Ausliefern und Aufräumen.
+
 ## 2.10.1 – 2026-12-06
 
 ### Geändert
