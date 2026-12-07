@@ -9,6 +9,7 @@ import { DOMAIN } from "./version.js";
 import { DEFAULT_LAYOUT, entName, esc, icon, isOn, NF1, num, setHidden, setText, weit } from "./grundlagen.js";
 import { markDirty } from "./einstellungen.js";
 import { pvPanel, pvPath } from "./kameras.js";
+import { COMFORT, roomTarget, tempDev } from "./klima.js";
 
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
 const UPLOAD_URL = `/api/${DOMAIN}/grundriss_upload`;
@@ -26,25 +27,6 @@ const planOn = (L) => Object.values(gpCfg(L).floors || {}).some((f) => f && f.ro
 /** Etagen mit Plan in der Reihenfolge des Hausmodells: [{ f, c }] */
 const planFloors = (m, L) => (m ? m.floors : []).map((f) => ({ f, c: gpFloorCfg(L, f.id) })).filter((x) => x.c && x.c.rooms && x.c.rooms.length);
 
-/* Raumfarbe nach Abweichung (Tobias 07.12.: fünf Stufen). Bezug ist das Soll des Thermostats im Raum, ohne Thermostat
- * der Wohlfühlbereich 20–23 °C (Abweichung zur nächsten Grenze). ±0,5° gilt als im Ziel. */
-const COMFORT = [20, 23];
-const STUFEN = [[-1.5, "#63c7ff", 3], [-0.5, "#5ad1c8", 2], [0.5, "#4fd18b", 1], [1.5, "#f2c94c", 2], [Infinity, "#ff8a3d", 3]];
-/** Soll des Raums (erstes Thermostat mit Zieltemperatur) oder null */
-function roomTarget(h, a) {
-  for (const c of a.climates || []) {
-    const st = h.states[c], v = st && (st.attributes.temperature ?? st.attributes.target_temp_low);
-    if (st && st.state !== "off" && Number.isFinite(v)) return v;
-  }
-  return null;
-}
-/** Abweichung, Stufenfarbe und Stärke (1–3) zur Temperatur t; soll = null → Wohlfühlbereich */
-function tempDev(t, soll) {
-  if (t === null) return null;
-  const d = soll !== null ? t - soll : t < COMFORT[0] ? t - COMFORT[0] : t > COMFORT[1] ? t - COMFORT[1] : 0;
-  const [, col, lvl] = STUFEN.find(([lim]) => d < lim || (lim === 0.5 && d <= 0.5));
-  return { d: Math.round(d * 10) / 10, col, lvl };
-}
 const tempColor = (t, soll = null) => { const r = tempDev(t, soll); return r ? r.col : null; };
 
 /* Bilder: einmal je Name laden (Namen ändern sich mit dem Inhalt) */
