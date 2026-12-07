@@ -106,6 +106,8 @@ async def test_panel_und_abo_bekommen_neue_version(hass: HomeAssistant, hass_ws_
     tausch = hass.data[DOMAIN]["tausch"]
     assert tausch.version == VERSION
 
+    # Wie HomeAssistantHTTP.start(): Router nicht einfrieren, damit Pfade auch nach dem Start dazukommen dürfen
+    hass.http.app._router.freeze = lambda: None
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": f"{DOMAIN}/subscribe"})
     assert (await client.receive_json())["success"]
