@@ -59,6 +59,7 @@ GRUPPEN_FUER = {
     "modules/lueftung.js": {"lueftung", "alarme", "uebersicht_technik"},  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen, Karte Übersicht
     "modules/navigation.js": {"navigation", "handy", "alarme"},  # Leiste links/unten, Handy: feste Seiten + „Mehr“
     "modules/heizung.js": {"uebersicht_technik", "lueftung"},  # Karten Heizung/Lüftung rechts in der Übersicht (Cockpit)
+    "modules/grundriss.js": {"grundriss"},  # Grundriss je Etage: Seite, Übersicht-Variante, Editor
     "modules/kameras.js": {"kameras", "zeitleiste", "klingel", "alarme"},  # UniFi Protect: Karte auf Sicherheit, Sprünge, Einstellungen
     "modules/erkennung.js": {"assistent", "energie", "technik", "wetterwarnung", "termine", "klingel", "karten"},
     "karten-loader.js": {"karten"},  # Lader der Karten (auf jeder Seite von Home Assistant)

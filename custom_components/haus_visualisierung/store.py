@@ -22,6 +22,7 @@ from .const import (
 )
 from .display import sanitize_displays
 from .maintenance import UNITS as MAINT_UNITS
+from .grundriss import sanitize_grundriss
 from .scenes import sanitize_scenes
 
 _LIST_OF_STR = (
@@ -638,6 +639,8 @@ def sanitize(raw: Any) -> dict:
         result["displays"] = sanitize_displays(raw["displays"])
     if isinstance(raw.get("scenes"), dict):
         result["scenes"] = sanitize_scenes(raw["scenes"])
+    if isinstance(raw.get("grundriss"), dict):
+        result["grundriss"] = sanitize_grundriss(raw["grundriss"])
     if isinstance(raw.get("confirm_quick"), bool):
         result["confirm_quick"] = raw["confirm_quick"]
     if isinstance(raw.get("setup"), dict) and isinstance(raw["setup"].get("done"), bool):
@@ -651,7 +654,7 @@ def sanitize(raw: Any) -> dict:
 
     if raw.get("header_style") in ("chips", "kompakt", "satz", "leiste"):
         result["header_style"] = raw["header_style"]
-    if raw.get("overview_style") in ("auto", "haus", "cockpit", "spalten", "fokus"):
+    if raw.get("overview_style") in ("auto", "haus", "cockpit", "spalten", "fokus", "grundriss"):
         result["overview_style"] = raw["overview_style"]
     if raw.get("density") in ("kompakt", "komfort"):
         result["density"] = raw["density"]

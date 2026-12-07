@@ -37,6 +37,7 @@ from .display_setup import FIRMWARE_DIR, FIRMWARE_URL, firmware_md5, firmware_ve
 from .backup import BackupBook
 from .clients import ClientBook
 from .fotos import FotoView, PhotoAlbum
+from .grundriss import GrundrissUploadView, GrundrissView, cleanup as grundriss_cleanup, img_dir as grundriss_dir
 from .klingel import KlingelBildView, RingBook
 from .maintenance import MaintenanceBook
 from .store import LayoutStore
@@ -108,6 +109,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(KlingelBildView())
     # Fotos des geteilten iCloud-Albums für den Bildschirmschoner
     hass.http.register_view(FotoView())
+    # Grundriss je Etage: Bilder hochladen (Admins) und ausliefern
+    hass.http.register_view(GrundrissView())
+    hass.http.register_view(GrundrissUploadView())
 
     async_register_websocket(hass)
     _LOGGER.info("Haus Visualisierung v%s geladen", VERSION)
@@ -166,6 +170,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     fotos.async_start(hass.data[DOMAIN]["store"])
     hass.data[DOMAIN]["fotos"] = fotos
     entry.async_on_unload(fotos.async_stop)
+    # Grundriss: nicht mehr genutzte Bilder beim Start aufräumen
+    hass.async_add_executor_job(grundriss_cleanup, grundriss_dir(hass), hass.data[DOMAIN]["store"].data)
     # Hausmodus (select.hausmodus) und Anzahl aktiver Meldungen (sensor.haus_alarme_aktiv)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

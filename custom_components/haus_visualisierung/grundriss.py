@@ -1,0 +1,207 @@
+"""Grundriss je Etage: Bilder ablegen und ausliefern, Raumflächen prüfen.
+
+Je Etage kann ein Bild (PNG, JPG, WebP oder SVG) hochgeladen werden; die Räume werden im Editor (Einstellungen →
+Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeichnet man auf einem Raster.
+
+- Ablage: /config/haus_visualisierung/grundriss/<etage>-<prüfsumme>.<endung> (landet so in der HA-Sicherung und bläht
+  die Einstellungsdatei nicht auf). Jede neue Datei hat einen neuen Namen, Browser dürfen sie also lange zwischenspeichern.
+- Hochladen: POST /api/haus_visualisierung/grundriss_upload/<etage> mit dem Bild als Inhalt (nur Administratoren),
+  Antwort {name, w, h}. Erst „Speichern“ in den Einstellungen übernimmt den Namen ins Layout (``grundriss``).
+- Ausliefern: GET /api/haus_visualisierung/grundriss/<name> (angemeldet; das Panel lädt per fetchWithAuth). SVGs gehen
+  mit einer strengen Content-Security-Policy raus, eingebettete Skripte laufen also nie.
+- Aufräumen: Dateien, die das Layout nicht mehr nennt, werden nach einem Tag gelöscht (frisch hochgeladene, noch nicht
+  gespeicherte bleiben so erhalten).
+
+Layout ``grundriss``: {temp_color, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}]}}};
+Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import logging
+import re
+import time
+from http import HTTPStatus
+from pathlib import Path
+from typing import Any
+
+from aiohttp import web
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.http import KEY_HASS
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+IMG_URL = f"/api/{DOMAIN}/grundriss"
+UPLOAD_URL = f"/api/{DOMAIN}/grundriss_upload"
+MAX_BYTES = 8 * 1024 * 1024
+KEEP_UNUSED = 86400            # nicht gespeicherte Uploads einen Tag behalten
+ID_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,64}-[0-9a-f]{12}\.(png|jpg|webp|svg)$")
+LOOKS = ("orig", "dim", "invert")
+MAX_FLOORS, MAX_ROOMS, MAX_PTS = 20, 80, 64
+SIZE_MIN, SIZE_MAX, SIZE_DEFAULT = 100, 20000, (1000, 700)
+CTYPE = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}
+SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
+
+
+def img_dir(hass: HomeAssistant) -> Path:
+    return Path(hass.config.path(DOMAIN, "grundriss"))
+
+
+def _num(v: Any, lo: float, hi: float, default: float) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+        return default
+    return min(max(float(v), lo), hi)
+
+
+def sanitize_grundriss(raw: Any) -> dict:
+    """Layout „grundriss“ prüfen: Etagen, Bildname, Größe, Darstellung, Raumflächen."""
+    out: dict = {"temp_color": True, "floors": {}}
+    if not isinstance(raw, dict):
+        return out
+    if isinstance(raw.get("temp_color"), bool):
+        out["temp_color"] = raw["temp_color"]
+    floors = raw.get("floors")
+    if not isinstance(floors, dict):
+        return out
+    for fid, f in list(floors.items())[:MAX_FLOORS]:
+        if not isinstance(fid, str) or not ID_RE.match(fid) or not isinstance(f, dict):
+            continue
+        img = f.get("img") if isinstance(f.get("img"), str) and NAME_RE.match(f.get("img")) else ""
+        w = round(_num(f.get("w"), SIZE_MIN, SIZE_MAX, SIZE_DEFAULT[0]))
+        h = round(_num(f.get("h"), SIZE_MIN, SIZE_MAX, SIZE_DEFAULT[1]))
+        rooms, seen = [], set()
+        for r in f.get("rooms") or []:
+            if not isinstance(r, dict) or not isinstance(r.get("area"), str) or not ID_RE.match(r["area"]) or r["area"] in seen:
+                continue
+            pts = []
+            for p in (r.get("pts") or [])[:MAX_PTS]:
+                if isinstance(p, (list, tuple)) and len(p) == 2:
+                    pts.append([round(_num(p[0], 0, w, 0), 1), round(_num(p[1], 0, h, 0), 1)])
+            if len(pts) >= 3:
+                seen.add(r["area"])
+                rooms.append({"area": r["area"], "pts": pts})
+            if len(rooms) >= MAX_ROOMS:
+                break
+        if not img and not rooms:
+            continue
+        out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim", "rooms": rooms}
+    return out
+
+
+def _svg_size(text: str) -> tuple[float, float] | None:
+    """Größe eines SVG aus viewBox bzw. width/height (ohne Einheiten außer px)."""
+    head = text[: text.find(">", text.find("<svg")) + 1] if "<svg" in text else ""
+    m = re.search(r'viewBox\s*=\s*["\']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)', head)
+    if m:
+        return float(m.group(1)), float(m.group(2))
+    w = re.search(r'\swidth\s*=\s*["\']\s*([\d.]+)(px)?\s*["\']', head)
+    h = re.search(r'\sheight\s*=\s*["\']\s*([\d.]+)(px)?\s*["\']', head)
+    if w and h:
+        return float(w.group(1)), float(h.group(1))
+    return None
+
+
+def detect(data: bytes) -> tuple[str, tuple[float, float]] | None:
+    """Bildtyp und Größe; None bei unbekanntem Format."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        ext = "png"
+    elif data[:3] == b"\xff\xd8\xff":
+        ext = "jpg"
+    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        ext = "webp"
+    else:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return None
+        if "<svg" not in text[:4096]:
+            return None
+        return "svg", _svg_size(text) or SIZE_DEFAULT
+    try:
+        from PIL import Image  # noqa: PLC0415 – nur beim Hochladen gebraucht
+
+        with Image.open(io.BytesIO(data)) as im:
+            return ext, (float(im.width), float(im.height))
+    except Exception:  # noqa: BLE001 – kaputtes Bild
+        return None
+
+
+def save_image(folder: Path, floor: str, data: bytes) -> dict | None:
+    """Bild ablegen (im Executor). Größe wird auf SIZE_MIN…SIZE_MAX begrenzt, Seitenverhältnis bleibt."""
+    found = detect(data)
+    if not found:
+        return None
+    ext, (w, h) = found
+    if w <= 0 or h <= 0:
+        w, h = SIZE_DEFAULT
+    k = max(SIZE_MIN / min(w, h), 1) if min(w, h) < SIZE_MIN else min(SIZE_MAX / max(w, h), 1)
+    w, h = round(w * k), round(h * k)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{floor}-{hashlib.sha256(data).hexdigest()[:12]}.{ext}"
+    path = folder / name
+    if not path.exists():
+        path.write_bytes(data)
+    return {"name": name, "w": max(SIZE_MIN, min(SIZE_MAX, w)), "h": max(SIZE_MIN, min(SIZE_MAX, h))}
+
+
+def cleanup(folder: Path, layout: dict, now: float | None = None) -> None:
+    """Bilder löschen, die das Layout nicht nennt und die älter als KEEP_UNUSED sind (im Executor)."""
+    if not folder.is_dir():
+        return
+    keep = {f.get("img") for f in ((layout.get("grundriss") or {}).get("floors") or {}).values()}
+    now = now or time.time()
+    for f in folder.iterdir():
+        try:
+            if f.is_file() and f.name not in keep and now - f.stat().st_mtime > KEEP_UNUSED:
+                f.unlink()
+        except OSError as err:
+            _LOGGER.debug("Grundriss: %s nicht löschbar: %s", f.name, err)
+
+
+class GrundrissView(HomeAssistantView):
+    """Grundriss-Bild ausliefern (nur angemeldet)."""
+
+    url = IMG_URL + "/{name}"
+    name = f"api:{DOMAIN}:grundriss"
+    requires_auth = True
+
+    async def get(self, request: web.Request, name: str) -> web.StreamResponse:
+        hass = request.app[KEY_HASS]
+        path = img_dir(hass) / name
+        if not NAME_RE.match(name) or not await hass.async_add_executor_job(path.is_file):
+            return web.Response(status=HTTPStatus.NOT_FOUND)
+        ext = name.rsplit(".", 1)[1]
+        headers = {"Cache-Control": "private, max-age=31536000, immutable", "Content-Type": CTYPE[ext],
+                   "X-Content-Type-Options": "nosniff"}
+        if ext == "svg":
+            headers["Content-Security-Policy"] = SVG_CSP
+        return web.FileResponse(path, headers=headers)
+
+
+class GrundrissUploadView(HomeAssistantView):
+    """Grundriss-Bild hochladen (nur Administratoren): Inhalt = Bilddatei, Antwort {name, w, h}."""
+
+    url = UPLOAD_URL + "/{floor}"
+    name = f"api:{DOMAIN}:grundriss_upload"
+    requires_auth = True
+
+    async def post(self, request: web.Request, floor: str) -> web.Response:
+        hass = request.app[KEY_HASS]
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return self.json_message("Nur für Administratoren", HTTPStatus.UNAUTHORIZED)
+        if not ID_RE.match(floor):
+            return self.json_message("Ungültige Etage", HTTPStatus.BAD_REQUEST)
+        data = await request.content.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            return self.json_message("Bild zu groß (höchstens 8 MB)", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        res = await hass.async_add_executor_job(save_image, img_dir(hass), floor, data)
+        if res is None:
+            return self.json_message("Unbekanntes Bildformat (PNG, JPG, WebP oder SVG)", HTTPStatus.BAD_REQUEST)
+        return self.json(res)

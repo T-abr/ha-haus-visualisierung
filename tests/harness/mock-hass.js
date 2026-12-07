@@ -230,6 +230,25 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     user: { is_admin: true, name: "Tobias" }, userData: {}, systemData: {}, language: "de", themes: { darkMode: true, themes: {} },
     formatEntityState: fmt,
     callService: async (d, svc, data) => { api.log.push([d, svc, data]); api.applyService(d, svc, data); },
+    // Grundriss (wie grundriss.py): Hochladen gibt Namen und Größe zurück, Abruf liefert das Bild
+    fetchWithAuth: async (url, opts = {}) => {
+      const method = opts.method || "GET";
+      api.log.push(["fetch", method, url]);
+      api.gpFiles = api.gpFiles || {};
+      const up = String(url).match(/\/grundriss_upload\/([^/?]+)$/);
+      if (method === "POST" && up) {
+        const body = opts.body, txt = await body.text();
+        const svg = txt.includes("<svg"), vb = txt.match(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/);
+        const n = Object.keys(api.gpFiles).length;
+        const name = `${decodeURIComponent(up[1])}-${String(n).padStart(12, "0")}.${svg ? "svg" : "png"}`;
+        api.gpFiles[name] = new Blob([txt], { type: svg ? "image/svg+xml" : "image/png" });
+        const w = vb ? Math.round(Number(vb[1])) : 1200, hh = vb ? Math.round(Number(vb[2])) : 800;
+        return new Response(JSON.stringify({ name, w, h: hh }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      const get = String(url).match(/\/grundriss\/([^/?]+)$/);
+      if (get && api.gpFiles[decodeURIComponent(get[1])]) return new Response(api.gpFiles[decodeURIComponent(get[1])], { status: 200 });
+      return new Response("", { status: 404 });
+    },
     // Kalender-API: GET calendars/<entity>?start=…&end=… → Termine aus api.calEvents (Tests setzen sie)
     callApi: async (method, path, data) => {
       api.log.push(["api", method, path]);

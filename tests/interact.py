@@ -3637,6 +3637,130 @@ def kameras():
     mp.close()
 
 
+@gruppe("grundriss")
+def grundriss():
+    # ---------- Grundriss je Etage: Seite, Übersicht-Variante, Editor ----------
+    import json
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense); pg.wait_for_timeout(600)
+    check("GR: ohne markierte Räume kein Menüpunkt", pg.locator(f"{P} .nav[data-to=grundriss]").count() == 0)
+    plan = """{ temp_color: true, floors: {
+      og: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "schlafzimmer", pts: [[0,0],[500,0],[500,350],[0,350]] }, { area: "buro", pts: [[500,0],[1000,0],[1000,350],[500,350]] }] },
+      eg: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "wohnzimmer", pts: [[0,0],[600,0],[600,400],[300,400],[300,700],[0,700]] }, { area: "kuche", pts: [[600,0],[1000,0],[1000,400],[600,400]] }] },
+      aussen: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "eingang", pts: [[100,100],[400,100],[400,300],[100,300]] }] } } }"""
+    setl = lambda extra="": pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {plan}{extra} }}; p._dirty = true; p._flush(); }})()")
+    setl(); pg.wait_for_timeout(300)
+    check("GR: Menüpunkt mit markierten Räumen", pg.locator(f"{P} .nav[data-to=grundriss]").count() == 1)
+    pg.locator(f"{P} .nav[data-to=grundriss]").first.click(); pg.wait_for_timeout(500)
+    check("GR: Seite mit Etagen-Reitern in Haus-Reihenfolge", pg.locator(f"{P} .ptitle h1").inner_text() == "Grundriss"
+          and pg.evaluate(f"[...{R}.querySelectorAll('.gptabs .ftab')].map(b => b.dataset.floor).join()") == "og,eg,aussen")
+    check("GR: breiter Bildschirm – zwei Etagen nebeneinander", pg.locator(f"{P} .gpage.two .gpbox").count() == 2)
+    lbl = lambda a: f'{P} .gpl[data-area="{a}"]'
+    check("GR: Temperatur in der Raummitte", pg.locator(f"{lbl('schlafzimmer')} .gpt").inner_text() == "18,6°")
+    col = pg.evaluate(f"""(() => {{ const q = (a) => {R}.querySelector('.gpr[data-area="' + a + '"]'); return [q('schlafzimmer').classList.contains('tc'), q('schlafzimmer').style.getPropertyValue('--gpc'), q('buro').style.getPropertyValue('--gpc')]; }})()""")
+    check("GR: Fläche nach Temperatur eingefärbt (wie Klimaseite)", col == [True, "#5ad1c8", "#4fd18b"])
+    check("GR: offenes Fenster rot, Bewegung, Licht an", pg.locator(f"{lbl('schlafzimmer')} .gpwin").is_visible()
+          and pg.locator(f"{lbl('buro')} .gpmot").is_visible() and not pg.locator(f"{lbl('schlafzimmer')} .gpmot").is_visible()
+          and "on" in pg.locator(f"{lbl('buro')} .gpli").get_attribute("class"))
+    pg.locator(f"{lbl('buro')} .gpli").click(); pg.wait_for_timeout(200)
+    a = pg.evaluate("window.__api.log").pop()
+    check("GR: Tipp aufs Licht schaltet alle Lichter des Raums aus", a[:2] == ["light", "turn_off"] and sorted(a[2]["entity_id"]) == ["light.buro_decke", "light.buro_schreibtisch"])
+    check("GR: Licht-Symbol folgt dem Zustand", "on" not in pg.locator(f"{lbl('buro')} .gpli").get_attribute("class"))
+    pg.locator(f"{P} .gptabs .ftab[data-floor=aussen]").click(); pg.wait_for_timeout(300)
+    check("GR: Reiter wählt die Etage (mit der nächsten daneben)", pg.evaluate(f"[...{R}.querySelectorAll('.gpbox')].map(b => b.dataset.floor).join()") == "aussen,og")
+    cam = pg.locator(f"{lbl('eingang')} .gpcam")
+    check("GR: Kamera öffnet das Livebild in Protect", cam.count() == 1 and cam.get_attribute("data-path") == "/protect/live/camera.g6_entry")
+    check("GR: Etage gemerkt", pg.evaluate("localStorage.getItem('hv-gp-floor')") == "aussen")
+    pg.locator(f"{P} .gptabs .ftab[data-floor=eg]").click(); pg.wait_for_timeout(300)
+    pg.locator(f"{lbl('wohnzimmer')} .gpn").click(); pg.wait_for_timeout(300)
+    check("GR: Tipp auf den Raum öffnet die Raumseite", pg.locator(f"{P} .hero h1").inner_text().strip() == "Wohnzimmer")
+    # L-förmiger Raum: Beschriftung liegt in der Fläche
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(400); setl(); pg.wait_for_timeout(300)
+    pos = pg.evaluate(f"""(() => {{ const s = {R}.querySelector('.gpl[data-area="wohnzimmer"]').style; return [parseFloat(s.left), parseFloat(s.top)]; }})()""")
+    check("GR: Beschriftung im L-förmigen Raum innen", not (pos[0] > 30 and pos[1] > 57))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ ...p._layout.grundriss, temp_color: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("GR: Temperaturfarbe abschaltbar", pg.locator(f"{P} .gpr.tc").count() == 0)
+    # Handy: eine Etage, Wischen wechselt
+    mp = b.new_page(viewport={"width": 390, "height": 844}); mp.on("pageerror", lambda e: errs.append(str(e)))
+    mp.goto(dense + "?view=grundriss"); mp.wait_for_timeout(500)
+    mp.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {plan} }}; p._gpFloor = 'og'; p._dirty = true; p._flush(); }})()"); mp.wait_for_timeout(300)
+    check("GR-Handy: eine Etage, ohne seitliches Scrollen", mp.locator(f"{P} .gpbox").count() == 1 and not mp.evaluate(WIDE))
+    mp.evaluate(f"""(() => {{ const g = {R}.querySelector('.gpage'); const ev = (t, x) => g.dispatchEvent(new PointerEvent(t, {{ clientX: x, clientY: 400, pointerType: 'touch', bubbles: true }}));
+      ev('pointerdown', 320); ev('pointerup', 120); }})()"""); mp.wait_for_timeout(300)
+    check("GR-Handy: Wischen nach links → nächste Etage", mp.evaluate(f"{R}.querySelector('.gpbox').dataset.floor") == "eg")
+    mp.close()
+    # Übersicht-Variante (Kompakt und Komfort)
+    pg.goto(dense); pg.wait_for_timeout(400)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, overview_style: 'grundriss', grundriss: {plan} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("GR: Grundriss als Übersicht (Kompakt)", pg.locator(f"{P} .gpage.ov .gpbox").count() >= 1 and pg.locator(f"{P} .dtop").count() == 1)
+    pg.goto(base); pg.wait_for_timeout(400)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, overview_style: 'grundriss', grundriss: {plan} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("GR: Grundriss als Übersicht (Komfort)", pg.locator(f"{P} .gpage.ov .gpbox").count() >= 1)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ temp_color: true, floors: {{}} }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("GR: ohne Plan die übliche Übersicht", pg.locator(f"{P} .gpage").count() == 0 and pg.locator(f"{P} .house").count() == 1)
+
+    # ---------- Editor ----------
+    pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
+    E = f"{P} .gped"
+    check("GR-Editor: Abschnitt unter Haus", pg.locator(E).count() == 1 and pg.locator(f"{P} .snav[data-sk=grundriss]").count() == 1)
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("kg"); pg.wait_for_timeout(200)
+    check("GR-Editor: erster Raum der Etage gewählt", "Hauswirtschaftsraum" in pg.locator(f"{E} .gper.on").inner_text())
+    def at(fx, fy):
+        bb = pg.locator(f"{E} .gpe-svg").bounding_box()
+        return bb["x"] + bb["width"] * fx, bb["y"] + bb["height"] * fy
+    pg.locator(f"{E} .gpe-svg").scroll_into_view_if_needed()
+    x0, y0 = at(0.1, 0.1); x1, y1 = at(0.4, 0.5)
+    pg.mouse.move(x0, y0); pg.mouse.down()
+    for i in range(1, 9): pg.mouse.move(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8); pg.wait_for_timeout(16)
+    pg.mouse.up(); pg.wait_for_timeout(300)
+    D = lambda: pg.evaluate(f"{PP}._draft.grundriss")
+    r = D()["floors"]["kg"]["rooms"]
+    check("GR-Editor: Rechteck aufgezogen, am Raster eingerastet", len(r) == 1 and r[0]["area"] == "hauswirtschaftsraum" and r[0]["pts"] == [[100, 70], [400, 70], [400, 350], [100, 350]])
+    check("GR-Editor: ungespeichert markiert, weiter zum nächsten Raum", "dirty" in pg.locator(f"{P} .savebar").get_attribute("class")
+          and "Heizungsraum" in pg.locator(f"{E} .gper.on").inner_text() and pg.locator(f"{P} .snav[data-sk=grundriss].dirty").count() == 1)
+    pg.locator(f"{E} [data-gpe=tool][data-v=poly]").click(); pg.wait_for_timeout(150)
+    for fx, fy in [(0.402, 0.1), (0.7, 0.1), (0.7, 0.5), (0.5, 0.5)]:
+        pg.mouse.click(*at(fx, fy)); pg.wait_for_timeout(120)
+    check("GR-Editor: Vieleck – Ecken als Entwurf, „Fertig“ da", pg.locator(f"{E} .gpe-dp").count() == 4 and pg.locator(f"{E} [data-gpe=finish]").count() == 1)
+    pg.mouse.click(*at(0.401, 0.101)); pg.wait_for_timeout(200)
+    r = D()["floors"]["kg"]["rooms"]
+    check("GR-Editor: Klick auf die erste Ecke schließt; Ecke rastet an der Nachbarfläche ein", len(r) == 2 and r[1]["area"] == "heizungsraum"
+          and r[1]["pts"][0] == [400, 70] and len(r[1]["pts"]) == 4)
+    # Ecke verschieben
+    pg.locator(f"{E} .gper[data-v=hauswirtschaftsraum]").click(); pg.wait_for_timeout(150)
+    h0 = pg.locator(f"{E} .gpe-h[data-i='0']").bounding_box()
+    hx, hy = h0["x"] + h0["width"] / 2, h0["y"] + h0["height"] / 2
+    tx, ty = at(0.05, 0.1)
+    pg.mouse.move(hx, hy); pg.mouse.down(); pg.mouse.move((hx + tx) / 2, hy); pg.mouse.move(tx, ty); pg.mouse.up(); pg.wait_for_timeout(200)
+    check("GR-Editor: Ecke gezogen", D()["floors"]["kg"]["rooms"][0]["pts"][0] == [50, 70])
+    # SVG hochladen, Flächen skalieren mit, „Aus SVG“ übernimmt eine Fläche
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><rect x="0" y="0" width="800" height="500" fill="none" stroke="#000"/><rect x="100" y="100" width="300" height="200" fill="#ccc" onclick="alert(1)"/><script>alert(1)</script></svg>'
+    pg.locator(f"{E} input[data-gpe=file]").set_input_files(files=[{"name": "kg.svg", "mimeType": "image/svg+xml", "buffer": svg.encode()}]); pg.wait_for_timeout(600)
+    f = D()["floors"]["kg"]
+    check("GR-Editor: SVG hochgeladen, Größe aus viewBox, Flächen mitskaliert", f["img"].endswith(".svg") and (f["w"], f["h"]) == (800, 500)
+          and f["rooms"][0]["pts"][1] == [320, 50])
+    check("GR-Editor: SVG im Editor ohne Skripte und Ereignis-Attribute", pg.locator(f"{E} .gpe-src rect").count() == 2
+          and pg.locator(f"{E} .gpe-src script").count() == 0 and pg.evaluate(f"{R}.querySelector('.gpe-src [onclick]') === null"))
+    pg.locator(f"{E} [data-gpe=tool][data-v=pick]").click(); pg.wait_for_timeout(150)
+    pg.mouse.move(*at(0.3, 0.4)); pg.wait_for_timeout(100)
+    check("GR-Editor: Vorschau der Fläche unter dem Zeiger", pg.locator(f"{E} .gpe-pk").count() == 1)
+    pg.mouse.click(*at(0.3, 0.4)); pg.wait_for_timeout(200)
+    check("GR-Editor: „Aus SVG“ übernimmt die kleinste Fläche", D()["floors"]["kg"]["rooms"][0]["pts"] == [[100, 100], [400, 100], [400, 300], [100, 300]])
+    pg.locator(f"{E} select[data-gpe=look]").select_option("invert"); pg.wait_for_timeout(150)
+    pg.locator(f"{P} .savebar [data-act=s-save]").click(); pg.wait_for_timeout(500)
+    L = pg.evaluate(f"{PP}._layout.grundriss.floors.kg")
+    check("GR-Editor: gespeichert mit Bild, Darstellung und Flächen", L["img"] == f["img"] and L["look"] == "invert" and len(L["rooms"]) == 2)
+    pg.locator(f"{E} [data-gpe=del]").click(); pg.wait_for_timeout(150)
+    check("GR-Editor: Fläche löschen", [x["area"] for x in D()["floors"]["kg"]["rooms"]] == ["heizungsraum"])
+    pg.locator(f"{P} .savebar [data-act=s-reset]").click(); pg.wait_for_timeout(300)
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(400)
+    # neue Seite: die hochgeladene Datei liegt wie im Backend weiter vor
+    pg.evaluate(f"window.__api.gpFiles = {{ {json.dumps(L['img'])}: new Blob([{json.dumps(svg)}], {{ type: 'image/svg+xml' }}) }}")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ temp_color: true, floors: {{ kg: {json.dumps(L)} }} }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
+    check("GR: Plan mit hochgeladenem Bild", pg.locator(f"{P} .gpimg.look-invert").count() == 1
+          and (pg.locator(f"{P} .gpimg").get_attribute("href") or "").startswith("blob:"))
+
+
 def auswahl(args):
     """Abschnitte zu den Namen (Gruppe oder Abschnitt) auf der Kommandozeile; ohne Namen alle."""
     if not args:
