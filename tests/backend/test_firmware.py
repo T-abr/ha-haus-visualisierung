@@ -8,7 +8,7 @@ from test_push import _setup
 
 from custom_components.haus_visualisierung.const import DOMAIN
 from custom_components.haus_visualisierung.display import PROTOCOL
-from custom_components.haus_visualisierung.firmware import RELEASES_URL, URL, FirmwareStore
+from custom_components.haus_visualisierung.firmware import RELEASES_URL, URL, FirmwareStore, read_all
 
 DL = "https://github.com/T-abr/ha-haus-display/releases/download"
 
@@ -125,3 +125,22 @@ async def test_firmware_none_published(hass: HomeAssistant, aioclient_mock, tmp_
     aioclient_mock.get(RELEASES_URL, status=404)
     res = await store.async_check()
     assert res["version"] is None and "noch privat" in res["error"]
+
+
+async def test_firmware_read_all_chunks() -> None:
+    """Große Dateien kommen in Blöcken: read(n) liefert nur den ersten, read_all() die ganze Datei (3.0.0: „Prüfsumme falsch“)."""
+    body = bytes(range(256)) * 8000  # ~2 MB wie haus-display.factory.bin
+
+    class _Content:
+        async def read(self, _n: int = -1) -> bytes:
+            return body[:65536]
+
+        async def iter_chunked(self, n: int):
+            for i in range(0, len(body), 65536):
+                yield body[i:i + 65536]
+
+    class _Resp:
+        content = _Content()
+
+    assert len(await _Resp.content.read(len(body) + 1)) < len(body)
+    assert await read_all(_Resp()) == body
