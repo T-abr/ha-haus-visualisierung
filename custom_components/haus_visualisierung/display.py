@@ -46,6 +46,7 @@ from .pin import LOCK_S as PIN_LOCK_S
 from .pin import Throttle, mode_kind, verify
 from .pin import needs as pin_needs
 from .wasser import is_flow, water_meters
+from .zeitleiste import async_fetch, build_events, timeline_entities
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,7 +77,7 @@ TILES = {
     "wasser": "Wasser heute",
     "kameras": "Kameras",
 }
-PAGES = ("start", "energie", "klima", "haus", "termine")
+PAGES = ("start", "energie", "wetter", "klima", "haus", "termine")
 DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"]
 
 # Farben wie im Panel (stile.js)
@@ -135,6 +136,18 @@ ST_STATUS = {"no_data": "Keine Daten", "overtemperature": "Übertemperatur", "ch
              "pump_starting": "Pumpe startet", "pump_stalled": "Pumpe steht", "heating_up": "Heizt auf", "idle": "Ruhe"}
 LV_MODES = {"aus": "Aus", "abwesend": "Abwesend", "normal": "Normal", "intensiv": "Intensiv", "stosslueften": "Stoßlüften",
             "manuell": "Manuell"}
+# Seite „Wetter“ (Firmware ab 0.11.0): Stundenverlauf aus weather.get_forecasts und der Solarprognose des Energie-Dashboards
+WX_HOURS = 12           # Stunden je Kurve
+HOURLY_TTL = 15 * 60    # stündliche Vorhersage höchstens so oft neu holen
+PV_TTL = 30 * 60        # Solarprognose höchstens so oft neu holen
+PV_MIN_W = 500          # Maßstab der PV-Säulen mindestens so hoch (sonst sähen 50 W wie Volllast aus)
+RAIN_MIN_MM = 1.0       # Maßstab der Regensäulen mindestens so hoch
+# „Was war los?“ auf der Seite Haus (Firmware ab 0.11.0): letzte Ereignisse der Zeitleiste (zeitleiste.py)
+LOS_MAX = 4
+LOS_TTL = 5 * 60        # spätestens so oft neu abfragen (Recorder)
+LOS_DELAY = 15          # Sekunden nach Tür, Klingel, Erkennung oder Alarm: dann steht es im Recorder bzw. Protokoll
+LOS_KINDS = ("tuer", "schloss", "kamera")   # Bewegung gehört nicht dazu (zu viele Zeilen)
+LOS_TYPES = ("klingel", "tuer", "kamera", "alarm")
 SENSOR_DELAY = 10     # Sekunden: Messwert-Änderungen gebündelt schicken (Display-Last, siehe CHANGELOG 1.18.1)
 
 
@@ -394,6 +407,11 @@ class DisplayHub:
         self._last_det: dict[str, Any] | None = None
         self._det_popups: dict[str, dict[str, Any]] = {}
         self._det_n = 0
+        # Seite „Wetter“: stündliche Vorhersage und Solarprognose (Wh je Stunde, Schlüssel = Stundenbeginn als Unix-Zeit)
+        self._hourly: dict[str, Any] = {"at": 0.0, "eid": None, "hours": []}
+        self._pv: dict[str, Any] = {"at": 0.0, "wh": {}}
+        # „Was war los?“: letzte Ereignisse, Entitäten, die eine neue Abfrage auslösen, nächste Abfrage fällig ab
+        self._los: dict[str, Any] = {"at": 0.0, "due": 0.0, "events": [], "ents": set()}
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -403,7 +421,7 @@ class DisplayHub:
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
         self._unsubs.append(async_track_time_interval(self.hass, self._on_tick, timedelta(seconds=30)))
         self._unsubs.append(self.monitor.store.async_add_listener(lambda _l: self.schedule(0)))
-        self._unsubs.append(self.monitor.book.async_add_listener(lambda _s: self.schedule()))
+        self._unsubs.append(self.monitor.book.async_add_listener(lambda _s: (self._los_soon(), self.schedule())))
         self._unsubs.append(self.monitor.appliances.async_add_listener(lambda: self.schedule()))
         self._unsubs.append(self.hass.bus.async_listen(EVENT_SERVICE_REGISTERED, self._on_service))
         self.update()
@@ -450,6 +468,8 @@ class DisplayHub:
             return
         if eid.startswith("binary_sensor.") and eid in (self.protect().get("detect") or {}):
             self._detection(eid, event.data.get("old_state"), event.data.get("new_state"))
+        if eid in self._los["ents"]:
+            self._los_soon()
         if any(d.get("motion") == eid for d in self.displays):
             if is_on(event.data.get("new_state")) != is_on(event.data.get("old_state")):
                 self._motion(eid, is_on(event.data.get("new_state")))
@@ -693,6 +713,8 @@ class DisplayHub:
         self.ring = {"n": self._ring_n, "again": again, "test": test, "at": dt_util.now().strftime("%H:%M"),
                      "cam": self.bell_camera(), "offen": False}
         self._ring_until(int(cfg.get("timeout") or 60))
+        if not test:
+            self._los_soon()
         self.update()
 
     def _ring_until(self, secs: int) -> None:
@@ -930,10 +952,141 @@ class DisplayHub:
         if cals and time.time() - self._cal["at"] > CAL_TTL:
             self._cal["at"] = time.time()
             self._fetch("calendar", lambda: self._load_calendars(cals))
+        if any("wetter" in d["pages"] for d in self.displays):
+            if eid and (self._hourly["eid"] != eid or time.time() - self._hourly["at"] > HOURLY_TTL):
+                self._hourly["at"] = time.time()
+                self._fetch("hourly", lambda: self._load_hourly(eid))
+            if time.time() - self._pv["at"] > PV_TTL:
+                self._pv["at"] = time.time()
+                self._fetch("pv", self._load_pv)
+        L = self._los
+        if any("haus" in d["pages"] for d in self.displays) and (
+                time.time() - L["at"] > LOS_TTL or (L["due"] and time.time() >= L["due"])):
+            L["at"], L["due"] = time.time(), 0.0
+            self._fetch("los", self._load_los)
         meter = self.water_meter() if any("wasser" in d["tiles"] for d in self.displays) else None
         if meter and (self._water["eid"] != meter or time.time() - self._water["at"] > WATER_TTL):
             self._water["at"] = time.time()
             self._fetch("water", lambda: self._load_water(meter))
+
+    async def _load_hourly(self, eid: str) -> None:
+        st = self.hass.states.get(eid)
+        hours: list[dict] = []
+        if st is not None and int(st.attributes.get("supported_features") or 0) & 2:  # 2 = stündlich
+            res = await self.hass.services.async_call("weather", "get_forecasts", {"entity_id": eid, "type": "hourly"},
+                                                      blocking=True, return_response=True)
+            hours = list(((res or {}).get(eid) or {}).get("forecast") or [])
+        self._hourly = {"at": time.time(), "eid": eid, "hours": hours}
+
+    async def _load_pv(self) -> None:
+        """Solarprognose je Stunde wie im Energie-Dashboard (Forecast.Solar, Solcast … über deren Energie-Plattform)."""
+        wh: dict[float, float] = {}
+        if "energy" in self.hass.config.components:
+            from homeassistant.components.energy.data import async_get_manager
+            from homeassistant.components.energy.websocket_api import async_get_energy_platforms
+
+            platforms = await async_get_energy_platforms(self.hass)
+            manager = await async_get_manager(self.hass)
+            ids = [e for src in ((manager.data or {}).get("energy_sources") or []) if src.get("type") == "solar"
+                   for e in (src.get("config_entry_solar_forecast") or [])]
+            # nichts im Energie-Dashboard verknüpft: alle Einträge der Prognose-Integrationen
+            ids = ids or [e.entry_id for dom in platforms for e in self.hass.config_entries.async_entries(dom)]
+            for entry_id in dict.fromkeys(ids):
+                entry = self.hass.config_entries.async_get_entry(entry_id)
+                if entry is None or entry.domain not in platforms:
+                    continue
+                fc = await platforms[entry.domain](self.hass, entry_id)
+                for k, v in ((fc or {}).get("wh_hours") or {}).items():
+                    t = dt_util.parse_datetime(str(k))
+                    if t is not None and isinstance(v, (int, float)):
+                        h = t.timestamp() // 3600 * 3600
+                        wh[h] = wh.get(h, 0.0) + float(v)
+        self._pv = {"at": time.time(), "wh": wh}
+
+    @callback
+    def _los_soon(self) -> None:
+        """Tür, Klingel, Erkennung oder Alarm: „Was war los?“ nach LOS_DELAY neu abfragen."""
+        if not any("haus" in d["pages"] for d in self.displays):
+            return
+        if not self._los["due"]:
+            self._los["due"] = time.time() + LOS_DELAY
+        self.schedule(LOS_DELAY + 0.5)
+
+    async def _load_los(self) -> None:
+        """Letzte Ereignisse der Zeitleiste (heute und gestern): Klingel, Türen und Schlösser, Kamera-Erkennungen, Alarme."""
+        info = {k: v for k, v in timeline_entities(self.hass, self.layout).items() if v["kind"] in LOS_KINDS}
+        now = dt_util.now()
+        start_dt = dt_util.start_of_local_day(now - timedelta(days=1))
+        start = start_dt.timestamp()
+        hist = await async_fetch(self.hass, list(info), start_dt, now)
+        rings = self.hass.data.get(DOMAIN, {}).get("rings")
+        events = build_events(info, hist or {}, rings.query(start) if rings else [], self.monitor.book.query(2),
+                              start, time.time() + 0.1)
+        self._los.update(events=[e for e in events if e["typ"] in LOS_TYPES][:LOS_MAX], ents=set(info))
+
+    def los(self) -> list[dict]:
+        """Zeilen für „Was war los?“ (Bereich haus, Feld los): Uhrzeit, Symbol, Farbe, Text."""
+        today = dt_util.now().date()
+        out = []
+        for e in self._los["events"]:
+            t = dt_util.as_local(dt_util.utc_from_timestamp(e["ts"]))
+            day = "" if t.date() == today else "gestern " if t.date() == today - timedelta(days=1) else t.strftime("%d.%m. ")
+            typ = e["typ"]
+            if typ == "klingel":
+                row = ("doorbell-video", C_ACCENT, "Es hat geklingelt")
+            elif typ == "tuer":
+                ic = ("lock" if e.get("text") == "abgeschlossen" else "lock-open-variant") if e.get("lock") else "door-open"
+                row = (ic, C_COOL, f"{e.get('name', '')} {e.get('text', '')}".strip())
+            elif typ == "kamera":
+                row = ("cctv", C_COOL, " · ".join(p for p in (e.get("text") or "Erkennung", self._cam_name(e.get("cam", ""))) if p))
+            else:
+                row = ("alert", C_ALERT if e.get("level") == "alarm" else C_WARM, e.get("text", ""))
+            out.append({"z": f"{day}{t.strftime('%H:%M')}", "i": row[0], "f": row[1], "t": row[2]})
+        return out
+
+    def wetter(self) -> dict:
+        """Seite „Wetter“: Temperatur, Regen und PV-Prognose der nächsten WX_HOURS Stunden, Werte schon auf 0–100 skaliert."""
+        k = self.kopf().get("wetter") or {}
+        eid = self.weather_eid()
+        now = dt_util.now()
+        hours: list[tuple[datetime, dict]] = []
+        for f in self._hourly["hours"] if self._hourly["eid"] == eid else []:
+            t = dt_util.parse_datetime(str(f.get("datetime") or ""))
+            if t is not None and t > now - timedelta(minutes=59):
+                hours.append((dt_util.as_local(t), f))
+        hours = sorted(hours, key=lambda x: x[0])[:WX_HOURS]
+        out: dict[str, Any] = {"i": k.get("i", "weather-partly-cloudy"), "jetzt": " · ".join(p for p in (k.get("t"), k.get("txt")) if p),
+                               "h": [t.strftime("%H") for t, _f in hours]}
+        fnum = lambda v: float(v) if isinstance(v, (int, float)) else None  # noqa: E731
+        temps = [fnum(f.get("temperature")) for _t, f in hours]
+        tv = [v for v in temps if v is not None]
+        if tv:
+            lo, hi = min(tv), max(tv)
+            pad = max(1.0, (4 - (hi - lo)) / 2)
+            out["t"] = [-1 if v is None else round((v - lo + pad) / (hi - lo + 2 * pad) * 100) for v in temps]
+            out["t_v"] = f"{de(lo, 0)}° bis {de(hi, 0)}°" if round(lo) != round(hi) else f"{de(lo, 0)}°"
+        else:
+            out["t"], out["t_v"] = [], ""
+        rain = [fnum(f.get("precipitation")) for _t, f in hours]
+        if any(v is not None for v in rain):
+            top = max([RAIN_MIN_MM, *[v for v in rain if v is not None]])
+            out["r"] = [-1 if v is None else round(min(v, top) / top * 100) for v in rain]
+            total = sum(v for v in rain if v)
+            first = next((t for (t, _f), v in zip(hours, rain) if v and v >= 0.1), None)
+            when = "" if first is None else "jetzt" if first <= now else f"ab {first.strftime('%H')} Uhr"
+            out["r_v"] = "trocken" if total < 0.1 or first is None else f"{de(total, 1)} mm · {when}"
+        else:
+            out["r"], out["r_v"] = [], "keine Angabe"
+        W = self._pv["wh"]
+        pv = [W.get(t.timestamp() // 3600 * 3600) for t, _f in hours]
+        if any(v is not None for v in pv):
+            top = max([PV_MIN_W, *[v for v in pv if v is not None]])
+            out["p"] = [-1 if v is None else round(v / top * 100) for v in pv]
+            peak = max(v for v in pv if v is not None)
+            out["p_v"] = f"{de(sum(v for v in pv if v) / 1000, 1)} kWh · bis {kw(peak)}" if peak > 0 else "kein Ertrag"
+        else:
+            out["p"], out["p_v"] = [], "keine Prognose"
+        return out
 
     # ---------- Wasser heute (Kachel „Wasser heute“) ----------
     def water_cfg(self) -> dict:
@@ -1485,11 +1638,13 @@ class DisplayHub:
             "alarm": _dumps(self.alarm() if d["alarm"] else None),
             "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]]} for pg in self.pages(d)]),
             "termine": _dumps(self.termine_liste() if "termine" in d["pages"] else None),
+            "wetter": _dumps(self.wetter() if "wetter" in d["pages"] else None),
             "wecken": _dumps(self.wecken(d)),
             "popup": _dumps(self.popup(d) if d["popup"] else None),
             "haus": _dumps({"modus": mode, "modi": [[k, nm, ic] for k, nm, ic, _f in MODES],
                             "meldungen": [{"l": a.get("level"), "t": a.get("title", "")} for a in self._alerts()[:4]],
-                            "geraete": [f"{x} fertig" for x in self._done_appliances()[:3]]}),
+                            "geraete": [f"{x} fertig" for x in self._done_appliances()[:3]],
+                            "los": self.los() if "haus" in d["pages"] else []}),
         }
 
     @callback

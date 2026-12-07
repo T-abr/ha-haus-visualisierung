@@ -25,7 +25,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 14 | Täglicher bzw. wöchentlicher Push-Bericht | später | M | vorgemerkt |
 | 15 | Intelligentes Laden der Wallbox | später | L | vorgemerkt |
 | 16 | Musik- und Medienseite | später | L | vorgemerkt |
-| 17 | Display-Firmware aus GitHub-Releases statt mitgeliefert | hoch | M | für 3.0.0 |
+| 17 | ~~Display-Firmware aus GitHub-Releases statt mitgeliefert~~ | mittel | M | umgesetzt |
 | 18 | ~~Unwetter und „Regen kommt, Fenster offen“~~ | hoch | M | umgesetzt |
 | 19 | ~~Einstellungen sichern und wiederherstellen~~ | hoch | S | umgesetzt |
 | 20 | ~~Einrichtungs-Check~~ | hoch | S–M | umgesetzt |
@@ -37,11 +37,11 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 26 | ~~Display: Wecken über Bewegungsmelder im Raum~~ | mittel | S | umgesetzt |
 | 27 | ~~Display: kurze Meldungen als Popup~~ | mittel | S–M | umgesetzt |
 | 28 | ~~Display: Raumbezug je Display~~ | mittel | M | umgesetzt |
-| 29 | Display: Wetter-/PV-Seite mit Stundenverlauf | mittel | M | für 3.0.0 |
+| 29 | ~~Display: Wetter-/PV-Seite mit Stundenverlauf~~ | niedrig | M | umgesetzt |
 | 30 | ~~Display-Speicher: Schriften, gemeinsame Stile~~, interner Puffer | später | M–L | teilweise umgesetzt |
 | 31 | ~~Display-Firmware in kleinere Dateien aufteilen~~ | mittel | M | umgesetzt |
 | 32 | „Jetzt lüften“-Hinweis aus innen/außen Feuchte | mittel | S–M | neu |
-| 33 | Display: „Was war los?“ kurz auf der Seite Haus | mittel | S–M | für 3.0.0 |
+| 33 | ~~Display: „Was war los?“ kurz auf der Seite Haus~~ | mittel | S–M | umgesetzt |
 | 34 | Aufräumen für 3.0.0 (Mindestversion HA, Altlasten, große Dateien) | hoch | M | für 3.0.0 |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
@@ -114,7 +114,7 @@ Farbe, offene Fenster, Licht an, Bewegung; Tipp auf einen Raum öffnet die Raums
 Im Hausmodus „Urlaub“ schalten ausgewählte Lichter und Rollos nach dem Muster der letzten Wochen aus dem Verlauf,
 leicht zufällig verschoben. Läuft im Backend, Protokoll im Panel, endet automatisch bei Rückkehr.
 
-### 17. Display-Firmware aus GitHub-Releases statt mitgeliefert
+### 17. ~~Display-Firmware aus GitHub-Releases statt mitgeliefert~~ (umgesetzt, 3.0.0)
 Bisher liegt die Firmware der Wanddisplays der Integration bei (`firmware/`), jede neue Firmware braucht also
 ein neues Release der Visualisierung. Stattdessen schaut die Visualisierung selbst in den Releases von
 [ha-haus-display](https://github.com/T-abr/ha-haus-display) nach einer neuen Version: regelmäßig (z. B. alle
@@ -124,8 +124,8 @@ heruntergeladen, zwischengespeichert und über die vorhandene Update-Entität je
 heruntergeladene Datei. Prüfen: Version und Protokoll passen zusammen, Prüfsumme, Fallback auf die zuletzt
 geladene Firmware ohne Internet.
 
-**Entscheidung (Tobias, 2026-12-07):** ha-haus-display wird öffentlich (schaltet Tobias selbst um); die
-Releases werden ohne Token geladen.
+**Entscheidung (Tobias, 2026-12-07):** ha-haus-display wird öffentlich, Download ohne Token; die Integration liefert
+keine Firmware mehr mit.
 
 ### 18.–21. ~~Wetterwarnungen, Sicherungen, Einrichtungs-Check, PIN~~ (umgesetzt, siehe CHANGELOG 1.17.0)
 ~~Offen bei 21: Tastenfeld für die PIN am Wanddisplay~~ (umgesetzt, Firmware ab 0.7.0; ältere Firmware sperrt
@@ -159,7 +159,7 @@ statt nur in der Hinweiszeile. Braucht neue Firmware.
 Ein Display bekommt einen Bereich (Raum): eine Seite zeigt Temperatur, Feuchte, Licht und Rollos dieses Raums
 automatisch, ohne Kacheln von Hand einzurichten. Firmware nur, wenn die Seite eigene Darstellung braucht.
 
-### 29. Display: Wetter-/PV-Seite mit Stundenverlauf
+### 29. ~~Display: Wetter-/PV-Seite mit Stundenverlauf~~ (umgesetzt, 3.0.0)
 Temperatur, Regen und erwartete PV-Leistung der nächsten Stunden als kleine Kurven. Braucht neue Firmware.
 Wieder vorgeschlagen beim Angleichen des Displays an die Visualisierung (Tobias, 2026-12-05: vorerst Backlog).
 
@@ -189,7 +189,7 @@ der Klimaseite auf): lohnt Lüften gerade, weil die Außenluft trockener ist, ze
 10 min“; ist das Fenster lange offen und der Raum kühlt aus, „Fenster schließen“. Hinweis auf Raum- und Klimaseite,
 optional in den Meldungen. Regel im Backend (`alerts.py`), passt auch ohne Heizungssteuerung je Raum (siehe 5).
 
-### 33. Display: „Was war los?“ kurz auf der Seite Haus
+### 33. ~~Display: „Was war los?“ kurz auf der Seite Haus~~ (umgesetzt, 3.0.0)
 Die letzten drei bis vier Ereignisse der Zeitleiste (Klingeln, Tür, Alarm, Kamera-Erkennung) als Zeilen auf der
 Seite „Haus“, Quelle wie die Zeitleiste (zeitleiste.py). Braucht neue Firmware. Vorgeschlagen beim Angleichen des
 Displays (Tobias, 2026-12-05: vorerst Backlog).

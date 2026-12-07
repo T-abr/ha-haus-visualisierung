@@ -1,6 +1,7 @@
 """Firmware-Update je Wanddisplay (ESPHome-Gerät mit Haus-Display-Firmware) als Update-Entität.
 
-Neueste Version = die Firmware, die der Integration beiliegt (``firmware/``); installiert wird über das Netz:
+Neueste Version = die zuletzt aus den GitHub-Releases von ha-haus-display geladene Firmware (firmware.py); installiert
+wird über das Netz:
 Die Integration ruft die API-Aktion ``haus_update`` des Geräts (ab Firmware 0.3.0) mit Adresse und MD5 der OTA-Datei
 auf, das Gerät lädt sie von Home Assistant und startet neu (``display_setup.async_install``).
 """
@@ -22,8 +23,8 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
 from .display_setup import async_install, list_devices, vtuple
+from .firmware import RELEASE_PAGE
 
-FIRMWARE_REPO = "https://github.com/T-abr/ha-haus-display"
 BUSY_MAX = 10 * 60  # so lange gilt ein Update als laufend, wenn sich die Version nicht ändert
 
 
@@ -51,14 +52,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
 
 class HausDisplayFirmware(UpdateEntity):
-    """Firmware eines Wanddisplays; „Installieren“ schickt die mitgelieferte Version übers Netz."""
+    """Firmware eines Wanddisplays; „Installieren“ schickt die geladene Version übers Netz."""
 
     _attr_has_entity_name = True
     _attr_name = "Firmware Haus Display"
     _attr_should_poll = False
     _attr_supported_features = UpdateEntityFeature.INSTALL | UpdateEntityFeature.PROGRESS  # läuft, bis die neue Version da ist
     _attr_title = "Haus Display"
-    _attr_release_url = FIRMWARE_REPO
 
     def __init__(self, hass: HomeAssistant, device: str, esphome_entry_id: str) -> None:
         self.device = device
@@ -97,6 +97,11 @@ class HausDisplayFirmware(UpdateEntity):
     @property
     def in_progress(self) -> bool:
         return bool(self._busy)
+
+    @property
+    def release_url(self) -> str | None:
+        store = self.hass.data[DOMAIN].get("firmware_store") if self.hass else None
+        return store.status()["release"] if store else RELEASE_PAGE
 
     @property
     def release_summary(self) -> str | None:

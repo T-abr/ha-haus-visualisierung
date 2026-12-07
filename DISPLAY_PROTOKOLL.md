@@ -12,16 +12,37 @@ meldet Tipps zurück.
 
 Alles im Panel unter Einstellungen → **Displays** → „Neues Gerät einrichten“ (ab 1.13.0):
 
-1. Firmware aus dem Browser flashen (ESP Web Tools; die Firmware liegt der Integration unter
-   `custom_components/haus_visualisierung/firmware/` bei und wird unter
-   `/haus_visualisierung_static/firmware/<version>/` ausgeliefert). Braucht Chrome oder Edge am Computer und HTTPS;
-   sonst Firmware herunterladen und z. B. mit ESPHome Web flashen.
+1. Firmware aus dem Browser flashen (ESP Web Tools). Die Firmware lädt die Integration (ab 3.0.0) aus den
+   GitHub-Releases von ha-haus-display, siehe „Firmware aus GitHub“, und liefert sie ohne Anmeldung unter
+   `/haus_visualisierung_firmware/<version>/<datei>` aus. Braucht Chrome oder Edge am Computer und HTTPS; sonst
+   Firmware herunterladen und z. B. mit ESPHome Web flashen. Bis 2.10 lag sie der Integration unter `firmware/` bei.
 2. WLAN per Improv im Flash-Dialog (oder über den Hotspot des Geräts).
 3. „Übernehmen“: bestätigt die ESPHome-Erkennung (bzw. fügt per IP hinzu) und setzt beim ESPHome-Eintrag die Option
    „Darf Home-Assistant-Aktionen ausführen“ (`allow_service_calls`).
 4. Gerät einem Display zuordnen (Feld `device` im Layout) – die Integration schickt sofort alle Inhalte.
 
 Firmware 0.1.x (Kennung fest eingebaut, `display_id`) läuft weiter: Sie abonniert `sensor.haus_display_<kennung>`.
+
+## Firmware aus GitHub
+
+Der Workflow „Firmware bauen“ im Repository ha-haus-display veröffentlicht beim Start per Knopf ein Release `vX.Y.Z`
+mit `haus-display.factory.bin`, `haus-display.ota.bin`, `manifest.json` (ESP Web Tools), `version.txt` und
+`firmware.json`:
+
+```json
+{"version": "0.11.0", "protokoll": 1, "commit": "abc1234",
+ "dateien": {"manifest.json": {"groesse": 365, "sha256": "…"},
+             "haus-display.factory.bin": {"groesse": 2345678, "sha256": "…"},
+             "haus-display.ota.bin": {"groesse": 1234567, "sha256": "…", "md5": "…"}}}
+```
+
+Die Integration fragt die Releases kurz nach dem Start, dann alle 6 Stunden (nur mit Display oder Haus-Display-Gerät)
+und per Knopf „Nach Firmware suchen“ (Websocket `haus_visualisierung/display_firmware_check`) ab, ohne Token. Sie nimmt
+das neueste Release (keine Entwürfe und Vorabversionen), dessen `protokoll` zu `PROTOCOL` passt, lädt es nur, wenn es
+neuer ist als die zwischengespeicherte Firmware, und prüft Version (Tag, `firmware.json`, `manifest.json`), Größe und
+SHA-256 jeder Datei (dazu den Digest, den GitHub je Datei angibt). Erst dann ersetzt sie den Zwischenspeicher
+`<config>/haus_visualisierung/firmware/`. Ohne Internet oder bei einem Fehler bleibt die zuletzt geladene Firmware.
+Eine neuere Firmware mit höherem Protokoll meldet sie nur als Hinweis („braucht eine neuere Haus Visualisierung“).
 
 ## Übertragung
 
@@ -31,7 +52,8 @@ Firmware 0.1.x (Kennung fest eingebaut, `display_id`) läuft weiter: Sie abonnie
   Bereiche werden geschickt; alles neu nach `hallo` (siehe Dienst) und wenn ESPHome den Dienst neu anmeldet.
   Verliert ein Gerät seine Zuordnung, bekommt es `protokoll` = `""` und zeigt „Noch nicht zugeordnet“.
 - **Update (Firmware ab 0.3.0)**: API-Aktion `haus_update(adresse: string, pruefsumme: string)`, in Home Assistant
-  `esphome.<gerät>_haus_update`. `adresse` = interne URL von Home Assistant + `/haus_visualisierung_static/firmware/<version>/haus-display.ota.bin`,
+  `esphome.<gerät>_haus_update`. `adresse` = interne URL von Home Assistant + `/haus_visualisierung_firmware/<version>/haus-display.ota.bin`
+  (bis 2.10: `/haus_visualisierung_static/firmware/<version>/…`),
   `pruefsumme` = MD5 der Datei. Das Gerät lädt, prüft, schreibt und startet neu. Auslöser: Update-Entität je Gerät
   oder Websocket `haus_visualisierung/display_update`.
 - **Firmware 0.1.x (Abo)**: Attribute der Entität unten über `homeassistant`-Textsensoren.
@@ -58,7 +80,7 @@ Palette der Visualisierung.
 `schoner`: Minuten ohne Berührung bis zum Bildschirmschoner (0 = aus), `schoner_hell`: Helligkeit dabei in %
 (gilt die geringere aus Schoner und Tag/Nacht). Ab Firmware 0.4.0.
 
-`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“) ab Firmware 0.10.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
+`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“) ab Firmware 0.10.0, `wetter` (Seite „Wetter“) ab 0.11.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
 „Nacht“) wahr ist; 0 = dunkel bis zur Berührung. `wecken`: bei neuer Alarm-Meldung hell schalten.
 
 ### `kopf`
@@ -269,6 +291,23 @@ Kalenders wie auf der Seite „Kalender“ (Abfuhren: Farbe der Tonne). Termine 
 mehrtägige zählen zu heute, begonnene bleiben bis zu ihrem Ende, derselbe Termin aus zwei Kalendern nur einmal. `[]`
 zeigt „Heute und morgen nichts geplant“.
 
+### `wetter`
+
+Seite „Wetter“ (Firmware ab 0.11.0), `null`, solange `wetter` nicht in `seiten` steht. Die nächsten 12 Stunden aus der
+stündlichen Vorhersage der Wetter-Entität und der Solarprognose des Energie-Dashboards (Forecast.Solar, Solcast …):
+
+```json
+{"i": "weather-rainy", "jetzt": "6° · Regen", "h": ["10", "11", "12", …],
+ "t": [0, 9, 18, …], "t_v": "4° bis 15°",
+ "r": [0, 0, 40, 40, 0, …], "r_v": "0,8 mm · ab 12 Uhr",
+ "p": [50, 100, 0, -1, …], "p_v": "3,6 kWh · bis 2,4 kW"}
+```
+
+`h` Stunden (die Firmware schreibt jede zweite unter die Kurven), `t`/`r`/`p` Temperatur, Regen und PV schon auf
+0–100 skaliert (−1 = fehlt): Temperatur zwischen Minimum und Maximum (mindestens 4 °C Spanne), Regen bis zum
+Höchstwert (mindestens 1 mm), PV bis zum Höchstwert (mindestens 500 W). Leere Listen ohne Vorhersage bzw. Prognose,
+dann `r_v` „keine Angabe“ bzw. `p_v` „keine Prognose“; `h` leer zeigt „Keine stündliche Vorhersage“.
+
 ### `klima`
 
 Bis zu 8 Räume: `[{"n": "Bad", "t": "21,3°", "h": "62 %", "w": true}]` (`w` = Schimmelrisiko, lüften).
@@ -288,8 +327,15 @@ Höchstens 8 Punkte in `p`, `mehr` = weitere. Gruppen und Reihenfolge wie im Pan
 
 ```json
 {"modus": "zuhause", "modi": [["zuhause", "Zuhause", "home-account"], ["nacht", "Nacht", "weather-night"], …],
- "meldungen": [{"l": "warn", "t": "Schlafzimmer · Fenster offen"}], "geraete": ["Waschmaschine fertig"]}
+ "meldungen": [{"l": "warn", "t": "Schlafzimmer · Fenster offen"}], "geraete": ["Waschmaschine fertig"],
+ "los": [{"z": "10:19", "i": "alert", "f": "#ff6b5b", "t": "Wasser im Keller"},
+         {"z": "gestern 18:02", "i": "doorbell-video", "f": "#5aa0ff", "t": "Es hat geklingelt"}]}
 ```
+
+`los` (Firmware ab 0.11.0): „Was war los?“, die letzten bis zu vier Ereignisse von heute und gestern aus der Zeitleiste
+(Klingel, Türen und Schlösser, Kamera-Erkennungen, Alarme; keine Bewegung), neueste zuerst: `z` Uhrzeit, `i` Symbol,
+`f` Farbe, `t` Text. Die Firmware zeigt so viele, wie unter Meldungen und Geräten noch Platz ist. Neu abgefragt nach
+15 s bei Tür, Klingel, Erkennung oder Alarm, sonst alle 5 Minuten.
 
 ## Dienst `haus_visualisierung.display_tap`
 
@@ -324,6 +370,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Seite „Wetter“, „Was war los?“ auf der Seite Haus, Tipp aufs Wetter öffnet die Seite Wetter; Firmware aus GitHub-Releases) | ab 3.0.0 | ab 0.11.0 |
 | 1 (Seite „Termine“, Tipp auf Termine öffnet sie; Kacheln Heizung/Lüftung/Wasser/Kameras, Raumseite mit Hausmodus und Szenen, Kamera-Popups: jede ab 0.4.0 bzw. 0.9.0) | ab 2.9.0 | ab 0.10.0 |
 | 1 (Wecken über Bewegungsmelder, Popups, Raumseite) | ab 2.4.0 | ab 0.9.0 (Raumseite: jede ab 0.4.0) |
 | 1 (Alarm-Vollbild) | ab 1.22.0 | ab 0.8.0 |

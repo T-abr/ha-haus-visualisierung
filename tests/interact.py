@@ -2916,7 +2916,7 @@ def displays():
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(500); auf(pg)
     check("WD: Abschnitt Wanddisplays mit Hinweis auf die Firmware", pg.locator(f"{P} .set h2:has-text('Wanddisplays')").count() == 1
-          and pg.locator(f"{P} .set a[href*='ha-haus-display']").count() == 1)
+          and pg.locator(f"{P} .set p.hint a[href*='ha-haus-display']").count() == 1)
     pg.locator(f"{P} [data-act=s-disp-add]").click(); pg.wait_for_timeout(150)
     check("WD: neues Display mit Standard-Kacheln und allen Seiten", pg.locator(f"{P} .dcard").count() == 1
           and pg.locator(f"{P} .dpage.on").count() == 4 and pg.locator(f"{P} [data-disp-tile]").count() == 4)
@@ -3000,6 +3000,20 @@ def displays_einrichten():
     check("WE: Flashen aus dem Browser bzw. Hinweis mit Download", (wiz.locator("esp-web-install-button").count() == 1) if serial
           else (wiz.locator(".dwarn").count() == 1))
     check("WE: Firmware zum Herunterladen", wiz.locator("a[download][href$='factory.bin']").count() == 1)
+    # Firmware aus GitHub: Stand mit Version und „geprüft“, Knopf „Nach Firmware suchen“ lädt eine neuere
+    fwrow = pg.locator(f"{P} .dfw")
+    check("WE: Zeile Firmware mit Version und Stand der Abfrage", fwrow.count() == 1 and "0.2.0" in fwrow.inner_text()
+          and "geprüft" in fwrow.inner_text() and fwrow.locator("[data-act=s-disp-fwcheck]").count() == 1)
+    pg.evaluate("() => { window.__api.dispFirmwareNext = { error: 'GitHub nicht erreichbar (ClientError)' }; }")
+    fwrow.locator("[data-act=s-disp-fwcheck]").click(); pg.wait_for_timeout(400)
+    check("WE: Fehler der Abfrage, bisherige Firmware bleibt", "nicht erreichbar" in fwrow.inner_text() and "es bleibt 0.2.0" in fwrow.inner_text()
+          and "Keine Firmware geladen" in pg.locator(f"{P} .toast").inner_text())
+    pg.evaluate("() => { window.__api.dispFirmwareNext = { version: '0.2.1', error: null, manifest: '/haus_visualisierung_firmware/0.2.1/manifest.json', bin: '/haus_visualisierung_firmware/0.2.1/haus-display.factory.bin' }; }")
+    fwrow.locator("[data-act=s-disp-fwcheck]").click(); pg.wait_for_timeout(400)
+    check("WE: neuere Firmware geladen, Download zeigt sie", "0.2.1" in fwrow.inner_text() and "nicht erreichbar" not in fwrow.inner_text()
+          and wiz.locator("a[download][href*='/0.2.1/']").count() == 1
+          and pg.evaluate("window.__api.log.filter(l => l[1] === 'display_firmware_check').length") == 2)
+    pg.evaluate("() => { window.__api.dispFirmware = { ...window.__api.dispFirmware, version: '0.2.0', manifest: '/haus_visualisierung_firmware/0.2.0/manifest.json', bin: '/haus_visualisierung_firmware/0.2.0/haus-display.factory.bin' }; window.__api.dispFirmwareNext = null; }")
     if serial:
         pg.wait_for_function("!!customElements.get('esp-web-install-button')", timeout=5000)
     check("WE: ESP Web Tools mitgeliefert und geladen", not serial or pg.evaluate("!!customElements.get('esp-web-install-button')"))

@@ -1,17 +1,15 @@
-"""Wanddisplays einrichten: mitgelieferte Firmware, Geräte finden, übernehmen (Assistent im Reiter „Displays“).
+"""Wanddisplays einrichten: Firmware, Geräte finden, übernehmen (Assistent im Reiter „Displays“).
 
-Ablauf im Panel: Firmware aus dem Browser flashen (ESP Web Tools, Dateien aus ``firmware/`` dieser Integration),
-WLAN per Improv, dann findet Home Assistant das Gerät per mDNS (ESPHome-Erkennung). „Übernehmen“ bestätigt die
-Erkennung, erlaubt dem Gerät Aktionen (nötig für ``display_tap``) und das Panel ordnet es einem Display zu.
-Die Firmware kommt aus dem Repository ha-haus-display (CI, Zweig ``firmware``).
+Ablauf im Panel: Firmware aus dem Browser flashen (ESP Web Tools, Dateien aus dem Zwischenspeicher von firmware.py,
+geladen aus den GitHub-Releases von ha-haus-display), WLAN per Improv, dann findet Home Assistant das Gerät per mDNS
+(ESPHome-Erkennung). „Übernehmen“ bestätigt die Erkennung, erlaubt dem Gerät Aktionen (nötig für ``display_tap``)
+und das Panel ordnet es einem Display zu.
 """
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import re
-from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
@@ -22,41 +20,16 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
-from .const import DOMAIN, STATIC_URL, VERSION
+from .const import DOMAIN
 from .display import SERVICE_DATA, device_service
+from .firmware import URL as FIRMWARE_URL
+from .firmware import vtuple
 
 _LOGGER = logging.getLogger(__name__)
 
-FIRMWARE_DIR = Path(__file__).parent / "firmware"
-FIRMWARE_URL = f"{STATIC_URL}/firmware/{VERSION}"
 ESPHOME = "esphome"
 ALLOW = "allow_service_calls"  # Option der ESPHome-Integration: Gerät darf Aktionen ausführen
 PREFIX = "haus-display"
-
-
-def firmware_version() -> str | None:
-    """Version der mitgelieferten Firmware (None, wenn keine dabei ist). Blockierend: im Executor aufrufen."""
-    f = FIRMWARE_DIR / "version.txt"
-    try:
-        if (FIRMWARE_DIR / "manifest.json").is_file() and (FIRMWARE_DIR / "haus-display.factory.bin").is_file():
-            return f.read_text(encoding="utf-8").strip() or "?"
-    except OSError:
-        pass
-    return None
-
-
-def firmware_md5() -> str | None:
-    """MD5 der OTA-Datei (das Gerät prüft damit den Download). Blockierend: im Executor aufrufen."""
-    try:
-        return hashlib.md5((FIRMWARE_DIR / "haus-display.ota.bin").read_bytes()).hexdigest()  # noqa: S324 – Prüfsumme, keine Sicherheit
-    except OSError:
-        return None
-
-
-def vtuple(v: str) -> tuple[int, ...]:
-    """'0.3.0' → (0, 3, 0); Unlesbares → ()"""
-    m = re.match(r"\s*(\d+)\.(\d+)\.(\d+)", v or "")
-    return tuple(int(x) for x in m.groups()) if m else ()
 
 
 UPDATE_ACTION = "haus_update"  # API-Aktion der Firmware ab 0.3.0
@@ -68,10 +41,10 @@ def update_service(device: str) -> str:
 
 
 async def async_install(hass: HomeAssistant, device: str) -> str:
-    """Mitgelieferte Firmware über das Netz auf das Gerät bringen. Liefert die Version, wirft HomeAssistantError."""
+    """Geladene Firmware über das Netz auf das Gerät bringen. Liefert die Version, wirft HomeAssistantError."""
     fw, md5 = hass.data[DOMAIN].get("firmware"), hass.data[DOMAIN].get("firmware_md5")
     if not fw or not md5:
-        raise HomeAssistantError("In dieser Version der Integration ist keine Firmware enthalten")
+        raise HomeAssistantError("Noch keine Firmware aus GitHub geladen – unter Einstellungen → Displays „Nach Firmware suchen“")
     if not hass.services.has_service(ESPHOME, update_service(device)):
         raise HomeAssistantError(f"{device} kann noch kein Update über das Netz (Firmware vor {'.'.join(map(str, OTA_MIN))} "
                                  "oder offline) – einmal per USB unter Einstellungen → Geräte & Displays installieren")
@@ -80,7 +53,7 @@ async def async_install(hass: HomeAssistant, device: str) -> str:
     except NoURLAvailableError as err:
         raise HomeAssistantError("Keine interne Adresse von Home Assistant bekannt (Einstellungen → System → Netzwerk)") from err
     await hass.services.async_call(ESPHOME, update_service(device),
-                                   {"adresse": f"{base}{FIRMWARE_URL}/haus-display.ota.bin", "pruefsumme": md5}, blocking=True)
+                                   {"adresse": f"{base}{FIRMWARE_URL}/{fw}/haus-display.ota.bin", "pruefsumme": md5}, blocking=True)
     _LOGGER.info("Firmware %s an %s geschickt", fw, device)
     return fw
 
@@ -120,7 +93,7 @@ def list_devices(hass: HomeAssistant) -> list[dict]:
             "host": entry.data.get("host", ""), "online": online, "allowed": bool(entry.options.get(ALLOW)),
             "ready": has_service, "version": ver, "display": assigned.get(name), "hello": name in hello,
             "disabled": entry.disabled_by is not None,
-            # Update: neuere Firmware dabei; über das Netz nur ab 0.3.0 (sonst einmal per USB)
+            # Update: neuere Firmware geladen; über das Netz nur ab 0.3.0 (sonst einmal per USB)
             "update": bool(fw and ver and vtuple(fw) > vtuple(ver)),
             "ota": hass.services.has_service(ESPHOME, update_service(name)),
         })
@@ -194,6 +167,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_devices)
     websocket_api.async_register_command(hass, ws_adopt)
     websocket_api.async_register_command(hass, ws_update)
+    websocket_api.async_register_command(hass, ws_firmware_check)
     websocket_api.async_register_command(hass, ws_bell_test)
 
 
@@ -201,13 +175,27 @@ def async_register(hass: HomeAssistant) -> None:
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/display_devices"})
 @callback
 def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Gefundene Geräte und mitgelieferte Firmware für den Assistenten."""
-    fw = hass.data[DOMAIN].get("firmware")
+    """Gefundene Geräte und geladene Firmware (mit Stand der Abfrage) für den Reiter „Displays“."""
+    store = hass.data[DOMAIN].get("firmware_store")
+    if store:
+        store.async_want()  # noch keine Firmware: selbst bei GitHub nachsehen
     connection.send_result(msg["id"], {
         "devices": list_devices(hass),
-        "firmware": {"version": fw, "manifest": f"{FIRMWARE_URL}/manifest.json", "bin": f"{FIRMWARE_URL}/haus-display.factory.bin"} if fw else None,
+        "firmware": store.status() if store else None,
         "service": SERVICE_DATA,
     })
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/display_firmware_check"})
+@websocket_api.async_response
+async def ws_firmware_check(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Knopf „Nach Firmware suchen“: Releases jetzt abfragen und eine neuere passende Firmware laden."""
+    store = hass.data[DOMAIN].get("firmware_store")
+    if store is None:
+        connection.send_result(msg["id"], {"version": None, "error": "nicht bereit"})
+        return
+    connection.send_result(msg["id"], await store.async_check())
 
 
 @websocket_api.require_admin
