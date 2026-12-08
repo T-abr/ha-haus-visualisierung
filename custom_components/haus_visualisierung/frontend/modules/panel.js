@@ -59,6 +59,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (v !== this._view || (arg || null) !== this._arg) {
       this._view = v;
       this._arg = arg ? decodeURIComponent(arg) : null;
+      this._gp3d = undefined;  // Grundriss öffnet auf breiten Bildschirmen wieder in 3D
       this._dirty = true;
       this._schedule();
     }
@@ -487,6 +488,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if ((view || null) !== this._view || (arg || null) !== this._arg) {
       this._view = view || null;
       this._arg = arg ? decodeURIComponent(arg) : null;
+      this._gp3d = undefined;
       this._dirty = true;
       this._schedule();
     }
