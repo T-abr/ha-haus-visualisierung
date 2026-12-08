@@ -4082,6 +4082,13 @@ def grundriss_erweiterungen():
       p._layout = {{ ...p._layout, grundriss: {{ ...g }} }}; p._dirty = true; p._flush(); }})()"""); pg.wait_for_timeout(300)
     tp = pts()
     check("GR-Ext: Spur zum platzierten Melder durch die gesetzte Tür", tp and not tp[1] and tp[0].split(" ")[1:] == ["500,50", "900,300"])
+    # gesetzte Türen nur zum Flur: keine Abkürzung durch die Wand zwischen Küche und Büro (Ersatz nur für Räume ohne Tür)
+    pg.evaluate(f"""(() => {{ const p = {PP}, g = p._layout.grundriss; g.floors.og = {{ ...g.floors.og, rooms: [{{ area: "flur", pts: [[0,200],[1000,200],[1000,350],[0,350]] }},
+      {{ area: "kuche", pts: [[0,0],[500,0],[500,200],[0,200]] }}, {{ area: "buro", pts: [[500,0],[1000,0],[1000,200],[500,200]] }}], doors: [{{ x: 250, y: 200 }}, {{ x: 950, y: 200 }}],
+      items: [{{ e: "binary_sensor.flur_bewegung", x: 100, y: 300 }}, {{ e: "binary_sensor.buro_bewegung", x: 900, y: 100 }}] }};
+      p._layout = {{ ...p._layout, grundriss: {{ ...g }} }}; p._dirty = true; p._flush(); }})()"""); pg.wait_for_timeout(300)
+    tp = pts()
+    check("GR-Ext: Spur durch die Tür des Zielraums, nicht durch die Wand des Nachbarraums", tp and not tp[1] and tp[0].split(" ") == ["100,300", "950,200", "900,100"])
     # Räume ohne gemeinsame Wand und ohne Tür: gestrichelt direkt
     pg.evaluate(f"""(() => {{ const p = {PP}, g = p._layout.grundriss; g.floors.og = {{ ...g.floors.og, doors: [], rooms: [{{ area: "flur", pts: [[0,0],[400,0],[400,350],[0,350]] }}, {{ area: "buro", pts: [[600,0],[1000,0],[1000,350],[600,350]] }}] }};
       p._layout = {{ ...p._layout, grundriss: {{ ...g }} }}; p._dirty = true; p._flush(); }})()"""); pg.wait_for_timeout(300)
