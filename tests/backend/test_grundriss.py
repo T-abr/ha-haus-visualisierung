@@ -51,6 +51,11 @@ def test_sanitize() -> None:
     # Schalter der Erweiterungen: nur echte Wahrheitswerte, Rest bleibt an
     sw = sanitize_grundriss({"spur": False, "drei_d": "nein", "fluss": 0})
     assert sw["spur"] is False and all(sw[k] is True for k in FEATURES if k != "spur")
+    # Dach der 3D-Ansicht: Form nur aus der Liste, Drehen nur als Wahrheitswert
+    assert (sw["dach_form"], sw["dach_dreh"]) == ("sattel", False)
+    d = sanitize_grundriss({"dach_form": "walm", "dach_dreh": True})
+    assert (d["dach_form"], d["dach_dreh"]) == ("walm", True)
+    assert sanitize_grundriss({"dach_form": "kuppel", "dach_dreh": 1})["dach_form"] == "sattel"
     assert sanitize({"grundriss": {"floors": {"eg": eg}}})["grundriss"]["floors"]["eg"] == eg
     assert sanitize({"overview_style": "grundriss"})["overview_style"] == "grundriss"
 
