@@ -416,6 +416,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${tg("fullscreen", "Vollbild", "beim ersten Tippen; Kiosk-Browser wie Fully Kiosk erledigen das selbst")}
       ${tg("hide_sidebar", "Seitenleiste von Home Assistant ausblenden", "nur auf Wandpanels; wird beim Ausschalten zurückgesetzt")}
       ${tg("wake_alarm", "Bei neuem Alarm aufwecken", "Klingel weckt immer")}
+      ${tg("alarm_plan", "Bei Alarm Grundriss zeigen", "springt bei einem neuen Alarm auf den Grundriss und hebt den Raum hervor; nur mit Grundriss")}
       ${tg("night_dim", "Nachts dunkler", "im Hausmodus Nacht und in der Nachtzeit")}
       <div class="srow"><span class="lbl">Nachtzeit<small>von – bis, auch über Mitternacht</small></span><input class="inp s" type="time" data-set="wallpanel.night_from" value="${esc(W.night_from || "23:00")}"><input class="inp s" type="time" data-set="wallpanel.night_to" value="${esc(W.night_to || "06:00")}"></div>
       <div class="fl-title">Bildschirmschoner</div>

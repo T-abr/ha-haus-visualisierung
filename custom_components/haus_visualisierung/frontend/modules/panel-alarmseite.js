@@ -6,6 +6,7 @@ import { dom, entName, esc, HOUSE_MODES, icon, isOn, MODE_ICON, MODE_NAME, UPD }
 import { valveFor } from "./wasser.js";
 import { ALARMO_TXT, ALARMS, clockOf, dayOf, durTxt, evalAlertsAll, LEVEL_ICON, LEVEL_TXT, logRow, setAlarms, sinceTs, statusTxt } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
+import { gpAlarmJump } from "./grundriss.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
 const STIL = defCss("panel-alarmseite", `
@@ -274,7 +275,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
 
   _alRefresh() {
     if (!this.shadowRoot) return;
-    this.shadowRoot.querySelectorAll('[data-u="alarmpage"], [data-u="alerts"], [data-u="navbadge"], [data-k="alerts"], [data-u="hmode"], [data-u="focus"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+    this.shadowRoot.querySelectorAll('[data-u="alarmpage"], [data-u="alerts"], [data-u="navbadge"], [data-k="alerts"], [data-u="hmode"], [data-u="focus"], [data-u="gplan"], [data-u="gpalarm"]').forEach((el) => UPD[el.dataset.u].run(el, this));
   }
 
   _onAlarms(snap) {
@@ -285,9 +286,12 @@ const AlarmseiteMixin = (Base) => class extends Base {
       if ([...neu(snap)].some((k) => !old.has(k))) { this._wallActive = Date.now(); this._saverHide(); }
     }
     if (this._saverOn) this._saverDirty = true;
+    // Wandpanel: neuer Alarm → Grundriss mit dem betroffenen Raum (baut nach setAlarms neu auf)
+    const jump = gpAlarmJump(this, snap);
     const mutedKeys = (s) => Object.values((s && s.alarms) || {}).filter((a) => a.status === "stumm").map((a) => a.key).sort().join("|");
     const before = mutedKeys(ALARMS);
     setAlarms(snap);
+    if (jump) { this._dirty = true; this._schedule(); return; }
     // Stumm geschaltet/aufgehoben ändert, welche Räume im Aktiv-Fokus erscheinen → einmal neu aufbauen
     if (before !== mutedKeys(snap) && this._model) { this._dirty = true; this._schedule(); return; }
     this._alRefresh();

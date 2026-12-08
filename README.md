@@ -141,7 +141,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   vom Soll des Thermostats im Raum (ohne Thermostat vom Bereich 20–23 °C): grün im Ziel (±0,5°), türkis/blau zu kühl,
   gelb/orange zu warm, Abweichung als Zahl unter dem Wert, Flamme beim Heizen (abschaltbar). Dazu offene Fenster, Licht,
   Bewegung und Kameras, als Symbolreihe unter dem Raumnamen oder frei an ihrer echten Stelle (Editor-Werkzeug „Geräte“:
-  Gerät wählen, Stelle antippen, Symbol ziehen; rastet an Wänden ein). Ein Tipp auf den Raum öffnet die Raumseite, aufs
+  Gerät wählen, Stelle antippen, Symbol ziehen; rastet an Wänden ein). Live-Zustände: ein offenes platziertes Fenster
+  leuchtet als rotes Stück der nächsten Wand, Licht als warmer Schein um die Leuchte (bzw. über den Raum, Stärke nach
+  Helligkeit), Bewegung lässt die Fläche einmal pulsieren. Ebenfalls platzierbar: Rollläden mit Stellung, Rauch- und
+  Wassermelder (bei Alarm rot blinkend, ohne Platz nur dann in der Symbolreihe), Steckdosen (Tipp schaltet, Leistung
+  daneben) und Heizkreise. Räume mit Warnung färben sich orange, mit Alarm pulsieren sie rot; ein Banner zeigt den offenen
+  Alarm mit „Quittieren“. „Zeitreise“ spielt die letzten 24 Stunden im Plan ab (Schieberegler in 5-Minuten-Schritten,
+  Warnungen als Marken). Ein Tipp auf den Raum öffnet die Raumseite, aufs
   Licht schaltet das Raumlicht bzw. die platzierte Lampe, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
   breiten Monitor zwei Etagen nebeneinander), wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
   Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
@@ -262,7 +268,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Wandpanels und Displays
 
 - **Wandpanel-Modus** je Gerät (auch per `?wandpanel=1`): Vollbild ohne Seitenleiste, automatische Rückkehr zur
-  Startseite; Klingel, Alarme und Bewegung wecken auf. Nach einem Neustart oder Update von Home Assistant verbindet
+  Startseite; Klingel, Alarme und Bewegung wecken auf. Bei einem neuen Alarm springt das Wandpanel auf den Grundriss und
+  hebt den Raum hervor, bis jemand quittiert (abschaltbar: „Bei Alarm Grundriss zeigen“). Nach einem Neustart oder Update von Home Assistant verbindet
   sich das Wandpanel von selbst wieder: Es fragt mit wachsendem Abstand (5 s bis 60 s) nach, ob Home Assistant wieder
   antwortet, und lädt erst dann neu, wenn es sich nicht binnen 30 s von selbst verbunden hat (so landet der Browser
   nicht auf seiner Fehlerseite). Eine neue Version der Integration lädt es ebenfalls von selbst.

@@ -22,7 +22,7 @@ const DEFAULT_LAYOUT = {
   confirm_quick: true, show_trends: true, scenes: {}, grundriss: { temp_color: true, floors: {} },
   heating: { enabled: true, area: "", tank: [], tank_min: 30, tank_max: 65, stove: "", stove_pump: "", stove_hot: 50, curve: "", mixer: "", flow: "", outdoor: "",
     manual_curve: false, manual: { slope: 0.3, level: 0, room: 20, min: 22, max: 40, limit: 16 }, parts: { tank: true, stove: true, curve: true }, extra: [] },
-  wallpanel: { saver_min: 5, black_min: 0, return_min: 2, fullscreen: true, hide_sidebar: true, wake_alarm: true, night_dim: true, wander: false, weather: "", wake_entity: "",
+  wallpanel: { saver_min: 5, black_min: 0, return_min: 2, fullscreen: true, hide_sidebar: true, wake_alarm: true, alarm_plan: true, night_dim: true, wander: false, weather: "", wake_entity: "",
     night_from: "23:00", night_to: "06:00", clock_size: "l", sv_indoor: "",
     sv_date: true, sv_weather: true, sv_forecast: true, sv_pv: true, sv_mode: true, sv_appl: true, sv_shade: true, sv_status: true,
     photos: "", photo_sec: 30, photo_caption: true },

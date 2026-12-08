@@ -3812,7 +3812,7 @@ def grundriss():
     pg.locator(f"{E} .gper[data-v=buro]").click(); pg.wait_for_timeout(100)
     pg.locator(f"{E} [data-gpe=tool][data-v=dev]").click(); pg.wait_for_timeout(150)
     chips = pg.evaluate(f"[...{R}.querySelectorAll('.gpe-dc')].map(b => b.dataset.v)")
-    check("GR-Editor: Geräte des Raums zur Auswahl (Lichter, Bewegung), erstes gewählt", sorted(chips) == ["binary_sensor.buro_bewegung", "light.buro_decke", "light.buro_schreibtisch"]
+    check("GR-Editor: Geräte des Raums zur Auswahl (Lichter, Bewegung, Rollladen, Steckdose), erstes gewählt", sorted(chips) == ["binary_sensor.buro_bewegung", "cover.buro_rollo", "light.buro_decke", "light.buro_schreibtisch", "switch.buro_drucker"]
           and pg.locator(f"{E} .gpe-dc.on").get_attribute("data-v") == chips[0])
     e0, e1 = chips[0], chips[1]
     pg.locator(f"{E} .gpe-svg").scroll_into_view_if_needed()
@@ -3827,6 +3827,88 @@ def grundriss():
     check("GR-Editor: Symbol gezogen und gewählt", it() == [{"e": e0, "x": 200, "y": 140}] and pg.locator(f"{E} .gpe-dv.sel").count() == 1)
     pg.locator(f"{E} [data-gpe=unplace]").click(); pg.wait_for_timeout(150)
     check("GR-Editor: vom Plan genommen", it() == [] and pg.locator(f"{E} .gpe-dv").count() == 0)
+
+
+@gruppe("grundriss")
+def grundriss_live():
+    # ---------- Grundriss: Live-Zustände, weitere Gerätearten, Zeitreise, Alarm-Ansicht ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    plan = """{ temp_color: true, floors: {
+      og: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "schlafzimmer", pts: [[0,0],[500,0],[500,350],[0,350]] }, { area: "buro", pts: [[500,0],[1000,0],[1000,350],[500,350]] }],
+        items: [{ e: "binary_sensor.schlafzimmer_fenster", x: 250, y: 12 }, { e: "light.buro_decke", x: 750, y: 150 }, { e: "cover.buro_rollo", x: 900, y: 30 }, { e: "switch.buro_drucker", x: 600, y: 300 }] },
+      eg: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "wohnzimmer", pts: [[0,0],[600,0],[600,400],[300,400],[300,700],[0,700]] }, { area: "kuche", pts: [[600,0],[1000,0],[1000,400],[600,400]] }],
+        items: [{ e: "binary_sensor.wohnzimmer_rauchmelder", x: 300, y: 200 }, { e: "climate.wohnzimmer_fbh", x: 100, y: 600 }, { e: "switch.kuche_kaffeemaschine", x: 800, y: 200 }] } } }"""
+    setp = lambda pgx=None, extra="": (pgx or pg).evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {plan} }}; p._gpFloor = 'og'; {extra} p._dirty = true; p._flush(); }})()")
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(500); setp(); pg.wait_for_timeout(400)
+    gpd = lambda e: pg.locator(f'{P} .gpd[data-eid="{e}"]')
+    poly = lambda a: f"""{R}.querySelector('.gpr[data-area="{a}"]')"""
+    # 1 Live-Zustände
+    edge = pg.evaluate(f"""(() => {{ const l = {R}.querySelector('.gpedge[data-eid="binary_sensor.schlafzimmer_fenster"]'); return l && [l.classList.contains('on'), +l.getAttribute('y1'), +l.getAttribute('y2'), +l.getAttribute('x1') < 250, +l.getAttribute('x2') > 250]; }})()""")
+    check("GR-Live: offenes platziertes Fenster als rotes Kantenstück an der nächsten Wand", edge == [True, 0, 0, True, True])
+    check("GR-Live: Raumkontur nur für nicht platzierte Fenster", not pg.evaluate(f"{poly('schlafzimmer')}.classList.contains('open')"))
+    glow = pg.evaluate(f"""(() => {{ const g = {R}.querySelector('.gpglow[data-eid="light.buro_decke"]'), r = {R}.querySelector('.gpglr[data-area="buro"]'), s = {R}.querySelector('.gpglr[data-area="schlafzimmer"]');
+      return [+g.style.opacity > 0, g.getAttribute('clip-path').startsWith('url(#gpog-c'), +r.style.opacity > 0, !!s]; }})()""")
+    check("GR-Live: Lichtschein um die platzierte Leuchte (auf den Raum beschnitten) und über die Fläche", glow == [True, True, True, True])
+    pg.evaluate("window.__api.set('light.buro_decke', 'off')"); pg.wait_for_timeout(200)
+    check("GR-Live: Licht aus → kein Schein", pg.evaluate(f"""+{R}.querySelector('.gpglow[data-eid="light.buro_decke"]').style.opacity""") == 0)
+    check("GR-Live: kein Pulsieren beim Aufbau", not pg.evaluate(f"{poly('buro')}.classList.contains('pulse')"))
+    pg.evaluate("window.__api.set('binary_sensor.buro_bewegung', 'off')"); pg.wait_for_timeout(150)
+    pg.evaluate("window.__api.set('binary_sensor.buro_bewegung', 'on')"); pg.wait_for_timeout(150)
+    check("GR-Live: Bewegung lässt die Fläche einmal pulsieren", pg.evaluate(f"{poly('buro')}.classList.contains('pulse')"))
+    # 2 Weitere Gerätearten
+    check("GR-Geräte: Rollladen mit Stellung", gpd("cover.buro_rollo").inner_text().strip() == "100%" and "k-cover" in gpd("cover.buro_rollo").get_attribute("class"))
+    pg.evaluate("window.__api.set('cover.buro_rollo', 'open', { current_position: 40 })"); pg.wait_for_timeout(150)
+    check("GR-Geräte: Stellung folgt dem Zustand", gpd("cover.buro_rollo").inner_text().strip() == "40%")
+    gpd("switch.buro_drucker").click(); pg.wait_for_timeout(200)
+    a = pg.evaluate("window.__api.log").pop()
+    check("GR-Geräte: Tipp auf die Steckdose schaltet sie", a[:2] == ["switch", "turn_on"] and a[2]["entity_id"] == "switch.buro_drucker")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._gpFloor = 'eg'; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("GR-Geräte: Rauchmelder ruhig, Heizkreis und Steckdose platziert", gpd("binary_sensor.wohnzimmer_rauchmelder").count() == 1
+          and "on" not in gpd("binary_sensor.wohnzimmer_rauchmelder").get_attribute("class") and gpd("climate.wohnzimmer_fbh").count() == 1
+          and "on" in gpd("switch.kuche_kaffeemaschine").get_attribute("class"))
+    pg.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'on')"); pg.wait_for_timeout(200)
+    check("GR-Geräte: Rauchalarm – Melder rot, Raum pulsiert rot", "on" in gpd("binary_sensor.wohnzimmer_rauchmelder").get_attribute("class")
+          and pg.evaluate(f"{poly('wohnzimmer')}.classList.contains('alarm')"))
+    pg.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'off')"); pg.wait_for_timeout(200)
+    # 3 Zeitreise
+    pg.evaluate("""(() => { window.__api.hist = { 'light.buro_decke': [[1440, 'off'], [120, 'on'], [60, 'off']], 'binary_sensor.schlafzimmer_fenster': [[1440, 'off'], [30, 'on']] }; })()""")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._gpFloor = 'og'; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("GR-Zeit: Knopf nur auf der Seite", pg.locator(f"{P} .ptitle [data-act=gp-time]").count() == 1)
+    pg.locator(f"{P} .ptitle [data-act=gp-time]").click(); pg.wait_for_timeout(600)
+    check("GR-Zeit: Leiste mit Regler und „jetzt“", pg.locator(f"{P} .gptime input[type=range]").count() == 1
+          and pg.locator(f"{P} .gptl").inner_text() == "jetzt" and pg.locator(f"{P} .gpage.past").count() == 1)
+    log = pg.evaluate("window.__api.log").copy()
+    check("GR-Zeit: Verlauf der Plan-Geräte abgefragt", any(x[:2] == ["ws", "history"] and "light.buro_decke" in x[2]["ids"] and "camera.g6_entry" not in x[2]["ids"] for x in log))
+    # vor 90 Minuten: Licht war an, Fenster zu
+    pg.evaluate(f"""(() => {{ const r = {R}.querySelector('.gptime input[type=range]'); r.value = String(288 - 18); r.dispatchEvent(new Event('input')); }})()"""); pg.wait_for_timeout(200)
+    past = pg.evaluate(f"""(() => [+{R}.querySelector('.gpglow[data-eid="light.buro_decke"]').style.opacity > 0, {R}.querySelector('.gpedge[data-eid="binary_sensor.schlafzimmer_fenster"]').classList.contains('on')])()""")
+    check("GR-Zeit: Plan zeigt den Stand von vor 90 Minuten", past == [True, False] and pg.locator(f"{P} .gptl").inner_text() != "jetzt")
+    pg.locator(f"{P} .gptime [data-act=gp-play]").click(); pg.wait_for_timeout(450)
+    i = pg.evaluate(f"{PP}._gpTime.i")
+    check("GR-Zeit: Abspielen läuft vorwärts", i > 270)
+    pg.locator(f"{P} .gptime [data-act=gp-time]").click(); pg.wait_for_timeout(300)
+    check("GR-Zeit: „Jetzt“ beendet die Zeitreise", pg.locator(f"{P} .gptime").count() == 0 and pg.locator(f"{P} .gpage.past").count() == 0
+          and pg.evaluate(f"""{R}.querySelector('.gpedge[data-eid="binary_sensor.schlafzimmer_fenster"]').classList.contains('on')"""))
+    pg.evaluate("window.__api.hist = null")
+    # 4 Alarm-Ansicht am Wandpanel
+    wp = b.new_page(viewport={"width": 1280, "height": 800}); wp.on("pageerror", lambda e: errs.append(str(e)))
+    wp.goto(dense + "?wandpanel=1&view=licht"); wp.wait_for_timeout(600); setp(wp); wp.wait_for_timeout(300)
+    wp.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'on')"); wp.wait_for_timeout(500)
+    check("GR-Alarm: Wandpanel springt auf den Grundriss mit der Etage des Raums", wp.evaluate(f"{PP}._view") == "grundriss"
+          and wp.evaluate(f"{R}.querySelector('.gpbox').dataset.floor") == "eg")
+    check("GR-Alarm: Banner mit Meldung und Raum, Raum pulsiert rot", wp.locator(f"{P} .gpalarm").is_visible() and "Rauchmelder" in wp.locator(f"{P} .gpalarm").inner_text()
+          and wp.evaluate(f"""{R}.querySelector('.gpr[data-area="wohnzimmer"]').classList.contains('alarm')"""))
+    check("GR-Alarm: offener Alarm hält den Grundriss", wp.evaluate(f"(() => {{ const p = {PP}; p._wallActive = Date.now() - 3600000; p._wallTick(); return [p._view, !!p._saverOn]; }})()") == ["grundriss", False])
+    wp.locator(f"{P} .gpalarm [data-act=al-ack]").click(); wp.wait_for_timeout(400)
+    check("GR-Alarm: Quittieren blendet das Banner aus", not wp.locator(f"{P} .gpalarm").is_visible())
+    wp.goto(dense + "?wandpanel=1&view=licht"); wp.wait_for_timeout(600)
+    setp(wp, "p._layout.wallpanel = { ...p._layout.wallpanel, alarm_plan: false };"); wp.wait_for_timeout(300)
+    wp.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'off'); window.__api.set('binary_sensor.heizungsraum_wasser', 'on')"); wp.wait_for_timeout(400)
+    check("GR-Alarm: abschaltbar (bleibt auf der Seite)", wp.evaluate(f"{PP}._view") == "licht")
+    wp.close()
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(400); setp(); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'on')"); pg.wait_for_timeout(400)
+    check("GR-Alarm: ohne Wandpanel kein Sprung, aber Banner auf dem Grundriss", pg.evaluate(f"{PP}._view") == "grundriss" and pg.locator(f"{P} .gpalarm").is_visible())
 
 
 def auswahl(args):
