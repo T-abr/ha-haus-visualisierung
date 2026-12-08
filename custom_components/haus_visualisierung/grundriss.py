@@ -13,9 +13,10 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
   gespeicherte bleiben so erhalten).
 
 Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
-items: [{e, x, y}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
+items: [{e, x, y}], doors: [{x, y}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
-Symbolreihe unter dem Raumnamen. Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``.
+Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen (Weg der Bewegungsspur).
+Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,64}-[0-9a-f]{12}\.(png|jpg|webp|svg)$")
 LOOKS = ("orig", "dim", "invert")
 ENTITY_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]{1,200}$")
 MAX_FLOORS, MAX_ROOMS, MAX_PTS, MAX_ITEMS = 20, 80, 64, 300
+MAX_DOORS = 100
 SIZE_MIN, SIZE_MAX, SIZE_DEFAULT = 100, 20000, (1000, 700)
 CTYPE = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}
 SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
@@ -73,7 +75,7 @@ def default_grundriss() -> dict:
 
 
 def sanitize_grundriss(raw: Any) -> dict:
-    """Layout „grundriss“ prüfen: Schalter, Etagen, Bildname, Größe, Darstellung, Raumflächen, platzierte Geräte."""
+    """Layout „grundriss“ prüfen: Schalter, Etagen, Bildname, Größe, Darstellung, Raumflächen, platzierte Geräte, Türen."""
     out: dict = default_grundriss()
     if not isinstance(raw, dict):
         return out
@@ -112,8 +114,12 @@ def sanitize_grundriss(raw: Any) -> dict:
             items.append({"e": it["e"], "x": round(_num(it.get("x"), 0, w, 0), 1), "y": round(_num(it.get("y"), 0, h, 0), 1)})
             if len(items) >= MAX_ITEMS:
                 break
+        doors = []
+        for d in (f.get("doors") or [])[:MAX_DOORS]:
+            if isinstance(d, dict):
+                doors.append({"x": round(_num(d.get("x"), 0, w, 0), 1), "y": round(_num(d.get("y"), 0, h, 0), 1)})
         out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim",
-                              "rooms": rooms, "items": items}
+                              "rooms": rooms, "items": items, "doors": doors}
     return out
 
 

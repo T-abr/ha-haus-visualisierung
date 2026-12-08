@@ -32,7 +32,8 @@ def test_sanitize() -> None:
                              {"area": "kuche", "pts": [[0, 0], [1, 1]]},                     # zu wenig Ecken
                              {"area": "../x", "pts": [[0, 0], [1, 1], [2, 2]]}],
                    "items": [{"e": "light.decke", "x": 900, "y": 20.04}, {"e": "light.decke", "x": 1, "y": 1},   # doppelt
-                             {"e": "kein-entity", "x": 1, "y": 1}, {"e": "camera.flur"}, "x"]},
+                             {"e": "kein-entity", "x": 1, "y": 1}, {"e": "camera.flur"}, "x"],
+                   "doors": [{"x": 400.04, "y": 900}, "x", {"y": 3}]},
             "og": {"img": "../geheim.svg", "rooms": []},                                    # leer → weg
             "kg": {"img": "", "look": "bunt", "w": "x", "rooms": [{"area": "keller", "pts": [[0, 0], [10, 0], [10, 10]]}]},
             "../böse": {"rooms": [{"area": "a", "pts": [[0, 0], [1, 0], [1, 1]]}]},
@@ -42,8 +43,9 @@ def test_sanitize() -> None:
     eg = g["floors"]["eg"]
     assert eg == {"img": "eg-0123456789ab.svg", "w": 800, "h": 500, "look": "invert",
                   "rooms": [{"area": "wohnzimmer", "pts": [[0, 0], [800, 0], [800, 0], [0, 500]]}],
-                  "items": [{"e": "light.decke", "x": 800, "y": 20}, {"e": "camera.flur", "x": 0, "y": 0}]}
-    assert g["floors"]["kg"]["items"] == []
+                  "items": [{"e": "light.decke", "x": 800, "y": 20}, {"e": "camera.flur", "x": 0, "y": 0}],
+                  "doors": [{"x": 400, "y": 500}, {"x": 0, "y": 3}]}
+    assert g["floors"]["kg"]["items"] == [] and g["floors"]["kg"]["doors"] == []
     assert g["floors"]["kg"]["look"] == "dim" and (g["floors"]["kg"]["w"], g["floors"]["kg"]["h"]) == (1000, 700)
     assert sanitize({})["grundriss"] == default_grundriss() == DEFAULT_LAYOUT["grundriss"]
     # Schalter der Erweiterungen: nur echte Wahrheitswerte, Rest bleibt an
