@@ -12,9 +12,10 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 - Aufräumen: Dateien, die das Layout nicht mehr nennt, werden nach einem Tag gelöscht (frisch hochgeladene, noch nicht
   gespeicherte bleiben so erhalten).
 
-Layout ``grundriss``: {temp_color, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
+Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
 items: [{e, x, y}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
-platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera); nicht platzierte erscheinen als Symbolreihe unter dem Raumnamen.
+platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
+Symbolreihe unter dem Raumnamen. Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``.
 """
 
 from __future__ import annotations
@@ -61,13 +62,24 @@ def _num(v: Any, lo: float, hi: float, default: float) -> float:
     return min(max(float(v), lo), hi)
 
 
+# Erweiterungen, je einzeln abschaltbar (Standard an): Außenbereich, Verbrauch je Raum, Energiefluss, Tagesspanne,
+# langer Tipp (Szenen), „Alles aus“ je Etage, Bewegungsspur, 3D-Ansicht
+FEATURES = ("aussen", "verbrauch", "fluss", "spanne", "langtipp", "alles_aus", "spur", "drei_d")
+
+
+def default_grundriss() -> dict:
+    """Leeres Layout „grundriss“ mit allen Schaltern an."""
+    return {"temp_color": True, **{k: True for k in FEATURES}, "floors": {}}
+
+
 def sanitize_grundriss(raw: Any) -> dict:
-    """Layout „grundriss“ prüfen: Etagen, Bildname, Größe, Darstellung, Raumflächen, platzierte Geräte."""
-    out: dict = {"temp_color": True, "floors": {}}
+    """Layout „grundriss“ prüfen: Schalter, Etagen, Bildname, Größe, Darstellung, Raumflächen, platzierte Geräte."""
+    out: dict = default_grundriss()
     if not isinstance(raw, dict):
         return out
-    if isinstance(raw.get("temp_color"), bool):
-        out["temp_color"] = raw["temp_color"]
+    for k in ("temp_color", *FEATURES):
+        if isinstance(raw.get(k), bool):
+            out[k] = raw[k]
     floors = raw.get("floors")
     if not isinstance(floors, dict):
         return out

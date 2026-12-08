@@ -6,8 +6,8 @@ import time
 from homeassistant.core import HomeAssistant
 from test_push import _setup
 
-from custom_components.haus_visualisierung.const import DOMAIN
-from custom_components.haus_visualisierung.grundriss import cleanup, img_dir, sanitize_grundriss
+from custom_components.haus_visualisierung.const import DEFAULT_LAYOUT, DOMAIN
+from custom_components.haus_visualisierung.grundriss import FEATURES, cleanup, default_grundriss, img_dir, sanitize_grundriss
 from custom_components.haus_visualisierung.store import sanitize
 
 SVG = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><rect width="800" height="500"/></svg>'
@@ -45,7 +45,10 @@ def test_sanitize() -> None:
                   "items": [{"e": "light.decke", "x": 800, "y": 20}, {"e": "camera.flur", "x": 0, "y": 0}]}
     assert g["floors"]["kg"]["items"] == []
     assert g["floors"]["kg"]["look"] == "dim" and (g["floors"]["kg"]["w"], g["floors"]["kg"]["h"]) == (1000, 700)
-    assert sanitize({})["grundriss"] == {"temp_color": True, "floors": {}}
+    assert sanitize({})["grundriss"] == default_grundriss() == DEFAULT_LAYOUT["grundriss"]
+    # Schalter der Erweiterungen: nur echte Wahrheitswerte, Rest bleibt an
+    sw = sanitize_grundriss({"spur": False, "drei_d": "nein", "fluss": 0})
+    assert sw["spur"] is False and all(sw[k] is True for k in FEATURES if k != "spur")
     assert sanitize({"grundriss": {"floors": {"eg": eg}}})["grundriss"]["floors"]["eg"] == eg
     assert sanitize({"overview_style": "grundriss"})["overview_style"] == "grundriss"
 

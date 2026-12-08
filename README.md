@@ -151,6 +151,11 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Licht schaltet das Raumlicht bzw. die platzierte Lampe, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
   breiten Monitor zwei Etagen nebeneinander), wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
   Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
+  Erweiterungen, jede dort einzeln abschaltbar: Außenbereiche (Bereiche der Außen-Etage schraffiert auf dem Plan, PV,
+  Speicher und Wallbox als Symbole mit Leistung), Verbrauch je Raum und Energiefluss von PV/Speicher zu Räumen über 100 W,
+  Tagesspanne der letzten 24 h statt der Abweichung (Knopf „Spanne“), langer Tipp auf einen Raum mit seinen Szenen und
+  „Licht aus“, Knopf „Alles aus“ je Etage, Bewegungsspur der letzten 15 Minuten und eine gestapelte 3D-Ansicht aller
+  Etagen am breiten Monitor.
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.

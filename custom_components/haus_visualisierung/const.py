@@ -167,7 +167,9 @@ DEFAULT_LAYOUT: dict = {
     },
     "alarm_actions": [],           # Aktionen (KNX, Schalter, Sirene, Durchsage, Skript) – siehe actions.py
     "confirm_quick": True,         # Schnellzugriff vor dem Ausführen bestätigen
-    "grundriss": {"temp_color": True, "floors": {}},  # Grundriss je Etage: Bild + Raumflächen – siehe grundriss.py
+    # Grundriss je Etage: Bild + Raumflächen, Schalter der Erweiterungen (wie grundriss.FEATURES) – siehe grundriss.py
+    "grundriss": {"temp_color": True, "aussen": True, "verbrauch": True, "fluss": True, "spanne": True, "langtipp": True,
+                  "alles_aus": True, "spur": True, "drei_d": True, "floors": {}},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,

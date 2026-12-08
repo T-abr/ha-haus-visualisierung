@@ -29,7 +29,7 @@ class HvBase extends HTMLElement {
     // Feste Funktionen: addEventListener ignoriert dieselbe Funktion beim erneuten Einhängen (Ansichtswechsel im Dashboard
     // hängt Karten ab und wieder an), anonyme Funktionen kämen bei jedem connectedCallback doppelt dazu.
     this._onMove = this._onMove.bind(this);
-    this._onMenu = (e) => { const t = e.target.closest("[data-long]"); if (t) { e.preventDefault(); this._more(t.dataset.eid); } };
+    this._onMenu = (e) => { const t = e.target.closest("[data-long]"); if (t) { e.preventDefault(); this._longPress(t, e); } };
     this._onVis = () => { if (!document.hidden) { this._schedule(); this._camTick(true); } };
   }
 
@@ -176,7 +176,13 @@ class HvBase extends HTMLElement {
     }
     this._downAt = [e.clientX, e.clientY];
     clearTimeout(this._longT);
-    this._longT = setTimeout(() => { this._suppress = true; this._more(t.dataset.eid); }, 550);
+    const at = { clientX: e.clientX, clientY: e.clientY };
+    this._longT = setTimeout(() => { this._suppress = true; this._longPress(t, at); }, 550);
+  }
+  /** Langer Tipp: Detaildialog; im Grundriss (data-long="gp") das Menü des Raums */
+  _longPress(t, at) {
+    if (t.dataset.long === "gp") { this._pressAt = at; this._action("gp-menu", t); }
+    else this._more(t.dataset.eid);
   }
   _onUp() {
     clearTimeout(this._longT);
