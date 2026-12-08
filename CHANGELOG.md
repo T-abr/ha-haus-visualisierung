@@ -2,6 +2,16 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 3.5.1 – 2026-12-08
+
+### Behoben
+- Grundriss, 3D-Ansicht: Der Stapel aus Etagen und Dach passt jetzt vollständig in seinen Rahmen. Der Rahmen reicht bis
+  zum unteren Seitenrand, und der Stapel wird bei Bedarf verkleinert und mittig ausgerichtet (auch mit Zeitreise-Leiste
+  und bei geänderter Fenstergröße).
+
+### Tests
+- Bedienprüfung: 3D-Stapel mit Dach liegt ganz im Rahmen.
+
 ## 3.5.0 – 2026-12-08
 
 ### Neu
