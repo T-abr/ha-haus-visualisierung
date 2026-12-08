@@ -17,6 +17,7 @@ import { DOMAIN } from "./version.js";
 import { DEFAULT_LAYOUT, dc, entName, esc, icon, isOn, NF0, NF1, num, powerW, setHidden, setText, weit } from "./grundlagen.js";
 import { markDirty } from "./einstellungen.js";
 import { pvPanel, pvPath } from "./kameras.js";
+import { svPanel, SV_PANEL } from "./solar.js";
 import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
 import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
@@ -55,6 +56,7 @@ const FEATS = [
   ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ohne gesetzte Tür durch die Mitte der gemeinsamen Wand)"],
   ["drei_d", "3D-Ansicht", "Auf breiten Bildschirmen (nicht am Wandpanel) Standard: alle Etagen schräg übereinander, Tipp zeigt eine Etage allein"],
   ["dach", "Dach in der 3D-Ansicht", "Skizziertes Dach über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
+  ["pv_dach", "PV-Anlage auf dem Dach", "Module je String auf der passenden Dachfläche (Strings aus der Solar-Visualisierung, sonst ein Feld mit der PV-Leistung); leuchten nach aktueller Leistung, Tipp öffnet die Solar-Visualisierung"],
 ];
 /** Dachformen der 3D-Ansicht: Name, Neigung in Grad */
 const ROOFS = [["sattel", "Satteldach", 35], ["walm", "Walmdach", 35], ["pult", "Pultdach", 12], ["flach", "Flachdach", 0]];
@@ -403,6 +405,16 @@ function roofFaces(form, k) {
   const s = 50 / Math.cos(t), g = (50 * Math.tan(t)) / k;
   return [front(s, R), back(s, R), side(g, 90, false, "0,0 100,50 0,100"), side(g, 90, true, "100,0 0,50 100,100")];
 }
+/** Dachflächen, auf denen Module liegen können: je Fläche (Index wie roofFaces) Normale in der Innenbox (x = First),
+ *  Traufseite (b unten, t oben, l links, r rechts) und Größe als Anteil der Innenbox (Breite, Höhe) */
+function roofPvFaces(form, k) {
+  const deg = (ROOFS.find((r) => r[0] === form) || ROOFS[0])[2], t = (deg * Math.PI) / 180;
+  if (form === "flach") return [{ f: 0, n: [0, 0], eave: "b", w: 1, h: 1 }];
+  if (form === "pult") return [{ f: 0, n: [0, 1], eave: "b", w: 1, h: 1 / Math.cos(t) }];
+  const s = 0.5 / Math.cos(t), out = [{ f: 0, n: [0, 1], eave: "b", w: 1, h: s }, { f: 1, n: [0, -1], eave: "t", w: 1, h: s }];
+  if (form === "walm") out.push({ f: 2, n: [-1, 0], eave: "l", w: s / k, h: 1 }, { f: 3, n: [1, 0], eave: "r", w: s / k, h: 1 });
+  return out;
+}
 
 /** Dach über dem Rechteck, das die Innenräume der Etage umschließt; First entlang der längeren Seite
  *  (Satteldach/Pultdach mit „First drehen“ entlang der kürzeren) */
@@ -418,9 +430,136 @@ function roofHTML(p, f, c) {
   // Innenbox: x-Achse = First; quer gedreht um 90° um die Mitte
   const inner = along ? "left:0;top:0;width:100%;height:100%"
     : `left:${pc((1 - bh / bw) / 2)};top:${pc((1 - bw / bh) / 2)};width:${pc(bh / bw)};height:${pc(bw / bh)};transform:rotateZ(90deg)`;
-  const faces = roofFaces(form, along ? bw / bh : bh / bw).map(([css, pp]) => `<div class="gp3f" style="${css}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pp}"/></svg></div>`).join("");
+  const k = along ? bw / bh : bh / bw, RF = roofFaces(form, k);
+  const pv = feat(L, "pv_dach") ? pvRoof(p, RF, roofPvFaces(form, k), k, along) : new Map();
+  const faces = RF.map(([css, pp], i) => { const x = pv.get(i) || ["", ""]; return `<div class="gp3f" style="${css}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pp}"/>${x[0]}</svg>${x[1]}</div>`; }).join("");
   return `<div class="gp3rb" data-form="${form}" style="left:${pc((x0 - vx) / W)};top:${pc((y0 - vy) / H)};width:${pc(bw / W)};height:${pc(bh / H)}"><div class="gp3ri" style="${inner}">${faces}</div></div>`;
 }
+/* ------------------------------------------------------------------------ */
+/*  PV-Anlage auf dem Dach                                                    */
+/* ------------------------------------------------------------------------ */
+/** Dachfläche je String: automatisch (nach Ausrichtung) oder Himmelsrichtung; Ausrichtung wie Solar-Visualisierung (0 = Süd, −90 = Ost, 90 = West) */
+const PV_SIDES = [["auto", "Automatisch"], ["s", "Süden"], ["w", "Westen"], ["n", "Norden"], ["o", "Osten"]];
+const SIDE_AZ = { s: 0, w: 90, n: 180, o: -90 };
+/** Richtung Norden im Plan (Grad im Uhrzeigersinn) */
+const NORTHS = [[0, "oben"], [90, "rechts"], [180, "unten"], [270, "links"]];
+const MOD_WP = 430;        // Wp je Modul: Anzahl der gezeichneten Module = kWp / 0,43
+const PV_REF_KWP = 10;     // Bezug für die Helligkeit ohne bekannte kWp
+const PV_ON = 20;          // ab 20 W leuchten die Module
+const azTxt = (az) => { const d = ((Math.round(az) % 360) + 540) % 360 - 180; return Math.abs(d) <= 22 ? "Süd" : Math.abs(d) >= 158 ? "Nord" : `${d < 0 ? "Ost" : "West"}${Math.abs(d) < 68 ? " (Süd)" : Math.abs(d) > 112 ? " (Nord)" : ""}`; };
+
+/** PV-Strings: aus der Solar-Visualisierung (kWp, Ausrichtung, Leistung je String), sonst ein Feld mit der PV-Leistung der Erkennung.
+ *  [{ i, kwp, az, e, name }]; e leer = Leistung anteilig aus der Gesamt-PV (fehlender String-Sensor) */
+function pvStrings(h, m, L) {
+  const G = gpCfg(L), sv = svPanel(h), cfg = (sv && sv.config) || {}, pre = cfg.prefix || "growatt_modbus", side = G.pv_seite || [];
+  const az = (i, v) => SIDE_AZ[side[i]] ?? (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
+  const out = [];
+  (cfg.strings || []).forEach((st, i) => {
+    const kwp = Number(st && st.kwp), e = `sensor.${pre}_solar_pv${i + 1}_power`;
+    if (kwp > 0) out.push({ i, kwp, az: az(i, st.azimuth), e: h.states[e] ? e : "", name: `String ${i + 1}` });
+  });
+  if (out.length) return out;
+  const E = (m && m.energy) || {};
+  return E.pv ? [{ i: 0, kwp: G.pv_kwp > 0 ? G.pv_kwp : 0, az: az(0, null), e: E.pv, name: "PV-Anlage" }] : [];
+}
+/** Sensoren, die das Dach braucht (Bindung, Zeitreise) */
+function pvEids(h, m, L) {
+  const out = new Set(pvStrings(h, m, L).map((x) => x.e).filter(Boolean)), E = (m && m.energy) || {};
+  if (E.pv) out.add(E.pv);
+  return [...out];
+}
+/** Module eines Strings je Fläche in Reihen von der Traufe aus, jede Reihe mittig. Gibt [Reihen-Rechtecke in Flächen-%] je String zurück.
+ *  fw, fh = Größe der Fläche in Einheiten der Innenbox-Höhe, L0 = längere Hausseite in denselben Einheiten. */
+function pvModules(pts, eave, fw, fh, list, L0) {
+  const vert = eave === "l" || eave === "r", U = vert ? fh : fw;
+  const toC = ([x, y]) => (eave === "b" ? [(x / 100) * fw, ((100 - y) / 100) * fh] : eave === "t" ? [(x / 100) * fw, (y / 100) * fh]
+    : eave === "l" ? [(y / 100) * fh, (x / 100) * fw] : [(y / 100) * fh, ((100 - x) / 100) * fw]);
+  const fromC = (u, v) => (eave === "b" ? [(u / fw) * 100, 100 - (v / fh) * 100] : eave === "t" ? [(u / fw) * 100, (v / fh) * 100]
+    : eave === "l" ? [(v / fw) * 100, (u / fh) * 100] : [100 - (v / fw) * 100, (u / fh) * 100]);
+  const cp = pts.split(" ").map((q) => toC(q.split(",").map(Number))), vmax = Math.max(...cp.map((q) => q[1]));
+  // Breite der Fläche auf Höhe v (konvexes Vieleck)
+  const iv = (v) => {
+    const xs = [];
+    cp.forEach((a, j) => { const b = cp[(j + 1) % cp.length]; if ((a[1] - v) * (b[1] - v) <= 0 && a[1] !== b[1]) xs.push(a[0] + ((v - a[1]) / (b[1] - a[1])) * (b[0] - a[0])); });
+    return xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, U];
+  };
+  const mw = L0 / 11, mh = L0 / 7, gap = mw * 0.08, mar = L0 * 0.02, res = new Map(list.map((x) => [x.i, []]));
+  let si = 0, left = list.length ? list[0].n : 0;
+  for (let v = mar; si < list.length && v + mh <= vmax - mar; v += mh + gap) {
+    const [a1, b1] = iv(v), [a2, b2] = iv(v + mh), lo = Math.max(a1, a2) + mar, hi = Math.min(b1, b2) - mar;
+    const fit = Math.floor((hi - lo + gap) / (mw + gap));
+    if (fit <= 0) continue;
+    const total = list.slice(si).reduce((s0, x, j) => s0 + (j ? x.n : left), 0), cnt = Math.min(fit, total);
+    let u = lo + (hi - lo - (cnt * mw + (cnt - 1) * gap)) / 2;
+    for (let c0 = 0; c0 < cnt && si < list.length;) {
+      const take = Math.min(left, cnt - c0), [x0, y0] = fromC(u, v), [x1, y1] = fromC(u + take * mw + (take - 1) * gap, v + mh);
+      res.get(list[si].i).push({ x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), n: take, vert });
+      u += take * (mw + gap); c0 += take; left -= take;
+      if (left <= 0) { si++; left = si < list.length ? list[si].n : 0; }
+    }
+  }
+  return res;
+}
+/** Modulfelder auf dem Dach: Map Flächen-Index → [SVG im Flächenbild, HTML-Beschriftungen] */
+function pvRoof(p, RF, PF, k, along) {
+  const h = p._hass, m = p._model, G = gpCfg(p._layout), strs = pvStrings(h, m, p._layout), res = new Map();
+  if (!strs.length) return res;
+  // Normale in Planrichtung (quer gedrehte Innenbox: x → y), Himmelsrichtung des Strings als Planrichtung (Norden laut Einstellung)
+  const nrm = (n) => (along ? n : [-n[1], n[0]]), N = Number(G.nord) || 0;
+  const dir = (az) => { const t = ((N + 180 + az) * Math.PI) / 180; return [Math.sin(t), -Math.cos(t)]; };
+  const by = new Map();
+  for (const st of strs) {
+    const d = dir(st.az);
+    let best = PF[0], bs = -Infinity;
+    for (const f of PF) { const n = nrm(f.n), sc = n[0] * d[0] + n[1] * d[1]; if (sc > bs + 1e-6) { bs = sc; best = f; } }
+    if (!by.has(best.f)) by.set(best.f, []);
+    by.get(best.f).push({ i: st.i, n: st.kwp > 0 ? Math.max(1, Math.round((st.kwp * 1000) / MOD_WP)) : 999 });
+  }
+  const act = svPanel(h) ? `data-act="link" data-path="/${SV_PANEL}"` : `data-act="more" data-eid="${esc(strs[0].e)}"`;
+  for (const f of PF) {
+    const list = by.get(f.f);
+    if (!list) continue;
+    const mods = pvModules(RF[f.f][1], f.eave, f.w * k, f.h, list, Math.max(k, 1));
+    let svg = "", lab = "";
+    for (const { i } of list) {
+      const rows = mods.get(i) || [];
+      if (!rows.length) continue;
+      // je Reihe ein Rechteck mit Trennlinien zwischen den Modulen (quer zur Traufe)
+      const body = rows.map((r) => {
+        const lines = [];
+        for (let j = 1; j < r.n; j++) lines.push(r.vert ? `M${r1(r.x)} ${r1(r.y + (r.h * j) / r.n)}h${r1(r.w)}` : `M${r1(r.x + (r.w * j) / r.n)} ${r1(r.y)}v${r1(r.h)}`);
+        return `<rect x="${r1(r.x)}" y="${r1(r.y)}" width="${r1(r.w)}" height="${r1(r.h)}"/>${lines.length ? `<path d="${lines.join("")}"/>` : ""}`;
+      }).join("");
+      svg += `<g class="gppv" data-s="${i}" data-n="${rows.reduce((s0, r) => s0 + r.n, 0)}" ${act}><title></title>${body}</g>`;
+      const xs = rows.flatMap((r) => [r.x, r.x + r.w]), ys = rows.flatMap((r) => [r.y, r.y + r.h]);
+      lab += `<b class="gppvl" data-s="${i}" style="left:${r1((Math.min(...xs) + Math.max(...xs)) / 2)}%;top:${r1((Math.min(...ys) + Math.max(...ys)) / 2)}%"></b>`;
+    }
+    res.set(f.f, [svg, lab]);
+  }
+  return res;
+}
+/** Leistung und Leuchten der Modulfelder (live und in der Zeitreise) */
+function updatePvRoof(el, c) {
+  const live = c._hass, h = timeHass(c), m = c._model, E = m.energy || {}, strs = pvStrings(live, m, c._layout);
+  const tot = E.pv ? powerW(h.states[E.pv]) : null, sum = strs.reduce((s0, x) => s0 + x.kwp, 0);
+  for (const st of strs) {
+    let w = st.e ? powerW(h.states[st.e]) : null;
+    if (w === null && !st.e && tot !== null) w = sum > 0 ? (tot * st.kwp) / sum : tot;
+    const on = w !== null && w >= PV_ON, lvl = on ? Math.min(1, w / (1000 * (st.kwp || PV_REF_KWP))) : 0;
+    const txt = w === null ? "" : on ? kwTxt(w) : "";
+    const tip = `${st.name}${st.kwp ? ` (${NF1.format(st.kwp)} kWp, ${azTxt(st.az)})` : ""}: ${w === null ? "–" : kwTxt(Math.max(0, w))}`;
+    el.querySelectorAll(`.gppv[data-s="${st.i}"]`).forEach((g) => {
+      g.classList.toggle("on", on);
+      const o = on ? String(r1(0.3 + 0.7 * lvl)) : "";
+      if (g._o !== o) { g._o = o; g.style.setProperty("--pvl", o || "0"); }
+      const t = g.querySelector("title");
+      if (t && t.textContent !== tip) t.textContent = tip;
+    });
+    el.querySelectorAll(`.gppvl[data-s="${st.i}"]`).forEach((b) => { if (b.textContent !== txt) b.textContent = txt; });
+  }
+}
+const pvRoofWatch = (el, c) => pvEids(c._hass, c._model, c._layout);
+
 /** Dach sichtbar? (Knopf „Dach“, gemerkt je Browser, Standard sichtbar) */
 function roofShown(p) {
   if (p._gpRoof === undefined) { try { p._gpRoof = localStorage.getItem("hv-gp-dach") !== "0"; } catch (err) { p._gpRoof = true; } }
@@ -450,7 +589,7 @@ function planPageHTML(p, ov = false) {
     const lv = (x) => (x.f.outdoor ? -99 : x.f.level ?? 0), st = [...list].sort((x, y) => lv(x) - lv(y));
     // skizziertes Dach als eigene Ebene über der obersten Innen-Etage
     const top = st[st.length - 1], roof = RF && !top.f.outdoor ? roofHTML(p, top.f, top.c) : "";
-    const rl = roof ? `<div class="gp3l gp3r" aria-hidden="true" style="--i:${st.length};--gpar:${ar(top)}">${roof}</div>` : "";
+    const rl = roof ? `<div class="gp3l gp3r"${roof.includes("gppv") ? ' data-u="gproof"' : ""} style="--i:${st.length};--gpar:${ar(top)}">${roof}</div>` : "";
     plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${ar(x)}" title="${esc(x.f.name)} öffnen">
       <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}${rl}</div>`;
   } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c, !ov)}</div>`).join("");
@@ -938,6 +1077,8 @@ function timeEids(p) {
       devList(a, h).forEach((d) => { if (d.kind !== "camera") out.add(d.e); });
     }
   }
+  // PV auf dem Dach: Leistung je String läuft in der Zeitreise mit
+  if (p._gp3d !== false && feat(p._layout, "dach") && feat(p._layout, "pv_dach")) pvEids(h, m, p._layout).forEach((e) => out.add(e));
   return [...out];
 }
 const tsOf = (x) => (typeof (x.lu ?? x.lc) === "number" ? (x.lu ?? x.lc) * 1000 : Date.parse(x.last_updated || x.last_changed || ""));
@@ -983,6 +1124,7 @@ function timeRefresh(p) {
   const root = p.shadowRoot;
   if (!root) return;
   root.querySelectorAll('[data-u="gplan"]').forEach((el) => updatePlan(el, p));
+  root.querySelectorAll('[data-u="gproof"]').forEach((el) => updatePvRoof(el, p));
   root.querySelectorAll('[data-u="gptime"]').forEach((el) => updateTime(el, p));
 }
 
@@ -1380,6 +1522,12 @@ const GP_CSS = `
 .gp3rb,.gp3ri{position:absolute;transform-style:preserve-3d}
 .gp3f{position:absolute}.gp3f svg{display:block;width:100%;height:100%;overflow:visible}
 .gp3f polygon{fill:rgba(205,218,238,.12);stroke:rgba(232,240,252,.8);stroke-width:1.5;stroke-dasharray:6 5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gp3r:hover{transform:translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg)}
+.gppv{pointer-events:auto;cursor:pointer;--pvl:0}
+.gppv rect{fill:#1d2f55;stroke:#7d93bd;stroke-width:1;vector-effect:non-scaling-stroke;transition:fill .4s}.gppv path{fill:none;stroke:#7d93bd;stroke-width:.8;vector-effect:non-scaling-stroke}
+.gppv.on rect{fill:color-mix(in srgb,#ffd166 calc(var(--pvl) * 100%),#1d2f55);stroke:#ffe9a8}.gppv.on path{stroke:rgba(90,70,20,.55)}
+.gppv.on{filter:drop-shadow(0 0 calc(var(--pvl) * 8px) rgba(255,209,102,.7))}
+.gppvl{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:8px;white-space:nowrap;pointer-events:none}.gppvl:empty{display:none}
 .gp3l .gpbox{width:100%;box-shadow:0 30px 60px rgba(0,0,0,.45)}
 .gp3l .gpwrap,.gp3l .gpwrap *{pointer-events:none}
 .gp3l .gpoff{display:none}
@@ -1422,9 +1570,19 @@ function planSettingsHTML(p, D) {
     <h3 class="gpfh">Erweiterungen</h3>
     ${FEATS.map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
     ${G.dach !== false && G.drei_d !== false ? `<div class="srow"><span class="lbl">Dachform</span><select class="inp" data-set="grundriss.dach_form">${ROOFS.map(([k, t]) => `<option value="${k}" ${(G.dach_form || "sattel") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-    <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>` : ""}
+    <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>${G.pv_dach !== false ? pvSettingsHTML(p, G) : ""}` : ""}
     <div class="gped" data-u="gpedit"></div>
     ${GP_CSS_TAG}<style>${ED_CSS}</style></div>`;
+}
+
+/** Einstellungen der PV auf dem Dach: Norden im Plan, Dachfläche je String, ohne Solar-Visualisierung die kWp */
+function pvSettingsHTML(p, G) {
+  const h = p._hass, strs = pvStrings(h, p._model, { ...p._layout, grundriss: { ...G, pv_seite: [] } }), sv = svPanel(h) && strs.length && strs[0].name !== "PV-Anlage";
+  const side = G.pv_seite || [];
+  const sel = (i, hint) => `<div class="srow"><span class="lbl">Dachfläche ${sv ? `String ${i + 1}` : "der PV"}<small>${esc(hint)}</small></span><select class="inp" data-set="grundriss.pv_seite.${i}">${PV_SIDES.map(([k, t]) => `<option value="${k}" ${(side[i] || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+  const rows = sv ? strs.map((st) => sel(st.i, `${NF1.format(st.kwp)} kWp, Ausrichtung laut Solar-Visualisierung: ${azTxt(st.az)}; automatisch = Dachfläche, die am besten dazu passt`)).join("")
+    : `${sel(0, "Automatisch = nach Süden zeigende Dachfläche")}<div class="srow"><span class="lbl">Anlagenleistung (kWp)<small>Für die Zahl der Module und die Helligkeit; leer = Dachfläche voll, Bezug 10 kWp. Mit der Solar-Visualisierung kommt das je String von dort.</small></span><input class="inp" type="number" min="0" max="100" step="0.1" style="width:90px" data-set="grundriss.pv_kwp" data-num="1" value="${G.pv_kwp > 0 ? G.pv_kwp : ""}"></div>`;
+  return `<div class="srow"><span class="lbl">Norden im Plan<small>Für die Ausrichtung der PV-Module auf dem Dach</small></span><select class="inp" data-set="grundriss.nord" data-num="1">${NORTHS.map(([k, t]) => `<option value="${k}" ${(Number(G.nord) || 0) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>${strs.length ? rows : '<div class="srow"><span class="lbl">PV-Anlage<small>Keine PV-Leistung erkannt (Einstellungen → Energie oder Solar-Visualisierung)</small></span></div>'}`;
 }
 
 function edDirty(p) {
@@ -1946,4 +2104,4 @@ const ED_CSS = `
 .gpe-dv.act{pointer-events:auto;cursor:move;opacity:1}.gpe-dv.sel{box-shadow:0 0 0 2px #ffc457;color:#ffc457}
 `;
 
-export { gpAction, gpAlarmHold, gpAlarmJump, gpCfg, gpWatch, mountEditor, planFloors, planOn, planPageHTML, planSettingsHTML, tempColor, tempDev, updateAlarmBanner, updatePlan, updateTime };
+export { gpAction, gpAlarmHold, gpAlarmJump, gpCfg, gpWatch, mountEditor, planFloors, planOn, planPageHTML, planSettingsHTML, pvRoofWatch, tempColor, tempDev, updateAlarmBanner, updatePlan, updatePvRoof, updateTime };
