@@ -590,7 +590,9 @@ function planPageHTML(p, ov = false) {
     // skizziertes Dach als eigene Ebene über der obersten Innen-Etage
     const top = st[st.length - 1], roof = RF && !top.f.outdoor ? roofHTML(p, top.f, top.c) : "";
     const rl = roof ? `<div class="gp3l gp3r"${roof.includes("gppv") ? ' data-u="gproof"' : ""} style="--i:${st.length};--gpar:${ar(top)}">${roof}</div>` : "";
-    plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${ar(x)}" title="${esc(x.f.name)} öffnen">
+    // Maßstab und Versatz der letzten Messung übernehmen, damit der Stapel beim Neuaufbau nicht springt (fit3d)
+    const F = p._gp3fit || { f: 1, dy: 0, h: 0 };
+    plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)};--fit:${F.f};--dy:${F.dy}px${F.h ? `;height:${F.h}px` : ""}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${ar(x)}" title="${esc(x.f.name)} öffnen">
       <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}${rl}</div>`;
   } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c, !ov)}</div>`).join("");
   // Zeitreise, Tagesspanne und 3D nur auf der eigenen Seite (nicht in der Übersicht-Variante)
@@ -1004,6 +1006,50 @@ function drawTrail(el, p, f, rooms, W, H, placed, doors) {
   const d3 = el.closest(".gp3d");
   if (d3) link3d(d3);
 }
+/**
+ * 3D-Ansicht: Rahmen bis zum unteren Rand der Seite strecken und den Stapel (Etagen, Dach, Beschriftungen) so
+ * verkleinern und verschieben, dass er vollständig hineinpasst (nie vergrößern). Gemessen wird nach dem Aufbau
+ * und bei jeder Größenänderung; Maßstab und Versatz merkt sich das Panel für den nächsten Aufbau.
+ */
+function fit3d(d3, p) {
+  if (d3._ft) return;
+  d3._ft = requestAnimationFrame(() => {
+    d3._ft = 0;
+    if (!d3.isConnected) return;
+    const main = d3.closest("main");
+    if (!d3._ro) {
+      d3._ro = new ResizeObserver(() => fit3d(d3, p)); d3._ro.observe(d3); if (main) d3._ro.observe(main);
+      // die Perspektive verzerrt etwas: nach dem Übergang nachmessen, bis es passt
+      d3.addEventListener("transitionend", (ev) => { if (ev.propertyName === "transform" && ev.target.classList.contains("gp3l") && !ev.target.matches(":hover")) fit3d(d3, p); });
+    }
+    if (main) {
+      const mr = main.getBoundingClientRect(), top = d3.getBoundingClientRect().top - mr.top + main.scrollTop;
+      const h = Math.max(420, Math.floor(main.clientHeight - top - (parseFloat(getComputedStyle(main).paddingBottom) || 0)));
+      if (Math.abs(h - d3.offsetHeight) > 1) d3.style.height = `${h}px`;
+    }
+    const box = d3.getBoundingClientRect();
+    if (!box.height || !box.width) return;
+    const st = d3.style, f0 = parseFloat(st.getPropertyValue("--fit")) || 1, y0 = parseFloat(st.getPropertyValue("--dy")) || 0;
+    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    let t = Infinity, b = -Infinity, l = Infinity, r = -Infinity;
+    for (const e of d3.querySelectorAll(".gp3l .gpbox, .gp3n, .gp3f")) {
+      const q = e.getBoundingClientRect();
+      if (!q.width && !q.height) continue;
+      t = Math.min(t, q.top); b = Math.max(b, q.bottom); l = Math.min(l, q.left); r = Math.max(r, q.right);
+    }
+    if (!(b > t)) return;
+    // auf Maßstab 1 ohne Versatz zurückrechnen (jede Ebene skaliert um die Mitte des Rahmens)
+    const un = (v, c, d) => (v - c - d) / f0 + c;
+    t = un(t, cy, y0); b = un(b, cy, y0); l = un(l, cx, 0); r = un(r, cx, 0);
+    const pad = 24; // Luft für das Anheben beim Darüberfahren und den Schatten
+    const f = Math.min(1, (box.height - 2 * pad) / (b - t), (box.width - 2 * pad) / (r - l));
+    const dy = Math.round(-f * ((t + b) / 2 - cy));
+    const F = { f: Math.round(f * 1000) / 1000, dy, h: d3.offsetHeight };
+    p._gp3fit = F;
+    if (Math.abs(F.f - f0) < 0.005 && Math.abs(dy - y0) < 2) return;
+    st.setProperty("--fit", String(F.f)); st.setProperty("--dy", `${dy}px`);
+  });
+}
 /** 3D-Ansicht: senkrechte, gestrichelte Linien zwischen den Marken eines Etagenwechsels (gleiches data-ch auf zwei Etagen) */
 function link3d(d3) {
   if (d3._lk) return;
@@ -1272,6 +1318,7 @@ function updatePlan(el, c) {
   const byArea = past ? new Map() : alertsByArea(live, m, L);
   const mot = el._mot || (el._mot = new Map()), first = !el._seen;
   el._seen = true;
+  if (first) { const d3 = el.closest(".gp3d"); if (d3) fit3d(d3, c); }
   // Tagesspanne (nur auf der Seite Grundriss), nach 15 min neu laden
   const SP = feat(L, "spanne") && c._gpSpan && c._gpSpan.on && !el.closest(".ov") ? c._gpSpan : null;
   if (SP && !SP.loading && Date.now() - SP.at > SPAN_TTL) spanLoad(c);
@@ -1513,16 +1560,16 @@ const GP_CSS = `
 .gpmt{font-size:12px;color:var(--hv-dim);padding:2px 6px 4px}.gpme{color:var(--hv-dim);padding:2px 6px}
 .gpmi{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--hv-text);font:inherit;font-size:14px;padding:7px 8px;border-radius:8px;cursor:pointer;text-align:left}
 .gpmi:hover{background:rgba(255,255,255,.07)}.gpmi[disabled]{opacity:.45;cursor:default}.gpmi ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
-.gp3d{position:relative;flex:1 1 auto;width:100%;display:grid;grid-template:100% / 100%;place-items:center;height:calc(100vh - 190px);min-height:420px;perspective:2400px;overflow:hidden;--gap:calc(min(62vh,560px) / var(--n))}
+.gp3d{position:relative;flex:1 1 auto;width:100%;display:grid;grid-template:100% / 100%;place-items:center;height:calc(100vh - 120px);min-height:420px;perspective:2400px;overflow:hidden;--gap:calc(min(62vh,560px) / var(--n))}
 .gp3l{grid-area:1/1;position:relative;z-index:var(--i);width:min(50%,calc((100vh - 320px) * var(--gpar)));cursor:pointer;
-  transform:translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg);transition:transform .35s}
-.gp3l:hover{transform:translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap) - 14px)) rotateX(55deg) rotateZ(-30deg)}
+  transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg);transition:transform .35s}
+.gp3l:hover{transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap) - 14px)) rotateX(55deg) rotateZ(-30deg)}
 .gp3l{transform-style:preserve-3d}
 .gp3r{pointer-events:none;aspect-ratio:var(--gpar)}
 .gp3rb,.gp3ri{position:absolute;transform-style:preserve-3d}
 .gp3f{position:absolute}.gp3f svg{display:block;width:100%;height:100%;overflow:visible}
 .gp3f polygon{fill:rgba(205,218,238,.12);stroke:rgba(232,240,252,.8);stroke-width:1.5;stroke-dasharray:6 5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.gp3r:hover{transform:translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg)}
+.gp3r:hover{transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg)}
 .gppv{pointer-events:auto;cursor:pointer;--pvl:0}
 .gppv rect{fill:#1d2f55;stroke:#7d93bd;stroke-width:1;vector-effect:non-scaling-stroke;transition:fill .4s}.gppv path{fill:none;stroke:#7d93bd;stroke-width:.8;vector-effect:non-scaling-stroke}
 .gppv.on rect{fill:color-mix(in srgb,#ffd166 calc(var(--pvl) * 100%),#1d2f55);stroke:#ffe9a8}.gppv.on path{stroke:rgba(90,70,20,.55)}

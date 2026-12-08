@@ -4119,7 +4119,11 @@ def grundriss_erweiterungen():
     pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
     check("GR-Ext: Knopf „Dach“ blendet aus und merkt es sich", pg.locator(f"{P} .gp3r").count() == 0 and pg.evaluate("localStorage.getItem('hv-gp-dach')") == "0"
           and pg.locator(f"{P} .gpage.d3").count() == 1)
-    pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
+    pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(1500)
+    fit = pg.evaluate(f"""(() => {{ const f = {R}.querySelector('.gp3d'), b = f.getBoundingClientRect(); let t = 1e9, u = -1e9;
+      f.querySelectorAll('.gp3l .gpbox, .gp3n, .gp3f').forEach(e => {{ const q = e.getBoundingClientRect(); if (q.height) {{ t = Math.min(t, q.top); u = Math.max(u, q.bottom); }} }});
+      return [t >= b.top, u <= b.bottom, b.bottom > innerHeight - 60]; }})()""")
+    check("GR-Ext: 3D-Stapel mit Dach passt ganz in den Rahmen, Rahmen reicht bis unten", fit == [True, True, True])
     d3 = lambda flags: (setp(flags), pg.evaluate(f"(() => {{ const p = {PP}; p._gp3d = true; p._dirty = true; p._flush(); }})()"), pg.wait_for_timeout(300))
     # PV auf dem Dach: ohne Strings der Solar-Visualisierung ein Feld mit der Gesamt-PV auf der Südfläche (Norden oben → vordere Fläche)
     pv = lambda: pg.evaluate(f"""[...{R}.querySelectorAll('.gp3r .gp3f')].map((f, i) => [...f.querySelectorAll('.gppv')].map(g => [i, g.dataset.s, +g.dataset.n, g.classList.contains('on'),
