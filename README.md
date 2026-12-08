@@ -151,6 +151,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Warnungen als Marken). Ein Tipp auf den Raum öffnet die Raumseite, aufs
   Licht schaltet das Raumlicht bzw. die platzierte Lampe, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
   breiten Monitor zwei Etagen nebeneinander), wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
+  Alle Etagen werden an den Außenmauern ausgerichtet: gleicher Maßstab, gleiche Lage, auch nebeneinander und in 3D, egal
+  wie groß das Bild ist oder wie viel Rand es hat (Rahmen automatisch aus den Innenräumen, Werkzeug „Außenmauern“ im Editor).
   Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
   Erweiterungen, jede dort einzeln abschaltbar: Außenbereiche (Bereiche der Außen-Etage schraffiert auf dem Plan, PV,
   Speicher und Wallbox als Symbole mit Leistung), Verbrauch je Raum und Energiefluss von PV/Speicher zu Räumen über 100 W,

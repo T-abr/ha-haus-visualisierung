@@ -33,9 +33,10 @@ def test_sanitize() -> None:
                              {"area": "../x", "pts": [[0, 0], [1, 1], [2, 2]]}],
                    "items": [{"e": "light.decke", "x": 900, "y": 20.04}, {"e": "light.decke", "x": 1, "y": 1},   # doppelt
                              {"e": "kein-entity", "x": 1, "y": 1}, {"e": "camera.flur"}, "x"],
-                   "doors": [{"x": 400.04, "y": 900}, "x", {"y": 3, "k": "treppe"}, {"x": 5, "y": 5, "k": "fenster"}]},
+                   "doors": [{"x": 400.04, "y": 900}, "x", {"y": 3, "k": "treppe"}, {"x": 5, "y": 5, "k": "fenster"}],
+                   "walls": [900, 480.04, 40, 10]},
             "og": {"img": "../geheim.svg", "rooms": []},                                    # leer → weg
-            "kg": {"img": "", "look": "bunt", "w": "x", "rooms": [{"area": "keller", "pts": [[0, 0], [10, 0], [10, 10]]}]},
+            "kg": {"img": "", "look": "bunt", "w": "x", "walls": [0, 0, 5, 5], "rooms": [{"area": "keller", "pts": [[0, 0], [10, 0], [10, 10]]}]},
             "../böse": {"rooms": [{"area": "a", "pts": [[0, 0], [1, 0], [1, 1]]}]},
         },
     })
@@ -44,8 +45,10 @@ def test_sanitize() -> None:
     assert eg == {"img": "eg-0123456789ab.svg", "w": 800, "h": 500, "look": "invert",
                   "rooms": [{"area": "wohnzimmer", "pts": [[0, 0], [800, 0], [800, 0], [0, 500]]}],
                   "items": [{"e": "light.decke", "x": 800, "y": 20}, {"e": "camera.flur", "x": 0, "y": 0}],
-                  "doors": [{"x": 400, "y": 500}, {"x": 0, "y": 3, "k": "treppe"}, {"x": 5, "y": 5}]}
+                  "doors": [{"x": 400, "y": 500}, {"x": 0, "y": 3, "k": "treppe"}, {"x": 5, "y": 5}],
+                  "walls": [40, 10, 800, 480]}
     assert g["floors"]["kg"]["items"] == [] and g["floors"]["kg"]["doors"] == []
+    assert "walls" not in g["floors"]["kg"]                                                  # zu klein
     assert g["floors"]["kg"]["look"] == "dim" and (g["floors"]["kg"]["w"], g["floors"]["kg"]["h"]) == (1000, 700)
     assert sanitize({})["grundriss"] == default_grundriss() == DEFAULT_LAYOUT["grundriss"]
     # Schalter der Erweiterungen: nur echte Wahrheitswerte, Rest bleibt an

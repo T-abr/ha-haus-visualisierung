@@ -68,6 +68,57 @@ const shownRooms = (m, L, f, c) => {
   return c.rooms.filter((r) => m.areas.has(r.area) && (aussen || !out.has(r.area)));
 };
 
+/** Rechteck der Außenmauern [x0, y0, x1, y1]: im Editor gesetzt (walls), sonst das umschließende Rechteck der Innenräume.
+ *  Außen-Etagen ohne gesetzten Rahmen haben keins (werden nicht ausgerichtet). */
+function wallRect(m, L, f, c) {
+  if (c.walls && c.walls.length === 4) return c.walls;
+  if (!m || f.outdoor) return null;
+  const out = outdoorIds(m), pts = shownRooms(m, L, f, c).filter((r) => !out.has(r.area)).flatMap((r) => r.pts);
+  if (!pts.length) return null;
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), r = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return r[2] - r[0] > 0 && r[3] - r[1] > 0 ? r : null;
+}
+/** Ausschnitt je Etage [x, y, w, h] in Bildpunkten der Etage: Alle Etagen mit Außenmauern bekommen denselben Maßstab und dieselbe
+ *  Lage der Mauern (Bezug = erste Etage) und einen gemeinsamen Rahmen um alles, was auf irgendeiner Etage gezeichnet ist (Räume,
+ *  Außenbereiche, platzierte Geräte), plus Rand. Dadurch sind die Pläne nebeneinander, beim Wechseln und in 3D gleich groß und
+ *  deckungsgleich. Etagen ohne Mauern zeigen wie bisher das ganze Bild. */
+function planViews(m, L) {
+  const G = gpCfg(L), key = G.floors;
+  if (_views.key === key && _views.m === m && _views.aussen === feat(L, "aussen")) return _views.map;
+  const map = new Map(), al = [];
+  for (const { f, c } of planFloors(m, L)) {
+    const W = c.w || GRID[0], H = c.h || GRID[1], r = wallRect(m, L, f, c);
+    map.set(f.id, [0, 0, W, H]);
+    if (r) al.push({ f, c, r });
+  }
+  if (al.length) {
+    const R = al[0].r, rw = R[2] - R[0], rh = R[3] - R[1], rx = (R[0] + R[2]) / 2, ry = (R[1] + R[3]) / 2;
+    // Abbildung Etage → Bezug: Mitte der Mauern auf Mitte, Maßstab aus Breite und Höhe gemittelt
+    for (const a of al) {
+      a.s = (rw / (a.r[2] - a.r[0]) + rh / (a.r[3] - a.r[1])) / 2;
+      a.cx = (a.r[0] + a.r[2]) / 2; a.cy = (a.r[1] + a.r[3]) / 2;
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = (a, x, y) => {
+      const u = (x - a.cx) * a.s + rx, v = (y - a.cy) * a.s + ry;
+      x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v);
+    };
+    for (const a of al) {
+      add(a, a.r[0], a.r[1]); add(a, a.r[2], a.r[3]);
+      for (const r of shownRooms(m, L, a.f, a.c)) for (const q of r.pts) add(a, q[0], q[1]);
+      for (const it of a.c.items || []) add(a, it.x, it.y);
+    }
+    const pad = Math.max(x1 - x0, y1 - y0) * 0.04;
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    for (const a of al) map.set(a.f.id, [(x0 - rx) / a.s + a.cx, (y0 - ry) / a.s + a.cy, (x1 - x0) / a.s, (y1 - y0) / a.s].map(r1));
+  }
+  Object.assign(_views, { key, m, aussen: feat(L, "aussen"), map });
+  return map;
+}
+const _views = { key: null, m: null, aussen: null, map: null };
+/** Ausschnitt einer Etage (siehe planViews) */
+const planView = (p, f, c) => planViews(p._model, p._layout).get(f.id) || [0, 0, c.w || GRID[0], c.h || GRID[1]];
+
 /** Energie-Symbole (frei platzierbar, gehören zu keinem Raum): PV, Speicher, Wallbox */
 const EN_AREA = "_energie";
 function energyDevs(m) {
@@ -256,6 +307,8 @@ const svgId = (fid) => `gp${String(fid).replace(/[^A-Za-z0-9_-]/g, "_")}`;
 /** Ein Plan (eine Etage): SVG mit Bild und Flächen, darüber die Beschriftungen als HTML. */
 function planHTML(p, f, c) {
   const W = c.w || GRID[0], H = c.h || GRID[1], m = p._model, h = p._hass, L = p._layout, gid = svgId(f.id);
+  // gemeinsamer Ausschnitt aller Etagen (Außenmauern gleich groß); Beschriftungen in Prozent davon
+  const V = planView(p, f, c), vb = V.join(" "), px = (x) => r1(((x - V[0]) / V[2]) * 100), py = (y) => r1(((y - V[1]) / V[3]) * 100);
   const rooms = shownRooms(m, L, f, c), placed = placedDevs(h, m, c), free = (list) => (list || []).filter((e) => !placed.has(e));
   const roomIdx = new Map(rooms.map((r, i) => [r.area, i])), out = outdoorIds(m);
   // langer Tipp auf Fläche oder Beschriftung: Szenen des Raums (basis.js ruft gp-menu)
@@ -286,31 +339,31 @@ function planHTML(p, f, c) {
     // Rauch-/Wassermelder ohne eigenes Symbol erscheinen nur bei Alarm in der Reihe
     const safe = free(devList(a, h).filter((d) => d.kind === "smoke" || d.kind === "water").map((d) => d.e));
     // Symbolreihe nur für Geräte, die nicht frei auf dem Plan sitzen
-    return `<div class="gpl${out.has(a.id) ? " out" : ""}" data-area="${esc(a.id)}" data-act="go" data-to="raum/${esc(a.id)}"${long} data-c="${esc(free(a.contacts).join())}" data-m="${esc(free(a.presence).join())}" data-l="${esc(lights.join())}" data-s="${esc(safe.join())}" style="left:${r1((x / W) * 100)}%;top:${r1((y / H) * 100)}%">
+    return `<div class="gpl${out.has(a.id) ? " out" : ""}" data-area="${esc(a.id)}" data-act="go" data-to="raum/${esc(a.id)}"${long} data-c="${esc(free(a.contacts).join())}" data-m="${esc(free(a.presence).join())}" data-l="${esc(lights.join())}" data-s="${esc(safe.join())}" style="left:${px(x)}%;top:${py(y)}%">
       <span class="gpn">${esc(a.name)}</span><span class="gpt"></span><span class="gpdv"></span>${feat(L, "verbrauch") ? `<span class="gppw" hidden>${icon("mdi:flash")}<b></b></span>` : ""}
       <span class="gpi">${safe.length ? `<span class="gpb gpalm" hidden title="Alarm">${icon("mdi:alarm-light")}</span>` : ""}${a.climates.length ? `<span class="gpb gpheat" hidden title="Heizt">${icon("mdi:fire")}</span>` : ""}${lights.length ? `<button class="gpb gpli" data-act="gp-light" data-area="${esc(a.id)}" data-eids="${esc(lights.join())}" title="Licht im Raum an/aus" aria-label="Licht ${esc(a.name)}">${icon("mdi:lightbulb-outline")}</button>` : ""}<span class="gpb gpwin" hidden title="Fenster offen">${icon("mdi:window-open-variant")}<b></b></span><span class="gpb gpmot" hidden title="Bewegung">${icon("mdi:motion-sensor")}</span>${cam ? `<button class="gpb gpcam" ${cam} title="Kamera: Livebild" aria-label="Kamera ${esc(a.name)}">${icon("mdi:cctv")}</button>` : ""}</span></div>`;
   }).join("");
   const devs = [...placed].map(([e, d]) => {
-    const pos = `style="left:${r1((d.x / W) * 100)}%;top:${r1((d.y / H) * 100)}%"`, nm = esc(entName(h, e, d.area || undefined));
+    const pos = `style="left:${px(d.x)}%;top:${py(d.y)}%"`, nm = esc(entName(h, e, d.area || undefined));
     const act = d.kind === "light" || d.kind === "outlet" ? `data-act="gp-dev"` : d.kind === "camera" ? camAct(p, e) : `data-act="more" data-eid="${esc(e)}"`;
     const pw = d.kind === "outlet" ? outletPower(h, e) : "";
     const val = d.kind === "cover" || pw || d.kind === "pv" || d.kind === "bat" || d.kind === "wb" ? '<b class="gpv"></b>' : "";
     return `<button class="gpb gpd k-${d.kind}" data-eid="${esc(e)}" data-kind="${d.kind}"${pw ? ` data-pw="${esc(pw)}"` : ""} ${act} ${pos} title="${nm}" aria-label="${nm}">${icon(devIcon(h, e, d.kind, false))}${val}</button>`;
   }).join("");
-  const grid = c.img ? "" : `<rect class="gpgrid" width="${W}" height="${H}"/>`;
+  const grid = c.img ? "" : `<rect class="gpgrid" x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}"/>`;
   // „Alles aus“: alle Lichter der Etage (Rückfrage wie im Schnellzugriff, basis.js)
   const lights = feat(L, "alles_aus") ? [...new Set(rooms.flatMap((r) => m.areas.get(r.area).lights))] : [];
   const off = lights.length ? `<button class="gpb gpoff" data-act="lights-off" data-confirm="1" data-eids="${esc(lights.join(","))}" title="Alle Lichter der Etage ausschalten">${icon("mdi:lightbulb-group-off-outline")}<span>Alles aus</span></button>` : "";
-  return `<div class="gpwrap"><div class="gpbox" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${W}/${H};--gpar:${W / H}">
-      ${c.img ? bgHTML(c, W, H, gid) : ""}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
+  return `<div class="gpwrap"><div class="gpbox" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]}">
+      ${c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
       <div class="gpls">${lbls}${devs}</div>${off}</div></div>`;
 }
 
 /** Bild der Etage als eigene Ebene unter dem Plan: wird bei Zustandsänderungen (Zeitreise, Licht, Farben) nicht neu gezeichnet.
  *  Ein schon geladenes Bild steht gleich im HTML, damit es beim Neuaufbau nicht leer aufblitzt. */
-function bgHTML(c, W, H, gid) {
+function bgHTML(c, W, H, gid, vb) {
   const u = _urls.get(c.img);
-  return `<svg class="gpbg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${c.look === "walls" ? `<defs>${wallsFilter(`${gid}-wm`)}</defs>` : ""}<image class="gpimg ${lookCls(c)}"${lookFx(c, `${gid}-wm`)}${u ? ` href="${esc(u)}"` : ""} width="${W}" height="${H}" preserveAspectRatio="none"/></svg>`;
+  return `<svg class="gpbg" viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">${c.look === "walls" ? `<defs>${wallsFilter(`${gid}-wm`)}</defs>` : ""}<image class="gpimg ${lookCls(c)}"${lookFx(c, `${gid}-wm`)}${u ? ` href="${esc(u)}"` : ""} width="${W}" height="${H}" preserveAspectRatio="none"/></svg>`;
 }
 
 /** Seite „Grundriss“ bzw. Variante der Übersicht (ov = true: ohne eigene Überschrift). */
@@ -353,7 +406,7 @@ function roofHTML(p, f, c) {
   const m = p._model, L = p._layout, G = gpCfg(L), out = outdoorIds(m);
   const pts = shownRooms(m, L, f, c).filter((r) => !out.has(r.area)).flatMap((r) => r.pts);
   if (!pts.length) return "";
-  const W = c.w || GRID[0], H = c.h || GRID[1], xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const [vx, vy, W, H] = planView(p, f, c), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
   if (bw <= 0 || bh <= 0) return "";
   const form = ROOFS.some((r) => r[0] === G.dach_form) ? G.dach_form : "sattel";
@@ -362,7 +415,7 @@ function roofHTML(p, f, c) {
   const inner = along ? "left:0;top:0;width:100%;height:100%"
     : `left:${pc((1 - bh / bw) / 2)};top:${pc((1 - bw / bh) / 2)};width:${pc(bh / bw)};height:${pc(bw / bh)};transform:rotateZ(90deg)`;
   const faces = roofFaces(form, along ? bw / bh : bh / bw).map(([css, pp]) => `<div class="gp3f" style="${css}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pp}"/></svg></div>`).join("");
-  return `<div class="gp3rb" data-form="${form}" style="left:${pc(x0 / W)};top:${pc(y0 / H)};width:${pc(bw / W)};height:${pc(bh / H)}"><div class="gp3ri" style="${inner}">${faces}</div></div>`;
+  return `<div class="gp3rb" data-form="${form}" style="left:${pc((x0 - vx) / W)};top:${pc((y0 - vy) / H)};width:${pc(bw / W)};height:${pc(bh / H)}"><div class="gp3ri" style="${inner}">${faces}</div></div>`;
 }
 /** Dach sichtbar? (Knopf „Dach“, gemerkt je Browser, Standard sichtbar) */
 function roofShown(p) {
@@ -389,11 +442,12 @@ function planPageHTML(p, ov = false) {
   let plans;
   if (D3) {
     // unten die tiefste Etage, Außen-Etagen ganz unten; Tipp holt eine Etage als normalen Plan nach vorn
+    const ar = (x) => { const v = planView(p, x.f, x.c); return v[2] / v[3]; };
     const lv = (x) => (x.f.outdoor ? -99 : x.f.level ?? 0), st = [...list].sort((x, y) => lv(x) - lv(y));
     // skizziertes Dach als eigene Ebene über der obersten Innen-Etage
     const top = st[st.length - 1], roof = RF && !top.f.outdoor ? roofHTML(p, top.f, top.c) : "";
-    const rl = roof ? `<div class="gp3l gp3r" aria-hidden="true" style="--i:${st.length};--gpar:${(top.c.w || GRID[0]) / (top.c.h || GRID[1])}">${roof}</div>` : "";
-    plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${(x.c.w || GRID[0]) / (x.c.h || GRID[1])}" title="${esc(x.f.name)} öffnen">
+    const rl = roof ? `<div class="gp3l gp3r" aria-hidden="true" style="--i:${st.length};--gpar:${ar(top)}">${roof}</div>` : "";
+    plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${ar(x)}" title="${esc(x.f.name)} öffnen">
       <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}${rl}</div>`;
   } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c)}</div>`).join("");
   // Zeitreise, Tagesspanne und 3D nur auf der eigenen Seite (nicht in der Übersicht-Variante)
@@ -1391,8 +1445,11 @@ function edInner(p) {
     return `<polygon class="gpe-r${r.area === S.area ? " sel" : ""}" data-area="${esc(r.area)}" points="${ptsAttr(r.pts)}"/><text class="gpe-t" x="${x}" y="${y}" font-size="${Math.max(W, H) / 55}">${esc(a ? a.name : r.area)}</text>`;
   }).join("");
   const sel = done.get(S.area);
-  const doorMode = S.tool === "door";
-  const handles = sel && S.tool !== "pick" && !devMode && !doorMode ? sel.pts.map(([x, y], i) => `<circle class="gpe-h" data-i="${i}" cx="${x}" cy="${y}" r="${Math.max(W, H) / 110}"/>`).join("") : "";
+  const doorMode = S.tool === "door", wallMode = S.tool === "walls";
+  // Außenmauern: gesetzter Rahmen durchgezogen, Vorschlag aus den Innenräumen gestrichelt (nur im Werkzeug „Außenmauern“)
+  const wr = wallMode ? wallRect(p._model, p._draft, f, c) : null;
+  const wallSvg = wr ? `<rect class="gpe-wall${c.walls ? "" : " auto"}" x="${wr[0]}" y="${wr[1]}" width="${r1(wr[2] - wr[0])}" height="${r1(wr[3] - wr[1])}"/>` : "";
+  const handles = sel && S.tool !== "pick" && !devMode && !doorMode && !wallMode ? sel.pts.map(([x, y], i) => `<circle class="gpe-h" data-i="${i}" cx="${x}" cy="${y}" r="${Math.max(W, H) / 110}"/>`).join("") : "";
   const draft = S.draft.length ? `<polyline class="gpe-d" points="${ptsAttr(S.draft)}"/>${S.draft.map(([x, y], i) => `<circle class="gpe-dp${i === 0 ? " first" : ""}" cx="${x}" cy="${y}" r="${Math.max(W, H) / (i === 0 ? 90 : 140)}"/>`).join("")}` : "";
   const curName = S.area === EN_AREA ? "PV, Speicher, Wallbox" : S.area ? (p._model.areas.get(S.area) || { name: S.area }).name : "";
   // Geräte-Modus: Liste der Geräte des Raums; platzierte Geräte aller Räume als Symbole auf dem Plan
@@ -1422,20 +1479,20 @@ function edInner(p) {
     <div class="gpe-grid">
       <div class="gpe-rooms"><small>Räume der Etage</small>${rooms || "<small>Keine Räume.</small>"}</div>
       <div class="gpe-main">
-        <div class="gpe-tools">${tool("rect", "mdi:vector-rectangle", "Rechteck")}${tool("poly", "mdi:vector-polygon", "Vieleck")}${svg ? tool("pick", "mdi:cursor-default-click", "Aus SVG") : ""}${tool("dev", "mdi:map-marker-plus-outline", "Geräte")}${tool("door", "mdi:door", "Türen")}
+        <div class="gpe-tools">${tool("rect", "mdi:vector-rectangle", "Rechteck")}${tool("poly", "mdi:vector-polygon", "Vieleck")}${svg ? tool("pick", "mdi:cursor-default-click", "Aus SVG") : ""}${tool("dev", "mdi:map-marker-plus-outline", "Geräte")}${tool("door", "mdi:door", "Türen")}${tool("walls", "mdi:wall", "Außenmauern")}
           <label class="gpe-snap"><input type="checkbox" data-gpe="snap" ${S.snap ? "checked" : ""}>Einrasten</label>
           <span class="sp"></span>
           ${S.draft.length ? `<button class="pbtn sm primary" data-gpe="finish"${S.draft.length < 3 ? " disabled" : ""}>${icon("mdi:check")}Fertig</button><button class="pbtn sm" data-gpe="cancel">${icon("mdi:close")}Abbrechen</button>` : ""}
-          ${devMode ? (S.dev && items.has(S.dev) ? `<button class="pbtn sm" data-gpe="unplace">${icon("mdi:map-marker-remove-outline")}Vom Plan nehmen</button>` : "")
+          ${wallMode ? (c.walls ? `<button class="pbtn sm" data-gpe="walls-auto">${icon("mdi:auto-fix")}Automatisch</button>` : "") : devMode ? (S.dev && items.has(S.dev) ? `<button class="pbtn sm" data-gpe="unplace">${icon("mdi:map-marker-remove-outline")}Vom Plan nehmen</button>` : "")
             : doorMode ? `<span class="gpe-kind"><button class="pbtn sm${S.doorKind !== "treppe" ? " primary" : ""}" data-gpe="kind" data-v="tuer" aria-pressed="${S.doorKind !== "treppe"}">${icon("mdi:door")}Tür</button><button class="pbtn sm${S.doorKind === "treppe" ? " primary" : ""}" data-gpe="kind" data-v="treppe" aria-pressed="${S.doorKind === "treppe"}">${icon("mdi:stairs")}Treppe</button></span>` + (sug.length ? `<button class="pbtn sm primary" data-gpe="door-all">${icon("mdi:check-all")}Erkannte Türen übernehmen (${sug.length})</button><button class="pbtn sm" data-gpe="door-no">${icon("mdi:close")}Verwerfen</button>` : "") : sel ? `<button class="pbtn sm danger" data-gpe="del">${icon("mdi:delete-outline")}Fläche löschen</button>` : ""}</div>
         ${chips}
-        <div class="gpe-msg">${esc(S.msg || (doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: ohne gesetzte Tür nimmt die Bewegungsspur die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
-        <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}" style="aspect-ratio:${W}/${H}">
+        <div class="gpe-msg">${esc(S.msg || (wallMode ? `${c.walls ? "Außenmauern gesetzt (durchgezogen)." : wr ? "Vorschlag aus den Innenräumen (gestrichelt)." : "Noch keine Außenmauern."} Rechteck um die Außenmauern aufziehen, auf jeder Etage um denselben Umriss: Daran werden alle Etagen gleich groß und deckungsgleich ausgerichtet.` : doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: ohne gesetzte Tür nimmt die Bewegungsspur die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
+        <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}${wallMode ? " walls" : ""}" style="aspect-ratio:${W}/${H}">
           <svg class="gpe-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
             ${c.look === "walls" ? `<defs>${wallsFilter("gpe-wm")}</defs>` : ""}
             ${c.img ? (svg ? `<g class="gpe-src ${lookCls(c)}"${lookFx(c, "gpe-wm")}></g>` : `<image class="gpimg ${lookCls(c)}"${lookFx(c, "gpe-wm")} width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
             ${c.img ? "" : gridLines(W, H)}
-            <g class="gpe-rs">${polys}</g><g class="gpe-drs">${doorsSvg}</g><g class="gpe-hs">${handles}</g><g class="gpe-ds">${draft}</g><rect class="gpe-box" style="display:none"/><g class="gpe-hover"></g>
+            <g class="gpe-rs">${polys}</g>${wallSvg}<g class="gpe-drs">${doorsSvg}</g><g class="gpe-hs">${handles}</g><g class="gpe-ds">${draft}</g><rect class="gpe-box" style="display:none"/><g class="gpe-hover"></g>
           </svg>
           <div class="gpe-dvs">${placedIcons}</div>
         </div>
@@ -1567,6 +1624,7 @@ async function edUpload(p, el, file) {
     const kx = res.w / c.w, ky = res.h / c.h;
     if (c.rooms.length && (kx !== 1 || ky !== 1)) c.rooms.forEach((rm) => { rm.pts = rm.pts.map(([x, y]) => [r1(x * kx), r1(y * ky)]); });
     if (kx !== 1 || ky !== 1) [...(c.items || []), ...(c.doors || [])].forEach((it) => { it.x = r1(it.x * kx); it.y = r1(it.y * ky); });
+    if (c.walls && (kx !== 1 || ky !== 1)) c.walls = c.walls.map((v, i) => r1(v * (i % 2 ? ky : kx)));
     Object.assign(c, { img: res.name, w: res.w, h: res.h });
     S.msg = c.rooms.length ? "Bild hochgeladen. Prüfe, ob die Flächen noch passen." : "Bild hochgeladen. Jetzt die Räume markieren.";
     edDirty(p);
@@ -1600,6 +1658,7 @@ function mountEditor(el, p) {
       case "unplace": if (S.dev) setItem(p, S.floor, S.dev, null); break;
       case "door-all": { const c0 = cur(), add = openSug(S, c0).slice(0, Math.max(0, MAX_DOORS - (c0.doors || []).length)); const c = edFloor(p, S.floor, true); c.doors = [...(c.doors || []), ...add]; S.sug = []; S.msg = `${add.length} Türen übernommen.`; edDirty(p); break; }
       case "kind": S.doorKind = v; S.msg = ""; break;
+      case "walls-auto": { const c = edFloor(p, S.floor, false); if (c) { delete c.walls; edDirty(p); } break; }
       case "door-no": S.sug = []; S.msg = "Vorschläge verworfen."; break;
       case "cancel": S.draft = []; break;
       case "finish": if (S.draft.length >= 3 && S.area) setRoom(p, S.floor, S.area, S.draft); break;
@@ -1633,6 +1692,7 @@ function mountEditor(el, p) {
       return;
     }
     const svg = e.target.closest(".gpe-svg");
+    if (svg && e.button <= 0 && S.tool === "walls") { drag = { kind: "w", a: snapPt(p, cur(), ...svgPt(e), null) }; svg.setPointerCapture(e.pointerId); e.preventDefault(); return; }
     if (!svg || e.button > 0 || !S.area) return;
     const c = cur(), [x, y] = svgPt(e);
     const hnd = e.target.closest(".gpe-h");
@@ -1656,8 +1716,8 @@ function mountEditor(el, p) {
     }
     if (!drag) return;
     const [x, y] = svgPt(e);
-    if (drag.kind === "r") {
-      const b = snapPt(p, c, x, y, S.area), bx = svg.querySelector(".gpe-box");
+    if (drag.kind === "r" || drag.kind === "w") {
+      const b = snapPt(p, c, x, y, drag.kind === "w" ? null : S.area), bx = svg.querySelector(".gpe-box");
       drag.b = b;
       bx.style.display = "";
       bx.setAttribute("x", Math.min(drag.a[0], b[0])); bx.setAttribute("y", Math.min(drag.a[1], b[1]));
@@ -1684,6 +1744,14 @@ function mountEditor(el, p) {
         const [x0, y0] = d.a, [x1, y1] = d.b;
         if (Math.abs(x1 - x0) > c.w / 200 && Math.abs(y1 - y0) > c.h / 200) {
           setRoom(p, S.floor, S.area, [[Math.min(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.max(y0, y1)], [Math.min(x0, x1), Math.max(y0, y1)]]);
+        }
+        edRender(p, el);
+      } else if (d.kind === "w" && d.b) {
+        const [x0, y0] = d.a, [x1, y1] = d.b;
+        if (Math.abs(x1 - x0) >= c.w / 50 && Math.abs(y1 - y0) >= c.h / 50) {
+          const cf = edFloor(p, S.floor, true);
+          cf.walls = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)].map(r1);
+          S.msg = ""; edDirty(p);
         }
         edRender(p, el);
       } else if (d.kind === "h" && d.moved) { edDirty(p); edRender(p, el); }
@@ -1757,7 +1825,8 @@ const ED_CSS = `
 .gpe-door.auto{fill:none;stroke:#ffd166;stroke-dasharray:3 3;opacity:.8}.gpe-stair{fill:#c792ea;stroke:rgba(0,0,0,.6);stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:.55;pointer-events:none}.gpe-stair.act{opacity:1}
 .gpe-kind{display:inline-flex;gap:4px}
 .gpe-door.sug{fill:rgba(99,199,255,.35);stroke:var(--hv-cool);stroke-width:2;opacity:1}
-.gpe-cv.door .gpe-svg{cursor:crosshair}
+.gpe-cv.door .gpe-svg{cursor:crosshair}.gpe-cv.walls .gpe-svg{cursor:crosshair}
+.gpe-wall{fill:rgba(99,199,255,.08);stroke:var(--hv-cool,#63c7ff);stroke-width:3;vector-effect:non-scaling-stroke;pointer-events:none}.gpe-wall.auto{stroke-dasharray:8 6;fill:none}
 .gpe-dv{position:absolute;transform:translate(-50%,-50%);display:inline-flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.55);color:var(--hv-text);opacity:.7}
 .gpe-dv ha-icon{--mdc-icon-size:16px}
 .gpe-dv.act{pointer-events:auto;cursor:move;opacity:1}.gpe-dv.sel{box-shadow:0 0 0 2px #ffc457;color:#ffc457}
