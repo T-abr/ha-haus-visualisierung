@@ -2,6 +2,29 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 3.4.0 – 2026-12-08
+
+### Neu
+- Grundriss: Neues Editor-Werkzeug „Türen“. Ein Tipp auf die Wand zwischen zwei Räumen setzt eine Tür, ein Tipp auf die Tür entfernt sie. Bei einem SVG-Plan werden Türen (Türbögen und Elemente mit „Tür“/„door“ im Namen) erkannt und zum Übernehmen vorgeschlagen. Mit „Treppe“ lässt sich je Etage die Treppe markieren.
+- Grundriss: Die Bewegungsspur erkennt Etagenwechsel. Sie läuft zur Treppe und zeigt dort „↑ OG 12:03“, auf der anderen Etage beginnt sie mit „von EG“ an der Treppe; ohne gesetzte Treppe steht die Markierung am Melder. In der 3D-Ansicht verbindet eine senkrechte Linie die Etagen.
+- Grundriss: Die 3D-Ansicht zeigt über der obersten Etage ein skizziertes Dach (halbtransparente Flächen mit gestrichelten Kanten) über dem Rechteck, das die Räume umschließt. Der Knopf „Dach“ blendet es ein und aus und merkt sich die Wahl je Browser. In Einstellungen → Haus → Grundriss lassen sich das Dach abschalten, die Dachform wählen (Satteldach, Walmdach, Pultdach, Flachdach) und der First drehen.
+- Grundriss: neue Bilddarstellung „Nur Mauern“ (Editor je Etage). Weiße und fast weiße Flächen des Bildes werden
+  durchsichtig, die Mauern erscheinen in der Textfarbe des Themas; auch im Editor.
+
+### Behoben
+- Grundriss: Die Zeitreise ruckelt in der 3D-Ansicht nicht mehr. Das Grundrissbild liegt jetzt als eigene Ebene unter dem Plan und wird nicht mehr bei jedem Schritt neu gezeichnet (im Test mit einem detailreichen SVG-Plan sank die Zeichenarbeit beim Abspielen von rund 9 s auf 0,07 s je 5 s).
+- Grundriss: Beim Ein- und Ausschalten von Zeitreise oder 3D und beim Etagenwechsel blitzt das Bild nicht mehr kurz leer auf, ein bereits geladenes Bild steht sofort im Plan.
+- Grundriss: Das Pulsieren bei Bewegung und die Verbindungslinien der 3D-Ansicht erzwingen keine zusätzliche Neuberechnung des Layouts mehr.
+
+### Verbessert
+- Grundriss: Die Bewegungsspur führt von Melder zu Melder (platzierter Bewegungsmelder, sonst Raummitte) und über den kürzesten Weg durch die Türen statt quer durch die Wände. Ohne gesetzte Tür nimmt sie die Mitte der gemeinsamen Wand, ganz ohne Verbindung eine gestrichelte Linie. Bewegungen auf anderen Etagen unterbrechen die Linie, statt Räume fälschlich direkt zu verbinden.
+
+### Tests
+- Bewegungsspur durch gesetzte Türen, Ersatz an der gemeinsamen Wand, gestrichelt ohne Weg, Etagenwechsel mit Treppe, Markierung und 3D-Linie; Editor: Türen setzen, entfernen, aus dem SVG erkennen und übernehmen, Treppe setzen und entfernen; Backend prüft `doors`.
+- Dach in der 3D-Ansicht: Lage über den Räumen, alle Dachformen, „First drehen“, Knopf „Dach“, Schalter; Backend prüft `dach_form` und `dach_dreh`.
+- Bedienprüfung „grundriss“: Darstellung „Nur Mauern“ speichern und als Filter am Plan anzeigen.
+- Grundriss: Bild nach Neuaufbau sofort gesetzt und als eigene Ebene unter dem Plan.
+
 ## 3.3.0 – 2026-12-08
 
 ### Neu
