@@ -3812,6 +3812,10 @@ def grundriss():
     check("GR: Plan mit hochgeladenem Bild, „Nur Mauern“ als Filter", pg.locator(f"{P} .gpimg.look-walls").count() == 1
           and pg.evaluate(f"(() => {{ const i = {R}.querySelector('.gpimg'); const id = (i.getAttribute('filter') || '').slice(5, -1); return !!id && !!i.ownerSVGElement.querySelector('filter#' + CSS.escape(id)); }})()")
           and (pg.locator(f"{P} .gpimg").get_attribute("href") or "").startswith("blob:"))
+    # neu aufgebaut (z. B. Zeitreise an/aus): Bild sofort da, kein Aufblitzen, eigene Ebene unter dem Plan
+    img = pg.evaluate(f"""(() => {{ const p = {PP}; p._dirty = true; p._flush(); const i = {R}.querySelector('.gpimg'), bg = i.ownerSVGElement;
+      return [(i.getAttribute('href') || '').startsWith('blob:'), bg.classList.contains('gpbg'), bg.nextElementSibling.tagName]; }})()""")
+    check("GR: Bild nach Neuaufbau sofort gesetzt, als eigene Ebene", img == [True, True, "svg"])
     # Editor: Geräte frei platzieren, ziehen, vom Plan nehmen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
     pg.locator(f"{E} select[data-gpe=floor]").select_option("og"); pg.wait_for_timeout(150)
