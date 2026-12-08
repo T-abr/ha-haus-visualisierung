@@ -105,12 +105,12 @@ const roomWatt = (h, list) => {
 };
 
 /* Bilder: einmal je Name laden (Namen ändern sich mit dem Inhalt) */
-const _blobs = new Map(), _texts = new Map();
+const _blobs = new Map(), _texts = new Map(), _urls = new Map();
 function imgURL(h, name) {
   if (!_blobs.has(name)) {
     _blobs.set(name, h.fetchWithAuth(`${IMG_URL}/${encodeURIComponent(name)}`)
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
-      .then((b) => URL.createObjectURL(b))
+      .then((b) => { const u = URL.createObjectURL(b); _urls.set(name, u); return u; })
       .catch((err) => { _blobs.delete(name); throw err; }));
   }
   return _blobs.get(name);
@@ -294,7 +294,7 @@ function planHTML(p, f, c) {
   const lights = feat(L, "alles_aus") ? [...new Set(rooms.flatMap((r) => m.areas.get(r.area).lights))] : [];
   const off = lights.length ? `<button class="gpb gpoff" data-act="lights-off" data-confirm="1" data-eids="${esc(lights.join(","))}" title="Alle Lichter der Etage ausschalten">${icon("mdi:lightbulb-group-off-outline")}<span>Alles aus</span></button>` : "";
   return `<div class="gpwrap"><div class="gpbox" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${W}/${H};--gpar:${W / H}">
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}${c.img ? `<image class="gpimg look-${c.look || "dim"}" width="${W}" height="${H}" preserveAspectRatio="none"/>` : ""}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
+      ${c.img ? `<img class="gpimg look-${c.look || "dim"}" alt=""${_urls.has(c.img) ? ` src="${esc(_urls.get(c.img))}"` : ""} decoding="async" draggable="false">` : ""}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
       <div class="gpls">${lbls}${devs}</div>${off}</div></div>`;
 }
 
@@ -627,7 +627,7 @@ function link3d(d3) {
   d3._lk = requestAnimationFrame(() => {
     d3._lk = 0;
     if (!d3.isConnected) return;
-    if (!d3._lkOn) { d3._lkOn = true; d3.addEventListener("transitionend", () => link3d(d3)); }
+    if (!d3._lkOn) { d3._lkOn = true; d3.addEventListener("transitionend", (ev) => { if (ev.propertyName === "transform" && ev.target.classList.contains("gp3l")) link3d(d3); }); }
     let ov = d3.querySelector(":scope > .gp3v");
     if (!ov) { ov = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ov.setAttribute("class", "gp3v"); d3.appendChild(ov); }
     const box = d3.getBoundingClientRect(), by = new Map();
@@ -639,8 +639,9 @@ function link3d(d3) {
     }
     let out = "";
     for (const [, v] of by) if (v.length === 2 && v[0].l !== v[1].l) out += `<line x1="${r1(v[0].x)}" y1="${r1(v[0].y)}" x2="${r1(v[1].x)}" y2="${r1(v[1].y)}"/>`;
-    ov.setAttribute("viewBox", `0 0 ${r1(box.width)} ${r1(box.height)}`);
-    ov.innerHTML = out;
+    const vb = `0 0 ${r1(box.width)} ${r1(box.height)}`;
+    if (ov.getAttribute("viewBox") !== vb) ov.setAttribute("viewBox", vb);
+    if (ov._h !== out) { ov._h = out; ov.innerHTML = out; }
   });
 }
 
@@ -859,6 +860,14 @@ const gpWatch = (el, c) => {
   return [...out];
 };
 
+/** Fläche einmal pulsieren lassen; Neustart über zwei Frames statt erzwungenem Layout (ruckelt sonst beim Abspielen) */
+function pulse(poly) {
+  poly.classList.remove("pulse");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    poly.classList.add("pulse");
+    poly.addEventListener("animationend", () => poly.classList.remove("pulse"), { once: true });
+  }));
+}
 const bri = (st) => { const b = st && st.attributes.brightness; return typeof b === "number" ? b / 255 : 1; };
 const heating = (st) => !!st && st.attributes.hvac_action === "heating";
 
@@ -868,7 +877,7 @@ function updatePlan(el, c) {
   if (!el._img && fc.img) {
     el._img = true;
     const im = el.querySelector(".gpimg");
-    imgURL(live, fc.img).then((u) => { if (im) im.setAttribute("href", u); }).catch(() => el.classList.add("gperr"));
+    if (im && !im.getAttribute("src")) imgURL(live, fc.img).then((u) => im.setAttribute("src", u)).catch(() => el.classList.add("gperr"));
   }
   gpSwipe(c, el);
   const L = c._layout, W = fc.w || GRID[0], H = fc.h || GRID[1];
@@ -938,7 +947,7 @@ function updatePlan(el, c) {
     if (gl) { const o = rowLit.length ? r1(0.45 + 0.55 * Math.max(...rowLit.map((e) => bri(h.states[e])))) : 0; if (gl._o !== o) { gl._o = o; gl.style.opacity = String(o); } }
     // Bewegung: einmal pulsieren beim Auslösen (alle Melder des Raums)
     const moving = a.presence.some((e) => isOn(h.states[e]));
-    if (poly && moving && !mot.get(a.id) && !first) { poly.classList.remove("pulse"); poly.getBoundingClientRect(); poly.classList.add("pulse"); poly.addEventListener("animationend", () => poly.classList.remove("pulse"), { once: true }); }
+    if (poly && moving && !mot.get(a.id) && !first) pulse(poly);
     mot.set(a.id, moving);
     if (poly) {
       const col = SP ? (sp ? SPAN_COL[spanLvl(spd)] : null) : cfg.temp_color !== false && dev ? dev.col : null;
@@ -1029,6 +1038,7 @@ const GP_CSS = `
 .gpage.ov .gpbox{width:min(100%,calc((100vh - 260px) * var(--gpar)))}
 .narrow .gpbox{width:100%}
 .gpbox svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gpbox>.gpimg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;will-change:transform}
 .gpgrid{fill:none}
 .gpbox:has(.gpgrid){background-image:linear-gradient(rgba(127,127,127,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(127,127,127,.08) 1px,transparent 1px);background-size:5% calc(5% * var(--gpar))}
 .gpimg.look-dim{opacity:.55}.gpimg.look-invert{filter:invert(1) hue-rotate(180deg);opacity:.8}

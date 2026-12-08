@@ -3808,7 +3808,11 @@ def grundriss():
     pg.evaluate(f"window.__api.gpFiles = {{ {json.dumps(L['img'])}: new Blob([{json.dumps(svg)}], {{ type: 'image/svg+xml' }}) }}")
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ temp_color: true, floors: {{ kg: {json.dumps(L)} }} }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
     check("GR: Plan mit hochgeladenem Bild", pg.locator(f"{P} .gpimg.look-invert").count() == 1
-          and (pg.locator(f"{P} .gpimg").get_attribute("href") or "").startswith("blob:"))
+          and (pg.locator(f"{P} .gpimg").get_attribute("src") or "").startswith("blob:"))
+    # neu aufgebaut (z. B. Zeitreise an/aus): Bild sofort da, kein Aufblitzen, eigene Ebene unter dem Plan
+    img = pg.evaluate(f"""(() => {{ const p = {PP}; p._dirty = true; p._flush(); const i = {R}.querySelector('.gpimg');
+      return [(i.getAttribute('src') || '').startsWith('blob:'), i.tagName, i.nextElementSibling.tagName]; }})()""")
+    check("GR: Bild nach Neuaufbau sofort gesetzt, als eigene Ebene", img == [True, "IMG", "svg"])
     # Editor: Geräte frei platzieren, ziehen, vom Plan nehmen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
     pg.locator(f"{E} select[data-gpe=floor]").select_option("og"); pg.wait_for_timeout(150)
