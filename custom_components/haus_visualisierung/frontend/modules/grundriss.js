@@ -53,7 +53,7 @@ const FEATS = [
   ["spanne", "Tagesspanne", "Knopf „Spanne“ auf der Seite Grundriss: Max − Min der letzten 24 h je Raum statt der Abweichung"],
   ["langtipp", "Langer Tipp auf einen Raum", "Menü mit den Szenen des Raums, „Licht aus“ und „Raum öffnen“"],
   ["alles_aus", "„Alles aus“ je Etage", "Knopf oben rechts im Plan: schaltet alle Lichter der Etage aus (mit Rückfrage wie im Schnellzugriff)"],
-  ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ohne gesetzte Tür durch die Mitte der gemeinsamen Wand)"],
+  ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ein Raum ganz ohne gesetzte Tür wird über die Mitte seiner gemeinsamen Wände erreicht)"],
   ["drei_d", "3D-Ansicht", "Auf breiten Bildschirmen (nicht am Wandpanel) Standard: alle Etagen schräg übereinander, Tipp zeigt eine Etage allein"],
   ["dach", "Dach in der 3D-Ansicht", "Skizziertes Dach über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
   ["pv_dach", "PV-Anlage auf dem Dach", "Module je String auf der passenden Dachfläche (Strings aus der Solar-Visualisierung, sonst ein Feld mit der PV-Leistung); leuchten nach aktueller Leistung, Tipp öffnet die Solar-Visualisierung"],
@@ -895,18 +895,19 @@ function sharedWall(A, B, tol) {
   return best && best.p;
 }
 /** Türen der Etage als Wegpunkte {p, areas}: gesetzte Türen (`doors`, verbinden die Räume, an deren Wand sie liegen) und als
- *  Ersatz für Räume mit gemeinsamer Wand, aber ohne gesetzte Tür dazwischen, die Mitte dieser Wand */
+ *  Ersatz die Mitte der gemeinsamen Wand, aber nur zu Räumen ohne gesetzte Tür (sonst liefe die Spur durch Wände, z. B. vom
+ *  Abstellraum ins WC statt durch die Tür zum Flur) */
 function doorNodes(rooms, doors, W, H) {
-  const tol = Math.max(W, H) / 40, out = [], linked = new Set(), pair = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const tol = Math.max(W, H) / 40, out = [], withDoor = new Set();
   for (const d of doors || []) {
     if (d.k === "treppe") continue;
     const areas = rooms.filter((r) => edgeDist(r.pts, d.x, d.y) <= tol).map((r) => r.area);
     if (areas.length < 2) continue;
     out.push({ p: [d.x, d.y], areas: new Set(areas) });
-    areas.forEach((a, i) => areas.slice(i + 1).forEach((b) => linked.add(pair(a, b))));
+    areas.forEach((a) => withDoor.add(a));
   }
   rooms.forEach((r, i) => rooms.slice(i + 1).forEach((q) => {
-    if (linked.has(pair(r.area, q.area))) return;
+    if (r.area === q.area || (withDoor.has(r.area) && withDoor.has(q.area))) return;
     const p = sharedWall(r.pts, q.pts, tol);
     if (p) out.push({ p: p.map(r1), areas: new Set([r.area, q.area]) });
   }));
@@ -1786,7 +1787,7 @@ function edInner(p) {
   const sug = doorMode ? openSug(S, c) : [];
   const doorsSvg = sug.map((d) => `<circle class="gpe-door sug" cx="${d.x}" cy="${d.y}" r="${dR * 1.3}"><title>erkannte Tür – antippen übernimmt</title></circle>`).join("")
     + setDoors.map((d) => (d.k === "treppe" ? `<rect class="gpe-stair${doorMode ? " act" : ""}" x="${r1(d.x - dR * 1.3)}" y="${r1(d.y - dR * 1.3)}" width="${r1(dR * 2.6)}" height="${r1(dR * 2.6)}"><title>Treppe</title></rect>` : `<circle class="gpe-door${doorMode ? " act" : ""}" cx="${d.x}" cy="${d.y}" r="${dR}"/>`)).join("")
-    + autoDoors.map((d) => `<circle class="gpe-door auto" cx="${d.p[0]}" cy="${d.p[1]}" r="${dR}"><title>ohne gesetzte Tür: Mitte der gemeinsamen Wand</title></circle>`).join("");
+    + autoDoors.map((d) => `<circle class="gpe-door auto" cx="${d.p[0]}" cy="${d.p[1]}" r="${dR}"><title>Raum ohne gesetzte Tür: Mitte der gemeinsamen Wand</title></circle>`).join("");
   const devName = S.dev ? entName(h, S.dev, curArea || undefined) : "";
   const devMsg = !curName ? "" : !devs.length ? `Keine platzierbaren Geräte: ${curName}` : items.has(S.dev) ? `Symbol ziehen oder neue Stelle antippen: ${devName}` : `Stelle im Plan antippen: ${devName}`;
   return `<div class="srow gpe-top">
@@ -1805,7 +1806,7 @@ function edInner(p) {
           ${wallMode ? (c.walls ? `<button class="pbtn sm" data-gpe="walls-auto">${icon("mdi:auto-fix")}Automatisch</button>` : "") : devMode ? (S.dev && items.has(S.dev) ? `<button class="pbtn sm" data-gpe="unplace">${icon("mdi:map-marker-remove-outline")}Vom Plan nehmen</button>` : "")
             : doorMode ? `<span class="gpe-kind"><button class="pbtn sm${S.doorKind !== "treppe" ? " primary" : ""}" data-gpe="kind" data-v="tuer" aria-pressed="${S.doorKind !== "treppe"}">${icon("mdi:door")}Tür</button><button class="pbtn sm${S.doorKind === "treppe" ? " primary" : ""}" data-gpe="kind" data-v="treppe" aria-pressed="${S.doorKind === "treppe"}">${icon("mdi:stairs")}Treppe</button></span>` + (sug.length ? `<button class="pbtn sm primary" data-gpe="door-all">${icon("mdi:check-all")}Erkannte Türen übernehmen (${sug.length})</button><button class="pbtn sm" data-gpe="door-no">${icon("mdi:close")}Verwerfen</button>` : "") : sel ? `<button class="pbtn sm danger" data-gpe="del">${icon("mdi:delete-outline")}Fläche löschen</button>` : ""}</div>
         ${chips}
-        <div class="gpe-msg">${esc(S.msg || (wallMode ? `${c.walls ? "Außenmauern gesetzt (durchgezogen)." : wr ? "Vorschlag aus den Innenräumen (gestrichelt)." : "Noch keine Außenmauern."} Rechteck um die Außenmauern aufziehen, auf jeder Etage um denselben Umriss: Daran werden alle Etagen gleich groß und deckungsgleich ausgerichtet.` : doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: ohne gesetzte Tür nimmt die Bewegungsspur die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
+        <div class="gpe-msg">${esc(S.msg || (wallMode ? `${c.walls ? "Außenmauern gesetzt (durchgezogen)." : wr ? "Vorschlag aus den Innenräumen (gestrichelt)." : "Noch keine Außenmauern."} Rechteck um die Außenmauern aufziehen, auf jeder Etage um denselben Umriss: Daran werden alle Etagen gleich groß und deckungsgleich ausgerichtet.` : doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: Räume ganz ohne gesetzte Tür erreicht die Bewegungsspur über die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
         <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}${wallMode ? " walls" : ""}" style="aspect-ratio:${W}/${H}">
           <svg class="gpe-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
             ${c.look === "walls" ? `<defs>${wallsFilter("gpe-wm")}</defs>` : ""}
