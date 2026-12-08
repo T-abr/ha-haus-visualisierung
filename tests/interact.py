@@ -3833,6 +3833,40 @@ def grundriss():
     check("GR-Editor: Symbol gezogen und gewählt", it() == [{"e": e0, "x": 200, "y": 140}] and pg.locator(f"{E} .gpe-dv.sel").count() == 1)
     pg.locator(f"{E} [data-gpe=unplace]").click(); pg.wait_for_timeout(150)
     check("GR-Editor: vom Plan genommen", it() == [] and pg.locator(f"{E} .gpe-dv").count() == 0)
+    # Editor: Türen setzen und entfernen
+    pg.evaluate(f"""(() => {{ const f = {PP}._draft.grundriss.floors.og; f.rooms = [{{ area: "flur", pts: [[0,0],[500,0],[500,350],[0,350]] }}, {{ area: "buro", pts: [[500,0],[1000,0],[1000,350],[500,350]] }}]; }})()""")
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("kg"); pg.wait_for_timeout(100)
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("og"); pg.wait_for_timeout(150)
+    pg.locator(f"{E} [data-gpe=tool][data-v=door]").click(); pg.wait_for_timeout(150)
+    check("GR-Editor: Türen-Werkzeug zeigt den Ersatz an der gemeinsamen Wand", pg.locator(f"{E} .gpe-door.auto").count() == 1)
+    dr = lambda: D()["floors"]["og"].get("doors", [])
+    pg.mouse.click(*at(0.505, 0.1)); pg.wait_for_timeout(200)
+    check("GR-Editor: Tipp nahe der Wand setzt eine Tür auf die Wand", dr() == [{"x": 500, "y": 70}] and pg.locator(f"{E} .gpe-door:not(.auto)").count() == 1
+          and pg.locator(f"{E} .gpe-door.auto").count() == 0)
+    pg.mouse.click(*at(0.25, 0.25)); pg.wait_for_timeout(200)
+    check("GR-Editor: mitten im Raum keine Tür", len(dr()) == 1 and "Wand zwischen zwei Räumen" in pg.locator(f"{E} .gpe-msg").inner_text())
+    pg.mouse.click(*at(0.5, 0.1)); pg.wait_for_timeout(200)
+    check("GR-Editor: Tipp auf die Tür entfernt sie", dr() == [])
+    pg.locator(f"{E} [data-gpe=kind][data-v=treppe]").click(); pg.wait_for_timeout(100)
+    pg.mouse.click(*at(0.1, 0.1)); pg.wait_for_timeout(200)
+    check("GR-Editor: Treppe in den Raum setzen", dr() == [{"x": 100, "y": 70, "k": "treppe"}] and pg.locator(f"{E} .gpe-stair").count() == 1)
+    pg.mouse.click(*at(0.1, 0.1)); pg.wait_for_timeout(200)
+    check("GR-Editor: Treppe antippen entfernt sie", dr() == [])
+    pg.locator(f"{E} [data-gpe=kind][data-v=tuer]").click(); pg.wait_for_timeout(100)
+    # Türen aus einem SVG-Plan erkennen: Türbogen an der Wand und Element „Tür_2“, Bestätigung nötig
+    svgd = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700"><rect x="0" y="0" width="1000" height="350" fill="none" stroke="#000"/>'
+            '<path d="M500 180 A80 80 0 0 1 420 100" fill="none" stroke="#000"/><rect id="Tür_2" x="480" y="260" width="40" height="40" fill="none" stroke="#000"/>'
+            '<path d="M100 100 L200 100" stroke="#000"/></svg>')
+    pg.locator(f"{E} input[data-gpe=file]").set_input_files(files=[{"name": "og.svg", "mimeType": "image/svg+xml", "buffer": svgd.encode()}]); pg.wait_for_timeout(600)
+    pg.locator(f"{E} [data-gpe=tool][data-v=rect]").click(); pg.wait_for_timeout(100)
+    pg.locator(f"{E} [data-gpe=tool][data-v=door]").click(); pg.wait_for_timeout(600)
+    sug = pg.evaluate(f"[...{R}.querySelectorAll('.gped .gpe-door.sug')].map(c => [+c.getAttribute('cx'), +c.getAttribute('cy')])")
+    check("GR-Editor: Türen im SVG erkannt und vorgeschlagen, noch nicht gesetzt", sorted(sug) == [[500, 140], [500, 280]] and dr() == []
+          and pg.locator(f"{E} [data-gpe=door-all]").count() == 1)
+    pg.mouse.click(*at(0.5, 0.4)); pg.wait_for_timeout(200)
+    check("GR-Editor: Tipp auf einen Vorschlag übernimmt ihn", dr() == [{"x": 500, "y": 280}] and pg.locator(f"{E} .gpe-door.sug").count() == 1)
+    pg.locator(f"{E} [data-gpe=door-all]").click(); pg.wait_for_timeout(200)
+    check("GR-Editor: alle erkannten Türen übernehmen", sorted((d["x"], d["y"]) for d in dr()) == [(500, 140), (500, 280)] and pg.locator(f"{E} .gpe-door.sug").count() == 0)
 
 
 @gruppe("grundriss")
@@ -3983,8 +4017,37 @@ def grundriss_erweiterungen():
     pg.evaluate("window.__api.set('binary_sensor.flur_bewegung', 'on')"); pg.wait_for_timeout(150)
     pg.evaluate("window.__api.set('binary_sensor.buro_bewegung', 'off')"); pg.wait_for_timeout(150)
     pg.evaluate("window.__api.set('binary_sensor.buro_bewegung', 'on')"); pg.wait_for_timeout(300)
-    tr = pg.evaluate(f"(() => {{ const g = {R}.querySelector('.gpbox[data-floor=og] .gptrail'); return [g.querySelectorAll('circle').length, g.querySelectorAll('line').length, !!g.querySelector('circle.last')]; }})()")
+    tr = pg.evaluate(f"(() => {{ const g = {R}.querySelector('.gpbox[data-floor=og] .gptrail'); return [g.querySelectorAll('circle').length, g.querySelectorAll('polyline').length, !!g.querySelector('circle.last')]; }})()")
     check("GR-Ext: Bewegungsspur Flur → Büro", tr == [2, 1, True])
+    pts = lambda: pg.evaluate(f"(() => {{ const l = {R}.querySelector('.gpbox[data-floor=og] .gptrail polyline'); return l && [l.getAttribute('points'), l.classList.contains('jump')]; }})()")
+    tp = pts()
+    check("GR-Ext: ohne gesetzte Tür durch die Mitte der gemeinsamen Wand", tp and not tp[1] and tp[0].split(" ")[1] == "500,175" and len(tp[0].split(" ")) == 3)
+    # gesetzte Tür und platzierter Melder: Linie Raummitte → Tür → Melder
+    pg.evaluate(f"""(() => {{ const p = {PP}, g = p._layout.grundriss; g.floors.og = {{ ...g.floors.og, doors: [{{ x: 500, y: 50 }}], items: [{{ e: "binary_sensor.buro_bewegung", x: 900, y: 300 }}] }};
+      p._layout = {{ ...p._layout, grundriss: {{ ...g }} }}; p._dirty = true; p._flush(); }})()"""); pg.wait_for_timeout(300)
+    tp = pts()
+    check("GR-Ext: Spur zum platzierten Melder durch die gesetzte Tür", tp and not tp[1] and tp[0].split(" ")[1:] == ["500,50", "900,300"])
+    # Räume ohne gemeinsame Wand und ohne Tür: gestrichelt direkt
+    pg.evaluate(f"""(() => {{ const p = {PP}, g = p._layout.grundriss; g.floors.og = {{ ...g.floors.og, doors: [], rooms: [{{ area: "flur", pts: [[0,0],[400,0],[400,350],[0,350]] }}, {{ area: "buro", pts: [[600,0],[1000,0],[1000,350],[600,350]] }}] }};
+      p._layout = {{ ...p._layout, grundriss: {{ ...g }} }}; p._dirty = true; p._flush(); }})()"""); pg.wait_for_timeout(300)
+    tp = pts()
+    check("GR-Ext: ohne Weg durch Türen gestrichelt direkt", tp and tp[1] and len(tp[0].split(" ")) == 2)
+    # Etagenwechsel: Weg zur Treppe mit „↓ EG“, unten „von OG“ am Melder (keine Treppe gesetzt), in 3D senkrecht verbunden
+    setp("{}", "og"); pg.wait_for_timeout(200)
+    pg.evaluate(f"""(() => {{ const p = {PP}, g = p._layout.grundriss; g.floors.og = {{ ...g.floors.og, doors: [{{ x: 100, y: 100, k: "treppe" }}] }};
+      p._layout = {{ ...p._layout, grundriss: {{ ...g }} }}; p._dirty = true; p._flush();
+      const a = window.__api; a.hass.entities = {{ ...a.hass.entities, 'binary_sensor.kuche_bewegung': {{ entity_id: 'binary_sensor.kuche_bewegung', area_id: 'kuche', platform: 'test' }} }};
+      a.set('binary_sensor.kuche_bewegung', 'off', {{ friendly_name: 'Küche Bewegung', device_class: 'motion' }}); }})()"""); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.kuche_bewegung', 'on', { friendly_name: 'Küche Bewegung', device_class: 'motion' })"); pg.wait_for_timeout(400)
+    fl = lambda f: pg.evaluate(f"[...{R}.querySelectorAll('.gpbox[data-floor={f}] .gptrail text.fl')].map(t => t.textContent)")
+    lastp = pg.evaluate(f"(() => {{ const l = [...{R}.querySelectorAll('.gpbox[data-floor=og] .gptrail polyline')].pop(); return l && l.getAttribute('points').split(' ').pop(); }})()")
+    og, eg = fl("og"), fl("eg")
+    check("GR-Ext: Etagenwechsel – Weg zur Treppe mit Ziel und Uhrzeit", len(og) == 1 and og[0].startswith("↓ ") and ":" in og[0] and lastp == "100,100")
+    check("GR-Ext: Etagenwechsel – unten „von …“ am Melder, Linie unterbrochen", len(eg) == 1 and eg[0].startswith("von ")
+          and pg.evaluate(f"{R}.querySelectorAll('.gpbox[data-floor=eg] .gptrail polyline').length") == 0)
+    pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(600)
+    check("GR-Ext: 3D verbindet den Etagenwechsel senkrecht", pg.evaluate(f"{R}.querySelectorAll('.gp3d .gp3v line').length") == 1)
+    pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(300)
     setp("{ spur: false }", "og"); pg.wait_for_timeout(300)
     check("GR-Ext: Bewegungsspur abschaltbar", pg.evaluate(f"{R}.querySelectorAll('.gptrail circle').length") == 0)
     # 6 3D-Ansicht
