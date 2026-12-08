@@ -3796,10 +3796,12 @@ def grundriss():
     check("GR-Editor: Vorschau der Fläche unter dem Zeiger", pg.locator(f"{E} .gpe-pk").count() == 1)
     pg.mouse.click(*at(0.3, 0.4)); pg.wait_for_timeout(200)
     check("GR-Editor: „Aus SVG“ übernimmt die kleinste Fläche", D()["floors"]["kg"]["rooms"][0]["pts"] == [[100, 100], [400, 100], [400, 300], [100, 300]])
-    pg.locator(f"{E} select[data-gpe=look]").select_option("invert"); pg.wait_for_timeout(150)
+    pg.locator(f"{E} select[data-gpe=look]").select_option("walls"); pg.wait_for_timeout(150)
+    check("GR-Editor: „Nur Mauern“ legt den Filter aufs SVG", pg.locator(f"{E} .gpe-src.look-walls[filter]").count() == 1
+          and pg.locator(f"{E} filter#gpe-wm").count() == 1)
     pg.locator(f"{P} .savebar [data-act=s-save]").click(); pg.wait_for_timeout(500)
     L = pg.evaluate(f"{PP}._layout.grundriss.floors.kg")
-    check("GR-Editor: gespeichert mit Bild, Darstellung und Flächen", L["img"] == f["img"] and L["look"] == "invert" and len(L["rooms"]) == 2)
+    check("GR-Editor: gespeichert mit Bild, Darstellung und Flächen", L["img"] == f["img"] and L["look"] == "walls" and len(L["rooms"]) == 2)
     pg.locator(f"{E} [data-gpe=del]").click(); pg.wait_for_timeout(150)
     check("GR-Editor: Fläche löschen", [x["area"] for x in D()["floors"]["kg"]["rooms"]] == ["heizungsraum"])
     pg.locator(f"{P} .savebar [data-act=s-reset]").click(); pg.wait_for_timeout(300)
@@ -3807,12 +3809,13 @@ def grundriss():
     # neue Seite: die hochgeladene Datei liegt wie im Backend weiter vor
     pg.evaluate(f"window.__api.gpFiles = {{ {json.dumps(L['img'])}: new Blob([{json.dumps(svg)}], {{ type: 'image/svg+xml' }}) }}")
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ temp_color: true, floors: {{ kg: {json.dumps(L)} }} }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
-    check("GR: Plan mit hochgeladenem Bild", pg.locator(f"{P} .gpimg.look-invert").count() == 1
-          and (pg.locator(f"{P} .gpimg").get_attribute("src") or "").startswith("blob:"))
+    check("GR: Plan mit hochgeladenem Bild, „Nur Mauern“ als Filter", pg.locator(f"{P} .gpimg.look-walls").count() == 1
+          and pg.evaluate(f"(() => {{ const i = {R}.querySelector('.gpimg'); const id = (i.getAttribute('filter') || '').slice(5, -1); return !!id && !!i.ownerSVGElement.querySelector('filter#' + CSS.escape(id)); }})()")
+          and (pg.locator(f"{P} .gpimg").get_attribute("href") or "").startswith("blob:"))
     # neu aufgebaut (z. B. Zeitreise an/aus): Bild sofort da, kein Aufblitzen, eigene Ebene unter dem Plan
-    img = pg.evaluate(f"""(() => {{ const p = {PP}; p._dirty = true; p._flush(); const i = {R}.querySelector('.gpimg');
-      return [(i.getAttribute('src') || '').startsWith('blob:'), i.tagName, i.nextElementSibling.tagName]; }})()""")
-    check("GR: Bild nach Neuaufbau sofort gesetzt, als eigene Ebene", img == [True, "IMG", "svg"])
+    img = pg.evaluate(f"""(() => {{ const p = {PP}; p._dirty = true; p._flush(); const i = {R}.querySelector('.gpimg'), bg = i.ownerSVGElement;
+      return [(i.getAttribute('href') || '').startsWith('blob:'), bg.classList.contains('gpbg'), bg.nextElementSibling.tagName]; }})()""")
+    check("GR: Bild nach Neuaufbau sofort gesetzt, als eigene Ebene", img == [True, True, "svg"])
     # Editor: Geräte frei platzieren, ziehen, vom Plan nehmen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
     pg.locator(f"{E} select[data-gpe=floor]").select_option("og"); pg.wait_for_timeout(150)
@@ -4054,8 +4057,29 @@ def grundriss_erweiterungen():
     # 6 3D-Ansicht
     setp(); pg.wait_for_timeout(300)
     pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(400)
-    check("GR-Ext: 3D zeigt alle Etagen übereinander (unten die tiefste)", pg.evaluate(f"[...{R}.querySelectorAll('.gp3l')].map(l => l.dataset.floor).join()") == "eg,og"
+    check("GR-Ext: 3D zeigt alle Etagen übereinander (unten die tiefste)", pg.evaluate(f"[...{R}.querySelectorAll('.gp3l[data-floor]')].map(l => l.dataset.floor).join()") == "eg,og"
           and pg.locator(f"{P} .gpage.d3 .gpbox").count() == 2)
+    # skizziertes Dach über der obersten Etage (OG: Räume 1000 × 350 → Satteldach, First entlang x)
+    roof = lambda: pg.evaluate(f"""(() => {{ const b = {R}.querySelector('.gp3r .gp3rb'); return b && [b.dataset.form, b.style.width, b.style.height, b.querySelectorAll('.gp3f polygon').length,
+      b.querySelector('.gp3ri').style.transform, b.querySelector('.gp3f').style.transform]; }})()""")
+    check("GR-Ext: Dach als oberste Ebene über dem Rechteck der Räume", roof() == ["sattel", "100%", "50%", 4, "", "rotateX(-35deg)"]
+          and pg.evaluate(f"getComputedStyle({R}.querySelector('.gp3r')).pointerEvents") == "none")
+    pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
+    check("GR-Ext: Knopf „Dach“ blendet aus und merkt es sich", pg.locator(f"{P} .gp3r").count() == 0 and pg.evaluate("localStorage.getItem('hv-gp-dach')") == "0"
+          and pg.locator(f"{P} .gpage.d3").count() == 1)
+    pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
+    d3 = lambda flags: (setp(flags), pg.evaluate(f"(() => {{ const p = {PP}; p._gp3d = true; p._dirty = true; p._flush(); }})()"), pg.wait_for_timeout(300))
+    d3('{ dach_form: "walm" }'); r = roof()
+    check("GR-Ext: Walmdach mit Trapezen und Walmdreiecken", r and r[0] == "walm" and r[3] == 4)
+    d3('{ dach_dreh: true }'); r = roof()
+    check("GR-Ext: „First drehen“ legt den First quer", r and r[0] == "sattel" and r[4] == "rotateZ(90deg)")
+    d3('{ dach_form: "pult" }'); r = roof()
+    check("GR-Ext: Pultdach mit flacher Neigung", r and r[0] == "pult" and r[5] == "rotateX(-12deg)")
+    d3('{ dach_form: "flach" }'); r = roof()
+    check("GR-Ext: Flachdach mit Attika", r and r[0] == "flach" and r[3] == 5)
+    d3("{ dach: false }")
+    check("GR-Ext: Dach abschaltbar", pg.locator(f"{P} .gp3r").count() == 0 and pg.locator(f"{P} [data-act=gp-roof]").count() == 0 and pg.locator(f"{P} .gp3l").count() == 2)
+    d3("{}")
     pg.locator(f'{P} .gp3l[data-floor="og"]').click(); pg.wait_for_timeout(400)
     check("GR-Ext: Tipp holt die Etage nach vorn", pg.locator(f"{P} .gp3l").count() == 0 and pg.evaluate(f"{PP}._gpFloor") == "og")
     pg.set_viewport_size({"width": 1000, "height": 900}); setp(); pg.wait_for_timeout(300)
@@ -4065,7 +4089,8 @@ def grundriss_erweiterungen():
     # Schalter in den Einstellungen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
     n = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
-    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe)", n == 9)
+    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe und „First drehen“)", n == 11)
+    check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
 
 

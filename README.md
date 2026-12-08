@@ -137,7 +137,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 - **Grundriss je Etage:** eigenes Bild (PNG, JPG, WebP oder SVG) hochladen oder ohne Bild auf einem Raster zeichnen
   und die Räume als Flächen markieren (Rechteck aufziehen, Vieleck Ecke für Ecke, bei SVG eine Fläche per Klick
-  übernehmen; Ecken rasten an Raster und Nachbarräumen ein). Auf dem Plan: Temperatur als Flächenfarbe nach Abweichung
+  übernehmen; Ecken rasten an Raster und Nachbarräumen ein). Das Bild erscheint gedimmt, original, invertiert
+  oder als „Nur Mauern“ (weiße Flächen durchsichtig, Mauern in der Textfarbe). Auf dem Plan: Temperatur als Flächenfarbe nach Abweichung
   vom Soll des Thermostats im Raum (ohne Thermostat vom Bereich 20–23 °C): grün im Ziel (±0,5°), türkis/blau zu kühl,
   gelb/orange zu warm, Abweichung als Zahl unter dem Wert, Flamme beim Heizen (abschaltbar). Dazu offene Fenster, Licht,
   Bewegung und Kameras, als Symbolreihe unter dem Raumnamen oder frei an ihrer echten Stelle (Editor-Werkzeug „Geräte“:
@@ -157,7 +158,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   „Licht aus“, Knopf „Alles aus“ je Etage, Bewegungsspur der letzten 15 Minuten (von Melder zu Melder durch die
   Türen, beim Etagenwechsel über die Treppe mit „↑ OG“/„von EG“; Werkzeug „Türen“ im Editor, bei SVG-Plänen erkannt
   und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
-  Etagen am breiten Monitor.
+  Etagen am breiten Monitor, auf Wunsch mit skizziertem Dach (Sattel-, Walm-, Pult- oder Flachdach, Knopf „Dach“).
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.

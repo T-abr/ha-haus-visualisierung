@@ -10,7 +10,7 @@
  * Wandpanel: neuer Alarm → Sprung auf den Grundriss (gpAlarmJump, gerufen aus panel-alarmseite.js).
  * Erweiterungen, je einzeln abschaltbar (Layout grundriss.<schalter>, FEATS): Außenbereiche (Bereiche einer Außen-Etage auf
  * dem Plan, PV/Speicher/Wallbox als Symbole), Verbrauch je Raum, Energiefluss von PV/Speicher zu den Räumen, Tagesspanne
- * (Max − Min der letzten 24 h), langer Tipp (Szenen des Raums), „Alles aus“ je Etage, Bewegungsspur, gestapelte 3D-Ansicht.
+ * (Max − Min der letzten 24 h), langer Tipp (Szenen des Raums), „Alles aus“ je Etage, Bewegungsspur, gestapelte 3D-Ansicht mit skizziertem Dach.
  * Bilder liefert grundriss.py (nur angemeldet, daher per fetchWithAuth als Blob). Layout `grundriss`, siehe grundriss.py. */
 
 import { DOMAIN } from "./version.js";
@@ -24,7 +24,12 @@ import { COMFORT, roomTarget, tempDev } from "./klima.js";
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
 const UPLOAD_URL = `/api/${DOMAIN}/grundriss_upload`;
 const GRID = [1000, 700];                     // Raster ohne Bild
-const LOOKS = [["dim", "Gedimmt"], ["orig", "Original"], ["invert", "Invertiert"]];
+const LOOKS = [["dim", "Gedimmt"], ["orig", "Original"], ["invert", "Invertiert"], ["walls", "Nur Mauern"]];
+// „Nur Mauern“: Helligkeit wird zu Durchsichtigkeit (Weiß und fast Weiß ab 92 % verschwinden), was bleibt,
+// bekommt die Textfarbe des Themas (.gpwf). Durchsichtige Stellen des Bildes bleiben durchsichtig.
+const wallsFilter = (id) => `<filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -.2551 -.8582 -.0866 0 1.1" result="m"/><feComposite in="m" in2="SourceAlpha" operator="in" result="a"/><feFlood class="gpwf"/><feComposite in2="a" operator="in"/></filter>`;
+const lookCls = (c) => `look-${c.look || "dim"}`;
+const lookFx = (c, id) => (c.look === "walls" ? ` filter="url(#${id})"` : "");
 const MAX_PTS = 64, MAX_DOORS = 100;
 
 /* ------------------------------------------------------------------------ */
@@ -49,7 +54,10 @@ const FEATS = [
   ["alles_aus", "„Alles aus“ je Etage", "Knopf oben rechts im Plan: schaltet alle Lichter der Etage aus (mit Rückfrage wie im Schnellzugriff)"],
   ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ohne gesetzte Tür durch die Mitte der gemeinsamen Wand)"],
   ["drei_d", "3D-Ansicht", "Knopf „3D“ auf breiten Bildschirmen (nicht am Wandpanel): alle Etagen schräg übereinander"],
+  ["dach", "Dach in der 3D-Ansicht", "Skizziertes Dach über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
 ];
+/** Dachformen der 3D-Ansicht: Name, Neigung in Grad */
+const ROOFS = [["sattel", "Satteldach", 35], ["walm", "Walmdach", 35], ["pult", "Pultdach", 12], ["flach", "Flachdach", 0]];
 const feat = (L, k) => gpCfg(L)[k] !== false;
 
 /** Bereiche der Außen-Etagen (Garten, Carport …) */
@@ -294,11 +302,74 @@ function planHTML(p, f, c) {
   const lights = feat(L, "alles_aus") ? [...new Set(rooms.flatMap((r) => m.areas.get(r.area).lights))] : [];
   const off = lights.length ? `<button class="gpb gpoff" data-act="lights-off" data-confirm="1" data-eids="${esc(lights.join(","))}" title="Alle Lichter der Etage ausschalten">${icon("mdi:lightbulb-group-off-outline")}<span>Alles aus</span></button>` : "";
   return `<div class="gpwrap"><div class="gpbox" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${W}/${H};--gpar:${W / H}">
-      ${c.img ? `<img class="gpimg look-${c.look || "dim"}" alt=""${_urls.has(c.img) ? ` src="${esc(_urls.get(c.img))}"` : ""} decoding="async" draggable="false">` : ""}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
+      ${c.img ? bgHTML(c, W, H, gid) : ""}<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
       <div class="gpls">${lbls}${devs}</div>${off}</div></div>`;
 }
 
+/** Bild der Etage als eigene Ebene unter dem Plan: wird bei Zustandsänderungen (Zeitreise, Licht, Farben) nicht neu gezeichnet.
+ *  Ein schon geladenes Bild steht gleich im HTML, damit es beim Neuaufbau nicht leer aufblitzt. */
+function bgHTML(c, W, H, gid) {
+  const u = _urls.get(c.img);
+  return `<svg class="gpbg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${c.look === "walls" ? `<defs>${wallsFilter(`${gid}-wm`)}</defs>` : ""}<image class="gpimg ${lookCls(c)}"${lookFx(c, `${gid}-wm`)}${u ? ` href="${esc(u)}"` : ""} width="${W}" height="${H}" preserveAspectRatio="none"/></svg>`;
+}
+
 /** Seite „Grundriss“ bzw. Variante der Übersicht (ov = true: ohne eigene Überschrift). */
+/* ------------------------------------------------------------------------ */
+/*  Skizziertes Dach (3D-Ansicht)                                            */
+/* ------------------------------------------------------------------------ */
+const pc = (v) => `${(v * 100).toFixed(2)}%`;
+/** Dachflächen über einer Box, deren x-Achse der First ist; k = Breite/Tiefe. Je Fläche [CSS, Punkte 0–100].
+ *  Die Flächen sind an den Traufen angeschlagen und um ihre Kante hochgeklappt (+z = nach oben). */
+function roofFaces(form, k) {
+  const deg = (ROOFS.find((r) => r[0] === form) || ROOFS[0])[2], t = (deg * Math.PI) / 180, R = "0,0 100,0 100,100 0,100";
+  const front = (h, pts) => [`left:0;bottom:0;width:100%;height:${h}%;transform-origin:50% 100%;transform:rotateX(${-deg}deg)`, pts];
+  const back = (h, pts) => [`left:0;top:0;width:100%;height:${h}%;transform-origin:50% 0;transform:rotateX(${deg}deg)`, pts];
+  const side = (w, a, right, pts) => [`${right ? "right" : "left"}:0;top:0;width:${w}%;height:100%;transform-origin:${right ? 100 : 0}% 50%;transform:rotateY(${right ? a : -a}deg)`, pts];
+  if (form === "walm") {
+    const s = 50 / Math.cos(t), hx = Math.min(50, 50 / k);
+    return [front(s, `${hx},0 ${100 - hx},0 100,100 0,100`), back(s, `0,0 100,0 ${100 - hx},100 ${hx},100`),
+      side(s / k, deg, false, "0,0 100,50 0,100"), side(s / k, deg, true, "100,0 0,50 100,100")];
+  }
+  if (form === "pult") {
+    // hohe Seite hinten: Fläche von der vorderen Traufe nach hinten, Rückwand und zwei Dreiecke senkrecht
+    const r = 100 * Math.tan(t);
+    return [front(100 / Math.cos(t), R), [`left:0;top:0;width:100%;height:${r}%;transform-origin:50% 0;transform:rotateX(90deg)`, R],
+      side(r / k, 90, false, "0,0 100,0 0,100"), side(r / k, 90, true, "100,0 0,0 100,100")];
+  }
+  if (form === "flach") {
+    // Dachfläche mit niedriger Attika ringsum
+    const a = 4;
+    return [["left:0;top:0;width:100%;height:100%", R], [`left:0;bottom:0;width:100%;height:${a}%;transform-origin:50% 100%;transform:rotateX(-90deg)`, R],
+      [`left:0;top:0;width:100%;height:${a}%;transform-origin:50% 0;transform:rotateX(90deg)`, R], side(a / k, 90, false, R), side(a / k, 90, true, R)];
+  }
+  // Satteldach: zwei Dachflächen, senkrechte Giebeldreiecke an den Enden
+  const s = 50 / Math.cos(t), g = (50 * Math.tan(t)) / k;
+  return [front(s, R), back(s, R), side(g, 90, false, "0,0 100,50 0,100"), side(g, 90, true, "100,0 0,50 100,100")];
+}
+
+/** Dach über dem Rechteck, das die Innenräume der Etage umschließt; First entlang der längeren Seite
+ *  (Satteldach/Pultdach mit „First drehen“ entlang der kürzeren) */
+function roofHTML(p, f, c) {
+  const m = p._model, L = p._layout, G = gpCfg(L), out = outdoorIds(m);
+  const pts = shownRooms(m, L, f, c).filter((r) => !out.has(r.area)).flatMap((r) => r.pts);
+  if (!pts.length) return "";
+  const W = c.w || GRID[0], H = c.h || GRID[1], xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+  if (bw <= 0 || bh <= 0) return "";
+  const form = ROOFS.some((r) => r[0] === G.dach_form) ? G.dach_form : "sattel";
+  const along = form === "walm" ? bw >= bh : (bw >= bh) !== !!G.dach_dreh;
+  // Innenbox: x-Achse = First; quer gedreht um 90° um die Mitte
+  const inner = along ? "left:0;top:0;width:100%;height:100%"
+    : `left:${pc((1 - bh / bw) / 2)};top:${pc((1 - bw / bh) / 2)};width:${pc(bh / bw)};height:${pc(bw / bh)};transform:rotateZ(90deg)`;
+  const faces = roofFaces(form, along ? bw / bh : bh / bw).map(([css, pp]) => `<div class="gp3f" style="${css}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pp}"/></svg></div>`).join("");
+  return `<div class="gp3rb" data-form="${form}" style="left:${pc(x0 / W)};top:${pc(y0 / H)};width:${pc(bw / W)};height:${pc(bh / H)}"><div class="gp3ri" style="${inner}">${faces}</div></div>`;
+}
+/** Dach sichtbar? (Knopf „Dach“, gemerkt je Browser, Standard sichtbar) */
+function roofShown(p) {
+  if (p._gpRoof === undefined) { try { p._gpRoof = localStorage.getItem("hv-gp-dach") !== "0"; } catch (err) { p._gpRoof = true; } }
+  return p._gpRoof;
+}
+
 function planPageHTML(p, ov = false) {
   const list = planFloors(p._model, p._layout);
   if (!list.length) {
@@ -309,6 +380,7 @@ function planPageHTML(p, ov = false) {
   // 3D: alle Etagen schräg übereinander, nur auf breiten Bildschirmen und nicht am Wandpanel
   const can3d = !ov && list.length > 1 && feat(L, "drei_d") && !p._isNarrow && weit() && !(p._wallIsOn && p._wallIsOn());
   const D3 = can3d && p._gp3d;
+  const RF = D3 && feat(L, "dach") && roofShown(p);
   // Breiter Bildschirm: die gewählte und die nächste Etage nebeneinander
   const two = !D3 && list.length > 1 && !p._isNarrow && weit();
   const shown = two ? [list[i], list[(i + 1) % list.length]] : [list[i]];
@@ -318,15 +390,19 @@ function planPageHTML(p, ov = false) {
   if (D3) {
     // unten die tiefste Etage, Außen-Etagen ganz unten; Tipp holt eine Etage als normalen Plan nach vorn
     const lv = (x) => (x.f.outdoor ? -99 : x.f.level ?? 0), st = [...list].sort((x, y) => lv(x) - lv(y));
-    plans = `<div class="gp3d" style="--n:${st.length}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${(x.c.w || GRID[0]) / (x.c.h || GRID[1])}" title="${esc(x.f.name)} öffnen">
-      <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}</div>`;
+    // skizziertes Dach als eigene Ebene über der obersten Innen-Etage
+    const top = st[st.length - 1], roof = RF && !top.f.outdoor ? roofHTML(p, top.f, top.c) : "";
+    const rl = roof ? `<div class="gp3l gp3r" aria-hidden="true" style="--i:${st.length};--gpar:${(top.c.w || GRID[0]) / (top.c.h || GRID[1])}">${roof}</div>` : "";
+    plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${(x.c.w || GRID[0]) / (x.c.h || GRID[1])}" title="${esc(x.f.name)} öffnen">
+      <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}${rl}</div>`;
   } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c)}</div>`).join("");
   // Zeitreise, Tagesspanne und 3D nur auf der eigenen Seite (nicht in der Übersicht-Variante)
   const T = !ov && p._gpTime && p._gpTime.on ? p._gpTime : null;
   const SP = !ov && feat(L, "spanne") && p._gpSpan && p._gpSpan.on;
   const sbtn = ov || !feat(L, "spanne") ? "" : `<button class="pbtn sm gpsbtn${SP ? " primary" : ""}" data-act="gp-span" aria-pressed="${!!SP}" title="${SP ? "Zurück zur Abweichung vom Soll" : "Tagesspanne: Max − Min der letzten 24 Stunden je Raum"}">${icon("mdi:arrow-expand-vertical")}<span>${SP ? "Spanne" : "Abweichung"}</span></button>`;
   const dbtn = can3d ? `<button class="pbtn sm${D3 ? " primary" : ""}" data-act="gp-3d" aria-pressed="${!!D3}" title="Alle Etagen übereinander">${icon("mdi:layers-triple-outline")}<span>3D</span></button>` : "";
-  const tbtn = ov ? "" : `<span class="gptbtn">${sbtn}${dbtn}<button class="pbtn sm${T ? " primary" : ""}" data-act="gp-time" aria-pressed="${!!T}" title="Die letzten 24 Stunden im Plan ablaufen lassen">${icon("mdi:history")}<span>Zeitreise</span></button></span>`;
+  const rbtn = D3 && feat(L, "dach") ? `<button class="pbtn sm${RF ? " primary" : ""}" data-act="gp-roof" aria-pressed="${!!RF}" title="Skizziertes Dach ein- oder ausblenden">${icon("mdi:home-roof")}<span>Dach</span></button>` : "";
+  const tbtn = ov ? "" : `<span class="gptbtn">${sbtn}${dbtn}${rbtn}<button class="pbtn sm${T ? " primary" : ""}" data-act="gp-time" aria-pressed="${!!T}" title="Die letzten 24 Stunden im Plan ablaufen lassen">${icon("mdi:history")}<span>Zeitreise</span></button></span>`;
   const bar = T ? `<div class="glass gptime" data-u="gptime"><button class="pbtn sm gptplay" data-act="gp-play" aria-label="Abspielen">${icon("mdi:play")}</button>
       <div class="gptr"><div class="gptm"></div><input type="range" min="0" max="${TIME_STEPS}" step="1" value="${T.i}" aria-label="Zeitpunkt"></div>
       <span class="gptl"></span><button class="pbtn sm" data-act="gp-time">${icon("mdi:clock-outline")}<span>Jetzt</span></button></div>` : "";
@@ -338,6 +414,12 @@ function gpAction(p, act, t, ev) {
   if (act === "gp-time") { timeToggle(p); return; }
   if (act === "gp-span") { spanToggle(p); return; }
   if (act === "gp-menu") { gpMenu(p, t, ev); return; }
+  if (act === "gp-roof") {
+    p._gpRoof = !roofShown(p);
+    try { localStorage.setItem("hv-gp-dach", p._gpRoof ? "1" : "0"); } catch (err) { /* egal */ }
+    p._dirty = true; p._flush();
+    return;
+  }
   if (act === "gp-3d" || act === "gp-front") {
     if (act === "gp-front") {
       p._gpFloor = t.dataset.floor;
@@ -877,7 +959,7 @@ function updatePlan(el, c) {
   if (!el._img && fc.img) {
     el._img = true;
     const im = el.querySelector(".gpimg");
-    if (im && !im.getAttribute("src")) imgURL(live, fc.img).then((u) => im.setAttribute("src", u)).catch(() => el.classList.add("gperr"));
+    if (im && !im.getAttribute("href")) imgURL(live, fc.img).then((u) => im.setAttribute("href", u)).catch(() => el.classList.add("gperr"));
   }
   gpSwipe(c, el);
   const L = c._layout, W = fc.w || GRID[0], H = fc.h || GRID[1];
@@ -1038,10 +1120,10 @@ const GP_CSS = `
 .gpage.ov .gpbox{width:min(100%,calc((100vh - 260px) * var(--gpar)))}
 .narrow .gpbox{width:100%}
 .gpbox svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.gpbox>.gpimg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;user-select:none;will-change:transform}
+.gpbox>.gpbg{pointer-events:none;will-change:transform}
 .gpgrid{fill:none}
 .gpbox:has(.gpgrid){background-image:linear-gradient(rgba(127,127,127,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(127,127,127,.08) 1px,transparent 1px);background-size:5% calc(5% * var(--gpar))}
-.gpimg.look-dim{opacity:.55}.gpimg.look-invert{filter:invert(1) hue-rotate(180deg);opacity:.8}
+.gpimg.look-dim{opacity:.55}.gpimg.look-invert{filter:invert(1) hue-rotate(180deg);opacity:.8}.gpimg.look-walls{opacity:.7}.gpwf{flood-color:var(--hv-text)}
 .gpr{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.35);stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .3s}
 .gpr.tc{fill:color-mix(in srgb,var(--gpc) 22%,transparent);stroke:color-mix(in srgb,var(--gpc) 70%,transparent)}
 .gpr.tc[data-lvl="2"]{fill:color-mix(in srgb,var(--gpc) 32%,transparent)}
@@ -1125,6 +1207,11 @@ const GP_CSS = `
 .gp3l{grid-area:1/1;position:relative;z-index:var(--i);width:min(50%,calc((100vh - 320px) * var(--gpar)));cursor:pointer;
   transform:translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg);transition:transform .35s}
 .gp3l:hover{transform:translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap) - 14px)) rotateX(55deg) rotateZ(-30deg)}
+.gp3l{transform-style:preserve-3d}
+.gp3r{pointer-events:none;aspect-ratio:var(--gpar)}
+.gp3rb,.gp3ri{position:absolute;transform-style:preserve-3d}
+.gp3f{position:absolute}.gp3f svg{display:block;width:100%;height:100%;overflow:visible}
+.gp3f polygon{fill:rgba(205,218,238,.12);stroke:rgba(232,240,252,.8);stroke-width:1.5;stroke-dasharray:6 5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .gp3l .gpbox{width:100%;box-shadow:0 30px 60px rgba(0,0,0,.45)}
 .gp3l .gpwrap,.gp3l .gpwrap *{pointer-events:none}
 .gp3l .gpoff{display:none}
@@ -1166,6 +1253,8 @@ function planSettingsHTML(p, D) {
     <div class="srow"><span class="lbl">Temperatur als Farbe<small>Raumflächen nach Abweichung vom Soll des Thermostats (ohne Thermostat: 20–23°): grün im Ziel (±0,5°), türkis/blau zu kühl, gelb/orange zu warm</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.temp_color" data-bool="1" ${G.temp_color !== false ? "checked" : ""}><span></span></label></div>
     <h3 class="gpfh">Erweiterungen</h3>
     ${FEATS.map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
+    ${G.dach !== false && G.drei_d !== false ? `<div class="srow"><span class="lbl">Dachform</span><select class="inp" data-set="grundriss.dach_form">${ROOFS.map(([k, t]) => `<option value="${k}" ${(G.dach_form || "sattel") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+    <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>` : ""}
     <div class="gped" data-u="gpedit"></div>
     ${GP_CSS_TAG}<style>${ED_CSS}</style></div>`;
 }
@@ -1343,7 +1432,8 @@ function edInner(p) {
         <div class="gpe-msg">${esc(S.msg || (doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: ohne gesetzte Tür nimmt die Bewegungsspur die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
         <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}" style="aspect-ratio:${W}/${H}">
           <svg class="gpe-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-            ${c.img ? (svg ? `<g class="gpe-src look-${c.look || "dim"}"></g>` : `<image class="gpimg look-${c.look || "dim"}" width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
+            ${c.look === "walls" ? `<defs>${wallsFilter("gpe-wm")}</defs>` : ""}
+            ${c.img ? (svg ? `<g class="gpe-src ${lookCls(c)}"${lookFx(c, "gpe-wm")}></g>` : `<image class="gpimg ${lookCls(c)}"${lookFx(c, "gpe-wm")} width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
             ${c.img ? "" : gridLines(W, H)}
             <g class="gpe-rs">${polys}</g><g class="gpe-drs">${doorsSvg}</g><g class="gpe-hs">${handles}</g><g class="gpe-ds">${draft}</g><rect class="gpe-box" style="display:none"/><g class="gpe-hover"></g>
           </svg>
@@ -1648,7 +1738,7 @@ const ED_CSS = `
 .gpe-cv{position:relative;width:100%;max-height:70vh;border-radius:12px;overflow:hidden;border:1px solid var(--hv-line);background:var(--hv-surface);touch-action:none}
 .gpe-svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;user-select:none}
 .gpe-bg{fill:transparent}.gpe-gl{stroke:rgba(127,127,127,.18);stroke-width:1;vector-effect:non-scaling-stroke;fill:none;pointer-events:none}
-.gpe-src.look-dim{opacity:.6}.gpe-src.look-invert{filter:invert(1) hue-rotate(180deg)}
+.gpe-src.look-dim{opacity:.6}.gpe-src.look-invert{filter:invert(1) hue-rotate(180deg)}.gpe-cv .look-walls{opacity:.8}.gpe-cv .gpwf{flood-color:var(--hv-text)}
 .gpe-cv:not(.pick) .gpe-src *{pointer-events:none}.gpe-cv.pick .gpe-src *{pointer-events:all}
 .gpe-r{fill:rgba(99,199,255,.16);stroke:rgba(99,199,255,.75);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
 .gpe-r.sel{fill:rgba(255,196,87,.22);stroke:#ffc457}

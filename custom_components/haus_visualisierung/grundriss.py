@@ -12,7 +12,7 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 - Aufräumen: Dateien, die das Layout nicht mehr nennt, werden nach einem Tag gelöscht (frisch hochgeladene, noch nicht
   gespeicherte bleiben so erhalten).
 
-Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
+Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_dreh, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
 items: [{e, x, y}], doors: [{x, y, k?}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
 Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen bzw. mit ``k: "treppe"`` Treppen
@@ -46,7 +46,7 @@ MAX_BYTES = 8 * 1024 * 1024
 KEEP_UNUSED = 86400            # nicht gespeicherte Uploads einen Tag behalten
 ID_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,64}-[0-9a-f]{12}\.(png|jpg|webp|svg)$")
-LOOKS = ("orig", "dim", "invert")
+LOOKS = ("orig", "dim", "invert", "walls")
 ENTITY_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]{1,200}$")
 MAX_FLOORS, MAX_ROOMS, MAX_PTS, MAX_ITEMS = 20, 80, 64, 300
 MAX_DOORS = 100
@@ -67,12 +67,13 @@ def _num(v: Any, lo: float, hi: float, default: float) -> float:
 
 # Erweiterungen, je einzeln abschaltbar (Standard an): Außenbereich, Verbrauch je Raum, Energiefluss, Tagesspanne,
 # langer Tipp (Szenen), „Alles aus“ je Etage, Bewegungsspur, 3D-Ansicht
-FEATURES = ("aussen", "verbrauch", "fluss", "spanne", "langtipp", "alles_aus", "spur", "drei_d")
+FEATURES = ("aussen", "verbrauch", "fluss", "spanne", "langtipp", "alles_aus", "spur", "drei_d", "dach")
+ROOFS = ("sattel", "walm", "pult", "flach")  # Dachformen der 3D-Ansicht, erste = Standard
 
 
 def default_grundriss() -> dict:
     """Leeres Layout „grundriss“ mit allen Schaltern an."""
-    return {"temp_color": True, **{k: True for k in FEATURES}, "floors": {}}
+    return {"temp_color": True, **{k: True for k in FEATURES}, "dach_form": ROOFS[0], "dach_dreh": False, "floors": {}}
 
 
 def sanitize_grundriss(raw: Any) -> dict:
@@ -80,7 +81,9 @@ def sanitize_grundriss(raw: Any) -> dict:
     out: dict = default_grundriss()
     if not isinstance(raw, dict):
         return out
-    for k in ("temp_color", *FEATURES):
+    if raw.get("dach_form") in ROOFS:
+        out["dach_form"] = raw["dach_form"]
+    for k in ("temp_color", "dach_dreh", *FEATURES):
         if isinstance(raw.get(k), bool):
             out[k] = raw[k]
     floors = raw.get("floors")
