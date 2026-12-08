@@ -222,6 +222,9 @@ def uebersicht_varianten():
     check("V: Cockpit Status", pg.locator(f"{P} .cside .acard .sst").inner_text() == "Schlafzimmer · Fenster offen")
     pg.goto(dense + "?ov=spalten"); pg.wait_for_timeout(500)
     check("V: Spalten je Etage", pg.locator(f"{P} .fcol").count() == 4)
+    tdot = lambda a: pg.evaluate(f"document.querySelector('{P}').shadowRoot.querySelector('.rrow[data-area={a}] .tdot').style.background")
+    check("V: Spalten-Punkt in Grundrissfarben (Wohnzimmer 0,9° über Soll gelb, Büro im Wohlfühlbereich grün)",
+          tdot("wohnzimmer") == "rgb(242, 201, 76)" and tdot("buro") == "rgb(79, 209, 139)")
     pg.locator(f"{P} .rrow[data-area=flur] .ml").click(); pg.wait_for_timeout(150)
     check("V: Spalten-Zeile schaltet und leuchtet", "lit" in pg.locator(f"{P} .rrow[data-area=flur]").get_attribute("class"))
     pg.goto(dense + "?ov=auto"); pg.wait_for_timeout(500)
