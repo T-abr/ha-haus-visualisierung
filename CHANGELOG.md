@@ -2,6 +2,22 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 3.5.0 – 2026-12-08
+
+### Neu
+- Grundriss: In der Etage zoomen per Mausrad, zwei Fingern, Doppeltipp oder Knöpfen +/−; gezoomt verschiebt Ziehen den
+  Ausschnitt, „Ganze Etage“ setzt zurück. Beschriftungen und Symbole behalten dabei ihre Größe.
+- Grundriss 3D: PV-Anlage auf dem skizzierten Dach. Die Strings der Solar-Visualisierung (kWp, Ausrichtung) liegen als Modulraster auf der passenden Dachfläche (Anzahl der Module nach kWp), ohne Solar-Visualisierung ein Feld mit der erkannten PV-Leistung. Die Module leuchten je String gelb nach Leistung im Verhältnis zu den kWp, darüber steht die Leistung; ohne Ertrag bleiben sie dunkelblau. Läuft in der Zeitreise mit, Tipp öffnet die Solar-Visualisierung (sonst die Detailansicht des PV-Sensors).
+- Einstellungen → Haus → Grundriss: Schalter „PV-Anlage auf dem Dach“ (Standard an), „Norden im Plan“, Dachfläche je String (automatisch oder Himmelsrichtung) und ohne Solar-Visualisierung die Anlagenleistung in kWp.
+
+### Geändert
+- Grundriss: Am breiten Monitor öffnet die Seite in der 3D-Ansicht. Ein Tipp auf eine Etage (oder ihr Reiter) zeigt nur
+  diese Etage; Knopf „3D“ führt zurück. Handy und Wandpanel bleiben bei einer Etage.
+
+### Tests
+- Bedienprüfungen für 3D als Standard, Etage allein nach Tipp/Reiter und Zoom (Knöpfe, Rad, Verschieben ohne Raumwechsel).
+- Bedienprüfungen für die PV auf dem Dach (Feld ohne Strings, Strings je Ausrichtung, Leistung live, Norden, Fläche von Hand, Walmdach, Schalter) und Backend-Prüfung der neuen Layout-Werte.
+
 ## 3.4.1 – 2026-12-08
 
 ### Neu
