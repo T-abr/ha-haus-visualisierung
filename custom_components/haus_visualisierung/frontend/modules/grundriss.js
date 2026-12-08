@@ -3,12 +3,17 @@
  * bei SVG auch per Klick übernommen). Auf dem Plan: Temperatur als Flächenfarbe (Grenzen wie die Klimaseite), offene
  * Fenster, Licht, Bewegung, Kameras. Tipp auf den Raum → Raumseite, aufs Licht → Raumlicht an/aus, auf die Kamera → Livebild.
  * Geräte lassen sich im Editor frei auf den Plan setzen (`items`); nicht platzierte bleiben als Symbolreihe unterm Raumnamen.
+ * Live: offene platzierte Fenster als Kantenstück, Lichtschein, Bewegung pulsiert, Warnung/Alarm färbt den Raum (Banner).
+ * Weitere Gerätearten: Rollläden, Rauch-/Wassermelder, Steckdosen, Heizkreise. Zeitreise: Verlauf der letzten 24 h.
+ * Wandpanel: neuer Alarm → Sprung auf den Grundriss (gpAlarmJump, gerufen aus panel-alarmseite.js).
  * Bilder liefert grundriss.py (nur angemeldet, daher per fetchWithAuth als Blob). Layout `grundriss`, siehe grundriss.py. */
 
 import { DOMAIN } from "./version.js";
 import { DEFAULT_LAYOUT, entName, esc, icon, isOn, NF1, num, setHidden, setText, weit } from "./grundlagen.js";
 import { markDirty } from "./einstellungen.js";
 import { pvPanel, pvPath } from "./kameras.js";
+import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
+import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
 
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
@@ -101,26 +106,41 @@ const r1 = (v) => Math.round(v * 10) / 10;
 /* ------------------------------------------------------------------------ */
 /*  Geräte (frei platzierbar)                                                */
 /* ------------------------------------------------------------------------ */
-/** Platzierbare Geräte eines Raums: Lichter, Fenster/Türen, Bewegung, Kameras */
-function devList(a) {
-  const out = [], seen = new Set();
+const SMOKE_DC = new Set(["smoke", "gas", "carbon_monoxide", "heat"]);
+const dcOf = (h, e) => ((h.states[e] && h.states[e].attributes.device_class) || "");
+/** Platzierbare Geräte eines Raums: Lichter, Fenster/Türen, Bewegung, Kameras, Rollläden, Rauch-/Wassermelder,
+ *  Steckdosen (Schalter mit Geräteklasse „outlet“) und Heizkreise (Thermostate) */
+function devList(a, h) {
+  const out = [], seen = new Set(), g = a.groups || {};
   const add = (list, kind) => (list || []).forEach((e) => { if (!seen.has(e)) { seen.add(e); out.push({ e, kind }); } });
-  add(a.lights, "light"); add(a.contacts, "contact"); add(a.presence, "motion"); add(a.groups.camera, "camera");
+  const safety = (g.safety || []).filter((e) => e.startsWith("binary_sensor."));
+  add(a.lights, "light"); add(a.contacts, "contact"); add(a.presence, "motion"); add(g.camera, "camera");
+  add(a.covers, "cover");
+  add(safety.filter((e) => SMOKE_DC.has(dcOf(h, e))), "smoke"); add(safety.filter((e) => dcOf(h, e) === "moisture"), "water");
+  add((g.switch || []).filter((e) => e.startsWith("switch.") && dcOf(h, e) === "outlet"), "outlet");
+  add((a.climates || []).filter((e) => e.startsWith("climate.")), "heat");
   return out;
 }
+/** Leistungssensor am Gerät einer Steckdose (für die Watt-Anzeige) */
+const outletPower = (h, e) => sameDevice(h, e).find((x) => x.startsWith("sensor.") && isPower(h.states[x])) || "";
 const isDoor = (st) => !!st && /door|garage/.test(st.attributes.device_class || "");
 function devIcon(h, e, kind, on) {
   if (kind === "light") return on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline";
   if (kind === "contact") return isDoor(h.states[e]) ? (on ? "mdi:door-open" : "mdi:door-closed") : (on ? "mdi:window-open-variant" : "mdi:window-closed-variant");
   if (kind === "motion") return on ? "mdi:motion-sensor" : "mdi:motion-sensor-off";
+  if (kind === "cover") return on ? "mdi:window-shutter-open" : "mdi:window-shutter";
+  if (kind === "smoke") return on ? "mdi:smoke-detector-variant-alert" : "mdi:smoke-detector-variant";
+  if (kind === "water") return on ? "mdi:water-alert" : "mdi:water-outline";
+  if (kind === "outlet") return on ? "mdi:power-socket-de" : "mdi:power-socket-de";
+  if (kind === "heat") return "mdi:heating-coil";
   return "mdi:cctv";
 }
 /** Kamera öffnen: Livebild in Protect, sonst Detaildialog */
 const camAct = (p, ce) => (pvPanel(p._hass) ? `data-act="link" data-path="${esc(pvPath("live", ce))}"` : `data-act="more" data-eid="${esc(ce)}"`);
 /** Platzierte Geräte der Etage, deren Raum auf dem Plan liegt: Map Entität → {x, y, kind, area} */
-function placedDevs(m, c) {
+function placedDevs(h, m, c) {
   const kinds = new Map();
-  for (const r of c.rooms) { const a = m.areas.get(r.area); if (a) devList(a).forEach((d) => kinds.set(d.e, { kind: d.kind, area: a })); }
+  for (const r of c.rooms) { const a = m.areas.get(r.area); if (a) devList(a, h).forEach((d) => kinds.set(d.e, { kind: d.kind, area: a })); }
   const out = new Map();
   for (const it of c.items || []) { const k = kinds.get(it.e); if (k) out.set(it.e, { x: it.x, y: it.y, ...k }); }
   return out;
@@ -135,29 +155,66 @@ function floorSel(p, list) {
   return list.some((x) => x.f.id === id) ? id : list[0].f.id;
 }
 
+/** Kantenstück eines offenen Fensters: Stück der nächsten Wand des Raums um die Stelle des Symbols */
+function edgeSeg(pts, x, y, len) {
+  let best = null;
+  pts.forEach((pa, i) => {
+    const pb = pts[(i + 1) % pts.length], sd = segDist(x, y, pa, pb);
+    if (!best || sd.d < best.d) best = { ...sd, pa, pb };
+  });
+  if (!best) return null;
+  const [ax, ay] = best.pa, [bx, by] = best.pb, L = Math.hypot(bx - ax, by - ay);
+  if (!L) return null;
+  const t = Math.hypot(best.x - ax, best.y - ay) / L, hw = len / 2 / L;
+  const t0 = Math.max(0, t - hw), t1 = Math.min(1, t + hw);
+  return [ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1].map(r1);
+}
+const svgId = (fid) => `gp${String(fid).replace(/[^A-Za-z0-9_-]/g, "_")}`;
+
 /** Ein Plan (eine Etage): SVG mit Bild und Flächen, darüber die Beschriftungen als HTML. */
 function planHTML(p, f, c) {
-  const W = c.w || GRID[0], H = c.h || GRID[1], m = p._model;
-  const rooms = c.rooms.filter((r) => m.areas.has(r.area)), placed = placedDevs(m, c), free = (list) => (list || []).filter((e) => !placed.has(e));
+  const W = c.w || GRID[0], H = c.h || GRID[1], m = p._model, h = p._hass, gid = svgId(f.id);
+  const rooms = c.rooms.filter((r) => m.areas.has(r.area)), placed = placedDevs(h, m, c), free = (list) => (list || []).filter((e) => !placed.has(e));
+  const roomIdx = new Map(rooms.map((r, i) => [r.area, i]));
   const polys = rooms.map((r) => `<polygon class="gpr" data-area="${esc(r.area)}" data-act="go" data-to="raum/${esc(r.area)}" points="${ptsAttr(r.pts)}"/>`).join("");
+  // Lichtschein: über die ganze Fläche (Lichter der Symbolreihe) bzw. um eine platzierte Leuchte, auf den Raum beschnitten
+  const clips = rooms.map((r, i) => `<clipPath id="${gid}-c${i}"><polygon points="${ptsAttr(r.pts)}"/></clipPath>`).join("");
+  const glowR = rooms.map((r) => `<polygon class="gpglr" data-area="${esc(r.area)}" points="${ptsAttr(r.pts)}" fill="url(#${gid}-rg)"/>`).join("");
+  const R = Math.max(W, H) * 0.12, len = Math.max(W, H) * 0.05;
+  const fx = [...placed].map(([e, d]) => {
+    const i = roomIdx.get(d.area.id);
+    if (i === undefined) return "";
+    if (d.kind === "light") return `<circle class="gpglow" data-eid="${esc(e)}" cx="${d.x}" cy="${d.y}" r="${r1(R)}" fill="url(#${gid}-lg)" clip-path="url(#${gid}-c${i})"/>`;
+    if (d.kind === "contact") {
+      const sg = edgeSeg(rooms[i].pts, d.x, d.y, len);
+      return sg ? `<line class="gpedge" data-eid="${esc(e)}" x1="${sg[0]}" y1="${sg[1]}" x2="${sg[2]}" y2="${sg[3]}"/>` : "";
+    }
+    return "";
+  }).join("");
+  const defs = `<defs>${clips}<radialGradient id="${gid}-lg"><stop offset="0" stop-color="#ffc457" stop-opacity=".8"/><stop offset=".55" stop-color="#ffb347" stop-opacity=".3"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${gid}-rg" r=".75"><stop offset="0" stop-color="#ffc457" stop-opacity=".42"/><stop offset="1" stop-color="#ffb347" stop-opacity=".1"/></radialGradient></defs>`;
   const lbls = rooms.map((r) => {
     const a = m.areas.get(r.area), [x, y] = labelPoint(r.pts), cams = free(a.groups.camera), lights = free(a.lights);
     // Paketkamera und unsichere Streams nur, wenn es keine andere gibt
     const ce = cams.find((e) => !/package|paket|insecure/i.test(e)) || cams[0];
     const cam = ce ? camAct(p, ce) : "";
+    // Rauch-/Wassermelder ohne eigenes Symbol erscheinen nur bei Alarm in der Reihe
+    const safe = free(devList(a, h).filter((d) => d.kind === "smoke" || d.kind === "water").map((d) => d.e));
     // Symbolreihe nur für Geräte, die nicht frei auf dem Plan sitzen
-    return `<div class="gpl" data-area="${esc(a.id)}" data-act="go" data-to="raum/${esc(a.id)}" data-c="${esc(free(a.contacts).join())}" data-m="${esc(free(a.presence).join())}" style="left:${r1((x / W) * 100)}%;top:${r1((y / H) * 100)}%">
+    return `<div class="gpl" data-area="${esc(a.id)}" data-act="go" data-to="raum/${esc(a.id)}" data-c="${esc(free(a.contacts).join())}" data-m="${esc(free(a.presence).join())}" data-l="${esc(lights.join())}" data-s="${esc(safe.join())}" style="left:${r1((x / W) * 100)}%;top:${r1((y / H) * 100)}%">
       <span class="gpn">${esc(a.name)}</span><span class="gpt"></span><span class="gpdv"></span>
-      <span class="gpi">${a.climates.length ? `<span class="gpb gpheat" hidden title="Heizt">${icon("mdi:fire")}</span>` : ""}${lights.length ? `<button class="gpb gpli" data-act="gp-light" data-area="${esc(a.id)}" data-eids="${esc(lights.join())}" title="Licht im Raum an/aus" aria-label="Licht ${esc(a.name)}">${icon("mdi:lightbulb-outline")}</button>` : ""}<span class="gpb gpwin" hidden title="Fenster offen">${icon("mdi:window-open-variant")}<b></b></span><span class="gpb gpmot" hidden title="Bewegung">${icon("mdi:motion-sensor")}</span>${cam ? `<button class="gpb gpcam" ${cam} title="Kamera: Livebild" aria-label="Kamera ${esc(a.name)}">${icon("mdi:cctv")}</button>` : ""}</span></div>`;
+      <span class="gpi">${safe.length ? `<span class="gpb gpalm" hidden title="Alarm">${icon("mdi:alarm-light")}</span>` : ""}${a.climates.length ? `<span class="gpb gpheat" hidden title="Heizt">${icon("mdi:fire")}</span>` : ""}${lights.length ? `<button class="gpb gpli" data-act="gp-light" data-area="${esc(a.id)}" data-eids="${esc(lights.join())}" title="Licht im Raum an/aus" aria-label="Licht ${esc(a.name)}">${icon("mdi:lightbulb-outline")}</button>` : ""}<span class="gpb gpwin" hidden title="Fenster offen">${icon("mdi:window-open-variant")}<b></b></span><span class="gpb gpmot" hidden title="Bewegung">${icon("mdi:motion-sensor")}</span>${cam ? `<button class="gpb gpcam" ${cam} title="Kamera: Livebild" aria-label="Kamera ${esc(a.name)}">${icon("mdi:cctv")}</button>` : ""}</span></div>`;
   }).join("");
   const devs = [...placed].map(([e, d]) => {
-    const pos = `style="left:${r1((d.x / W) * 100)}%;top:${r1((d.y / H) * 100)}%"`, nm = esc(entName(p._hass, e, d.area));
-    const act = d.kind === "light" ? `data-act="gp-dev"` : d.kind === "camera" ? camAct(p, e) : `data-act="more"`;
-    return `<button class="gpb gpd k-${d.kind}" data-eid="${esc(e)}" data-kind="${d.kind}" ${act} ${pos} title="${nm}" aria-label="${nm}">${icon(devIcon(p._hass, e, d.kind, false))}</button>`;
+    const pos = `style="left:${r1((d.x / W) * 100)}%;top:${r1((d.y / H) * 100)}%"`, nm = esc(entName(h, e, d.area));
+    const act = d.kind === "light" || d.kind === "outlet" ? `data-act="gp-dev"` : d.kind === "camera" ? camAct(p, e) : `data-act="more"`;
+    const pw = d.kind === "outlet" ? outletPower(h, e) : "";
+    const val = d.kind === "cover" || pw ? '<b class="gpv"></b>' : "";
+    return `<button class="gpb gpd k-${d.kind}" data-eid="${esc(e)}" data-kind="${d.kind}"${pw ? ` data-pw="${esc(pw)}"` : ""} ${act} ${pos} title="${nm}" aria-label="${nm}">${icon(devIcon(h, e, d.kind, false))}${val}</button>`;
   }).join("");
   const grid = c.img ? "" : `<rect class="gpgrid" width="${W}" height="${H}"/>`;
   return `<div class="gpwrap"><div class="gpbox" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${W}/${H};--gpar:${W / H}">
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${c.img ? `<image class="gpimg look-${c.look || "dim"}" width="${W}" height="${H}" preserveAspectRatio="none"/>` : ""}<g>${polys}</g></svg>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}${c.img ? `<image class="gpimg look-${c.look || "dim"}" width="${W}" height="${H}" preserveAspectRatio="none"/>` : ""}<g>${polys}</g><g class="gpfx">${glowR}${fx}</g></svg>
       <div class="gpls">${lbls}${devs}</div></div></div>`;
 }
 
@@ -175,11 +232,19 @@ function planPageHTML(p, ov = false) {
   const on = new Set(shown.map((x) => x.f.id));
   const tabs = list.length > 1 ? `<div class="ftabs gptabs">${list.map((x) => `<button class="ftab${on.has(x.f.id) ? " active" : ""}" data-act="gp-floor" data-floor="${esc(x.f.id)}">${esc(x.f.name)}</button>`).join("")}</div>` : "";
   const plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c)}</div>`).join("");
-  return `${ov ? tabs : `<div class="ptitle"><h1>Grundriss</h1>${tabs}</div>`}<div class="gpage${two ? " two" : ""}${ov ? " ov" : ""}" data-swipe="gp">${plans}</div>${GP_CSS_TAG}`;
+  // Zeitreise nur auf der eigenen Seite (nicht in der Übersicht-Variante)
+  const T = !ov && p._gpTime && p._gpTime.on ? p._gpTime : null;
+  const tbtn = ov ? "" : `<button class="pbtn sm gptbtn${T ? " primary" : ""}" data-act="gp-time" aria-pressed="${!!T}" title="Die letzten 24 Stunden im Plan ablaufen lassen">${icon("mdi:history")}<span>Zeitreise</span></button>`;
+  const bar = T ? `<div class="glass gptime" data-u="gptime"><button class="pbtn sm gptplay" data-act="gp-play" aria-label="Abspielen">${icon("mdi:play")}</button>
+      <div class="gptr"><div class="gptm"></div><input type="range" min="0" max="${TIME_STEPS}" step="1" value="${T.i}" aria-label="Zeitpunkt"></div>
+      <span class="gptl"></span><button class="pbtn sm" data-act="gp-time">${icon("mdi:clock-outline")}<span>Jetzt</span></button></div>` : "";
+  return `${ov ? tabs : `<div class="ptitle"><h1>Grundriss</h1>${tabs}${tbtn}</div>`}<div class="gpalarm" data-u="gpalarm" hidden></div>${bar}<div class="gpage${two ? " two" : ""}${ov ? " ov" : ""}${T ? " past" : ""}" data-swipe="gp">${plans}</div>${GP_CSS_TAG}`;
 }
 
-/** Etagen-Wechsel (Reiter, Wischen) und Licht im Raum */
+/** Etagen-Wechsel (Reiter, Wischen), Licht im Raum, Steckdosen, Zeitreise */
 function gpAction(p, act, t) {
+  if (act === "gp-time") { timeToggle(p); return; }
+  if (act === "gp-play") { timePlay(p); return; }
   if (act === "gp-floor") {
     p._gpFloor = t.dataset.floor;
     try { localStorage.setItem("hv-gp-floor", p._gpFloor); } catch (err) { /* egal */ }
@@ -188,7 +253,7 @@ function gpAction(p, act, t) {
   }
   if (act === "gp-dev") {
     const e = t.dataset.eid, on = isOn(p._hass.states[e]);
-    p._call("light", on ? "turn_off" : "turn_on", { entity_id: e });
+    p._call(e.split(".")[0] === "switch" ? "switch" : "light", on ? "turn_off" : "turn_on", { entity_id: e });
     t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap");
     p._toast(`${entName(p._hass, e)}: ${on ? "aus" : "an"}`);
     return;
@@ -225,34 +290,213 @@ function gpSwipe(p, el) {
   });
 }
 
+/* ------------------------------------------------------------------------ */
+/*  Zeitreise: die letzten 24 h im Plan (Verlauf aus dem Recorder)            */
+/* ------------------------------------------------------------------------ */
+const TIME_STEP = 5 * 60000, TIME_STEPS = 288;   // 5-Minuten-Schritte über 24 h
+const TIME_TICK = 100;                            // Abspielen: 24 h in knapp 30 s
+
+/** Entitäten aller Pläne, deren Verlauf die Zeitreise braucht */
+function timeEids(p) {
+  const h = p._hass, m = p._model, out = new Set();
+  for (const { c } of planFloors(m, p._layout)) {
+    for (const r of c.rooms) {
+      const a = m.areas.get(r.area);
+      if (!a) continue;
+      if (a.tempId) out.add(a.tempId);
+      devList(a, h).forEach((d) => { if (d.kind !== "camera") out.add(d.e); });
+    }
+  }
+  return [...out];
+}
+const tsOf = (x) => (typeof (x.lu ?? x.lc) === "number" ? (x.lu ?? x.lc) * 1000 : Date.parse(x.last_updated || x.last_changed || ""));
+
+async function timeLoad(p) {
+  const T = p._gpTime, end = Date.now(), start = end - TIME_STEPS * TIME_STEP, eids = timeEids(p);
+  T.start = start; T.data = null; T.log = [];
+  const [hist, log] = await Promise.all([
+    eids.length ? p._hass.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: eids, minimal_response: true, no_attributes: true, significant_changes_only: false }).catch(() => ({})) : {},
+    p._hass.callWS({ type: `${DOMAIN}/alarm_log`, days: 1 }).catch(() => ({})),
+  ]);
+  if (p._gpTime !== T || !T.on) return;
+  const data = new Map();
+  for (const e of eids) {
+    const pts = ((hist || {})[e] || []).map((x) => [tsOf(x), x.s ?? x.state]).filter(([t, v]) => Number.isFinite(t) && v !== undefined).sort((x, y) => x[0] - y[0]);
+    if (pts.length) data.set(e, pts);
+  }
+  T.data = data;
+  T.log = ((log && log.log) || []).filter((x) => x.type === "neu" && x.ts * 1000 >= start);
+  timeRefresh(p);
+}
+
+/** Zustände zum gewählten Zeitpunkt: Zustand aus dem Verlauf, Attribute (Geräteklasse, Name) vom aktuellen Zustand */
+function timeHass(p) {
+  const T = p._gpTime, h = p._hass;
+  if (!T || !T.on || !T.data) return h;
+  if (T.hass && T.hass._i === T.i && T.hass._s === h.states) return T.hass;
+  const t = T.start + T.i * TIME_STEP, states = Object.create(h.states);
+  for (const [e, pts] of T.data) {
+    let lo = 0, hi = pts.length - 1, k = -1;
+    while (lo <= hi) { const mid = (lo + hi) >> 1; if (pts[mid][0] <= t) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+    const v = k >= 0 ? pts[k][1] : pts[0][1], cur = h.states[e];
+    // Helligkeit, Stellung und Heizen kennt der Verlauf ohne Attribute nicht
+    const { brightness, current_position, hvac_action, ...attrs } = (cur && cur.attributes) || {};
+    states[e] = { entity_id: e, state: v, attributes: attrs, last_changed: new Date(k >= 0 ? pts[k][0] : t).toISOString() };
+  }
+  T.hass = { ...h, states, _i: T.i, _s: h.states };
+  return T.hass;
+}
+
+function timeRefresh(p) {
+  const root = p.shadowRoot;
+  if (!root) return;
+  root.querySelectorAll('[data-u="gplan"]').forEach((el) => updatePlan(el, p));
+  root.querySelectorAll('[data-u="gptime"]').forEach((el) => updateTime(el, p));
+}
+
+function timeStop(p) {
+  const T = p._gpTime;
+  if (T && T.timer) { clearInterval(T.timer); T.timer = 0; }
+}
+
+function timeToggle(p) {
+  const T = p._gpTime;
+  timeStop(p);
+  if (T && T.on) { p._gpTime = null; }
+  else { p._gpTime = { on: true, i: TIME_STEPS, timer: 0, data: null, log: [] }; timeLoad(p); }
+  p._dirty = true; p._flush();
+}
+
+function timePlay(p) {
+  const T = p._gpTime;
+  if (!T || !T.on) return;
+  if (T.timer) { timeStop(p); timeRefresh(p); return; }
+  if (T.i >= TIME_STEPS) T.i = 0;
+  T.timer = setInterval(() => {
+    // Seite verlassen: anhalten
+    if (!p.shadowRoot || !p.shadowRoot.querySelector('[data-u="gptime"]')) { timeStop(p); return; }
+    if (!T.data) return;
+    T.i = Math.min(TIME_STEPS, T.i + 1);
+    if (T.i >= TIME_STEPS) timeStop(p);
+    timeRefresh(p);
+  }, TIME_TICK);
+  timeRefresh(p);
+}
+
+const hhmm = (t) => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+/** Leiste der Zeitreise: Regler, Uhrzeit, Warnungen als Markierungen */
+function updateTime(el, p) {
+  const T = p._gpTime;
+  if (!T || !T.on) return;
+  const rg = el.querySelector("input[type=range]");
+  if (!el._w) {
+    el._w = true;
+    rg.addEventListener("input", () => { timeStop(p); T.i = +rg.value; timeRefresh(p); });
+  }
+  if (+rg.value !== T.i) rg.value = String(T.i);
+  const ld = !T.data;
+  const at = T.start + T.i * TIME_STEP;
+  setText(el, ".gptl", ld ? "Lade …" : T.i >= TIME_STEPS ? "jetzt" : `${new Date(at).getDate() !== new Date().getDate() ? "gestern " : ""}${hhmm(at)}`);
+  setIcon(el.querySelector(".gptplay"), T.timer ? "mdi:pause" : "mdi:play");
+  const key = `${T.start}|${T.log.length}`;
+  if (el._mk !== key && T.data) {
+    el._mk = key;
+    const span = TIME_STEPS * TIME_STEP;
+    el.querySelector(".gptm").innerHTML = T.log.map((x) => `<i class="lv-${esc(x.level || "warn")}" style="left:${r1(((x.ts * 1000 - T.start) / span) * 100)}%" title="${esc(`${hhmm(x.ts * 1000)} ${x.title || ""}`)}"></i>`).join("");
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/*  Alarm: Raum hervorheben, Banner, Sprung am Wandpanel                     */
+/* ------------------------------------------------------------------------ */
+/** Bereich einer Meldung (über die Entität oder den Verweis auf die Raumseite) */
+function alarmArea(m, b) {
+  if (!b) return null;
+  if (b.eid && m.eidArea.get(b.eid)) return m.eidArea.get(b.eid);
+  return b.to && b.to.startsWith("raum/") ? m.areas.get(b.to.slice(5)) || null : null;
+}
+/** Neue Alarme (Stufe „Alarm“, Status „neu“) in einem Stand der Meldungen */
+const newAlarms = (snap) => Object.values((snap && snap.alarms) || {}).filter((a) => a.status === "neu" && a.level === "alarm");
+/** Offene Alarme, die noch niemand quittiert hat */
+const openAlarms = (p) => (p._model ? evalAlerts(p._hass, p._model, p._layout).filter((a) => a.level === "alarm" && a.status === "neu") : []);
+
+/** Wandpanel: bei einem neuen Alarm auf den Grundriss springen, die Etage des Raums wählen. true = gesprungen. */
+function gpAlarmJump(p, snap) {
+  const m = p._model, L = p._layout;
+  if (!m || !p._wallIsOn() || p._wallCfg().alarm_plan === false || !planOn(L)) return false;
+  if (p._bell || (p._view === "einstellungen" && p._dirtySettings)) return false;
+  const old = new Set(newAlarms(ALARMS).map((a) => a.key));
+  const fresh = newAlarms(snap).filter((a) => !old.has(a.key));
+  if (!fresh.length) return false;
+  const floors = planFloors(m, L);
+  const hit = fresh.map((a) => alarmArea(m, a)).filter(Boolean).map((a) => floors.find((x) => x.c.rooms.some((r) => r.area === a.id))).find(Boolean);
+  if (hit) p._gpFloor = hit.f.id;   // nur diese Sitzung, nicht als gemerkte Etage
+  if (p._gpTime) { timeStop(p); p._gpTime = null; }
+  if (p._view !== "grundriss") p._go("grundriss"); else { p._dirty = true; p._flush(); }
+  return true;
+}
+/** Wandpanel: solange ein offener Alarm auf dem Grundriss steht, nicht zur Startseite und kein Bildschirmschoner */
+const gpAlarmHold = (p) => p._view === "grundriss" && p._wallCfg().alarm_plan !== false && openAlarms(p).length > 0;
+
+/** Banner über dem Plan: offener Alarm mit Raum und „Quittieren“ */
+function updateAlarmBanner(el, p) {
+  const list = openAlarms(p), top = list[0];
+  setHidden(el, !top);
+  if (!top) { el._k = ""; return; }
+  const a = alarmArea(p._model, top), key = `${list.map((x) => x.key).join("|")}|${top.title}`;
+  if (el._k === key) return;
+  el._k = key;
+  el.innerHTML = `${icon("mdi:alarm-light")}<span class="gpat"><b>${esc(top.title)}</b>${a ? `<small>${esc(a.name)}</small>` : ""}</span>${list.length > 1 ? `<small class="gpan">+${list.length - 1} weitere</small>` : ""}
+    <button class="pbtn sm" data-act="al-ack" data-key="${esc(top.key)}">${icon("mdi:check")}<span>Quittieren</span></button>`;
+}
+
+/* ------------------------------------------------------------------------ */
+/*  Live-Zustände                                                            */
+/* ------------------------------------------------------------------------ */
 const gpWatch = (el, c) => {
-  const cfg = gpFloorCfg(c._layout, el.dataset.floor);
-  return cfg ? [...new Set(cfg.rooms.flatMap((r) => (c._model.areas.get(r.area) || { watch: [] }).watch))] : [];
+  const cfg = gpFloorCfg(c._layout, el.dataset.floor), h = c._hass;
+  if (!cfg) return [];
+  const out = new Set();
+  for (const r of cfg.rooms) {
+    const a = c._model.areas.get(r.area);
+    if (!a) continue;
+    a.watch.forEach((e) => out.add(e));
+    devList(a, h).forEach((d) => { out.add(d.e); if (d.kind === "outlet") { const pw = outletPower(h, d.e); if (pw) out.add(pw); } });
+  }
+  return [...out];
 };
 
+const bri = (st) => { const b = st && st.attributes.brightness; return typeof b === "number" ? b / 255 : 1; };
+const heating = (st) => !!st && st.attributes.hvac_action === "heating";
+
 function updatePlan(el, c) {
-  const h = c._hass, m = c._model, cfg = gpCfg(c._layout), fc = cfg.floors[el.dataset.floor];
+  const live = c._hass, h = timeHass(c), past = h !== live, m = c._model, cfg = gpCfg(c._layout), fc = cfg.floors[el.dataset.floor];
   if (!fc) return;
   if (!el._img && fc.img) {
     el._img = true;
     const im = el.querySelector(".gpimg");
-    imgURL(h, fc.img).then((u) => { if (im) im.setAttribute("href", u); }).catch(() => el.classList.add("gperr"));
+    imgURL(live, fc.img).then((u) => { if (im) im.setAttribute("href", u); }).catch(() => el.classList.add("gperr"));
   }
   gpSwipe(c, el);
+  // Warnungen je Raum (nur live): Alarm rot pulsierend, Warnung orange
+  const byArea = past ? new Map() : alertsByArea(live, m, c._layout);
+  const mot = el._mot || (el._mot = new Map()), first = !el._seen;
+  el._seen = true;
   for (const lb of el.querySelectorAll(".gpl")) {
     const a = m.areas.get(lb.dataset.area);
     if (!a) continue;
-    const t = num(h.states[a.tempId]), lit = a.lights.filter((e) => isOn(h.states[e])).length;
-    const open = a.contacts.filter((e) => isOn(h.states[e])).length;
+    const t = num(h.states[a.tempId]);
     const ids = (k) => (lb.dataset[k] ? lb.dataset[k].split(",") : []);
     // Symbolreihe: nur nicht platzierte Geräte
     const rowOpen = ids("c").filter((e) => isOn(h.states[e])).length, rowPres = ids("m").some((e) => isOn(h.states[e]));
+    const rowLit = ids("l").filter((e) => isOn(h.states[e])), rowAlarm = ids("s").some((e) => isOn(h.states[e]));
     setText(lb, ".gpt", t !== null ? `${NF1.format(t)}°` : "");
     const soll = roomTarget(h, a), dev = tempDev(t, soll), big = dev && Math.abs(dev.d) > 0.5;
     setText(lb, ".gpdv", big ? `${dev.d > 0 ? "+" : "−"}${NF1.format(Math.abs(dev.d))}°` : "");
     const dv = lb.querySelector(".gpdv");
     if (dv) dv.title = big ? (soll !== null ? `Abweichung vom Soll ${NF1.format(soll)}°` : `außerhalb des Wohlfühlbereichs ${COMFORT[0]}–${COMFORT[1]}°`) : "";
-    setHidden(lb.querySelector(".gpheat"), !a.climates.some((c) => h.states[c] && h.states[c].attributes.hvac_action === "heating"));
+    setHidden(lb.querySelector(".gpheat"), !a.climates.some((e) => heating(h.states[e])));
+    setHidden(lb.querySelector(".gpalm"), !rowAlarm);
     const li = lb.querySelector(".gpli");
     if (li) {
       const on = li.dataset.eids.split(",").filter((e) => isOn(h.states[e]));
@@ -263,26 +507,59 @@ function updatePlan(el, c) {
     setHidden(w, !rowOpen);
     if (w) setText(w, "b", rowOpen > 1 ? String(rowOpen) : "");
     setHidden(lb.querySelector(".gpmot"), !rowPres);
-    const poly = el.querySelector(`.gpr[data-area="${CSS.escape(a.id)}"]`);
+    const sel = `[data-area="${CSS.escape(a.id)}"]`, poly = el.querySelector(`.gpr${sel}`);
+    // Warmer Schimmer über die Fläche für die Lichter der Symbolreihe, Stärke nach Helligkeit
+    const gl = el.querySelector(`.gpglr${sel}`);
+    if (gl) { const o = rowLit.length ? r1(0.45 + 0.55 * Math.max(...rowLit.map((e) => bri(h.states[e])))) : 0; if (gl._o !== o) { gl._o = o; gl.style.opacity = String(o); } }
+    // Bewegung: einmal pulsieren beim Auslösen (alle Melder des Raums)
+    const moving = a.presence.some((e) => isOn(h.states[e]));
+    if (poly && moving && !mot.get(a.id) && !first) { poly.classList.remove("pulse"); poly.getBoundingClientRect(); poly.classList.add("pulse"); poly.addEventListener("animationend", () => poly.classList.remove("pulse"), { once: true }); }
+    mot.set(a.id, moving);
     if (poly) {
       const col = cfg.temp_color !== false && dev ? dev.col : null;
       if (poly._c !== col) { poly._c = col; if (col) poly.style.setProperty("--gpc", col); else poly.style.removeProperty("--gpc"); }
       poly.dataset.lvl = col ? dev.lvl : "";
       poly.classList.toggle("tc", !!col);
-      poly.classList.toggle("lit", lit > 0);
-      poly.classList.toggle("open", open > 0);
+      poly.classList.toggle("open", rowOpen > 0);
+      const als = byArea.get(a.id) || [], safetyOn = devList(a, h).some((d) => (d.kind === "smoke" || d.kind === "water") && isOn(h.states[d.e]));
+      const alarm = safetyOn || als.some((x) => x.level === "alarm" && x.status !== "quittiert");
+      poly.classList.toggle("alarm", alarm);
+      poly.classList.toggle("warn", !alarm && als.some((x) => x.level === "alarm" || x.level === "warn"));
     }
   }
   for (const d of el.querySelectorAll(".gpd")) {
-    const e = d.dataset.eid, k = d.dataset.kind, st = h.states[e], on = isOn(st);
+    const e = d.dataset.eid, k = d.dataset.kind, st = h.states[e];
     if (k === "camera") continue;
+    const on = k === "heat" ? heating(st) : isOn(st), nm = entName(h, e);
     d.classList.toggle("on", on);
     d.classList.toggle("off", !st || st.state === "unavailable");
     setIcon(d, devIcon(h, e, k, on));
-    const nm = entName(h, e);
-    d.title = k === "light" ? `${nm}: ${on ? "an" : "aus"}` : k === "contact" ? `${nm}: ${on ? "offen" : "zu"}` : `${nm}: ${on ? "Bewegung" : "ruhig"}`;
+    if (k === "cover") {
+      const pos = st && typeof st.attributes.current_position === "number" ? Math.round(st.attributes.current_position) : on ? 100 : 0;
+      d.style.setProperty("--pos", `${pos}%`);
+      setText(d, ".gpv", st && !isUnavSt(st) ? `${pos}%` : "");
+      d.title = `${nm}: ${pos >= 100 ? "offen" : pos <= 0 ? "zu" : `${pos} % offen`}`;
+    } else if (k === "outlet") {
+      const w = d.dataset.pw ? num(h.states[d.dataset.pw]) : null;
+      setText(d, ".gpv", on && w !== null && w >= 1 ? `${Math.round(w)} W` : "");
+      d.title = `${nm}: ${on ? "an" : "aus"}${w !== null && on ? ` · ${Math.round(w)} W` : ""}`;
+    } else if (k === "heat") {
+      const sp = st ? parseFloat(st.attributes.temperature) : NaN;
+      d.title = `${nm}: ${!st || st.state === "off" ? "aus" : on ? "heizt" : "bereit"}${Number.isFinite(sp) ? ` · Soll ${NF1.format(sp)}°` : ""}`;
+    } else if (k === "smoke" || k === "water") {
+      d.title = `${nm}: ${on ? (k === "smoke" ? "Alarm!" : "Wasser erkannt!") : "ok"}`;
+    } else {
+      d.title = k === "light" ? `${nm}: ${on ? "an" : "aus"}` : k === "contact" ? `${nm}: ${on ? "offen" : "zu"}` : `${nm}: ${on ? "Bewegung" : "ruhig"}`;
+    }
+  }
+  // Offene Fenster/Türen als Kantenstück an der Wand, Lichtschein um platzierte Leuchten
+  for (const ln of el.querySelectorAll(".gpedge")) ln.classList.toggle("on", isOn(h.states[ln.dataset.eid]));
+  for (const g of el.querySelectorAll(".gpglow")) {
+    const st = h.states[g.dataset.eid], o = isOn(st) ? r1(0.35 + 0.65 * bri(st)) : 0;
+    if (g._o !== o) { g._o = o; g.style.opacity = String(o); }
   }
 }
+const isUnavSt = (st) => !st || st.state === "unavailable" || st.state === "unknown";
 function setIcon(b, want) {
   const ic = b.querySelector("ha-icon");
   if (ic && ic.getAttribute("icon") !== want) ic.setAttribute("icon", want);
@@ -304,8 +581,37 @@ const GP_CSS = `
 .gpr.tc{fill:color-mix(in srgb,var(--gpc) 22%,transparent);stroke:color-mix(in srgb,var(--gpc) 70%,transparent)}
 .gpr.tc[data-lvl="2"]{fill:color-mix(in srgb,var(--gpc) 32%,transparent)}
 .gpr.tc[data-lvl="3"]{fill:color-mix(in srgb,var(--gpc) 44%,transparent)}
-.gpr.lit{stroke:#ffc457;filter:drop-shadow(0 0 6px rgba(255,196,87,.5))}
 .gpr.open{stroke:var(--hv-alert);stroke-dasharray:6 4}
+.gpr.warn{stroke:#ff9f43;stroke-width:3}
+.gpr.alarm{stroke:var(--hv-alert);stroke-width:4;animation:gpalarm 1.2s ease-in-out infinite}
+.gpr.pulse{animation:gpmove 1.6s ease-out 1}
+.gpr.alarm.pulse{animation:gpalarm 1.2s ease-in-out infinite}
+@keyframes gpalarm{0%,100%{fill:color-mix(in srgb,var(--hv-alert) 18%,transparent)}50%{fill:color-mix(in srgb,var(--hv-alert) 55%,transparent)}}
+@keyframes gpmove{0%{fill:color-mix(in srgb,var(--hv-cool) 50%,transparent)}100%{}}
+.gpfx{pointer-events:none}
+.gpglr,.gpglow{opacity:0;transition:opacity .6s;mix-blend-mode:screen}
+.gpedge{stroke:var(--hv-alert);stroke-width:7;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:0;transition:opacity .3s}
+.gpedge.on{opacity:1;filter:drop-shadow(0 0 4px var(--hv-alert))}
+.gpalm{color:var(--hv-alert);background:color-mix(in srgb,var(--hv-alert) 25%,rgba(0,0,0,.45));animation:gppuls .8s ease-in-out infinite}
+.gpd .gpv{font-size:.8em;margin:0 2px}.gpd .gpv:empty{display:none}
+.gpd.k-cover{background:linear-gradient(to top,color-mix(in srgb,var(--hv-text) 22%,transparent) var(--pos,0%),rgba(0,0,0,.45) var(--pos,0%));border-radius:6px}
+.gpd.k-outlet.on{color:#7ee0a1}
+.gpd.k-heat.on{color:#ff8a3d}
+.gpd.k-smoke,.gpd.k-water{opacity:.6}
+.gpd.k-smoke.on,.gpd.k-water.on{opacity:1;color:#fff;background:var(--hv-alert);animation:gppuls .8s ease-in-out infinite}
+.gptbtn{margin-left:auto}
+.gpalarm{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 14px;border-radius:var(--hv-r);background:color-mix(in srgb,var(--hv-alert) 22%,var(--hv-surface));border:1px solid var(--hv-alert);color:var(--hv-text)}
+.gpalarm[hidden]{display:none}
+.gpalarm>ha-icon{color:var(--hv-alert);--mdc-icon-size:28px;animation:gppuls 1.2s ease-in-out infinite}
+.gpat{display:flex;flex-direction:column;flex:1;min-width:0}.gpat small,.gpan{color:var(--hv-dim)}
+.gptime{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:8px 12px}
+.gptr{position:relative;flex:1;min-width:0}
+.gptr input{width:100%;accent-color:var(--hv-accent,#63c7ff)}
+.gptm{position:absolute;left:0;right:0;top:-4px;height:6px;pointer-events:none}
+.gptm i{position:absolute;width:3px;height:8px;margin-left:-1px;border-radius:2px;background:#ff9f43}.gptm i.lv-alarm{background:var(--hv-alert)}.gptm i.lv-info{background:var(--hv-dim)}
+.gptl{min-width:84px;text-align:right;font-variant-numeric:tabular-nums;color:var(--hv-text)}
+.gpage.past .gpd,.gpage.past .gpb{pointer-events:none}
+.gpage.past .gpbox{border-color:color-mix(in srgb,var(--hv-accent,#63c7ff) 60%,transparent)}
 .gpr:hover{fill:color-mix(in srgb,var(--gpc,#ffffff) 42%,transparent)}
 .gpls{position:absolute;inset:0;pointer-events:none}
 .gpl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;pointer-events:auto;cursor:pointer;
@@ -332,7 +638,7 @@ const GP_CSS = `
 @keyframes gppuls{0%,100%{opacity:1}50%{opacity:.35}}
 @keyframes gptap{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
 .gperr::after{content:"Bild nicht gefunden";position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--hv-dim)}
-@media (prefers-reduced-motion:reduce){.gpmot,.gpd,.gpb.tap{animation:none}}
+@media (prefers-reduced-motion:reduce){.gpmot,.gpd,.gpb.tap,.gpalm,.gpr.pulse,.gpalarm>ha-icon{animation:none}}
 `;
 const GP_CSS_TAG = `<style>${GP_CSS}</style>`;
 
@@ -412,7 +718,7 @@ function edInner(p) {
   if (S.tool === "pick" && !svg) S.tool = "rect";
   const devMode = S.tool === "dev", h = p._hass, curArea = S.area ? p._model.areas.get(S.area) : null;
   const items = new Map((c.items || []).map((it) => [it.e, it]));
-  const devs = curArea ? devList(curArea) : [];
+  const devs = curArea ? devList(curArea, h) : [];
   if (S.dev && !devs.some((d) => d.e === S.dev)) S.dev = null;
   if (devMode && !S.dev && devs.length) S.dev = (devs.find((d) => !items.has(d.e)) || devs[0]).e;
   const tool = (k, ic, t) => `<button class="pbtn sm${S.tool === k ? " primary" : ""}" data-gpe="tool" data-v="${k}" aria-pressed="${S.tool === k}">${icon(ic)}${t}</button>`;
@@ -427,8 +733,8 @@ function edInner(p) {
   const curName = S.area ? (p._model.areas.get(S.area) || { name: S.area }).name : "";
   // Geräte-Modus: Liste der Geräte des Raums; platzierte Geräte aller Räume als Symbole auf dem Plan
   const kindOf = new Map();
-  for (const a of f.areas) devList(p._model.areas.get(a.id) || a).forEach((d) => kindOf.set(d.e, { kind: d.kind, area: a }));
-  const chips = devMode ? `<div class="gpe-devs">${devs.length ? devs.map((d) => `<button class="gpe-dc${d.e === S.dev ? " on" : ""}${items.has(d.e) ? " ok" : ""}" data-gpe="dev" data-v="${esc(d.e)}" title="${esc(d.e)}">${icon(devIcon(h, d.e, d.kind, false))}<span>${esc(entName(h, d.e, curArea))}</span>${items.has(d.e) ? icon("mdi:map-marker-check") : ""}</button>`).join("") : "<small>Keine Lichter, Fenster, Bewegungsmelder oder Kameras in diesem Raum.</small>"}</div>` : "";
+  for (const a of f.areas) devList(p._model.areas.get(a.id) || a, h).forEach((d) => kindOf.set(d.e, { kind: d.kind, area: a }));
+  const chips = devMode ? `<div class="gpe-devs">${devs.length ? devs.map((d) => `<button class="gpe-dc${d.e === S.dev ? " on" : ""}${items.has(d.e) ? " ok" : ""}" data-gpe="dev" data-v="${esc(d.e)}" title="${esc(d.e)}">${icon(devIcon(h, d.e, d.kind, false))}<span>${esc(entName(h, d.e, curArea))}</span>${items.has(d.e) ? icon("mdi:map-marker-check") : ""}</button>`).join("") : "<small>Keine Lichter, Fenster, Bewegungsmelder, Kameras, Rollläden, Melder, Steckdosen oder Thermostate in diesem Raum.</small>"}</div>` : "";
   const placedIcons = [...items.values()].filter((it) => kindOf.has(it.e)).map((it) => {
     const k = kindOf.get(it.e);
     return `<span class="gpe-dv${devMode ? " act" : ""}${it.e === S.dev ? " sel" : ""}" data-eid="${esc(it.e)}" data-area="${esc(k.area.id)}" style="left:${r1((it.x / W) * 100)}%;top:${r1((it.y / H) * 100)}%" title="${esc(entName(h, it.e))}">${icon(devIcon(h, it.e, k.kind, false))}</span>`;
@@ -707,7 +1013,7 @@ function mountEditor(el, p) {
       // Gerät an die angetippte Stelle setzen; Einrasten an Wänden (Kanten der Räume) bzw. Raster
       if (!S.dev) return;
       setItem(p, S.floor, S.dev, snapPt(p, c, ...svgPt(e), null));
-      const devs = devList(p._model.areas.get(S.area) || { lights: [], contacts: [], presence: [], groups: {} }), cf = edFloor(p, S.floor, false);
+      const devs = devList(p._model.areas.get(S.area) || { lights: [], contacts: [], presence: [], groups: {} }, p._hass), cf = edFloor(p, S.floor, false);
       const next = devs.find((d) => !(cf.items || []).some((it) => it.e === d.e));
       if (next) S.dev = next.e;
       edRender(p, el);
@@ -768,4 +1074,4 @@ const ED_CSS = `
 .gpe-dv.act{pointer-events:auto;cursor:move;opacity:1}.gpe-dv.sel{box-shadow:0 0 0 2px #ffc457;color:#ffc457}
 `;
 
-export { gpAction, gpCfg, gpWatch, mountEditor, planFloors, planOn, planPageHTML, planSettingsHTML, tempColor, tempDev, updatePlan };
+export { gpAction, gpAlarmHold, gpAlarmJump, gpCfg, gpWatch, mountEditor, planFloors, planOn, planPageHTML, planSettingsHTML, tempColor, tempDev, updateAlarmBanner, updatePlan, updateTime };

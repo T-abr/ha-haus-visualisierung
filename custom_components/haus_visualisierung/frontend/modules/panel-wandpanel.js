@@ -14,6 +14,7 @@ import { applSaverHint } from "./geraete.js";
 import { isSilk } from "./echo.js";
 import { clientWall, startView } from "./verbunden.js";
 import { defCss, useCss } from "./stile.js";
+import { gpAlarmHold } from "./grundriss.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
 const STIL = defCss("panel-wandpanel", `
@@ -215,9 +216,10 @@ const WandpanelMixin = (Base) => class extends Base {
       const sv = startView(this), start = sv !== "overview" ? sv : "";
       const here = this._view ? `${this._view}${this._arg ? `/${this._arg}` : ""}` : "";
       const dirtySettings = this._view === "einstellungen" && this._dirtySettings;
-      if (here !== start && !dirtySettings && !this._bell) this._go(start);
+      if (here !== start && !dirtySettings && !this._bell && !gpAlarmHold(this)) this._go(start);
     }
-    if (W.saver_min > 0 && idle >= W.saver_min && !this._saverOn && !this._bell) this._saverShow();
+    // Offener Alarm auf dem Grundriss: kein Schoner, bis jemand quittiert
+    if (W.saver_min > 0 && idle >= W.saver_min && !this._saverOn && !this._bell && !gpAlarmHold(this)) this._saverShow();
     if (this._saverOn) this._saverUpdate(idle);
   }
 

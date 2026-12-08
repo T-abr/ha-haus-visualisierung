@@ -486,6 +486,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         for (const e of msg.entity_ids) {
           const st = hass.states[e];
           if (!st) continue;
+          // Fester Verlauf aus dem Test (z. B. Zeitreise im Grundriss): [[vor Minuten, Zustand], …]
+          if (api.hist && api.hist[e]) { out[e] = api.hist[e].map(([min, s]) => ({ s, lu: (Date.now() - min * 60000) / 1000 })); continue; }
           const base = parseFloat(st.state);
           out[e] = [];
           for (let t = t0; t < Date.now(); t += 180000) {

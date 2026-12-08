@@ -179,7 +179,7 @@ DEFAULT_LAYOUT: dict = {
     },
     "wallpanel": {                 # Wandpanel (welches Gerät eins ist, merkt sich der Browser)
         "saver_min": 5, "black_min": 0, "return_min": 2, "fullscreen": True, "hide_sidebar": True,
-        "wake_alarm": True, "night_dim": True, "wander": False, "weather": "", "wake_entity": "",
+        "wake_alarm": True, "alarm_plan": True, "night_dim": True, "wander": False, "weather": "", "wake_entity": "",
         "night_from": "23:00", "night_to": "06:00",  # „Nachts dunkler“
         "clock_size": "l",                           # Bildschirmschoner: Uhr l/m/s
         "sv_indoor": "",                             # Innentemperatur im Schoner: "" | "avg" | Bereichs-ID

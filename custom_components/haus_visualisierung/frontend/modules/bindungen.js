@@ -20,7 +20,7 @@ import { updateWater, waterWatch } from "./wasser.js";
 import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { camWatch, updateKam } from "./kameras.js";
-import { gpWatch, mountEditor, updatePlan } from "./grundriss.js";
+import { gpWatch, mountEditor, updateAlarmBanner, updatePlan, updateTime } from "./grundriss.js";
 
 Object.assign(UPD, {
   alerts: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlerts },
@@ -61,6 +61,9 @@ Object.assign(UPD, {
   // Grundriss: Plan einer Etage (Temperatur, Licht, Fenster, Bewegung) und Editor in den Einstellungen
   gplan: { watch: gpWatch, run: updatePlan },
   gpedit: { watch: () => [], run: mountEditor },
+  // Grundriss: Alarm-Banner (über Meldungen aktualisiert) und Leiste der Zeitreise (eigener Takt)
+  gpalarm: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlarmBanner },
+  gptime: { watch: () => [], run: updateTime },
   // Rückblick: keine Bindung an Messwerte, gezeichnet beim Aufbau, nach dem Laden und beim Blättern
   rback: { watch: () => [], run: updateRback },
   // Zeitleiste: ebenso ohne Bindung (Abfrage beim Aufbau, beim Filtern und per „Neu laden“)
