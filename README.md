@@ -1,4 +1,4 @@
-# Haus Visualisierung 3.3.0
+# Haus Visualisierung 3.4.0
 
 Ein eigenes Panel für Home Assistant, das das ganze Haus auf einen Blick zeigt: Räume, Licht, Rollos, Klima,
 Energie, Sicherheit und Alarme – mit eigenem Design, Alarmmanager und Hausmodus. Es baut sich wie eine
