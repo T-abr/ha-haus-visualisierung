@@ -44,6 +44,27 @@ const STIL = defCss("klima", `
    Farben (dunkle Fläche, geprüft): innen #e26a1c, außen #2a9ad8. Eine gemeinsame Achse in °C. */
 const CL_IN = "#e26a1c", CL_OUT = "#2a9ad8";
 
+/* ---------- Temperatur: Farbe nach Abweichung vom Soll ---------- */
+/* Raumfarbe nach Abweichung (Tobias 07.12.: fünf Stufen; Grundriss und Punkte der Raumzeilen). Bezug ist das Soll des Thermostats im Raum, ohne Thermostat
+ * der Wohlfühlbereich 20–23 °C (Abweichung zur nächsten Grenze). ±0,5° gilt als im Ziel. */
+const COMFORT = [20, 23];
+const STUFEN = [[-1.5, "#63c7ff", 3], [-0.5, "#5ad1c8", 2], [0.5, "#4fd18b", 1], [1.5, "#f2c94c", 2], [Infinity, "#ff8a3d", 3]];
+/** Soll des Raums (erstes Thermostat mit Zieltemperatur) oder null */
+function roomTarget(h, a) {
+  for (const c of a.climates || []) {
+    const st = h.states[c], v = st && (st.attributes.temperature ?? st.attributes.target_temp_low);
+    if (st && st.state !== "off" && Number.isFinite(v)) return v;
+  }
+  return null;
+}
+/** Abweichung, Stufenfarbe und Stärke (1–3) zur Temperatur t; soll = null → Wohlfühlbereich */
+function tempDev(t, soll) {
+  if (t === null) return null;
+  const d = soll !== null ? t - soll : t < COMFORT[0] ? t - COMFORT[0] : t > COMFORT[1] ? t - COMFORT[1] : 0;
+  const [, col, lvl] = STUFEN.find(([lim]) => d < lim || (lim === 0.5 && d <= 0.5));
+  return { d: Math.round(d * 10) / 10, col, lvl };
+}
+
 /* ---------- Feuchte: Taupunkt, absolute Feuchte, Lüftungshinweis, Schimmelrisiko ---------- */
 /* Magnus-Formel über Wasser (Sonntag 1990). Dieselben Formeln und Grenzen stehen im Backend (alerts.py). */
 const MAG_A = 17.62, MAG_B = 243.12, MOLD_HYST = 3;
@@ -426,4 +447,4 @@ function sparkHover(el, frac) {
   tip.classList.add("on");
 }
 
-export { absHum, climHover, climRooms, climTrendHTML, dewPoint, humRooms, MOLD_HYST, outdoorClim, outdoorHumId, outdoorTemp, outdoorTempId, sparkHover, sparkHTML, trendEnsure, trendSeries, updateClimTrend, updateSpark, ventAdvice, weatherId };
+export { absHum, climHover, climRooms, climTrendHTML, COMFORT, dewPoint, humRooms, MOLD_HYST, outdoorClim, outdoorHumId, outdoorTemp, outdoorTempId, roomTarget, sparkHover, sparkHTML, trendEnsure, tempDev, trendSeries, updateClimTrend, updateSpark, ventAdvice, weatherId };
