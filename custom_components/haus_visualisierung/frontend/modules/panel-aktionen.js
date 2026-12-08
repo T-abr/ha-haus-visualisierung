@@ -93,7 +93,8 @@ const AktionenMixin = (Base) => class extends Base {
         return;
       }
       case "kal-shift": case "kal-today": case "kal-day": kalAction(this, act, t); return;
-      case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": gpAction(this, act, t); return;
+      case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": case "gp-span": case "gp-3d": case "gp-front": case "gp-menu":
+        gpAction(this, act, t, this._pressAt); return;
       case "auto-set": autoSet(this, t); return;
       case "auto-form": autoForm(this, t.dataset.open === "1"); return;
       case "auto-create": autoCreate(this); return;

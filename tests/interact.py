@@ -3914,6 +3914,94 @@ def grundriss_live():
     check("GR-Alarm: ohne Wandpanel kein Sprung, aber Banner auf dem Grundriss", pg.evaluate(f"{PP}._view") == "grundriss" and pg.locator(f"{P} .gpalarm").is_visible())
 
 
+@gruppe("grundriss")
+def grundriss_erweiterungen():
+    # ---------- Grundriss: Außenbereich, Energie, Tagesspanne, langer Tipp, Alles aus, Bewegungsspur, 3D ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    plan = """{ floors: {
+      og: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "flur", pts: [[0,0],[500,0],[500,350],[0,350]] }, { area: "buro", pts: [[500,0],[1000,0],[1000,350],[500,350]] }], items: [] },
+      eg: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "wohnzimmer", pts: [[0,0],[600,0],[600,400],[0,400]] }, { area: "kuche", pts: [[600,0],[1000,0],[1000,400],[600,400]] },
+        { area: "garten", pts: [[0,400],[1000,400],[1000,700],[0,700]] }],
+        items: [{ e: "sensor.growatt_modbus_pv_power", x: 100, y: 650 }, { e: "sensor.growatt_modbus_battery_power", x: 300, y: 650 }] } } }"""
+    setp = lambda flags="{}", floor="eg": pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: Object.assign({plan}, {flags}) }}; p._gpFloor = '{floor}'; p._gp3d = false; p._dirty = true; p._flush(); }})()")
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(500); setp(); pg.wait_for_timeout(400)
+    poly = lambda a: f"""{R}.querySelector('.gpbox[data-floor="eg"] .gpr[data-area="{a}"]')"""
+    lbl = lambda a: f'{P} .gpl[data-area="{a}"]'
+    # 1 Außenbereich
+    out = pg.evaluate(f"(() => {{ const g = {poly('garten')}; return g && [g.classList.contains('out'), g.style.fill.includes('-ha'), g.classList.contains('tc')]; }})()")
+    check("GR-Ext: Außenbereich schraffiert, ohne Temperaturfarbe", out == [True, True, False] and "out" in pg.locator(lbl("garten")).get_attribute("class"))
+    check("GR-Ext: PV als Symbol mit Leistung", "on" in pg.locator(f'{P} .gpd[data-eid="sensor.growatt_modbus_pv_power"]').get_attribute("class")
+          and pg.locator(f'{P} .gpd[data-eid="sensor.growatt_modbus_pv_power"] .gpv').inner_text() == "3,2 kW")
+    check("GR-Ext: Speicher als Symbol", pg.locator(f'{P} .gpd.k-bat').count() == 1)
+    setp("{ aussen: false }"); pg.wait_for_timeout(300)
+    check("GR-Ext: Außenbereich abschaltbar", pg.evaluate(f"!{poly('garten')}") and pg.locator(f"{P} .gpr[data-area=wohnzimmer]").count() == 1)
+    # 2 Verbrauch je Raum und Energiefluss
+    pg.evaluate("""(() => { const a = window.__api; a.hass.entities = { ...a.hass.entities, 'sensor.kuche_leistung': { entity_id: 'sensor.kuche_leistung', area_id: 'kuche', platform: 'test' } };
+      a.set('sensor.kuche_leistung', '450', { friendly_name: 'Küche Leistung', device_class: 'power', unit_of_measurement: 'W' }); })()""")
+    setp(); pg.wait_for_timeout(400)
+    check("GR-Ext: Verbrauch je Raum unter der Temperatur", pg.locator(f"{lbl('kuche')} .gppw").is_visible() and pg.locator(f"{lbl('kuche')} .gppw b").inner_text() == "450 W"
+          and not pg.locator(f"{lbl('wohnzimmer')} .gppw").is_visible())
+    check("GR-Ext: Energiefluss von PV zum Raum über 100 W", pg.evaluate(f"{R}.querySelectorAll('.gpbox[data-floor=eg] .gpflow path.k-pv').length") == 1)
+    pg.evaluate("window.__api.set('sensor.kuche_leistung', '60', { friendly_name: 'Küche Leistung', device_class: 'power', unit_of_measurement: 'W' })"); pg.wait_for_timeout(300)
+    check("GR-Ext: unter 100 W kein Fluss", pg.evaluate(f"{R}.querySelectorAll('.gpflow path').length") == 0 and pg.locator(f"{lbl('kuche')} .gppw b").inner_text() == "60 W")
+    pg.evaluate("window.__api.set('sensor.kuche_leistung', '900', { friendly_name: 'Küche Leistung', device_class: 'power', unit_of_measurement: 'W' })")
+    setp("{ verbrauch: false, fluss: false }"); pg.wait_for_timeout(300)
+    check("GR-Ext: Verbrauch und Fluss abschaltbar", pg.locator(f"{P} .gppw").count() == 0 and pg.evaluate(f"{R}.querySelectorAll('.gpflow path').length") == 0)
+    # 3 Tagesspanne
+    setp(); pg.wait_for_timeout(300)
+    pg.locator(f"{P} .ptitle [data-act=gp-span]").click(); pg.wait_for_timeout(500)
+    log = pg.evaluate("window.__api.log").copy()
+    sp = pg.locator(f"{lbl('wohnzimmer')} .gpdv").inner_text()
+    check("GR-Ext: Spanne lädt den Temperaturverlauf und zeigt ↕ mit Tiefstwert", any(x[:2] == ["ws", "history"] and "sensor.wohnzimmer_temperatur" in x[2]["ids"] for x in log)
+          and sp.startswith("↕ ") and "·" in sp and pg.evaluate(f"{poly('wohnzimmer')}.style.getPropertyValue('--gpc')") in ("#4cd38a", "#f5d547", "#ff9f43", "#ff5c5c"))
+    pg.locator(f"{P} .ptitle [data-act=gp-span]").click(); pg.wait_for_timeout(300)
+    check("GR-Ext: zurück zur Abweichung", "↕" not in pg.locator(f"{lbl('wohnzimmer')} .gpdv").inner_text())
+    setp("{ spanne: false }"); pg.wait_for_timeout(300)
+    check("GR-Ext: Spanne abschaltbar", pg.locator(f"{P} [data-act=gp-span]").count() == 0)
+    # 4 Langer Tipp und „Alles aus“
+    setp(); pg.wait_for_timeout(300)
+    pg.evaluate(f"""(() => {{ const g = {poly('wohnzimmer')}, b = g.getBoundingClientRect(); g.dispatchEvent(new MouseEvent('contextmenu', {{ bubbles: true, composed: true, cancelable: true, clientX: b.left + 40, clientY: b.top + 40 }})); }})()"""); pg.wait_for_timeout(200)
+    M = f"{P} .gpmenu"
+    check("GR-Ext: langer Tipp öffnet Szenen des Raums, Licht aus, Raum öffnen", pg.locator(M).count() == 1 and pg.locator(f"{M} [data-act=run]").count() >= 2
+          and pg.locator(f"{M} [data-act=lights-off]").count() == 1 and pg.locator(f"{M} [data-act=go]").count() == 1)
+    pg.locator(f'{M} [data-act=run][data-eid="scene.wohnzimmer_kino"]').click(); pg.wait_for_timeout(200)
+    a = pg.evaluate("window.__api.log").pop()
+    check("GR-Ext: Szene aus dem Menü schaltet, Menü schließt", a[:2] == ["scene", "turn_on"] and a[2]["entity_id"] == "scene.wohnzimmer_kino" and pg.locator(M).count() == 0)
+    pg.locator(f'{P} .gpbox[data-floor="eg"] .gpoff').click(); pg.wait_for_timeout(200)
+    check("GR-Ext: „Alles aus“ fragt nach", pg.locator(f"{P} .mbg .modal").count() == 1)
+    pg.locator(f"{P} .mbg [data-act=confirm-ok]").click(); pg.wait_for_timeout(200)
+    a = pg.evaluate("window.__api.log").pop()
+    check("GR-Ext: „Alles aus“ schaltet die Lichter der Etage aus", a[:2] == ["light", "turn_off"] and "light.wohnzimmer_decke" in a[2]["entity_id"]
+          and not any(e.startswith("light.buro") for e in a[2]["entity_id"]))
+    setp("{ langtipp: false, alles_aus: false }"); pg.wait_for_timeout(300)
+    check("GR-Ext: langer Tipp und „Alles aus“ abschaltbar", pg.evaluate(f"!{poly('wohnzimmer')}.dataset.long") and pg.locator(f"{P} .gpoff").count() == 0)
+    # 5 Bewegungsspur
+    setp("{}", "og"); pg.wait_for_timeout(400)
+    pg.evaluate("window.__api.set('binary_sensor.flur_bewegung', 'on')"); pg.wait_for_timeout(150)
+    pg.evaluate("window.__api.set('binary_sensor.buro_bewegung', 'off')"); pg.wait_for_timeout(150)
+    pg.evaluate("window.__api.set('binary_sensor.buro_bewegung', 'on')"); pg.wait_for_timeout(300)
+    tr = pg.evaluate(f"(() => {{ const g = {R}.querySelector('.gpbox[data-floor=og] .gptrail'); return [g.querySelectorAll('circle').length, g.querySelectorAll('line').length, !!g.querySelector('circle.last')]; }})()")
+    check("GR-Ext: Bewegungsspur Flur → Büro", tr == [2, 1, True])
+    setp("{ spur: false }", "og"); pg.wait_for_timeout(300)
+    check("GR-Ext: Bewegungsspur abschaltbar", pg.evaluate(f"{R}.querySelectorAll('.gptrail circle').length") == 0)
+    # 6 3D-Ansicht
+    setp(); pg.wait_for_timeout(300)
+    pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(400)
+    check("GR-Ext: 3D zeigt alle Etagen übereinander (unten die tiefste)", pg.evaluate(f"[...{R}.querySelectorAll('.gp3l')].map(l => l.dataset.floor).join()") == "eg,og"
+          and pg.locator(f"{P} .gpage.d3 .gpbox").count() == 2)
+    pg.locator(f'{P} .gp3l[data-floor="og"]').click(); pg.wait_for_timeout(400)
+    check("GR-Ext: Tipp holt die Etage nach vorn", pg.locator(f"{P} .gp3l").count() == 0 and pg.evaluate(f"{PP}._gpFloor") == "og")
+    pg.set_viewport_size({"width": 1000, "height": 900}); setp(); pg.wait_for_timeout(300)
+    check("GR-Ext: 3D nur auf breiten Bildschirmen", pg.locator(f"{P} [data-act=gp-3d]").count() == 0)
+    pg.set_viewport_size({"width": 1440, "height": 1000}); setp("{ drei_d: false }"); pg.wait_for_timeout(300)
+    check("GR-Ext: 3D abschaltbar", pg.locator(f"{P} [data-act=gp-3d]").count() == 0)
+    # Schalter in den Einstellungen
+    pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
+    n = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
+    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe)", n == 9)
+    check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
+
+
 def auswahl(args):
     """Abschnitte zu den Namen (Gruppe oder Abschnitt) auf der Kommandozeile; ohne Namen alle."""
     if not args:
