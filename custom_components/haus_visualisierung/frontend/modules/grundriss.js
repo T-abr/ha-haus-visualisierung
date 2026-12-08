@@ -54,7 +54,7 @@ const FEATS = [
   ["langtipp", "Langer Tipp auf einen Raum", "Menü mit den Szenen des Raums, „Licht aus“ und „Raum öffnen“"],
   ["alles_aus", "„Alles aus“ je Etage", "Knopf oben rechts im Plan: schaltet alle Lichter der Etage aus (mit Rückfrage wie im Schnellzugriff)"],
   ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ohne gesetzte Tür durch die Mitte der gemeinsamen Wand)"],
-  ["drei_d", "3D-Ansicht", "Knopf „3D“ auf breiten Bildschirmen (nicht am Wandpanel): alle Etagen schräg übereinander"],
+  ["drei_d", "3D-Ansicht", "Auf breiten Bildschirmen (nicht am Wandpanel) Standard: alle Etagen schräg übereinander, Tipp zeigt eine Etage allein"],
   ["dach", "Dach in der 3D-Ansicht", "Skizziertes Dach über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
   ["pv_dach", "PV-Anlage auf dem Dach", "Module je String auf der passenden Dachfläche (Strings aus der Solar-Visualisierung, sonst ein Feld mit der PV-Leistung); leuchten nach aktueller Leistung, Tipp öffnet die Solar-Visualisierung"],
 ];
@@ -307,7 +307,7 @@ function edgeSeg(pts, x, y, len) {
 const svgId = (fid) => `gp${String(fid).replace(/[^A-Za-z0-9_-]/g, "_")}`;
 
 /** Ein Plan (eine Etage): SVG mit Bild und Flächen, darüber die Beschriftungen als HTML. */
-function planHTML(p, f, c) {
+function planHTML(p, f, c, zm = false) {
   const W = c.w || GRID[0], H = c.h || GRID[1], m = p._model, h = p._hass, L = p._layout, gid = svgId(f.id);
   // gemeinsamer Ausschnitt aller Etagen (Außenmauern gleich groß); Beschriftungen in Prozent davon
   const V = planView(p, f, c), vb = V.join(" "), px = (x) => r1(((x - V[0]) / V[2]) * 100), py = (y) => r1(((y - V[1]) / V[3]) * 100);
@@ -356,9 +356,13 @@ function planHTML(p, f, c) {
   // „Alles aus“: alle Lichter der Etage (Rückfrage wie im Schnellzugriff, basis.js)
   const lights = feat(L, "alles_aus") ? [...new Set(rooms.flatMap((r) => m.areas.get(r.area).lights))] : [];
   const off = lights.length ? `<button class="gpb gpoff" data-act="lights-off" data-confirm="1" data-eids="${esc(lights.join(","))}" title="Alle Lichter der Etage ausschalten">${icon("mdi:lightbulb-group-off-outline")}<span>Alles aus</span></button>` : "";
-  return `<div class="gpwrap"><div class="gpbox" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]}">
-      ${c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
-      <div class="gpls">${lbls}${devs}</div>${off}</div></div>`;
+  // Zoom (nur flache Ansicht der eigenen Seite): Plan in einer Ebene .gpzm, Knöpfe bleiben fest am Rand
+  const Z = zm && p._gpZoom && p._gpZoom.f === f.id && p._gpZoom.z > 1 ? p._gpZoom : null;
+  const zst = Z ? ` style="${zoomCss(Z)}"` : "";
+  const zb = zm ? `<div class="gpzb"><button class="gpb" data-act="gp-zoom" data-z="in" title="Vergrößern" aria-label="Vergrößern">${icon("mdi:plus")}</button><button class="gpb" data-act="gp-zoom" data-z="out" title="Verkleinern" aria-label="Verkleinern"${Z ? "" : " disabled"}>${icon("mdi:minus")}</button><button class="gpb" data-act="gp-zoom" data-z="0" title="Ganze Etage" aria-label="Ganze Etage"${Z ? "" : " hidden"}>${icon("mdi:fit-to-screen-outline")}</button></div>` : "";
+  return `<div class="gpwrap"><div class="gpbox${zm ? " zm" : ""}${Z ? " zoomed" : ""}" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]};--z:${Z ? Z.z : 1}">
+      <div class="gpzm"${zst}>${c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
+      <div class="gpls">${lbls}${devs}</div></div>${off}${zb}</div></div>`;
 }
 
 /** Bild der Etage als eigene Ebene unter dem Plan: wird bei Zustandsänderungen (Zeitreise, Licht, Farben) nicht neu gezeichnet.
@@ -569,12 +573,12 @@ function planPageHTML(p, ov = false) {
       <small>Einstellungen → Haus → Grundriss: Bild je Etage hochladen und die Räume markieren.</small></div>${GP_CSS_TAG}`;
   }
   const sel = floorSel(p, list), i = list.findIndex((x) => x.f.id === sel), L = p._layout;
-  // 3D: alle Etagen schräg übereinander, nur auf breiten Bildschirmen und nicht am Wandpanel
+  // 3D: alle Etagen schräg übereinander, nur auf breiten Bildschirmen und nicht am Wandpanel; dort Standard beim Öffnen
   const can3d = !ov && list.length > 1 && feat(L, "drei_d") && !p._isNarrow && weit() && !(p._wallIsOn && p._wallIsOn());
-  const D3 = can3d && p._gp3d;
+  const D3 = can3d && p._gp3d !== false;
   const RF = D3 && feat(L, "dach") && roofShown(p);
-  // Breiter Bildschirm: die gewählte und die nächste Etage nebeneinander
-  const two = !D3 && list.length > 1 && !p._isNarrow && weit();
+  // Breiter Bildschirm ohne 3D: die gewählte und die nächste Etage nebeneinander; mit 3D zeigt der Tipp nur die gewählte
+  const two = !can3d && list.length > 1 && !p._isNarrow && weit();
   const shown = two ? [list[i], list[(i + 1) % list.length]] : [list[i]];
   const on = new Set(shown.map((x) => x.f.id));
   const tabs = list.length > 1 ? `<div class="ftabs gptabs">${list.map((x) => `<button class="ftab${on.has(x.f.id) ? " active" : ""}" data-act="gp-floor" data-floor="${esc(x.f.id)}">${esc(x.f.name)}</button>`).join("")}</div>` : "";
@@ -588,7 +592,7 @@ function planPageHTML(p, ov = false) {
     const rl = roof ? `<div class="gp3l gp3r"${roof.includes("gppv") ? ' data-u="gproof"' : ""} style="--i:${st.length};--gpar:${ar(top)}">${roof}</div>` : "";
     plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${ar(x)}" title="${esc(x.f.name)} öffnen">
       <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}${rl}</div>`;
-  } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c)}</div>`).join("");
+  } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c, !ov)}</div>`).join("");
   // Zeitreise, Tagesspanne und 3D nur auf der eigenen Seite (nicht in der Übersicht-Variante)
   const T = !ov && p._gpTime && p._gpTime.on ? p._gpTime : null;
   const SP = !ov && feat(L, "spanne") && p._gpSpan && p._gpSpan.on;
@@ -613,17 +617,20 @@ function gpAction(p, act, t, ev) {
     p._dirty = true; p._flush();
     return;
   }
+  if (act === "gp-zoom") { zoomStep(p, t); return; }
   if (act === "gp-3d" || act === "gp-front") {
     if (act === "gp-front") {
       p._gpFloor = t.dataset.floor;
       try { localStorage.setItem("hv-gp-floor", p._gpFloor); } catch (err) { /* egal */ }
     }
-    p._gp3d = act === "gp-3d" ? !p._gp3d : false;
+    p._gp3d = act === "gp-3d" ? p._gp3d === false : false;
     p._dirty = true; p._flush();
     return;
   }
   if (act === "gp-play") { timePlay(p); return; }
   if (act === "gp-floor") {
+    // Reiter aus der 3D-Ansicht: diese Etage allein zeigen
+    p._gp3d = false;
     p._gpFloor = t.dataset.floor;
     try { localStorage.setItem("hv-gp-floor", p._gpFloor); } catch (err) { /* egal */ }
     p._dirty = true; p._flush();
@@ -648,6 +655,105 @@ function gpAction(p, act, t, ev) {
   }
 }
 
+/* ------------------------------------------------------------------------ */
+/*  Zoom in der Etage: Rad, zwei Finger, Doppeltipp, Knöpfe; gezoomt Ziehen   */
+/*  verschiebt. Zustand p._gpZoom = {f, z, x, y} (x/y in Prozent der Box).   */
+/* ------------------------------------------------------------------------ */
+const ZMAX = 5;
+const zoomCss = (Z) => `transform:translate(${r1(Z.x)}%,${r1(Z.y)}%) scale(${Z.z})`;
+/** Zoom auf Stufe z um den Punkt (u, v) der Box (0–1) setzen und Ausschnitt in der Box halten */
+function zoomTo(p, box, z, u, v) {
+  const f = box.dataset.floor, o = p._gpZoom && p._gpZoom.f === f ? p._gpZoom : { f, z: 1, x: 0, y: 0 };
+  z = Math.min(ZMAX, Math.max(1, z));
+  // Punkt unter (u, v) bleibt stehen
+  let x = u * 100 - ((u * 100 - o.x) / o.z) * z, y = v * 100 - ((v * 100 - o.y) / o.z) * z;
+  const lim = (a) => Math.min(0, Math.max((1 - z) * 100, a));
+  x = lim(x); y = lim(y);
+  zoomSet(p, box, { f, z, x, y });
+}
+function zoomPan(p, box, dx, dy) {
+  const Z = p._gpZoom;
+  if (!Z || Z.f !== box.dataset.floor || Z.z <= 1) return;
+  const lim = (a) => Math.min(0, Math.max((1 - Z.z) * 100, a));
+  zoomSet(p, box, { ...Z, x: lim(Z.x + dx), y: lim(Z.y + dy) });
+}
+function zoomSet(p, box, Z) {
+  if (Z.z <= 1.001) Z = { f: Z.f, z: 1, x: 0, y: 0 };
+  p._gpZoom = Z;
+  const zl = box.querySelector(".gpzm");
+  if (zl) zl.style.transform = Z.z > 1 ? `translate(${r1(Z.x)}%,${r1(Z.y)}%) scale(${Z.z})` : "";
+  box.style.setProperty("--z", Z.z);
+  box.classList.toggle("zoomed", Z.z > 1);
+  const out = box.querySelector('.gpzb [data-z="out"]'), fit = box.querySelector('.gpzb [data-z="0"]');
+  if (out) out.disabled = Z.z <= 1;
+  if (fit) fit.hidden = Z.z <= 1;
+}
+function zoomStep(p, t) {
+  const box = t.closest(".gpbox");
+  if (!box) return;
+  const Z = p._gpZoom && p._gpZoom.f === box.dataset.floor ? p._gpZoom : { z: 1 };
+  const k = t.dataset.z;
+  zoomTo(p, box, k === "0" ? 1 : Z.z * (k === "in" ? 1.5 : 1 / 1.5), 0.5, 0.5);
+}
+/** Gesten am Plan (einmal je Box) */
+function gpZoomBind(p, box) {
+  if (box._zm) return;
+  box._zm = true;
+  const pts = new Map();
+  let pinch = null, drag = null;
+  const rel = (e) => { const r = box.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r]; };
+  box.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const [u, v] = rel(e), Z = p._gpZoom && p._gpZoom.f === box.dataset.floor ? p._gpZoom.z : 1;
+    zoomTo(p, box, Z * Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.004), u, v);
+  }, { passive: false });
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".gpzb, .gpoff, .gpmenu")) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) {
+      // zwei Finger: Abstand und Mitte merken, langen Tipp abbrechen
+      clearTimeout(p._longT); p._downAt = null;
+      const [a, b] = [...pts.values()], Z = p._gpZoom && p._gpZoom.f === box.dataset.floor ? p._gpZoom.z : 1;
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: Z, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+      p._gpPinch = true; drag = null;
+    } else if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()], r = box.getBoundingClientRect(), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const z = pinch.z * (Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d);
+      zoomTo(p, box, z, (m[0] - r.left) / r.width, (m[1] - r.top) / r.height);
+      zoomPan(p, box, ((m[0] - pinch.m[0]) / r.width) * 100, ((m[1] - pinch.m[1]) / r.height) * 100);
+      pinch.m = m; pinch.d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; pinch.z = z;
+      return;
+    }
+    if (!drag || !box.classList.contains("zoomed")) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    const r = box.getBoundingClientRect();
+    zoomPan(p, box, (dx / r.width) * 100, (dy / r.height) * 100);
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  const up = (e) => {
+    if (!pts.delete(e.pointerId)) return;
+    // nach Verschieben oder Zoomen keinen Tipp auslösen
+    if ((drag && drag.moved) || pinch) { p._suppress = true; setTimeout(() => { p._suppress = false; }, 350); }
+    if (pts.size < 2) { if (pinch) setTimeout(() => { p._gpPinch = false; }, 50); pinch = null; }
+    if (!pts.size) drag = null;
+  };
+  box.addEventListener("pointerup", up);
+  box.addEventListener("pointercancel", up);
+  // Doppeltipp/Doppelklick: Stelle vergrößern bzw. zurück auf die ganze Etage
+  box.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".gpzb, .gpoff, button")) return;
+    const [u, v] = rel(e), Z = p._gpZoom && p._gpZoom.f === box.dataset.floor ? p._gpZoom.z : 1;
+    zoomTo(p, box, Z > 1 ? 1 : 2.5, u, v);
+  });
+}
+
 function gpSwipe(p, el) {
   const page = el.closest("[data-swipe=gp]");
   if (!page || page._sw) return;
@@ -658,6 +764,8 @@ function gpSwipe(p, el) {
     if (x0 === null) return;
     const dx = e.clientX - x0, dy = e.clientY - y0;
     x0 = null;
+    // gezoomt verschiebt das Wischen den Ausschnitt, zwei Finger zoomen
+    if (e.target.closest && e.target.closest(".gpbox.zoomed") || p._gpPinch) return;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
     const list = planFloors(p._model, p._layout);
     if (list.length < 2) return;
@@ -970,7 +1078,7 @@ function timeEids(p) {
     }
   }
   // PV auf dem Dach: Leistung je String läuft in der Zeitreise mit
-  if (p._gp3d && feat(p._layout, "dach") && feat(p._layout, "pv_dach")) pvEids(h, m, p._layout).forEach((e) => out.add(e));
+  if (p._gp3d !== false && feat(p._layout, "dach") && feat(p._layout, "pv_dach")) pvEids(h, m, p._layout).forEach((e) => out.add(e));
   return [...out];
 }
 const tsOf = (x) => (typeof (x.lu ?? x.lc) === "number" ? (x.lu ?? x.lc) * 1000 : Date.parse(x.last_updated || x.last_changed || ""));
@@ -1158,6 +1266,7 @@ function updatePlan(el, c) {
     if (im && !im.getAttribute("href")) imgURL(live, fc.img).then((u) => im.setAttribute("href", u)).catch(() => el.classList.add("gperr"));
   }
   gpSwipe(c, el);
+  if (el.classList.contains("zm")) gpZoomBind(c, el);
   const L = c._layout, W = fc.w || GRID[0], H = fc.h || GRID[1];
   // Warnungen je Raum (nur live): Alarm rot pulsierend, Warnung orange
   const byArea = past ? new Map() : alertsByArea(live, m, L);
@@ -1315,8 +1424,13 @@ const GP_CSS = `
 .gpbox{position:relative;width:min(100%,calc((100vh - 190px) * var(--gpar)));container-type:inline-size;border-radius:var(--hv-r);overflow:hidden;background:var(--hv-surface);border:1px solid var(--hv-line)}
 .gpage.ov .gpbox{width:min(100%,calc((100vh - 260px) * var(--gpar)))}
 .narrow .gpbox{width:100%}
-.gpbox svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.gpbox>.gpbg{pointer-events:none;will-change:transform}
+.gpzm>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gpzm{position:absolute;inset:0;transform-origin:0 0}
+.gpbox.zm{touch-action:pan-y}.gpbox.zoomed{touch-action:none}.gpbox.zoomed .gpzm{cursor:grab}
+.gpbox.zoomed .gpl,.gpbox.zoomed .gpd{scale:calc(1 / var(--z))}
+.gpzb{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:4px;z-index:2}
+.gpzb .gpb{width:30px;height:30px;justify-content:center;padding:0;color:var(--hv-text);background:rgba(0,0,0,.5)}.gpzb .gpb[disabled]{opacity:.35;cursor:default}.gpzb .gpb[hidden]{display:none}.gpzb ha-icon{--mdc-icon-size:18px}
+.gpzm>.gpbg{pointer-events:none;will-change:transform}
 .gpgrid{fill:none}
 .gpbox:has(.gpgrid){background-image:linear-gradient(rgba(127,127,127,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(127,127,127,.08) 1px,transparent 1px);background-size:5% calc(5% * var(--gpar))}
 .gpimg.look-dim{opacity:.55}.gpimg.look-invert{filter:invert(1) hue-rotate(180deg);opacity:.8}.gpimg.look-walls{opacity:.7}.gpwf{flood-color:var(--hv-text)}
@@ -1353,7 +1467,7 @@ const GP_CSS = `
 .gptm{position:absolute;left:0;right:0;top:-4px;height:6px;pointer-events:none}
 .gptm i{position:absolute;width:3px;height:8px;margin-left:-1px;border-radius:2px;background:#ff9f43}.gptm i.lv-alarm{background:var(--hv-alert)}.gptm i.lv-info{background:var(--hv-dim)}
 .gptl{min-width:84px;text-align:right;font-variant-numeric:tabular-nums;color:var(--hv-text)}
-.gpage.past .gpd,.gpage.past .gpb{pointer-events:none}
+.gpage.past .gpd,.gpage.past .gpb{pointer-events:none}.gpage.past .gpzb .gpb{pointer-events:auto}
 .gpage.past .gpbox{border-color:color-mix(in srgb,var(--hv-accent,#63c7ff) 60%,transparent)}
 .gpr:hover{fill:color-mix(in srgb,var(--gpc,#ffffff) 42%,transparent)}
 .gpls{position:absolute;inset:0;pointer-events:none}

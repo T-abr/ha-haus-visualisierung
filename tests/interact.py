@@ -3675,7 +3675,7 @@ def grundriss():
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense); pg.wait_for_timeout(600)
     check("GR: ohne markierte Räume kein Menüpunkt", pg.locator(f"{P} .nav[data-to=grundriss]").count() == 0)
-    plan = """{ temp_color: true, floors: {
+    plan = """{ temp_color: true, drei_d: false, floors: {
       og: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "schlafzimmer", pts: [[0,0],[500,0],[500,350],[0,350]] }, { area: "buro", pts: [[500,0],[1000,0],[1000,350],[500,350]] }] },
       eg: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "wohnzimmer", pts: [[0,0],[600,0],[600,400],[300,400],[300,700],[0,700]] }, { area: "kuche", pts: [[600,0],[1000,0],[1000,400],[600,400]] }] },
       aussen: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "eingang", pts: [[100,100],[400,100],[400,300],[100,300]] }] } } }"""
@@ -3685,7 +3685,7 @@ def grundriss():
     pg.locator(f"{P} .nav[data-to=grundriss]").first.click(); pg.wait_for_timeout(500)
     check("GR: Seite mit Etagen-Reitern in Haus-Reihenfolge", pg.locator(f"{P} .ptitle h1").inner_text() == "Grundriss"
           and pg.evaluate(f"[...{R}.querySelectorAll('.gptabs .ftab')].map(b => b.dataset.floor).join()") == "og,eg,aussen")
-    check("GR: breiter Bildschirm – zwei Etagen nebeneinander", pg.locator(f"{P} .gpage.two .gpbox").count() == 2)
+    check("GR: breiter Bildschirm ohne 3D – zwei Etagen nebeneinander", pg.locator(f"{P} .gpage.two .gpbox").count() == 2)
     lbl = lambda a: f'{P} .gpl[data-area="{a}"]'
     check("GR: Temperatur in der Raummitte", pg.locator(f"{lbl('schlafzimmer')} .gpt").inner_text() == "18,6°")
     col = pg.evaluate(f"""(() => {{ const q = (a) => {R}.querySelector('.gpr[data-area="' + a + '"]'); return [q('schlafzimmer').classList.contains('tc'), q('schlafzimmer').style.getPropertyValue('--gpc'), q('buro').style.getPropertyValue('--gpc')]; }})()""")
@@ -3882,7 +3882,8 @@ def grundriss_mauern():
       og: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "flur", pts: [[100,100],[500,100],[500,500],[100,500]] }, { area: "buro", pts: [[500,100],[900,100],[900,500],[500,500]] }] },
       eg: { img: "", w: 2000, h: 1000, look: "dim", rooms: [{ area: "wohnzimmer", pts: [[300,100],[900,100],[900,700],[300,700]] }, { area: "kuche", pts: [[900,100],[1500,100],[1500,700],[900,700]] }] } } }"""
     setp = lambda extra="": pg.evaluate(f"(() => {{ const p = {PP}; const g = {plan}; {extra} p._layout = {{ ...p._layout, grundriss: g }}; p._gpFloor = 'og'; p._gp3d = false; p._dirty = true; p._flush(); }})()")
-    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(500); setp(); pg.wait_for_timeout(400)
+    # flach nebeneinander gibt es nur ohne 3D
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(500); setp("g.drei_d = false;"); pg.wait_for_timeout(400)
     rel = lambda fl, a: pg.evaluate(f"""(() => {{ const b = {R}.querySelector('.gpbox[data-floor="{fl}"]').getBoundingClientRect(), r = {R}.querySelector('.gpbox[data-floor="{fl}"] .gpr[data-area="{a}"]').getBoundingClientRect();
       return [r.left - b.left, r.top - b.top, r.width, r.height].map(v => Math.round(v / b.width * 1000)); }})()""")
     ar = pg.evaluate(f"[...{R}.querySelectorAll('.gpbox')].map(b => Math.round(b.getBoundingClientRect().width / b.getBoundingClientRect().height * 1000))")
@@ -3891,7 +3892,7 @@ def grundriss_mauern():
     check("GR-Mauern: Räume an derselben Stelle in derselben Größe", all(abs(x - y) <= 2 for x, y in zip(a, b2)) and a[2] > 400)
     check("GR-Mauern: Beschriftung an derselben Stelle", pg.locator(f'{P} .gpl[data-area="buro"]').get_attribute("style") == pg.locator(f'{P} .gpl[data-area="kuche"]').get_attribute("style"))
     # im Editor gesetzter Rahmen gilt statt der Räume
-    setp('g.floors.eg.walls = [300, 100, 1500, 400];'); pg.wait_for_timeout(300)
+    setp('g.drei_d = false; g.floors.eg.walls = [300, 100, 1500, 400];'); pg.wait_for_timeout(300)
     check("GR-Mauern: gesetzte Außenmauern bestimmen den Maßstab", rel("eg", "wohnzimmer")[3] > rel("og", "flur")[3] * 1.5)
     # 3D: Ebenen gleich groß
     setp(); pg.wait_for_timeout(300)
@@ -3932,7 +3933,7 @@ def grundriss_live():
         items: [{ e: "binary_sensor.schlafzimmer_fenster", x: 250, y: 12 }, { e: "light.buro_decke", x: 750, y: 150 }, { e: "cover.buro_rollo", x: 900, y: 30 }, { e: "switch.buro_drucker", x: 600, y: 300 }] },
       eg: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "wohnzimmer", pts: [[0,0],[600,0],[600,400],[300,400],[300,700],[0,700]] }, { area: "kuche", pts: [[600,0],[1000,0],[1000,400],[600,400]] }],
         items: [{ e: "binary_sensor.wohnzimmer_rauchmelder", x: 300, y: 200 }, { e: "climate.wohnzimmer_fbh", x: 100, y: 600 }, { e: "switch.kuche_kaffeemaschine", x: 800, y: 200 }] } } }"""
-    setp = lambda pgx=None, extra="": (pgx or pg).evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {plan} }}; p._gpFloor = 'og'; {extra} p._dirty = true; p._flush(); }})()")
+    setp = lambda pgx=None, extra="": (pgx or pg).evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {plan} }}; p._gpFloor = 'og'; p._gp3d = false; {extra} p._dirty = true; p._flush(); }})()")
     pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(500); setp(); pg.wait_for_timeout(400)
     gpd = lambda e: pg.locator(f'{P} .gpd[data-eid="{e}"]')
     poly = lambda a: f"""{R}.querySelector('.gpr[data-area="{a}"]')"""
@@ -4093,13 +4094,14 @@ def grundriss_erweiterungen():
       const a = window.__api; a.hass.entities = {{ ...a.hass.entities, 'binary_sensor.kuche_bewegung': {{ entity_id: 'binary_sensor.kuche_bewegung', area_id: 'kuche', platform: 'test' }} }};
       a.set('binary_sensor.kuche_bewegung', 'off', {{ friendly_name: 'Küche Bewegung', device_class: 'motion' }}); }})()"""); pg.wait_for_timeout(300)
     pg.evaluate("window.__api.set('binary_sensor.kuche_bewegung', 'on', { friendly_name: 'Küche Bewegung', device_class: 'motion' })"); pg.wait_for_timeout(400)
+    # beide Etagen zugleich sichtbar: in 3D
+    pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(600)
     fl = lambda f: pg.evaluate(f"[...{R}.querySelectorAll('.gpbox[data-floor={f}] .gptrail text.fl')].map(t => t.textContent)")
     lastp = pg.evaluate(f"(() => {{ const l = [...{R}.querySelectorAll('.gpbox[data-floor=og] .gptrail polyline')].pop(); return l && l.getAttribute('points').split(' ').pop(); }})()")
     og, eg = fl("og"), fl("eg")
     check("GR-Ext: Etagenwechsel – Weg zur Treppe mit Ziel und Uhrzeit", len(og) == 1 and og[0].startswith("↓ ") and ":" in og[0] and lastp == "100,100")
     check("GR-Ext: Etagenwechsel – unten „von …“ am Melder, Linie unterbrochen", len(eg) == 1 and eg[0].startswith("von ")
           and pg.evaluate(f"{R}.querySelectorAll('.gpbox[data-floor=eg] .gptrail polyline').length") == 0)
-    pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(600)
     check("GR-Ext: 3D verbindet den Etagenwechsel senkrecht", pg.evaluate(f"{R}.querySelectorAll('.gp3d .gp3v line').length") == 1)
     pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(300)
     setp("{ spur: false }", "og"); pg.wait_for_timeout(300)
@@ -4155,7 +4157,27 @@ def grundriss_erweiterungen():
     check("GR-Ext: Dach abschaltbar", pg.locator(f"{P} .gp3r").count() == 0 and pg.locator(f"{P} [data-act=gp-roof]").count() == 0 and pg.locator(f"{P} .gp3l").count() == 2)
     d3("{}")
     pg.locator(f'{P} .gp3l[data-floor="og"]').click(); pg.wait_for_timeout(400)
-    check("GR-Ext: Tipp holt die Etage nach vorn", pg.locator(f"{P} .gp3l").count() == 0 and pg.evaluate(f"{PP}._gpFloor") == "og")
+    check("GR-Ext: Tipp holt die Etage nach vorn und zeigt nur sie", pg.locator(f"{P} .gp3l").count() == 0 and pg.evaluate(f"{PP}._gpFloor") == "og"
+          and pg.locator(f"{P} .gpbox").count() == 1)
+    # Zoom in der Etage: Knöpfe, Rad, Verschieben bleibt in der Box, „Ganze Etage“ setzt zurück
+    zm = lambda: pg.evaluate(f"(() => {{ const z = {PP}._gpZoom; return z ? [z.z, z.x, z.y] : null; }})()")
+    pg.locator(f"{P} .gpzb [data-z=in]").click(); pg.wait_for_timeout(200)
+    check("GR-Ext: Knopf + vergrößert um die Mitte", zm() == [1.5, -25, -25] and pg.locator(f"{P} .gpbox.zoomed").count() == 1
+          and "scale(1.5)" in pg.evaluate(f"{R}.querySelector('.gpzm').style.transform"))
+    b = pg.locator(f"{P} .gpbox").bounding_box()
+    pg.mouse.move(b["x"] + b["width"] * 0.3, b["y"] + b["height"] * 0.6); pg.mouse.wheel(0, -300); pg.wait_for_timeout(300)
+    z = zm()
+    check("GR-Ext: Rad zoomt um den Zeiger, Ausschnitt bleibt in der Box", z and z[0] > 1.5 and -0.01 <= -z[1] <= (z[0] - 1) * 100 and -0.01 <= -z[2] <= (z[0] - 1) * 100)
+    check("GR-Ext: Beschriftungen behalten gezoomt ihre Größe", pg.evaluate(f"getComputedStyle({R}.querySelector('.gpl')).scale") not in ("none", "1"))
+    pg.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2); pg.mouse.down(); pg.mouse.move(b["x"] + b["width"] / 2 - 80, b["y"] + b["height"] / 2, steps=5); pg.mouse.up()
+    pg.wait_for_timeout(200)
+    check("GR-Ext: Ziehen verschiebt den gezoomten Plan ohne Raum zu öffnen", zm()[1] < z[1] and pg.evaluate(f"{PP}._view") == "grundriss")
+    pg.locator(f"{P} .gpzb [data-z='0']").click(); pg.wait_for_timeout(200)
+    check("GR-Ext: „Ganze Etage“ setzt den Zoom zurück", zm() == [1, 0, 0] and pg.locator(f"{P} .gpbox.zoomed").count() == 0)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._gp3d = undefined; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("GR-Ext: 3D ist auf breiten Bildschirmen Standard", pg.locator(f"{P} .gpage.d3").count() == 1)
+    pg.locator(f'{P} .gptabs [data-floor="eg"]').click(); pg.wait_for_timeout(400)
+    check("GR-Ext: Reiter in 3D zeigt die Etage allein", pg.locator(f"{P} .gp3l").count() == 0 and pg.locator(f"{P} .gpbox").count() == 1 and pg.evaluate(f"{PP}._gpFloor") == "eg")
     pg.set_viewport_size({"width": 1000, "height": 900}); setp(); pg.wait_for_timeout(300)
     check("GR-Ext: 3D nur auf breiten Bildschirmen", pg.locator(f"{P} [data-act=gp-3d]").count() == 0)
     pg.set_viewport_size({"width": 1440, "height": 1000}); setp("{ drei_d: false }"); pg.wait_for_timeout(300)

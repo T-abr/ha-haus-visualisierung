@@ -149,8 +149,9 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   daneben) und Heizkreise. Räume mit Warnung färben sich orange, mit Alarm pulsieren sie rot; ein Banner zeigt den offenen
   Alarm mit „Quittieren“. „Zeitreise“ spielt die letzten 24 Stunden im Plan ab (Schieberegler in 5-Minuten-Schritten,
   Warnungen als Marken). Ein Tipp auf den Raum öffnet die Raumseite, aufs
-  Licht schaltet das Raumlicht bzw. die platzierte Lampe, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen, am
-  breiten Monitor zwei Etagen nebeneinander), wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
+  Licht schaltet das Raumlicht bzw. die platzierte Lampe, auf die Kamera öffnet das Livebild. Eigene Seite „Grundriss“ mit Etagen-Reitern (am Handy wischen; am
+  breiten Monitor startet sie in 3D, ein Tipp auf eine Etage zeigt nur diese; ohne 3D zwei Etagen nebeneinander). In der
+  Etage zoomen per Mausrad, zwei Fingern, Doppeltipp oder Knöpfen +/−, gezoomt verschiebt Ziehen den Ausschnitt. Wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
   Alle Etagen werden an den Außenmauern ausgerichtet: gleicher Maßstab, gleiche Lage, auch nebeneinander und in 3D, egal
   wie groß das Bild ist oder wie viel Rand es hat (Rahmen automatisch aus den Innenräumen, Werkzeug „Außenmauern“ im Editor).
   Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
@@ -160,7 +161,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   „Licht aus“, Knopf „Alles aus“ je Etage, Bewegungsspur der letzten 15 Minuten (von Melder zu Melder durch die
   Türen, beim Etagenwechsel über die Treppe mit „↑ OG“/„von EG“; Werkzeug „Türen“ im Editor, bei SVG-Plänen erkannt
   und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
-  Etagen am breiten Monitor, auf Wunsch mit skizziertem Dach (Sattel-, Walm-, Pult- oder Flachdach, Knopf „Dach“) und der PV-Anlage darauf
+  Etagen am breiten Monitor (dort Standard), auf Wunsch mit skizziertem Dach (Sattel-, Walm-, Pult- oder Flachdach, Knopf „Dach“) und der PV-Anlage darauf
   (Module je String der Solar-Visualisierung auf der passenden Dachfläche, leuchten nach aktueller Leistung).
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
