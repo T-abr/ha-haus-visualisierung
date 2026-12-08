@@ -13,10 +13,11 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
   gespeicherte bleiben so erhalten).
 
 Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_dreh, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
-items: [{e, x, y}], doors: [{x, y, k?}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
+items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
 Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen bzw. mit ``k: "treppe"`` Treppen
-(Weg der Bewegungsspur).
+(Weg der Bewegungsspur). ``walls`` ist das Rechteck der Außenmauern (im Editor gesetzt); fehlt es, nimmt das Panel das
+umschließende Rechteck der Innenräume. Daran richtet es alle Etagen auf denselben Maßstab und dieselbe Lage aus.
 Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``.
 """
 
@@ -127,6 +128,12 @@ def sanitize_grundriss(raw: Any) -> dict:
                 doors.append(door)
         out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim",
                               "rooms": rooms, "items": items, "doors": doors}
+        wl = f.get("walls")
+        if isinstance(wl, (list, tuple)) and len(wl) == 4:
+            x0, x1 = sorted(round(_num(v, 0, w, 0), 1) for v in (wl[0], wl[2]))
+            y0, y1 = sorted(round(_num(v, 0, h, 0), 1) for v in (wl[1], wl[3]))
+            if x1 - x0 >= w / 50 and y1 - y0 >= h / 50:
+                out["floors"][fid]["walls"] = [x0, y0, x1, y1]
     return out
 
 

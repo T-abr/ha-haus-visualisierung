@@ -3720,7 +3720,7 @@ def grundriss():
     pg.evaluate(f"(() => {{ const p = {PP}; const g = {plan}; Object.entries({{ {items} }}).forEach(([k, v]) => {{ g.floors[k].items = v; }}); p._layout = {{ ...p._layout, grundriss: g }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
     gpd = lambda e: pg.locator(f'{P} .gpd[data-eid="{e}"]')
     check("GR: platzierte Geräte an ihrer Stelle (unbekannte nicht)", pg.locator(f"{P} .gpd").count() == 3
-          and gpd("light.buro_decke").get_attribute("style").startswith("left:60%;top:14.3%"))
+          and gpd("light.buro_decke").get_attribute("style").startswith("left:59.3%;top:37.6%"))   # Ausschnitt gemeinsam mit dem EG
     check("GR: platziertes Fenster offen rot, Bewegung pulsiert, nicht mehr in der Reihe", "on" in gpd("binary_sensor.schlafzimmer_fenster").get_attribute("class")
           and "on" in gpd("binary_sensor.buro_bewegung").get_attribute("class")
           and not pg.locator(f"{lbl('schlafzimmer')} .gpwin").is_visible() and not pg.locator(f"{lbl('buro')} .gpmot").is_visible())
@@ -3871,6 +3871,56 @@ def grundriss():
     check("GR-Editor: Tipp auf einen Vorschlag übernimmt ihn", dr() == [{"x": 500, "y": 280}] and pg.locator(f"{E} .gpe-door.sug").count() == 1)
     pg.locator(f"{E} [data-gpe=door-all]").click(); pg.wait_for_timeout(200)
     check("GR-Editor: alle erkannten Türen übernehmen", sorted((d["x"], d["y"]) for d in dr()) == [(500, 140), (500, 280)] and pg.locator(f"{E} .gpe-door.sug").count() == 0)
+
+
+@gruppe("grundriss")
+def grundriss_mauern():
+    # ---------- Grundriss: alle Etagen an den Außenmauern gleich groß und deckungsgleich ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # gleiches Haus (2:1), EG-Bild anderes Format und 1,5-fach größer mit anderem Rand
+    plan = """{ floors: {
+      og: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "flur", pts: [[100,100],[500,100],[500,500],[100,500]] }, { area: "buro", pts: [[500,100],[900,100],[900,500],[500,500]] }] },
+      eg: { img: "", w: 2000, h: 1000, look: "dim", rooms: [{ area: "wohnzimmer", pts: [[300,100],[900,100],[900,700],[300,700]] }, { area: "kuche", pts: [[900,100],[1500,100],[1500,700],[900,700]] }] } } }"""
+    setp = lambda extra="": pg.evaluate(f"(() => {{ const p = {PP}; const g = {plan}; {extra} p._layout = {{ ...p._layout, grundriss: g }}; p._gpFloor = 'og'; p._gp3d = false; p._dirty = true; p._flush(); }})()")
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(500); setp(); pg.wait_for_timeout(400)
+    rel = lambda fl, a: pg.evaluate(f"""(() => {{ const b = {R}.querySelector('.gpbox[data-floor="{fl}"]').getBoundingClientRect(), r = {R}.querySelector('.gpbox[data-floor="{fl}"] .gpr[data-area="{a}"]').getBoundingClientRect();
+      return [r.left - b.left, r.top - b.top, r.width, r.height].map(v => Math.round(v / b.width * 1000)); }})()""")
+    ar = pg.evaluate(f"[...{R}.querySelectorAll('.gpbox')].map(b => Math.round(b.getBoundingClientRect().width / b.getBoundingClientRect().height * 1000))")
+    check("GR-Mauern: beide Etagen im selben Format", len(ar) == 2 and ar[0] == ar[1])
+    a, b2 = rel("og", "flur"), rel("eg", "wohnzimmer")
+    check("GR-Mauern: Räume an derselben Stelle in derselben Größe", all(abs(x - y) <= 2 for x, y in zip(a, b2)) and a[2] > 400)
+    check("GR-Mauern: Beschriftung an derselben Stelle", pg.locator(f'{P} .gpl[data-area="buro"]').get_attribute("style") == pg.locator(f'{P} .gpl[data-area="kuche"]').get_attribute("style"))
+    # im Editor gesetzter Rahmen gilt statt der Räume
+    setp('g.floors.eg.walls = [300, 100, 1500, 400];'); pg.wait_for_timeout(300)
+    check("GR-Mauern: gesetzte Außenmauern bestimmen den Maßstab", rel("eg", "wohnzimmer")[3] > rel("og", "flur")[3] * 1.5)
+    # 3D: Ebenen gleich groß
+    setp(); pg.wait_for_timeout(300)
+    pg.locator(f"{P} .ptitle [data-act=gp-3d]").click(); pg.wait_for_timeout(400)
+    w3 = pg.evaluate(f"[...{R}.querySelectorAll('.gp3l[data-floor] .gpbox')].map(b => Math.round(b.offsetWidth) + 'x' + Math.round(b.offsetHeight))")
+    check("GR-Mauern: 3D-Ebenen gleich groß", len(w3) == 2 and w3[0] == w3[1])
+    # Editor: Werkzeug „Außenmauern“
+    pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
+    E = f"{P} .gped"
+    pg.evaluate(f"""(() => {{ const G = {PP}._draft.grundriss || ({PP}._draft.grundriss = {{ floors: {{}} }}); G.floors = G.floors || {{}};
+      G.floors.og = {{ img: "", w: 1000, h: 700, look: "dim", items: [], rooms: [{{ area: "flur", pts: [[100,100],[500,100],[500,500],[100,500]] }}, {{ area: "buro", pts: [[500,100],[900,100],[900,500],[500,500]] }}] }}; }})()""")
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("kg"); pg.wait_for_timeout(100)
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("og"); pg.wait_for_timeout(150)
+    pg.locator(f"{E} [data-gpe=tool][data-v=walls]").click(); pg.wait_for_timeout(150)
+    wl = lambda: pg.evaluate(f"(() => {{ const r = {R}.querySelector('.gped .gpe-wall'); return r && [r.classList.contains('auto'), +r.getAttribute('x'), +r.getAttribute('y'), +r.getAttribute('width'), +r.getAttribute('height')]; }})()")
+    check("GR-Editor: Außenmauern-Vorschlag aus den Räumen (gestrichelt)", wl() == [True, 100, 100, 800, 400])
+    def at(fx, fy):
+        bb = pg.locator(f"{E} .gpe-svg").bounding_box()
+        return bb["x"] + bb["width"] * fx, bb["y"] + bb["height"] * fy
+    pg.locator(f"{E} .gpe-svg").scroll_into_view_if_needed()
+    x0, y0 = at(0.05, 0.1); x1, y1 = at(0.95, 0.8)
+    pg.mouse.move(x0, y0); pg.mouse.down()
+    for i in range(1, 9): pg.mouse.move(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8); pg.wait_for_timeout(16)
+    pg.mouse.up(); pg.wait_for_timeout(300)
+    W = lambda: pg.evaluate(f"{PP}._draft.grundriss.floors.og.walls || null")
+    check("GR-Editor: Rechteck setzt die Außenmauern", W() == [50, 70, 950, 560] and wl()[0] is False
+          and "dirty" in pg.locator(f"{P} .savebar").get_attribute("class"))
+    pg.locator(f"{E} [data-gpe=walls-auto]").click(); pg.wait_for_timeout(150)
+    check("GR-Editor: „Automatisch“ nimmt wieder die Räume", W() is None and wl()[0] is True)
 
 
 @gruppe("grundriss")
@@ -4062,7 +4112,7 @@ def grundriss_erweiterungen():
     # skizziertes Dach über der obersten Etage (OG: Räume 1000 × 350 → Satteldach, First entlang x)
     roof = lambda: pg.evaluate(f"""(() => {{ const b = {R}.querySelector('.gp3r .gp3rb'); return b && [b.dataset.form, b.style.width, b.style.height, b.querySelectorAll('.gp3f polygon').length,
       b.querySelector('.gp3ri').style.transform, b.querySelector('.gp3f').style.transform]; }})()""")
-    check("GR-Ext: Dach als oberste Ebene über dem Rechteck der Räume", roof() == ["sattel", "100%", "50%", 4, "", "rotateX(-35deg)"]
+    check("GR-Ext: Dach als oberste Ebene über dem Rechteck der Räume", roof() == ["sattel", "92.59%", "47.53%", 4, "", "rotateX(-35deg)"]
           and pg.evaluate(f"getComputedStyle({R}.querySelector('.gp3r')).pointerEvents") == "none")
     pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
     check("GR-Ext: Knopf „Dach“ blendet aus und merkt es sich", pg.locator(f"{P} .gp3r").count() == 0 and pg.evaluate("localStorage.getItem('hv-gp-dach')") == "0"
