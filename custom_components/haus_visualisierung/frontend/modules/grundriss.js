@@ -3,7 +3,8 @@
  * bei SVG auch per Klick übernommen). Auf dem Plan: Temperatur als Flächenfarbe (Grenzen wie die Klimaseite), offene
  * Fenster, Licht, Bewegung, Kameras. Tipp auf den Raum → Raumseite, aufs Licht → Raumlicht an/aus, auf die Kamera → Livebild.
  * Geräte lassen sich im Editor frei auf den Plan setzen (`items`); nicht platzierte bleiben als Symbolreihe unterm Raumnamen.
- * Türen (`doors`) setzt das Werkzeug „Türen“ (bei SVG-Plänen erkannt und vorgeschlagen); die Bewegungsspur läuft durch sie.
+ * Türen und Treppen (`doors`, Treppe mit k: "treppe") setzt das Werkzeug „Türen“ (Türen bei SVG-Plänen erkannt und vorgeschlagen);
+ * die Bewegungsspur läuft durch die Türen und beim Etagenwechsel zur Treppe.
  * Live: offene platzierte Fenster als Kantenstück, Lichtschein, Bewegung pulsiert, Warnung/Alarm färbt den Raum (Banner).
  * Weitere Gerätearten: Rollläden, Rauch-/Wassermelder, Steckdosen, Heizkreise. Zeitreise: Verlauf der letzten 24 h.
  * Wandpanel: neuer Alarm → Sprung auf den Grundriss (gpAlarmJump, gerufen aus panel-alarmseite.js).
@@ -46,7 +47,7 @@ const FEATS = [
   ["spanne", "Tagesspanne", "Knopf „Spanne“ auf der Seite Grundriss: Max − Min der letzten 24 h je Raum statt der Abweichung"],
   ["langtipp", "Langer Tipp auf einen Raum", "Menü mit den Szenen des Raums, „Licht aus“ und „Raum öffnen“"],
   ["alles_aus", "„Alles aus“ je Etage", "Knopf oben rechts im Plan: schaltet alle Lichter der Etage aus (mit Rückfrage wie im Schnellzugriff)"],
-  ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen (Werkzeug „Türen“ im Editor; ohne gesetzte Tür durch die Mitte der gemeinsamen Wand)"],
+  ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ohne gesetzte Tür durch die Mitte der gemeinsamen Wand)"],
   ["drei_d", "3D-Ansicht", "Knopf „3D“ auf breiten Bildschirmen (nicht am Wandpanel): alle Etagen schräg übereinander"],
 ];
 const feat = (L, k) => gpCfg(L)[k] !== false;
@@ -513,6 +514,7 @@ function sharedWall(A, B, tol) {
 function doorNodes(rooms, doors, W, H) {
   const tol = Math.max(W, H) / 40, out = [], linked = new Set(), pair = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   for (const d of doors || []) {
+    if (d.k === "treppe") continue;
     const areas = rooms.filter((r) => edgeDist(r.pts, d.x, d.y) <= tol).map((r) => r.area);
     if (areas.length < 2) continue;
     out.push({ p: [d.x, d.y], areas: new Set(areas) });
@@ -551,33 +553,95 @@ function doorPath(nodes, a, pa, b, pb) {
   path.push(pa);
   return path.reverse();
 }
+/** Treppen der Etage {p, areas}: Räume, in denen der Punkt liegt bzw. an deren Wand er sitzt */
+const stairNodes = (rooms, doors, tol) => (doors || []).filter((d) => d.k === "treppe")
+  .map((d) => ({ p: [d.x, d.y], areas: rooms.filter((r) => inside(r.pts, d.x, d.y) || edgeDist(r.pts, d.x, d.y) <= tol).map((r) => r.area) }))
+  .filter((s0) => s0.areas.length);
+/** Etage je Raum, über alle Pläne (für Etagenwechsel der Spur) */
+function areaFloors(p) {
+  const out = new Map();
+  for (const { f, c } of planFloors(p._model, p._layout)) for (const r of c.rooms) if (!out.has(r.area)) out.set(r.area, f);
+  return out;
+}
+const pathLen = (pts) => pts.reduce((s0, q, i) => (i ? s0 + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), 0);
 /** Spur eines Plans zeichnen: von Melder zu Melder (platzierter Bewegungsmelder, sonst Raummitte) durch die Türen, älter = blasser;
- *  ohne Weg durch Türen gestrichelt direkt */
-function drawTrail(el, p, rooms, W, H, placed, doors) {
+ *  ohne Weg durch Türen gestrichelt direkt. Etagenwechsel unterbrechen die Linie: Weg zur nächsten Treppe (falls gesetzt) mit
+ *  „↑ OG 12:03“ beim Verlassen bzw. „von EG“ beim Ankommen, ohne Treppe am Melder. Marken data-ch verbinden die 3D-Ansicht. */
+function drawTrail(el, p, f, rooms, W, H, placed, doors) {
   const g = el.querySelector(".gptrail");
   if (!g) return;
-  const TS = trailState(p), now = Date.now(), mid = new Map(rooms.map((r) => [r.area, labelPoint(r.pts)]));
+  const TS = trailState(p), now = Date.now(), mid = new Map(rooms.map((r) => [r.area, labelPoint(r.pts)])), fl = areaFloors(p);
   const steps = [];
   for (const x of TS.ev) {
-    if (now - x.t > TRAIL_AGE || !mid.has(x.a)) continue;
+    if (now - x.t > TRAIL_AGE || !fl.has(x.a)) continue;
     if (steps.length && steps[steps.length - 1].a === x.a) steps[steps.length - 1] = x; else steps.push(x);
   }
-  const list = steps.slice(-TRAIL_MAX), key = `${list.map((x) => `${x.a}:${x.e || ""}@${x.t}`).join("|")}|${Math.floor(now / 60000)}`;
+  const list = steps.slice(-TRAIL_MAX), key = `${f.id}|${list.map((x) => `${x.a}:${x.e || ""}@${x.t}`).join("|")}|${Math.floor(now / 60000)}`;
   if (g._k === key) return;
   g._k = key;
+  const here = (x) => !!x && mid.has(x.a);
   const at = (x) => { const d = x.e && placed.get(x.e); return d && d.kind === "motion" ? [d.x, d.y] : mid.get(x.a); };
-  const nodes = list.length > 1 ? doorNodes(rooms, doors, W, H) : [];
-  const op = (t) => r1(0.15 + 0.85 * Math.max(0, 1 - (now - t) / TRAIL_AGE)), R = Math.max(W, H) / 140;
+  const tol = Math.max(W, H) / 40, nodes = list.length > 1 ? doorNodes(rooms, doors, W, H) : [], stairs = stairNodes(rooms, doors, tol);
+  // kürzester Weg vom Melder zu einer Treppe der Etage (oder null)
+  const toStair = (x) => {
+    let best = null;
+    for (const st of stairs) for (const a of st.areas) {
+      const pt = doorPath(nodes, x.a, at(x), a, st.p);
+      if (pt && (!best || pathLen(pt) < pathLen(best))) best = pt;
+    }
+    return best;
+  };
+  const op = (t) => r1(0.15 + 0.85 * Math.max(0, 1 - (now - t) / TRAIL_AGE)), R = Math.max(W, H) / 140, FS = r1(Math.max(W, H) / 45);
+  const line = (pts, t, jump) => `<polyline${jump ? ' class="jump"' : ""} points="${ptsAttr(pts.map((pt) => pt.map(r1)))}" style="opacity:${op(t)}"/>`;
+  const lv = (x) => (x.outdoor ? -99 : x.level ?? 0);
+  const arrow = (o) => (lv(o) > lv(f) ? "↑" : lv(o) < lv(f) ? "↓" : "→");
+  const mark = (pt, txt, t, ch) => `<circle class="ch" data-ch="${ch}" cx="${r1(pt[0])}" cy="${r1(pt[1])}" r="${r1(R * 1.2)}" style="opacity:${op(t)}"/><text class="fl" x="${r1(pt[0] + R * 2)}" y="${r1(pt[1] - R * 2)}" font-size="${FS}" style="opacity:${op(t)}">${esc(txt)}</text>`;
   let svg = "";
   list.forEach((x, k) => {
-    const [px, py] = at(x);
-    if (k > 0) {
-      const q = list[k - 1], path = doorPath(nodes, q.a, at(q), x.a, [px, py]);
-      svg += `<polyline${path ? "" : ' class="jump"'} points="${ptsAttr((path || [at(q), [px, py]]).map((pt) => pt.map(r1)))}" style="opacity:${op(x.t)}"/>`;
+    if (!here(x)) return;
+    const [px, py] = at(x), prev = list[k - 1], next = list[k + 1];
+    if (prev && here(prev)) {
+      const path = doorPath(nodes, prev.a, at(prev), x.a, [px, py]);
+      svg += line(path || [at(prev), [px, py]], x.t, !path);
+    } else if (prev) {
+      // angekommen von einer anderen Etage: von der Treppe zum Melder
+      const sp = toStair(x), o = fl.get(prev.a);
+      if (sp) svg += line([...sp].reverse(), x.t, false);
+      svg += mark(sp ? sp[sp.length - 1] : [px, py], `von ${o.name}`, x.t, k - 1);
+    }
+    if (next && !here(next)) {
+      // Etage verlassen: zum Melder bzw. zur Treppe, Ziel und Uhrzeit
+      const sp = toStair(x), o = fl.get(next.a);
+      if (sp) svg += line(sp, next.t, false);
+      svg += mark(sp ? sp[sp.length - 1] : [px, py], `${arrow(o)} ${o.name} ${hhmm(next.t)}`, next.t, k);
     }
     svg += `<circle cx="${r1(px)}" cy="${r1(py)}" r="${r1(k === list.length - 1 ? R * 1.6 : R)}" style="opacity:${op(x.t)}"${k === list.length - 1 ? ' class="last"' : ""}><title>${esc(hhmm(x.t))}</title></circle>`;
   });
   g.innerHTML = svg;
+  const d3 = el.closest(".gp3d");
+  if (d3) link3d(d3);
+}
+/** 3D-Ansicht: senkrechte, gestrichelte Linien zwischen den Marken eines Etagenwechsels (gleiches data-ch auf zwei Etagen) */
+function link3d(d3) {
+  if (d3._lk) return;
+  d3._lk = requestAnimationFrame(() => {
+    d3._lk = 0;
+    if (!d3.isConnected) return;
+    if (!d3._lkOn) { d3._lkOn = true; d3.addEventListener("transitionend", () => link3d(d3)); }
+    let ov = d3.querySelector(":scope > .gp3v");
+    if (!ov) { ov = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ov.setAttribute("class", "gp3v"); d3.appendChild(ov); }
+    const box = d3.getBoundingClientRect(), by = new Map();
+    for (const c0 of d3.querySelectorAll(".gp3l .gptrail [data-ch]")) {
+      const b = c0.getBoundingClientRect(), l = c0.closest(".gp3l");
+      const list = by.get(c0.dataset.ch) || [];
+      list.push({ x: b.left + b.width / 2 - box.left, y: b.top + b.height / 2 - box.top, l });
+      by.set(c0.dataset.ch, list);
+    }
+    let out = "";
+    for (const [, v] of by) if (v.length === 2 && v[0].l !== v[1].l) out += `<line x1="${r1(v[0].x)}" y1="${r1(v[0].y)}" x2="${r1(v[1].x)}" y2="${r1(v[1].y)}"/>`;
+    ov.setAttribute("viewBox", `0 0 ${r1(box.width)} ${r1(box.height)}`);
+    ov.innerHTML = out;
+  });
 }
 
 /* ------------------------------------------------------------------------ */
@@ -788,6 +852,8 @@ const gpWatch = (el, c) => {
   }
   const L = c._layout;
   if (feat(L, "verbrauch") || feat(L, "fluss")) { const pm = areaPower(h, c._model); for (const r of cfg.rooms) (pm.get(r.area) || []).forEach((e) => out.add(e)); }
+  // Bewegungsspur: Melder aller Pläne, damit Etagenwechsel auch auf dieser Etage ankommen
+  if (feat(L, "spur")) for (const ar of areaFloors(c).keys()) { const a = c._model.areas.get(ar); ((a && a.presence) || []).forEach((e) => out.add(e)); }
   const E = c._model.energy;
   if (E && (cfg.items || []).length) [E.pv, E.bat, E.wb, E.wbOn, E.soc].forEach((e) => { if (e) out.add(e); });
   return [...out];
@@ -818,6 +884,15 @@ function updatePlan(el, c) {
   const pow = feat(L, "verbrauch") || feat(L, "fluss") ? areaPower(live, m) : null, watts = new Map();
   const spur = feat(L, "spur"), TS = spur ? trailState(c) : null;
   if (spur && !TS.loaded && !past) trailSeed(c);
+  // Bewegungsspur: jeder Wechsel eines Melders auf „Bewegung“ ist ein Schritt, in allen Räumen aller Pläne (für Etagenwechsel; nur live)
+  if (TS && !past) for (const ar of areaFloors(c).keys()) {
+    const a = m.areas.get(ar);
+    for (const e of (a && a.presence) || []) {
+      const mv = isOn(live.states[e]), was = TS.st.get(e);
+      if (mv && was === false) { TS.ev.push({ a: ar, e, t: Date.now() }); if (TS.ev.length > 50) TS.ev.shift(); }
+      TS.st.set(e, mv);
+    }
+  }
   for (const lb of el.querySelectorAll(".gpl")) {
     const a = m.areas.get(lb.dataset.area);
     if (!a) continue;
@@ -844,14 +919,6 @@ function updatePlan(el, c) {
       if (w !== null) watts.set(a.id, w);
       const pe = lb.querySelector(".gppw");
       if (pe) { setHidden(pe, w === null || w < 5); setText(pe, "b", w !== null && w >= 5 ? kwTxt(w) : ""); pe.title = w !== null ? `Verbrauch im Raum: ${kwTxt(w)}` : ""; }
-    }
-    // Bewegungsspur: jeder Wechsel auf „Bewegung“ ist ein Schritt (nur live)
-    if (TS && !past) {
-      for (const e of a.presence) {
-        const mv = isOn(live.states[e]), was = TS.st.get(e);
-        if (mv && was === false) { TS.ev.push({ a: a.id, e, t: Date.now() }); if (TS.ev.length > 50) TS.ev.shift(); }
-        TS.st.set(e, mv);
-      }
     }
     setHidden(lb.querySelector(".gpheat"), !a.climates.some((e) => heating(h.states[e])));
     setHidden(lb.querySelector(".gpalm"), !rowAlarm);
@@ -922,7 +989,7 @@ function updatePlan(el, c) {
   const rooms = feat(L, "fluss") || spur ? shownRooms(m, L, f, fc) : [];
   if (feat(L, "fluss") && !past) drawFlow(el, c, live, rooms, placedDevs(live, m, fc), watts, W, H);
   else { const g = el.querySelector(".gpflow"); if (g && g._k !== "") { g._k = ""; g.innerHTML = ""; } }
-  if (spur && !past) drawTrail(el, c, rooms, W, H, placedDevs(live, m, fc), fc.doors);
+  if (spur && !past) drawTrail(el, c, f, rooms, W, H, placedDevs(live, m, fc), fc.doors);
   else { const g = el.querySelector(".gptrail"); if (g && g._k !== "") { g._k = ""; g.innerHTML = ""; } }
 }
 
@@ -1034,7 +1101,9 @@ const GP_CSS = `
 .gpflow path.k-bat{stroke:#7ee0a1}
 .gpage.still .gpflow path{animation:none;stroke-dasharray:none;opacity:.5}
 @keyframes gpflow{to{stroke-dashoffset:-18}}
-.gptrail polyline{fill:none;stroke:var(--hv-cool);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.gptrail polyline.jump{stroke-dasharray:2 7}
+.gptrail polyline{fill:none;stroke:var(--hv-cool);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.gptrail polyline.jump{stroke-dasharray:2 7}.gptrail circle.ch{fill:none;stroke:var(--hv-cool);stroke-width:2;vector-effect:non-scaling-stroke}
+.gptrail text.fl{fill:var(--hv-cool);font-weight:600;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:3px;stroke-linejoin:round}
+.gp3v{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:99}.gp3v line{stroke:var(--hv-cool);stroke-width:2.5;stroke-dasharray:4 6;stroke-linecap:round}
 .gptrail circle{fill:var(--hv-cool)}.gptrail circle.last{stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}
 .gptbtn{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .gpoff{position:absolute;top:8px;right:8px;pointer-events:auto;padding:4px 10px;gap:4px;font-size:12px;color:var(--hv-text);background:rgba(0,0,0,.5)}
@@ -1083,7 +1152,7 @@ function edFloors(p) {
 function planSettingsHTML(p, D) {
   const G = D.grundriss || (D.grundriss = structuredClone(DEFAULT_LAYOUT.grundriss));
   return `<div class="set glass"><h2>${icon("mdi:floor-plan")}Grundriss</h2>
-    <p class="hint">Je Etage ein Bild des Grundrisses hochladen (PNG, JPG, WebP oder SVG, höchstens 8 MB) oder ohne Bild auf dem Raster zeichnen, dann die Räume als Flächen markieren: Raum links wählen, Rechteck aufziehen oder beim Vieleck die Ecken nacheinander antippen (erste Ecke oder „Fertig“ schließt). Bei einem SVG übernimmt „Aus SVG“ eine Fläche per Klick. Ecken eines markierten Raums lassen sich verschieben. Mit „Türen“ die Türen auf die Wände setzen (bei einem SVG-Plan werden sie erkannt und zum Übernehmen vorgeschlagen); die Bewegungsspur läuft durch sie. Der Plan erscheint als Seite „Grundriss“ und lässt sich unter Darstellung als Übersicht wählen.</p>
+    <p class="hint">Je Etage ein Bild des Grundrisses hochladen (PNG, JPG, WebP oder SVG, höchstens 8 MB) oder ohne Bild auf dem Raster zeichnen, dann die Räume als Flächen markieren: Raum links wählen, Rechteck aufziehen oder beim Vieleck die Ecken nacheinander antippen (erste Ecke oder „Fertig“ schließt). Bei einem SVG übernimmt „Aus SVG“ eine Fläche per Klick. Ecken eines markierten Raums lassen sich verschieben. Mit „Türen“ die Türen auf die Wände setzen (bei einem SVG-Plan werden sie erkannt und zum Übernehmen vorgeschlagen) und die Treppe je Etage markieren; die Bewegungsspur läuft durch die Türen und beim Etagenwechsel zur Treppe. Der Plan erscheint als Seite „Grundriss“ und lässt sich unter Darstellung als Übersicht wählen.</p>
     <div class="srow"><span class="lbl">Temperatur als Farbe<small>Raumflächen nach Abweichung vom Soll des Thermostats (ohne Thermostat: 20–23°): grün im Ziel (±0,5°), türkis/blau zu kühl, gelb/orange zu warm</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.temp_color" data-bool="1" ${G.temp_color !== false ? "checked" : ""}><span></span></label></div>
     <h3 class="gpfh">Erweiterungen</h3>
     ${FEATS.map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
@@ -1135,6 +1204,15 @@ function toggleDoor(p, c0, x, y) {
     const c = edFloor(p, S.floor, true);
     c.doors = doors.filter((_, i) => i !== hit); S.msg = "Tür entfernt.";
     S.sug = (S.sug || []).filter((q) => Math.hypot(q.x - doors[hit].x, q.y - doors[hit].y) > tol);
+    edDirty(p);
+    return;
+  }
+  if (S.doorKind === "treppe") {
+    // Treppe: Punkt im Raum (Treppenhaus) oder an seiner Wand, verbindet die Etagen in der Bewegungsspur
+    if (!c0.rooms.some((r) => inside(r.pts, x, y) || edgeDist(r.pts, x, y) <= tol)) { S.msg = "Die Treppe gehört in einen Raum, z. B. ins Treppenhaus."; return; }
+    if (doors.length >= MAX_DOORS) { S.msg = `Höchstens ${MAX_DOORS} Türen und Treppen je Etage.`; return; }
+    const c = edFloor(p, S.floor, true);
+    c.doors = [...doors, { x: r1(x), y: r1(y), k: "treppe" }]; S.msg = "Treppe gesetzt.";
     edDirty(p);
     return;
   }
@@ -1231,7 +1309,8 @@ function edInner(p) {
   const dR = Math.max(W, H) / 90, setDoors = c.doors || [];
   const autoDoors = doorMode ? doorNodes(c.rooms, setDoors, W, H).filter((d) => !setDoors.some((x) => x.x === d.p[0] && x.y === d.p[1])) : [];
   const sug = doorMode ? openSug(S, c) : [];
-  const doorsSvg = sug.map((d) => `<circle class="gpe-door sug" cx="${d.x}" cy="${d.y}" r="${dR * 1.3}"><title>erkannte Tür – antippen übernimmt</title></circle>`).join("") + setDoors.map((d) => `<circle class="gpe-door${doorMode ? " act" : ""}" cx="${d.x}" cy="${d.y}" r="${dR}"/>`).join("")
+  const doorsSvg = sug.map((d) => `<circle class="gpe-door sug" cx="${d.x}" cy="${d.y}" r="${dR * 1.3}"><title>erkannte Tür – antippen übernimmt</title></circle>`).join("")
+    + setDoors.map((d) => (d.k === "treppe" ? `<rect class="gpe-stair${doorMode ? " act" : ""}" x="${r1(d.x - dR * 1.3)}" y="${r1(d.y - dR * 1.3)}" width="${r1(dR * 2.6)}" height="${r1(dR * 2.6)}"><title>Treppe</title></rect>` : `<circle class="gpe-door${doorMode ? " act" : ""}" cx="${d.x}" cy="${d.y}" r="${dR}"/>`)).join("")
     + autoDoors.map((d) => `<circle class="gpe-door auto" cx="${d.p[0]}" cy="${d.p[1]}" r="${dR}"><title>ohne gesetzte Tür: Mitte der gemeinsamen Wand</title></circle>`).join("");
   const devName = S.dev ? entName(h, S.dev, curArea || undefined) : "";
   const devMsg = !curName ? "" : !devs.length ? `Keine platzierbaren Geräte: ${curName}` : items.has(S.dev) ? `Symbol ziehen oder neue Stelle antippen: ${devName}` : `Stelle im Plan antippen: ${devName}`;
@@ -1249,9 +1328,9 @@ function edInner(p) {
           <span class="sp"></span>
           ${S.draft.length ? `<button class="pbtn sm primary" data-gpe="finish"${S.draft.length < 3 ? " disabled" : ""}>${icon("mdi:check")}Fertig</button><button class="pbtn sm" data-gpe="cancel">${icon("mdi:close")}Abbrechen</button>` : ""}
           ${devMode ? (S.dev && items.has(S.dev) ? `<button class="pbtn sm" data-gpe="unplace">${icon("mdi:map-marker-remove-outline")}Vom Plan nehmen</button>` : "")
-            : doorMode ? (sug.length ? `<button class="pbtn sm primary" data-gpe="door-all">${icon("mdi:check-all")}Erkannte Türen übernehmen (${sug.length})</button><button class="pbtn sm" data-gpe="door-no">${icon("mdi:close")}Verwerfen</button>` : "") : sel ? `<button class="pbtn sm danger" data-gpe="del">${icon("mdi:delete-outline")}Fläche löschen</button>` : ""}</div>
+            : doorMode ? `<span class="gpe-kind"><button class="pbtn sm${S.doorKind !== "treppe" ? " primary" : ""}" data-gpe="kind" data-v="tuer" aria-pressed="${S.doorKind !== "treppe"}">${icon("mdi:door")}Tür</button><button class="pbtn sm${S.doorKind === "treppe" ? " primary" : ""}" data-gpe="kind" data-v="treppe" aria-pressed="${S.doorKind === "treppe"}">${icon("mdi:stairs")}Treppe</button></span>` + (sug.length ? `<button class="pbtn sm primary" data-gpe="door-all">${icon("mdi:check-all")}Erkannte Türen übernehmen (${sug.length})</button><button class="pbtn sm" data-gpe="door-no">${icon("mdi:close")}Verwerfen</button>` : "") : sel ? `<button class="pbtn sm danger" data-gpe="del">${icon("mdi:delete-outline")}Fläche löschen</button>` : ""}</div>
         ${chips}
-        <div class="gpe-msg">${esc(S.msg || (doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.length} gesetzt). Hohle Kreise: ohne gesetzte Tür nimmt die Bewegungsspur die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
+        <div class="gpe-msg">${esc(S.msg || (doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: ohne gesetzte Tür nimmt die Bewegungsspur die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
         <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}" style="aspect-ratio:${W}/${H}">
           <svg class="gpe-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
             ${c.img ? (svg ? `<g class="gpe-src look-${c.look || "dim"}"></g>` : `<image class="gpimg look-${c.look || "dim"}" width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
@@ -1420,6 +1499,7 @@ function mountEditor(el, p) {
       case "dev": S.dev = v; S.msg = ""; break;
       case "unplace": if (S.dev) setItem(p, S.floor, S.dev, null); break;
       case "door-all": { const c0 = cur(), add = openSug(S, c0).slice(0, Math.max(0, MAX_DOORS - (c0.doors || []).length)); const c = edFloor(p, S.floor, true); c.doors = [...(c.doors || []), ...add]; S.sug = []; S.msg = `${add.length} Türen übernommen.`; edDirty(p); break; }
+      case "kind": S.doorKind = v; S.msg = ""; break;
       case "door-no": S.sug = []; S.msg = "Vorschläge verworfen."; break;
       case "cancel": S.draft = []; break;
       case "finish": if (S.draft.length >= 3 && S.area) setRoom(p, S.floor, S.area, S.draft); break;
@@ -1574,7 +1654,9 @@ const ED_CSS = `
 .gpe-dc.on{border-color:var(--hv-accent,#8fd0ff);background:var(--hv-surface-2)}
 .gpe-dvs{position:absolute;inset:0;pointer-events:none}
 .gpe-door{fill:#ffd166;stroke:rgba(0,0,0,.6);stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:.55;pointer-events:none}.gpe-door.act{opacity:1}
-.gpe-door.auto{fill:none;stroke:#ffd166;stroke-dasharray:3 3;opacity:.8}.gpe-door.sug{fill:rgba(99,199,255,.35);stroke:var(--hv-cool);stroke-width:2;opacity:1}
+.gpe-door.auto{fill:none;stroke:#ffd166;stroke-dasharray:3 3;opacity:.8}.gpe-stair{fill:#c792ea;stroke:rgba(0,0,0,.6);stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:.55;pointer-events:none}.gpe-stair.act{opacity:1}
+.gpe-kind{display:inline-flex;gap:4px}
+.gpe-door.sug{fill:rgba(99,199,255,.35);stroke:var(--hv-cool);stroke-width:2;opacity:1}
 .gpe-cv.door .gpe-svg{cursor:crosshair}
 .gpe-dv{position:absolute;transform:translate(-50%,-50%);display:inline-flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.55);color:var(--hv-text);opacity:.7}
 .gpe-dv ha-icon{--mdc-icon-size:16px}

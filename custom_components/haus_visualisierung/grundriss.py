@@ -13,9 +13,10 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
   gespeicherte bleiben so erhalten).
 
 Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
-items: [{e, x, y}], doors: [{x, y}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
+items: [{e, x, y}], doors: [{x, y, k?}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
-Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen (Weg der Bewegungsspur).
+Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen bzw. mit ``k: "treppe"`` Treppen
+(Weg der Bewegungsspur).
 Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``.
 """
 
@@ -117,7 +118,10 @@ def sanitize_grundriss(raw: Any) -> dict:
         doors = []
         for d in (f.get("doors") or [])[:MAX_DOORS]:
             if isinstance(d, dict):
-                doors.append({"x": round(_num(d.get("x"), 0, w, 0), 1), "y": round(_num(d.get("y"), 0, h, 0), 1)})
+                door = {"x": round(_num(d.get("x"), 0, w, 0), 1), "y": round(_num(d.get("y"), 0, h, 0), 1)}
+                if d.get("k") == "treppe":
+                    door["k"] = "treppe"
+                doors.append(door)
         out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim",
                               "rooms": rooms, "items": items, "doors": doors}
     return out

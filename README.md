@@ -155,7 +155,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Speicher und Wallbox als Symbole mit Leistung), Verbrauch je Raum und Energiefluss von PV/Speicher zu Räumen über 100 W,
   Tagesspanne der letzten 24 h statt der Abweichung (Knopf „Spanne“), langer Tipp auf einen Raum mit seinen Szenen und
   „Licht aus“, Knopf „Alles aus“ je Etage, Bewegungsspur der letzten 15 Minuten (von Melder zu Melder durch die
-  Türen; Werkzeug „Türen“ im Editor, bei SVG-Plänen erkannt und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
+  Türen, beim Etagenwechsel über die Treppe mit „↑ OG“/„von EG“; Werkzeug „Türen“ im Editor, bei SVG-Plänen erkannt
+  und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
   Etagen am breiten Monitor.
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
