@@ -3796,10 +3796,12 @@ def grundriss():
     check("GR-Editor: Vorschau der Fläche unter dem Zeiger", pg.locator(f"{E} .gpe-pk").count() == 1)
     pg.mouse.click(*at(0.3, 0.4)); pg.wait_for_timeout(200)
     check("GR-Editor: „Aus SVG“ übernimmt die kleinste Fläche", D()["floors"]["kg"]["rooms"][0]["pts"] == [[100, 100], [400, 100], [400, 300], [100, 300]])
-    pg.locator(f"{E} select[data-gpe=look]").select_option("invert"); pg.wait_for_timeout(150)
+    pg.locator(f"{E} select[data-gpe=look]").select_option("walls"); pg.wait_for_timeout(150)
+    check("GR-Editor: „Nur Mauern“ legt den Filter aufs SVG", pg.locator(f"{E} .gpe-src.look-walls[filter]").count() == 1
+          and pg.locator(f"{E} filter#gpe-wm").count() == 1)
     pg.locator(f"{P} .savebar [data-act=s-save]").click(); pg.wait_for_timeout(500)
     L = pg.evaluate(f"{PP}._layout.grundriss.floors.kg")
-    check("GR-Editor: gespeichert mit Bild, Darstellung und Flächen", L["img"] == f["img"] and L["look"] == "invert" and len(L["rooms"]) == 2)
+    check("GR-Editor: gespeichert mit Bild, Darstellung und Flächen", L["img"] == f["img"] and L["look"] == "walls" and len(L["rooms"]) == 2)
     pg.locator(f"{E} [data-gpe=del]").click(); pg.wait_for_timeout(150)
     check("GR-Editor: Fläche löschen", [x["area"] for x in D()["floors"]["kg"]["rooms"]] == ["heizungsraum"])
     pg.locator(f"{P} .savebar [data-act=s-reset]").click(); pg.wait_for_timeout(300)
@@ -3807,7 +3809,8 @@ def grundriss():
     # neue Seite: die hochgeladene Datei liegt wie im Backend weiter vor
     pg.evaluate(f"window.__api.gpFiles = {{ {json.dumps(L['img'])}: new Blob([{json.dumps(svg)}], {{ type: 'image/svg+xml' }}) }}")
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, grundriss: {{ temp_color: true, floors: {{ kg: {json.dumps(L)} }} }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
-    check("GR: Plan mit hochgeladenem Bild", pg.locator(f"{P} .gpimg.look-invert").count() == 1
+    check("GR: Plan mit hochgeladenem Bild, „Nur Mauern“ als Filter", pg.locator(f"{P} .gpimg.look-walls").count() == 1
+          and pg.evaluate(f"(() => {{ const i = {R}.querySelector('.gpimg'); const id = (i.getAttribute('filter') || '').slice(5, -1); return !!id && !!i.ownerSVGElement.querySelector('filter#' + CSS.escape(id)); }})()")
           and (pg.locator(f"{P} .gpimg").get_attribute("href") or "").startswith("blob:"))
     # Editor: Geräte frei platzieren, ziehen, vom Plan nehmen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)

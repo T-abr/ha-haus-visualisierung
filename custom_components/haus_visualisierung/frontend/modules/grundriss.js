@@ -24,7 +24,12 @@ import { COMFORT, roomTarget, tempDev } from "./klima.js";
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
 const UPLOAD_URL = `/api/${DOMAIN}/grundriss_upload`;
 const GRID = [1000, 700];                     // Raster ohne Bild
-const LOOKS = [["dim", "Gedimmt"], ["orig", "Original"], ["invert", "Invertiert"]];
+const LOOKS = [["dim", "Gedimmt"], ["orig", "Original"], ["invert", "Invertiert"], ["walls", "Nur Mauern"]];
+// „Nur Mauern“: Helligkeit wird zu Durchsichtigkeit (Weiß und fast Weiß ab 92 % verschwinden), was bleibt,
+// bekommt die Textfarbe des Themas (.gpwf). Durchsichtige Stellen des Bildes bleiben durchsichtig.
+const wallsFilter = (id) => `<filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -.2551 -.8582 -.0866 0 1.1" result="m"/><feComposite in="m" in2="SourceAlpha" operator="in" result="a"/><feFlood class="gpwf"/><feComposite in2="a" operator="in"/></filter>`;
+const lookCls = (c) => `look-${c.look || "dim"}`;
+const lookFx = (c, id) => (c.look === "walls" ? ` filter="url(#${id})"` : "");
 const MAX_PTS = 64, MAX_DOORS = 100;
 
 /* ------------------------------------------------------------------------ */
@@ -269,7 +274,7 @@ function planHTML(p, f, c) {
   }).join("");
   const defs = `<defs>${clips}<radialGradient id="${gid}-lg"><stop offset="0" stop-color="#ffc457" stop-opacity=".8"/><stop offset=".55" stop-color="#ffb347" stop-opacity=".3"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
     <radialGradient id="${gid}-rg" r=".75"><stop offset="0" stop-color="#ffc457" stop-opacity=".42"/><stop offset="1" stop-color="#ffb347" stop-opacity=".1"/></radialGradient>
-    <pattern id="${gid}-ha" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${r1(Math.max(W, H) / 1000)})"><rect width="14" height="14" fill="rgba(110,200,120,.07)"/><line x1="0" y1="0" x2="0" y2="14" stroke="rgba(130,210,140,.28)" stroke-width="3"/></pattern></defs>`;
+    <pattern id="${gid}-ha" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${r1(Math.max(W, H) / 1000)})"><rect width="14" height="14" fill="rgba(110,200,120,.07)"/><line x1="0" y1="0" x2="0" y2="14" stroke="rgba(130,210,140,.28)" stroke-width="3"/></pattern>${c.look === "walls" ? wallsFilter(`${gid}-wm`) : ""}</defs>`;
   const lbls = rooms.map((r) => {
     const a = m.areas.get(r.area), [x, y] = labelPoint(r.pts), cams = free(a.groups.camera), lights = free(a.lights);
     // Paketkamera und unsichere Streams nur, wenn es keine andere gibt
@@ -294,7 +299,7 @@ function planHTML(p, f, c) {
   const lights = feat(L, "alles_aus") ? [...new Set(rooms.flatMap((r) => m.areas.get(r.area).lights))] : [];
   const off = lights.length ? `<button class="gpb gpoff" data-act="lights-off" data-confirm="1" data-eids="${esc(lights.join(","))}" title="Alle Lichter der Etage ausschalten">${icon("mdi:lightbulb-group-off-outline")}<span>Alles aus</span></button>` : "";
   return `<div class="gpwrap"><div class="gpbox" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${W}/${H};--gpar:${W / H}">
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}${c.img ? `<image class="gpimg look-${c.look || "dim"}" width="${W}" height="${H}" preserveAspectRatio="none"/>` : ""}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${defs}${grid}${c.img ? `<image class="gpimg ${lookCls(c)}"${lookFx(c, `${gid}-wm`)} width="${W}" height="${H}" preserveAspectRatio="none"/>` : ""}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
       <div class="gpls">${lbls}${devs}</div>${off}</div></div>`;
 }
 
@@ -1031,7 +1036,7 @@ const GP_CSS = `
 .gpbox svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gpgrid{fill:none}
 .gpbox:has(.gpgrid){background-image:linear-gradient(rgba(127,127,127,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(127,127,127,.08) 1px,transparent 1px);background-size:5% calc(5% * var(--gpar))}
-.gpimg.look-dim{opacity:.55}.gpimg.look-invert{filter:invert(1) hue-rotate(180deg);opacity:.8}
+.gpimg.look-dim{opacity:.55}.gpimg.look-invert{filter:invert(1) hue-rotate(180deg);opacity:.8}.gpimg.look-walls{opacity:.7}.gpwf{flood-color:var(--hv-text)}
 .gpr{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.35);stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .3s}
 .gpr.tc{fill:color-mix(in srgb,var(--gpc) 22%,transparent);stroke:color-mix(in srgb,var(--gpc) 70%,transparent)}
 .gpr.tc[data-lvl="2"]{fill:color-mix(in srgb,var(--gpc) 32%,transparent)}
@@ -1333,7 +1338,8 @@ function edInner(p) {
         <div class="gpe-msg">${esc(S.msg || (doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: ohne gesetzte Tür nimmt die Bewegungsspur die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
         <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}" style="aspect-ratio:${W}/${H}">
           <svg class="gpe-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-            ${c.img ? (svg ? `<g class="gpe-src look-${c.look || "dim"}"></g>` : `<image class="gpimg look-${c.look || "dim"}" width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
+            ${c.look === "walls" ? `<defs>${wallsFilter("gpe-wm")}</defs>` : ""}
+            ${c.img ? (svg ? `<g class="gpe-src ${lookCls(c)}"${lookFx(c, "gpe-wm")}></g>` : `<image class="gpimg ${lookCls(c)}"${lookFx(c, "gpe-wm")} width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
             ${c.img ? "" : gridLines(W, H)}
             <g class="gpe-rs">${polys}</g><g class="gpe-drs">${doorsSvg}</g><g class="gpe-hs">${handles}</g><g class="gpe-ds">${draft}</g><rect class="gpe-box" style="display:none"/><g class="gpe-hover"></g>
           </svg>
@@ -1638,7 +1644,7 @@ const ED_CSS = `
 .gpe-cv{position:relative;width:100%;max-height:70vh;border-radius:12px;overflow:hidden;border:1px solid var(--hv-line);background:var(--hv-surface);touch-action:none}
 .gpe-svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;user-select:none}
 .gpe-bg{fill:transparent}.gpe-gl{stroke:rgba(127,127,127,.18);stroke-width:1;vector-effect:non-scaling-stroke;fill:none;pointer-events:none}
-.gpe-src.look-dim{opacity:.6}.gpe-src.look-invert{filter:invert(1) hue-rotate(180deg)}
+.gpe-src.look-dim{opacity:.6}.gpe-src.look-invert{filter:invert(1) hue-rotate(180deg)}.gpe-cv .look-walls{opacity:.8}.gpe-cv .gpwf{flood-color:var(--hv-text)}
 .gpe-cv:not(.pick) .gpe-src *{pointer-events:none}.gpe-cv.pick .gpe-src *{pointer-events:all}
 .gpe-r{fill:rgba(99,199,255,.16);stroke:rgba(99,199,255,.75);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
 .gpe-r.sel{fill:rgba(255,196,87,.22);stroke:#ffc457}
