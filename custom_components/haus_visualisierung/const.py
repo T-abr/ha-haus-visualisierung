@@ -169,8 +169,9 @@ DEFAULT_LAYOUT: dict = {
     "confirm_quick": True,         # Schnellzugriff vor dem Ausführen bestätigen
     # Grundriss je Etage: Bild + Raumflächen, Schalter der Erweiterungen (wie grundriss.FEATURES) – siehe grundriss.py
     "grundriss": {"temp_color": True, "aussen": True, "verbrauch": True, "fluss": True, "spanne": True, "langtipp": True,
-                  "alles_aus": True, "spur": True, "drei_d": True, "dach": True,
-                  "dach_form": "sattel", "dach_dreh": False, "floors": {}},
+                  "alles_aus": True, "spur": True, "drei_d": True, "dach": True, "pv_dach": True,
+                  "dach_form": "sattel", "dach_dreh": False, "nord": 0, "pv_seite": ["auto", "auto"], "pv_kwp": 0,
+                  "floors": {}},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,

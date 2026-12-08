@@ -4119,6 +4119,30 @@ def grundriss_erweiterungen():
           and pg.locator(f"{P} .gpage.d3").count() == 1)
     pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
     d3 = lambda flags: (setp(flags), pg.evaluate(f"(() => {{ const p = {PP}; p._gp3d = true; p._dirty = true; p._flush(); }})()"), pg.wait_for_timeout(300))
+    # PV auf dem Dach: ohne Strings der Solar-Visualisierung ein Feld mit der Gesamt-PV auf der Südfläche (Norden oben → vordere Fläche)
+    pv = lambda: pg.evaluate(f"""[...{R}.querySelectorAll('.gp3r .gp3f')].map((f, i) => [...f.querySelectorAll('.gppv')].map(g => [i, g.dataset.s, +g.dataset.n, g.classList.contains('on'),
+      (f.querySelector('.gppvl[data-s="' + g.dataset.s + '"]') || {{}}).textContent || '', g.dataset.act, g.dataset.path || g.dataset.eid])).flat()""")
+    r = pv()
+    check("GR-Ext: PV ohne Solar-Strings – ein Feld auf der Südfläche mit Leistung", len(r) == 1 and r[0][0] == 0 and r[0][2] > 0 and r[0][3] and r[0][4] == "3,2 kW"
+          and r[0][5] == "link" and r[0][6] == "/solar-visualisierung")
+    # Strings aus der Solar-Visualisierung: Süd-String vorn, Nord-String hinten, Leistung je String
+    pg.evaluate("""(() => { const a = window.__api; a.hass.panels['solar-visualisierung'].config.strings = [{ kwp: 2.15, tilt: 35, azimuth: 0 }, { kwp: 1.72, tilt: 35, azimuth: 180 }];
+      a.set('sensor.growatt_modbus_solar_pv1_power', 1500, { device_class: 'power', unit_of_measurement: 'W' });
+      a.set('sensor.growatt_modbus_solar_pv2_power', 0, { device_class: 'power', unit_of_measurement: 'W' }); })()""")
+    d3("{}"); r = pv()
+    check("GR-Ext: PV-Strings je Ausrichtung auf Vorder- und Rückseite, Module nach kWp", [x[:5] for x in r] == [[0, "0", 5, True, "1,5 kW"], [1, "1", 4, False, ""]])
+    pg.evaluate("window.__api.set('sensor.growatt_modbus_solar_pv2_power', 900, { device_class: 'power', unit_of_measurement: 'W' })"); pg.wait_for_timeout(300)
+    r = pv()
+    check("GR-Ext: PV-Leistung je String wird live nachgeführt", len(r) == 2 and r[1][3] and r[1][4] == "900 W")
+    d3('{ nord: 180 }'); r = pv()
+    check("GR-Ext: Norden unten tauscht die Flächen", [x[:2] for x in r] == [[0, "1"], [1, "0"]])
+    d3('{ pv_seite: ["auto", "s"] }'); r = pv()
+    check("GR-Ext: Dachfläche je String von Hand", [x[:2] for x in r] == [[0, "0"], [0, "1"]])
+    d3('{ dach_form: "walm" }'); r = pv()
+    check("GR-Ext: Walmdach – Module auf den Trapezflächen", [x[:3] for x in r] == [[0, "0", 5], [1, "1", 4]])
+    d3("{ pv_dach: false }")
+    check("GR-Ext: PV auf dem Dach abschaltbar", pg.locator(f"{P} .gp3r").count() == 1 and pg.locator(f"{P} .gppv").count() == 0)
+    pg.evaluate("delete window.__api.hass.panels['solar-visualisierung'].config.strings")
     d3('{ dach_form: "walm" }'); r = roof()
     check("GR-Ext: Walmdach mit Trapezen und Walmdreiecken", r and r[0] == "walm" and r[3] == 4)
     d3('{ dach_dreh: true }'); r = roof()
@@ -4139,7 +4163,9 @@ def grundriss_erweiterungen():
     # Schalter in den Einstellungen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
     n = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
-    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe und „First drehen“)", n == 11)
+    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“ und kWp der PV)", n == 13)
+    check("GR-Ext: Norden im Plan und Dachfläche der PV wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.nord\"] option')].map(o => o.value).join()") == "0,90,180,270"
+          and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
 

@@ -20,7 +20,7 @@ import { updateWater, waterWatch } from "./wasser.js";
 import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { camWatch, updateKam } from "./kameras.js";
-import { gpWatch, mountEditor, updateAlarmBanner, updatePlan, updateTime } from "./grundriss.js";
+import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
 
 Object.assign(UPD, {
   alerts: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlerts },
@@ -60,6 +60,8 @@ Object.assign(UPD, {
   kameras: { watch: (el, c) => camWatch(el, c._hass), run: updateKam },
   // Grundriss: Plan einer Etage (Temperatur, Licht, Fenster, Bewegung) und Editor in den Einstellungen
   gplan: { watch: gpWatch, run: updatePlan },
+  // Grundriss 3D: PV-Module auf dem Dach (Leistung je String)
+  gproof: { watch: pvRoofWatch, run: updatePvRoof },
   gpedit: { watch: () => [], run: mountEditor },
   // Grundriss: Alarm-Banner (über Meldungen aktualisiert) und Leiste der Zeitreise (eigener Takt)
   gpalarm: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlarmBanner },
