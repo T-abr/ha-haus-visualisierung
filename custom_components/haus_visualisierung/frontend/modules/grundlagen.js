@@ -39,8 +39,8 @@ const DEFAULT_LAYOUT = {
   doorbell: { enabled: true, entity: "", camera: "", lock: "", timeout: 60, pulse: 2 },
   push: { enabled: true, targets: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
   alerts: {
-    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, kameras: true },
-    modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30, rules: [],
+    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, kameras: true, grundlast: true, pv_ertrag: true },
+    modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30, base_pct: 20, base_w: 40, pv_pct: 60, pv_kwh: 2, rules: [],
   },
   escalation: { enabled: true, minutes: 5, levels: ["alarm"], push_critical: true },
   alarm_actions: [],

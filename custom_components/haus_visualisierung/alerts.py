@@ -1,7 +1,8 @@
 """Warnungen im Hintergrund auswerten und als Push-Benachrichtigung verschicken.
 
 Die Regeln stehen nur hier: feste Regeln (Fenster, Fenster beim Heizen, Melder, Schloss, Garagentor,
-Batterien, offline, Schimmelrisiko, Geräte, Wartung, Wetter) und eigene Regeln. Das Panel, das Wandpanel
+Batterien, offline, Schimmelrisiko, Geräte, Wartung, Wetter, Grundlast und PV-Ertrag über energiewacht.py) und
+eigene Regeln. Das Panel, das Wandpanel
 und die Displays zeigen die aktiven Meldungen nur an (Alarmmanager-Abo, alarms.py). So kommen Meldungen
 auch an, wenn kein Panel offen ist.
 """
@@ -35,6 +36,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from .actions import ActionRunner
 from .appliances import ApplianceTracker
 from .alarms import ACKED, MUTED, AlarmBook
+from .energiewacht import EnergieWacht
 from homeassistant.util import dt as dt_util
 
 from .akku import AkkuLader
@@ -261,6 +263,7 @@ class AlertMonitor:
         self.weather = WeatherWatch(hass, self)
         self.akku = AkkuLader(hass, self._schedule)
         self.flow = FlowWatch()
+        self.energie = EnergieWacht(hass, lambda: self.layout, self._schedule)
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -312,6 +315,7 @@ class AlertMonitor:
         self._rebuild()
         self.appliances.update()
         self.weather.refresh(force=True)
+        self.energie.refresh()
         current = {a.key: a for a in self.evaluate()}
         self.book.sync(current, silent_new=True)
         for alert in current.values():
@@ -674,6 +678,9 @@ class AlertMonitor:
         if b.get("kameras", True) and mode_ok("kameras"):
             out.extend(Alert(key, level, title, detail, "sicherheit", icon=icon, eid=eid, to="sicherheit", fmt=fm)
                        for key, level, title, detail, icon, eid, fm in cam_alerts(get, self._cams, now, self._name))
+        out.extend(Alert(key, level, title, detail, "energie", icon=icon, to="energie")
+                   for key, level, title, detail, icon in self.energie.evaluate(
+                       cfg, b.get("grundlast", True) and mode_ok("grundlast"), b.get("pv_ertrag", True) and mode_ok("pv_ertrag")))
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)
@@ -737,6 +744,7 @@ class AlertMonitor:
         if self._baseline_done:
             self.appliances.update()
             self.weather.refresh()
+            self.energie.refresh()
         self._schedule(0)
 
     @callback

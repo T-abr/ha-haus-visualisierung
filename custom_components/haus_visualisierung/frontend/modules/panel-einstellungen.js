@@ -101,17 +101,22 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
   ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
   ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"],
-  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"]];
+  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"],
+  ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"]];
+/* Regeln mit eigener Funktion: Haustechnik (Geräte, Wartung, Wetter, Wasser, Lüftung) bzw. Energie (Grundlast, PV-Ertrag) */
 const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
+const RULE_ENERGY = ["grundlast", "pv_ertrag"];
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
 const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
 const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
+const WACHT_PATHS = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const SET_TAB_KEYS = {
   raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
-  alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
+  alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
-  energie: ["header", "energy", "forecast", "price", "wallbox"],
+  energie: ["header", "energy", "forecast", "price", "wallbox",
+    ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
   displays: ["displays", "wallpanel"],
@@ -252,6 +257,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${D.energy.battery_invert ? "checked" : ""}><span></span></label></div>`)}
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
+      ${this._setWacht(D)}
       ${this._setPrice(D)}
       ${this._setTech(D, "wb")}`;
     else if (tab === "technik") body = `${dlAll}${dlSensor}
@@ -304,6 +310,21 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Solarprognose zeigen</span><label class="tgl"><input type="checkbox" data-set="forecast.solar" data-bool="1" ${F.solar !== false ? "checked" : ""}><span></span></label></div>
       ${advanced(`${inp("solar_today", "PV-Prognose heute", "Energie in kWh; leer = automatisch")}
       ${inp("solar_tomorrow", "PV-Prognose morgen", "Energie in kWh; leer = automatisch")}`)}
+    </div>`;
+  }
+
+  /** Grundlast und PV-Ertrag: Warnregeln (gerechnet in energiewacht.py) mit ihren Schwellen. */
+  _setWacht(D) {
+    const A = D.alerts || {};
+    const nm = (key, label, hint, unit, min, max) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><input class="inp s" type="number" min="${min}" max="${max}" step="1" data-set="alerts.${key}" data-num="1" value="${esc(String(A[key] ?? ""))}"><span class="rl">${unit}</span></div>`;
+    return `<div class="set glass" data-sec="wacht"><h2>${icon("mdi:home-lightning-bolt-outline")}Grundlast und PV-Ertrag</h2>
+      <p class="hint">Karte „Grundlast &amp; Stromfresser“ auf der Seite „Energie“: je Nacht die ruhigste Stunde zwischen 0 und 5 Uhr (Hausverbrauch aus der Langzeitstatistik, wie im Energie-Dashboard), Verlauf der letzten 30 Nächte und die größten Verbraucher aus „Einzelne Geräte“ im Energie-Dashboard (sonst alle Energiezähler mit Gerät). Der PV-Ertrag bisher steht neben der Stundenprognose (Forecast.Solar, Solcast …) in der Karte „Vorhersage“.</p>
+      ${this._ruleRow(D, "grundlast", "Grundlast gestiegen melden", "Hinweis")}
+      ${this._ruleRow(D, "pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung")}
+      ${advanced(`${nm("base_pct", "Grundlast: Anstieg ab", "Schnitt der letzten 3 Nächte gegen die 4 Wochen davor", "%", 5, 200)}
+      ${nm("base_w", "Grundlast: mindestens", "so viel mehr, damit kleine Schwankungen nicht melden", "W", 5, 2000)}
+      ${nm("pv_pct", "PV-Ertrag: melden unter", "Anteil der Prognose bis jetzt; Entwarnung 10 Punkte darüber", "%", 10, 95)}
+      ${nm("pv_kwh", "PV-Ertrag: erst ab", "so viel muss bis jetzt erwartet sein (nicht am frühen Morgen oder an trüben Tagen)", "kWh", 1, 50)}`)}
     </div>`;
   }
 
@@ -683,7 +704,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const types = [["knx", "KNX-Telegramm"], ["switch", "Schalter / Licht"], ["siren", "Sirene"], ["tts", "Durchsage (z. B. Sonos)"], ["script", "Skript"]];
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
-      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["kameras", "Kameras: offline, Festplatte"]];
+      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["kameras", "Kameras: offline, Festplatte"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
@@ -754,7 +775,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const B = A.builtin;
     const h = this._hass, m = this._model, det = m ? detectedSensors(h, m, D) : {}, sOpen = this._sensOpen || new Set();
     // Wetter, Haushaltsgeräte, Wartung und Dauerfluss stehen bei ihrer Funktion (Haustechnik)
-    const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k));
+    const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k) && !RULE_ENERGY.includes(k));
     const allM = HOUSE_MODES.map((x) => x[0]);
     const mchips = (path, cur) => modeChips(path, cur, "gilt in diesen Hausmodi");
     const ops = [["on", "ist an / offen"], ["off", "ist aus / zu"], ["gt", "größer als"], ["lt", "kleiner als"], ["eq", "ist gleich"], ["ne", "ist nicht"], ["unavailable", "nicht erreichbar"]];

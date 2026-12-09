@@ -1059,7 +1059,7 @@ def einstellungen_reiter():
     check("ST: Abschnitt wählen zeigt nur ihn", pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Warnungen')").count() == 1
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
     sec_of = lambda t: (stab(pg, t), secs(t))[1]
-    check("ST: Energie mit Energie, Vorhersage, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "strompreis", "wallbox"])
+    check("ST: Energie mit Energie, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
@@ -3398,6 +3398,59 @@ def allgemein_erkennung():
           and pg.locator(f'{P} [data-set="heating.extra"]').count() == 1)
     stab(pg, "energie", "wallbox")
     check("AL: Lademodi in den Wallbox-Einstellungen", pg.locator(f"{P} [data-wb-mode]").count() == 4)
+
+
+@gruppe("grundlast")
+def grundlast():
+    # ---------- Grundlast & Stromfresser (Energie-Seite), PV-Ertrag gegen Prognose (Vorhersage), Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(900)
+    card = pg.locator(f"{P} .ewcard")
+    t = card.inner_text() if card.count() else ""
+    check("GL: Karte „Grundlast & Stromfresser“ auf der Energie-Seite", card.count() == 1 and "grundlast & stromfresser" in t.lower())
+    check("GL: letzte Nacht, Schnitt 3 Nächte mit Anstieg, 4 Wochen davor mit kWh im Jahr",
+          "Letzte Nacht" in t and "310 W" in t and "+49 %" in t and "208 W" in t and "kWh im Jahr" in t)
+    check("GL: 30 Nächte als Balken, gestiegene hervorgehoben, Linie für den Schnitt",
+          card.locator(".ewch rect").count() == 30 and card.locator(".ewch rect.hi").count() == 3 and card.locator(".ewref").count() == 1)
+    check("GL: Anstieg farbig", card.locator(".cts.more").count() == 1)
+    rows = card.locator(".ewrow")
+    check("GL: Stromfresser heute, größter zuerst", rows.count() == 2 and "Waschmaschine" in rows.nth(0).inner_text() and "1,4 kWh" in rows.nth(0).inner_text())
+    check("GL: Summe aller Geräte und Quelle", "alle Geräte 2,3 kWh" in t and "Energie-Dashboard" in t)
+    card.locator('[data-act=ew-day][data-d="y"]').click(); pg.wait_for_timeout(200)
+    check("GL: Umschalter Gestern", rows.count() == 1 and "Geschirrspüler" in rows.nth(0).inner_text()
+          and card.locator('[data-act=ew-day][data-d="y"]').get_attribute("aria-pressed") == "true")
+    card.locator('[data-act=ew-day][data-d="t"]').click(); pg.wait_for_timeout(200)
+    check("GL: ein Abruf beim Backend", len([x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "energie_wacht"]) == 1)
+    rows.nth(0).click(); pg.wait_for_timeout(200)
+    check("GL: Tipp auf ein Gerät öffnet die Details", pg.evaluate("window.__moreInfo") == "sensor.waschmaschine_energie")
+    # ohne Daten: Hinweis statt leerer Karte
+    pg.goto(dense + "?ewleer&view=energie"); pg.wait_for_timeout(900)
+    t = pg.locator(f"{P} .ewcard").inner_text()
+    check("GL: ohne Statistik Hinweise statt Werte", "Noch keine Grundlast" in t and "Einzelne Geräte" in t)
+    # Vorhersage: PV-Ertrag bisher gegen die Prognose bis jetzt
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(600)
+    fc = pg.locator(f"{P} .cside .fcast")
+    check("GL: ohne Solarprognose keine Ertragszeile", fc.locator(".fcist").inner_text().strip() == "")
+    pg.evaluate("""(() => { const a = window.__api, E = { unit_of_measurement: 'kWh', device_class: 'energy' };
+      a.set('sensor.energy_production_today', '11.2', E); a.set('sensor.energy_production_tomorrow', '20', E);
+      const p = document.querySelector('haus-visualisierung-panel'); p._dirty = true; p._schedule(); })()"""); pg.wait_for_timeout(500)
+    ist = fc.locator(".fcist")
+    check("GL: Vorhersage – heute bisher von erwartet, zu wenig farbig",
+          "heute bisher 3,1 von 8,4 kWh erwartet" in ist.inner_text() and "(37 %)" in ist.inner_text() and "low" in ist.get_attribute("class"))
+    # Einstellungen → Energie → Grundlast und PV-Ertrag
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); stab(pg, "energie", "grundlast-und-pv-ertrag")
+    sec = pg.locator(f'{P} .set[data-sec=wacht]')
+    check("GL: Abschnitt mit beiden Regeln und Schwellen", sec.count() == 1
+          and sec.locator('[data-set="alerts.builtin.grundlast"]').is_checked() and sec.locator('[data-set="alerts.builtin.pv_ertrag"]').is_checked()
+          and sec.locator('[data-set="alerts.base_pct"]').input_value() == "20" and sec.locator('[data-set="alerts.pv_kwh"]').input_value() == "2")
+    inp = sec.locator('[data-set="alerts.pv_pct"]')
+    inp.fill("50"); inp.dispatch_event("change"); pg.wait_for_timeout(150)
+    check("GL: ungespeichert markiert", pg.locator(f'{P} .snav.dirty[data-sk=grundlast-und-pv-ertrag]').count() == 1)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.alerts)")
+    check("GL: Schwelle gespeichert", saved and saved["pv_pct"] == 50 and saved["builtin"]["grundlast"] is True)
+    stab(pg, "alarme", "warnungen")
+    check("GL: Regeln nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.grundlast"]').count() == 0)
 
 
 @gruppe("wasser")

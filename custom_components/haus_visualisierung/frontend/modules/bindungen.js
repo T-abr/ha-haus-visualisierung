@@ -17,6 +17,7 @@ import { updateZl } from "./zeitleiste.js";
 import { headerOf } from "./solar.js";
 import { autoWatch, updateAuto, updateAutoSum } from "./automationen.js";
 import { updateWater, waterWatch } from "./wasser.js";
+import { updateEw } from "./grundlast.js";
 import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { camWatch, updateKam } from "./kameras.js";
@@ -53,6 +54,8 @@ Object.assign(UPD, {
   entrend: { watch: (el, c) => energyIds(c._model.energy), run: updateEnTrend },
   enprice: { watch: (el, c) => [...new Set([...energyIds(c._model.energy), ...priceWatch(c._model.price)])], run: updateEnPriceCard },
   water: { watch: (el, c) => waterWatch(c._model.water), run: updateWater },
+  // Grundlast & Stromfresser: Daten vom Backend (alle 5 min neu, angestoßen von den Energie-Messwerten)
+  grundlast: { watch: (el, c) => energyIds(c._model.energy), run: updateEw },
   lueftung: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVent },
   // Karten rechts in der Übersicht (Heizung, Lüftung)
   heizside: { watch: (el, c) => heatSideWatch(c._model.heizung), run: updateHeatSide },

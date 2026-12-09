@@ -35,7 +35,8 @@ GRUPPEN_FUER = {
     "modules/panel-wandpanel.js": {"wandpanel", "wetter"},
     "modules/echo.js": {"wandpanel"},  # Echo-Modus (Echo Show im Browser Silk)
     "modules/wetter.js": {"wetter", "wandpanel", "kopfzeile", "prognose"},
-    "modules/prognose.js": {"prognose"},
+    "modules/prognose.js": {"prognose", "grundlast"},
+    "modules/grundlast.js": {"grundlast", "prognose", "energie"},  # Grundlast & Stromfresser, PV-Ertrag gegen Prognose
     "modules/gutenacht.js": {"gutenacht"},
     "modules/szenen.js": {"szenen"},
     "modules/anwesenheit.js": {"anwesenheit"},

@@ -279,6 +279,19 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         const t = Date.now();
         return { events: [{ id: "e1", kinds: ["person"], camera_id: "c_entry", start: t - 600000, thumb: "" }, { id: "e2", kinds: ["vehicle"], camera_id: "c_einfahrt", start: t - 3600000, thumb: "" }], truncated: false, errors: [] };
       }
+      // Energie-Überwachung (energiewacht.py): Grundlast der letzten 30 Nächte, Stromfresser, PV-Ertrag gegen Prognose
+      if (msg.type.endsWith("/energie_wacht")) {
+        api.log.push(["ws", "energie_wacht"]);
+        if (/[?&]ewleer\b/.test(location.search)) return { base: { nights: [] }, top: { src: "" }, pv: { actual: null } };
+        const d0 = new Date(); d0.setHours(12, 0, 0, 0);
+        const nights = Array.from({ length: 30 }, (_, i) => ({ d: new Date(d0.getTime() - (29 - i) * 86400000).toLocaleDateString("sv-SE"), w: i >= 27 ? 310 : 200 + (i % 4) * 5 }));
+        return {
+          base: { nights, src: "Energie-Dashboard", from: 0, to: 5, recent: 310, ref: 207.5 },
+          top: { src: "Energie-Dashboard", today: [{ eid: "sensor.waschmaschine_energie", name: "Waschmaschine", kwh: 1.42 }, { eid: "sensor.trockner_energie", name: "Trockner", kwh: 0.9 }],
+            yesterday: [{ eid: "sensor.geschirrspueler_energie", name: "Geschirrspüler", kwh: 1.1 }], sum_today: 2.32, sum_yesterday: 1.1 },
+          pv: { actual: 3.1, expected: 8.4, day: 11.2, src: "Energie-Dashboard", low: true },
+        };
+      }
       if (msg.type === "energy/get_prefs") { api.log.push(["ws", "energy_prefs"]); return { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.netz_bezug_gesamt" }], flow_to: [] }], device_consumption: [] }; }
       // Standard-Dashboard: Home Assistant speichert es je Benutzer bzw. für alle (Schlüssel „core“)
       if (msg.type === "frontend/set_user_data" || msg.type === "frontend/set_system_data") {

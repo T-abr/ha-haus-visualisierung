@@ -62,10 +62,11 @@ const advanced = (rows) => (rows.trim() ? `<details class="sadv"><summary data-a
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
-const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "grundlast", "pv_ertrag"];
 const FLOW = ["flow_from", "flow_to", "flow_min"];
+const WACHT = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const alertsHere = (D) => {
-  const A = omit(D.alerts, FLOW);
+  const A = omit(D.alerts, [...FLOW, ...WACHT]);
   return { ...A, builtin: omit(A.builtin, MOVED), modes: omit(A.modes, MOVED) };
 };
 const SEC_DATA = {
@@ -74,6 +75,7 @@ const SEC_DATA = {
   grundriss: (D) => D.grundriss,
   energie: (D) => [D.header, D.energy],
   "vorhersage-und-pv-prognose": (D) => D.forecast,
+  "grundlast-und-pv-ertrag": (D) => [ruleOf(D, "grundlast"), ruleOf(D, "pv_ertrag"), WACHT.map((k) => (D.alerts || {})[k])],
   strompreis: (D) => D.price,
   "wasser-und-gas": (D) => [D.water, ruleOf(D, "water_flow"), FLOW.map((k) => (D.alerts || {})[k])],
   lueftung: (D) => [D.lueftung, ruleOf(D, "lueftung")],

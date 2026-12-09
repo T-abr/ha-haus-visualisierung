@@ -111,6 +111,8 @@ DEFAULT_LAYOUT: dict = {
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
             "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
             "kameras": True,           # UniFi Protect: Kamera offline, Protect nicht erreichbar, Festplatte (kameras.py)
+            "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
+            "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden
@@ -119,6 +121,10 @@ DEFAULT_LAYOUT: dict = {
         "flow_from": "00:00",          # Dauerfluss: Nachtfenster von …
         "flow_to": "05:00",            # … bis (auch über Mitternacht)
         "flow_min": 30,                # … und ab … Minuten Wasserfluss am Stück
+        "base_pct": 20,                # Grundlast: letzte 3 Nächte mindestens … % über den 4 Wochen davor
+        "base_w": 40,                  # … und mindestens … W
+        "pv_pct": 60,                  # PV-Ertrag: melden unter … % der Prognose bis jetzt
+        "pv_kwh": 2,                   # … sobald bis jetzt mindestens … kWh erwartet waren
         "rules": [],                   # eigene Regeln
         "sensors": {},                 # feste Regeln: {Regel: {"off": [abgewählte erkannte], "add": [ergänzte]}}
     },

@@ -65,6 +65,10 @@ def _alerts(raw: dict) -> dict:
     out["flow_from"] = _time(raw.get("flow_from"), out["flow_from"])
     out["flow_to"] = _time(raw.get("flow_to"), out["flow_to"])
     out["flow_min"] = _int(raw.get("flow_min"), 5, 300, 30)
+    out["base_pct"] = _int(raw.get("base_pct"), 5, 200, 20)
+    out["base_w"] = _int(raw.get("base_w"), 5, 2000, 40)
+    out["pv_pct"] = _int(raw.get("pv_pct"), 10, 95, 60)
+    out["pv_kwh"] = _int(raw.get("pv_kwh"), 1, 50, 2)
     if isinstance(raw.get("modes"), dict):
         out["modes"] = {k: _modes(v) for k, v in raw["modes"].items() if k in out["builtin"] and isinstance(v, list)}
     rules = []

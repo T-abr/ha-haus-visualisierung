@@ -46,6 +46,7 @@ from .display import (
     kw,
     power_w,
 )
+from .energiewacht import async_pv_forecast
 from .erkennung import WASTE_PLATFORMS, labelled, platform_of
 from .wasser import is_flow, water_meters
 from .zeitleiste import async_fetch, build_events, timeline_entities
@@ -244,28 +245,8 @@ class DatenMixin:
         self._hourly = {"at": time.time(), "eid": eid, "hours": hours}
 
     async def _load_pv(self) -> None:
-        """Solarprognose je Stunde wie im Energie-Dashboard (Forecast.Solar, Solcast … über deren Energie-Plattform)."""
-        wh: dict[float, float] = {}
-        if "energy" in self.hass.config.components:
-            from homeassistant.components.energy.data import async_get_manager
-            from homeassistant.components.energy.websocket_api import async_get_energy_platforms
-
-            platforms = await async_get_energy_platforms(self.hass)
-            manager = await async_get_manager(self.hass)
-            ids = [e for src in ((manager.data or {}).get("energy_sources") or []) if src.get("type") == "solar"
-                   for e in (src.get("config_entry_solar_forecast") or [])]
-            # nichts im Energie-Dashboard verknüpft: alle Einträge der Prognose-Integrationen
-            ids = ids or [e.entry_id for dom in platforms for e in self.hass.config_entries.async_entries(dom)]
-            for entry_id in dict.fromkeys(ids):
-                entry = self.hass.config_entries.async_get_entry(entry_id)
-                if entry is None or entry.domain not in platforms:
-                    continue
-                fc = await platforms[entry.domain](self.hass, entry_id)
-                for k, v in ((fc or {}).get("wh_hours") or {}).items():
-                    t = dt_util.parse_datetime(str(k))
-                    if t is not None and isinstance(v, (int, float)):
-                        h = t.timestamp() // 3600 * 3600
-                        wh[h] = wh.get(h, 0.0) + float(v)
+        """Solarprognose je Stunde wie im Energie-Dashboard (energiewacht.async_pv_forecast)."""
+        wh = await async_pv_forecast(self.hass)
         self._pv = {"at": time.time(), "wh": wh}
 
     @callback

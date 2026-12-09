@@ -18,6 +18,7 @@ import { terminBtnHTML } from "./termine.js";
 import { applCardHTML } from "./geraete.js";
 import { enDayHTML, energyFlowHTML, enPriceCard, enTrendHTML } from "./energie.js";
 import { waterCardHTML } from "./wasser.js";
+import { ewCardHTML } from "./grundlast.js";
 import { rbCard } from "./rueckblick.js";
 import { zlCard } from "./zeitleiste.js";
 import { headerOf, svJumpsHTML } from "./solar.js";
@@ -249,6 +250,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <div class="engrid">${energyFlowHTML(c)}${enDayHTML(tr)}</div>
       ${enPriceCard(c, this._model.price)}
       ${tr ? enTrendHTML(c) : ""}
+      ${ewCardHTML()}
       ${wc}
       ${tr ? rbCard(this) : ""}
       ${T.wb ? wbCardHTML(this._model.areas.get(T.wb.area) || { id: "" }) : ""}`;
