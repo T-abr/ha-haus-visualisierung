@@ -42,6 +42,7 @@ from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_U
 from .erkennung import labelled
 from .kameras import cam_alerts, cam_watch, protect_entities
 from .lueftung import vent_alerts, vent_entities
+from .luft import AirWatch, air_alert_detail, air_cfg, room_co2
 from .maintenance import due_info, due_text
 from .mode import HouseMode
 from .presence import PresenceSimulator
@@ -226,6 +227,7 @@ class _Room:
     groups: dict[str, list[str]]
     temp_id: str | None = None
     hum_id: str | None = None
+    co2_id: str | None = None
     indoor: bool = True
 
 
@@ -261,6 +263,7 @@ class AlertMonitor:
         self.weather = WeatherWatch(hass, self)
         self.akku = AkkuLader(hass, self._schedule)
         self.flow = FlowWatch()
+        self.air = AirWatch()
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -371,6 +374,7 @@ class AlertMonitor:
         for room in rooms.values():
             area = area_reg.async_get_area(room.area_id)
             room.temp_id, room.hum_id = self._room_climate(room, area)
+            room.co2_id = room_co2(hass.states.get, sorted(room.groups.get("sensor", []), key=self._sort_name))
             floor = floor_reg.async_get_floor(area.floor_id) if area and area.floor_id else None
             room.indoor = not OUTDOOR_RE.search(room.name) and not (area and "haus_aussen" in (area.labels or ())) and not (
                 floor and (floor.floor_id in outdoor_floors or OUTDOOR_RE.search(floor.name))
@@ -442,10 +446,14 @@ class AlertMonitor:
         out += [e for e in (c.get("add") or []) if isinstance(e, str) and e and e not in off]
         return list(dict.fromkeys(out))
 
+    def _sort_name(self, e: str) -> str:
+        st = self.hass.states.get(e)
+        return str((st.attributes.get("friendly_name") if st else e) or e).lower()
+
     def _room_climate(self, room: _Room, area: Any) -> tuple[str | None, str | None]:
         """Temperatur- und Feuchtefühler des Raums – wie im Panel: Vorgabe des Bereichs, sonst der erste passende."""
         get = self.hass.states.get
-        sensors = sorted(room.groups.get("sensor", []), key=lambda e: str((get(e).attributes.get("friendly_name") if get(e) else e) or e).lower())
+        sensors = sorted(room.groups.get("sensor", []), key=self._sort_name)
         t_id = getattr(area, "temperature_entity_id", None) if area else None
         h_id = getattr(area, "humidity_entity_id", None) if area else None
         if not t_id or get(t_id) is None:
@@ -526,6 +534,26 @@ class AlertMonitor:
                              icon="mdi:water-alert", eid=hum, to=path))
         for area_id in [k for k in self._mold if k not in seen]:
             del self._mold[area_id]
+        return out
+
+    def _air_alerts(self, rule_on: bool, mode: str, now: float) -> list[Alert]:
+        """Luftqualität (luft.py): Räume, deren CO₂ lange rot ist, als Hinweis; dazu die Kopplung an die Lüftung."""
+        get = self.hass.states.get
+        cfg = air_cfg(self.layout)
+        rooms = {r.area_id: r for r in self._rooms if r.co2_id and r.indoor}
+        red = self.air.update([(a, num(get(r.co2_id))) for a, r in rooms.items()], cfg, now)
+        self.air.couple(self.hass, cfg, self._vent.get("modus"), bool(red), mode)
+        out: list[Alert] = []
+        if not rule_on:
+            return out
+        for area_id in sorted(red):
+            r = rooms[area_id]
+            v = num(get(r.co2_id))
+            if v is None or any(is_on(get(e)) for e in r.groups.get("contact", [])):
+                continue
+            path = f"raum/{area_id}"
+            out.append(Alert(f"luft:{area_id}", "info", f"Luft verbraucht · {r.name}", air_alert_detail(v), path,
+                             icon="mdi:molecule-co2", eid=r.co2_id, to=path))
         return out
 
     @property
@@ -668,6 +696,7 @@ class AlertMonitor:
                                  icon="mdi:pipe-leak", eid=e, to="energie", fmt="since", ts=since))
         else:
             self.flow.clear()
+        out.extend(self._air_alerts(b.get("luft", True) and mode_ok("luft"), mode, now))
         if b.get("lueftung", True) and mode_ok("lueftung"):
             out.extend(Alert(key, level, title, detail, "klima", icon=icon, eid=eid, to="klima", fmt=fm)
                        for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now))

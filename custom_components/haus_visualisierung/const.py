@@ -71,6 +71,14 @@ DEFAULT_LAYOUT: dict = {
         "enabled": True,               # Karte zeigen
         "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Lüftung „Abwesend“, zurück → „Normal“
     },
+    "luft": {                  # Luftqualität je Raum (luft.py, Panel modules/luft.js; Ampel auf Klima- und Raumseite)
+        "enabled": True,               # Ampel in Raumkacheln und Raumseite, Kopfkarte „Luftqualität“
+        "co2_gelb": 1000,              # CO₂ gelb ab … ppm
+        "co2_rot": 1400,               # CO₂ rot über … ppm
+        "hinweis": True,               # „Jetzt lüften“ / „Fenster schließen“ in den Raumkacheln
+        "alarm_min": 15,               # Warnregel „Luftqualität“: Hinweis nach … Minuten rot
+        "cw300": False,                # Lüftung CW300 auf „Intensiv“, solange ein Raum rot ist
+    },
     "kameras": {               # Kameras (UniFi Protect + Protect Visualisierung, kameras.py; Karte auf der Seite Sicherheit)
         "enabled": True,               # Karte „Kameras“ statt der einfachen Kamera-Kacheln
         "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Privatsphäre-Modus aus, zurück → an
@@ -110,6 +118,7 @@ DEFAULT_LAYOUT: dict = {
             "weather": True,           # Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
             "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
+            "luft": True,              # Luftqualität: CO₂ lange rot (luft.py)
             "kameras": True,           # UniFi Protect: Kamera offline, Protect nicht erreichbar, Festplatte (kameras.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
@@ -261,6 +270,6 @@ ARM_ACTIONS = ["none", "disarm", "arm_home", "arm_night", "arm_away", "arm_vacat
 # Feste Warnregeln, deren Sensoren in den Einstellungen wählbar sind (alerts.sensors)
 SENSOR_RULES = ("contacts", "window_heating", "safety", "locks", "garage", "battery", "offline", "presence_away",
                 "alarm_panel", "mold", "water_flow")
-BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"]}
+BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"], "luft": ["zuhause"]}
 ACTION_TYPES = ["knx", "switch", "siren", "tts", "script"]
 ACTION_WHEN = ["neu", "eskalation"]

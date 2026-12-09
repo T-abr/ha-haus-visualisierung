@@ -25,6 +25,7 @@ import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
+import { airSettingsHTML } from "./luft.js";
 import { protectCams, pvPanel } from "./kameras.js";
 import { planSettingsHTML } from "./grundriss.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
@@ -101,8 +102,9 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
   ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
   ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"],
+  ["luft", "CO₂ lange schlecht melden", "Hinweis"],
   ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"]];
-const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
+const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft"];
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
 const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
@@ -112,7 +114,7 @@ const SET_TAB_KEYS = {
   alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox"],
-  technik: ["water", "lueftung", "heating", "shading", "weather_alerts", "appliances", "maintenance",
+  technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
   displays: ["displays", "wallpanel"],
   system: [],
@@ -258,6 +260,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setTech(D, "heat")}
       ${this._setWater(D)}
       ${this._setVent(D)}
+      ${airSettingsHTML(h, D, this._ruleRow(D, "luft", "CO₂ lange schlecht melden", "Hinweis"))}
       ${this._setAppl(D)}
       ${this._setShade(D)}
       ${wxSettingsHTML(h, D, this._ruleRow(D, "weather", "Gilt in diesen Hausmodi", "Warnung", true))}
@@ -683,7 +686,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const types = [["knx", "KNX-Telegramm"], ["switch", "Schalter / Licht"], ["siren", "Sirene"], ["tts", "Durchsage (z. B. Sonos)"], ["script", "Skript"]];
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
-      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["kameras", "Kameras: offline, Festplatte"]];
+      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["luft", "Luftqualität"], ["kameras", "Kameras: offline, Festplatte"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;

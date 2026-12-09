@@ -437,6 +437,18 @@ def _nav_mobile(raw: dict) -> dict:
     return out
 
 
+def _luft(raw: dict) -> dict:
+    """Luftqualität: Schalter, CO₂-Grenzen (gelb unter rot), Minuten bis zur Meldung."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["luft"])
+    for key in ("enabled", "hinweis", "cw300"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["co2_gelb"] = _int(raw.get("co2_gelb"), 400, 5000, out["co2_gelb"])
+    out["co2_rot"] = max(out["co2_gelb"] + 50, _int(raw.get("co2_rot"), 450, 5000, out["co2_rot"]))
+    out["alarm_min"] = _int(raw.get("alarm_min"), 0, 240, out["alarm_min"])
+    return out
+
+
 def _kameras(raw: dict) -> dict:
     """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus."""
     out = copy.deepcopy(DEFAULT_LAYOUT["kameras"])
@@ -624,6 +636,8 @@ def sanitize(raw: Any) -> dict:
         result["lueftung"] = _lueftung(raw["lueftung"])
     if isinstance(raw.get("kameras"), dict):
         result["kameras"] = _kameras(raw["kameras"])
+    if isinstance(raw.get("luft"), dict):
+        result["luft"] = _luft(raw["luft"])
     if isinstance(raw.get("termine"), dict):
         result["termine"] = _termine(raw["termine"])
     if isinstance(raw.get("appliances"), dict):

@@ -62,7 +62,7 @@ const advanced = (rows) => (rows.trim() ? `<details class="sadv"><summary data-a
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
-const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft"];
 const FLOW = ["flow_from", "flow_to", "flow_min"];
 const alertsHere = (D) => {
   const A = omit(D.alerts, FLOW);
@@ -77,6 +77,7 @@ const SEC_DATA = {
   strompreis: (D) => D.price,
   "wasser-und-gas": (D) => [D.water, ruleOf(D, "water_flow"), FLOW.map((k) => (D.alerts || {})[k])],
   lueftung: (D) => [D.lueftung, ruleOf(D, "lueftung")],
+  luftqualitaet: (D) => [D.luft, ruleOf(D, "luft")],
   kameras: (D) => D.kameras,
   wallbox: (D) => D.wallbox,
   heizung: (D) => D.heating,

@@ -1060,8 +1060,8 @@ def einstellungen_reiter():
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
     sec_of = lambda t: (stab(pg, t), secs(t))[1]
     check("ST: Energie mit Energie, Vorhersage, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "strompreis", "wallbox"])
-    check("ST: Haustechnik mit Heizung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetter, Wartung",
-          sec_of("technik") == ["heizung", "wasser-und-gas", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
+    check("ST: Haustechnik mit Heizung, Wasser und Gas, Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
+          sec_of("technik") == ["heizung", "wasser-und-gas", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
           and "muellabfuhr-und-termine" in sec_of("darstellung") and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -3474,6 +3474,77 @@ def wasser_gas():
     check("WG: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .wcard").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
 
+
+
+@gruppe("luft")
+def luft():
+    # ---------- Luftqualität je Raum: Ampel, Kopfkarte, „Jetzt lüften“ / „Fenster schließen“, Stoßlüften, Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?lueftung&view=klima"); pg.wait_for_timeout(800)
+    col = lambda loc: loc.evaluate("e => getComputedStyle(e).backgroundColor")
+    card = pg.locator(f"{P} .aq[data-u=luft]")
+    check("LQ: Kopfkarte „Luftqualität“ auf der Klimaseite (Kompakt)", card.count() == 1 and "812 ppm" in card.inner_text() and "Büro" in card.inner_text()
+          and "gut" in card.locator(".techs").inner_text() and card.locator(".aqact [data-act=run]").count() == 0)
+    raq = pg.locator(f"{P} .krow[data-area=buro] .raq")
+    check("LQ: Ampel grün in der Raumzeile (Kompakt)", raq.is_visible() and "812 ppm" in raq.inner_text() and col(raq.locator("i")) == "rgb(79, 209, 139)")
+    check("LQ: Räume ohne CO₂-Fühler ohne Ampel", pg.locator(f"{P} .krow[data-area=bad] .raq").count() == 0)
+
+    pg.goto(base + "&lueftung&view=klima"); pg.wait_for_timeout(800)
+    pg.evaluate(f"{PP}._layout.confirm_quick = false")
+    tile = pg.locator(f"{P} .room[data-area=buro]")
+    check("LQ: Ampel in der Raumkachel (Komfort), kein Hinweis bei guter Luft", tile.locator(".raq").is_visible() and tile.locator(".rhint").is_hidden())
+    pg.evaluate("window.__api.set('sensor.buro_co2', 1550)"); pg.wait_for_timeout(300)
+    hint = tile.locator(".rhint")
+    check("LQ: CO₂ rot → Ampel rot, „Jetzt lüften, ca. 10 min“", col(tile.locator(".raq i")) == "rgb(255, 107, 91)" and hint.is_visible()
+          and "Jetzt lüften" in hint.inner_text() and "ca. 10 min" in hint.inner_text() and "CO₂ schlecht" in hint.inner_text())
+    card = pg.locator(f"{P} .aq[data-u=luft]")
+    check("LQ: Kopfkarte zeigt den schlechtesten Raum und „schlecht“", "1.550 ppm" in card.inner_text() and "schlecht" in card.locator(".techs").inner_text())
+    hint.locator("[data-act=run]").click(); pg.wait_for_timeout(300)
+    check("LQ: Knopf „Stoßlüften“ drückt den Knopf der echten Anlage", ["button", "press", {"entity_id": "button.kwl_stossluften"}] in pg.evaluate("window.__api.log"))
+    check("LQ: Kopfkarte hat den Knopf „Stoßlüften“", card.locator(".aqact [data-act=run]").count() == 1)
+    pg.evaluate("window.__api.set('select.kwl_modus', 'stosslueften')"); pg.wait_for_timeout(300)
+    check("LQ: beim Stoßlüften kein Knopf", card.locator(".aqact [data-act=run]").count() == 0)
+    pg.evaluate("window.__api.set('sensor.buro_co2', 1100)"); pg.wait_for_timeout(300)
+    check("LQ: CO₂ gelb → Ampel gelb, Hinweis bleibt", col(tile.locator(".raq i")) == "rgb(242, 201, 76)" and "CO₂ mäßig" in hint.inner_text())
+
+    # Fenster im Schlafzimmer seit 20 Minuten offen, Raum 2,4° kälter → „Fenster schließen“ (Temperatur beim Öffnen aus dem Verlauf)
+    sz = pg.locator(f"{P} .room[data-area=schlafzimmer] .rhint")
+    pg.evaluate("""(async () => { const v = await import('/modules/verlauf.js'); const r = v.TREND.get('sensor.schlafzimmer_temperatur');
+      const t = Date.now() - 20 * 60000; r.pts = [...r.pts.filter((p) => Math.abs(p[0] - t) > 30 * 60000), [t, 21.0]].sort((a, b) => a[0] - b[0]); })()""")
+    pg.evaluate("(() => { const s = window.__api.hass.states['binary_sensor.schlafzimmer_fenster']; s.last_changed = new Date(Date.now() - 20 * 60000).toISOString(); window.__api.set('sensor.schlafzimmer_temperatur', 18.6); })()")
+    pg.wait_for_timeout(300)
+    check("LQ: Fenster lange offen und Raum kälter → „Fenster schließen“", sz.is_visible() and "Fenster schließen" in sz.inner_text() and "2,4° kälter" in sz.inner_text()
+          and sz.locator("[data-act=run]").count() == 0)
+    pg.evaluate("window.__api.set('binary_sensor.schlafzimmer_fenster', 'off')"); pg.wait_for_timeout(300)
+    check("LQ: Fenster zu → kein Hinweis (Feuchte 52 %)", sz.is_hidden())
+    # Feuchte über 60 % und draußen spürbar trockener → lüften
+    pg.evaluate("window.__api.set('sensor.schlafzimmer_feuchte', 68)"); pg.wait_for_timeout(300)
+    check("LQ: feucht und draußen trockener → „Jetzt lüften“", sz.is_visible() and "draußen trockener" in sz.inner_text())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, luft: {{ ...p._layout.luft, hinweis: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("LQ: Hinweis abschaltbar", pg.locator(f"{P} .room[data-area=schlafzimmer] .rhint").is_hidden())
+
+    # Raumseite: Ampel neben Temperatur und Feuchte, Hinweis als Abzeichen, CO₂-Kachel in Ampelfarbe
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, luft: {{ ...p._layout.luft, hinweis: true }} }}; p._go('raum/buro'); }})()"); pg.wait_for_timeout(500)
+    haq = pg.locator(f"{P} .hero .haq")
+    check("LQ: Raumseite – Ampel mit CO₂-Wert", haq.is_visible() and "1.100 ppm CO₂" in haq.inner_text() and col(haq.locator("i")) == "rgb(242, 201, 76)")
+    check("LQ: Raumseite – Abzeichen „Jetzt lüften“", "Jetzt lüften" in pg.locator(f"{P} .hero-badges").inner_text())
+    check("LQ: CO₂-Kachel mit Ampelstufe", pg.locator(f'{P} .tile[data-eid="sensor.buro_co2"]').get_attribute("data-aq") == "1")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, luft: {{ ...p._layout.luft, enabled: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("LQ: ausgeschaltet – keine Ampel", pg.locator(f"{P} .hero .haq").is_hidden() and "lüften" not in pg.locator(f"{P} .hero-badges").inner_text())
+
+    # Einstellungen: Abschnitt „Luftqualität“ im Reiter Haustechnik, Kopplung nur mit Lüftung
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "luftqualitaet")
+    sec = pg.locator(f"{P} .set[data-sec=luftqualitaet]")
+    check("LQ: Abschnitt mit Grenzen, Hinweis und Regel", sec.count() == 1 and sec.locator('[data-set="luft.co2_gelb"]').input_value() == "1000"
+          and sec.locator('[data-set="luft.co2_rot"]').input_value() == "1400" and sec.locator('[data-set="alerts.builtin.luft"]').count() == 1
+          and sec.locator('[data-set="luft.cw300"]').count() == 0)
+    stab(pg, "alarme", "warnungen")
+    check("LQ: Regel nicht doppelt unter „Warnungen“", pg.locator(f'{P} .set[data-sec=warnungen] [data-set="alerts.builtin.luft"]').count() == 0)
+    pg.goto(dense + "?lueftung&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "luftqualitaet")
+    sec = pg.locator(f"{P} .set[data-sec=luftqualitaet]")
+    check("LQ: mit Lüftung – Schalter „Lüftung hochschalten“", sec.locator('[data-set="luft.cw300"]').count() == 1)
+    sec.locator('[data-set="luft.co2_rot"]').fill("1600"); sec.locator('[data-set="luft.co2_rot"]').dispatch_event("change"); pg.wait_for_timeout(200)
+    check("LQ: Grenze ändern → Punkt „ungespeichert“", "dirty" in pg.locator(f"{P} .snav[data-sk=luftqualitaet]").get_attribute("class"))
 
 
 @gruppe("lueftung")

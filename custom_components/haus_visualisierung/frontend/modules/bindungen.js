@@ -18,6 +18,7 @@ import { headerOf } from "./solar.js";
 import { autoWatch, updateAuto, updateAutoSum } from "./automationen.js";
 import { updateWater, waterWatch } from "./wasser.js";
 import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
+import { airWatch, updateAirCard } from "./luft.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { camWatch, updateKam } from "./kameras.js";
 import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
@@ -54,6 +55,7 @@ Object.assign(UPD, {
   enprice: { watch: (el, c) => [...new Set([...energyIds(c._model.energy), ...priceWatch(c._model.price)])], run: updateEnPriceCard },
   water: { watch: (el, c) => waterWatch(c._model.water), run: updateWater },
   lueftung: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVent },
+  luft: { watch: (el, c) => airWatch(c._hass, c._model), run: updateAirCard },
   // Karten rechts in der Übersicht (Heizung, Lüftung)
   heizside: { watch: (el, c) => heatSideWatch(c._model.heizung), run: updateHeatSide },
   lueftside: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVentSide },

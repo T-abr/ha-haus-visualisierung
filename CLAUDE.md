@@ -44,6 +44,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `kameras.py` Anbindung von UniFi Protect und „Protect Visualisierung“ (Panel `/protect`, Erkennung über Plattform +
   unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); Frontend
   `modules/kameras.js` (Karte auf Sicherheit, Sprünge `/protect/<live|ereignisse>/<Kamera>`)
+- `luft.py` Luftqualität je Raum (CO₂-/VOC-Ampel, Regel „Luftqualität“, Lüftung CW300 auf Intensiv; Layout `luft`); Frontend
+  `modules/luft.js` (Ampel in Raumkacheln/Raumseite, Karte „Luftqualität“ auf Klima, Hinweis „Jetzt lüften“/„Fenster schließen“)
 - `wasser.py` Regel „Dauerfluss nachts“ und Wasserzähler (Layout `water`); Frontend `modules/wasser.js` (Karte Wasser & Gas, Hauptventil)
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung; `pin.py` PIN; `backup.py` Sicherungen
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
