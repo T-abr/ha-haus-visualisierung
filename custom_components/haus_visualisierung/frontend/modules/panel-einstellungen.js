@@ -264,7 +264,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setAppl(D)}
       ${this._setShade(D)}
       ${wxSettingsHTML(h, D, this._ruleRow(D, "weather", "Gilt in diesen Hausmodi", "Warnung", true))}
-      ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"))}`;
+      ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"), h)}`;
     else if (tab === "displays") body = `${clientsHTML(this, D)}
       ${this._setWall(D)}
       ${displaySettingsHTML(this, D)}`;
@@ -409,7 +409,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass" data-sec="lueftung"><h2>${icon("mdi:hvac")}Lüftung</h2>
         <p class="hint">Karte „Lüftung“ auf der Seite „Klima“ aus der Integration „Lüftung CW300“: Stellwert, Modus, Temperaturen, Bypass und Filter${lvPanel(h) ? ", dazu Sprünge auf die Lüftungsseite" : ""}. Meldet die Haus Visualisierung Störung und Filterwechsel, in der Lüftungs-Integration unter „Konfigurieren“ die eigenen Meldungen ausschalten, sonst kommen sie doppelt.</p>
         ${tgl("enabled", "Lüftung zeigen", "Karte auf der Seite „Klima“", V.enabled !== false)}
-        ${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", "Störung als Alarm (nach einer Minute), Filter als Hinweis")}
+        ${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", D.maintenance && D.maintenance.cw300 === false ? "Störung als Alarm (nach einer Minute), Filter als Hinweis" : "Störung als Alarm (nach einer Minute); den Filter meldet die Wartung (Aufgabe „Lüftungsfilter (CW300)“)")}
         ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}</div>`;
   }
 
@@ -1088,14 +1088,19 @@ const EinstellungenMixin = (Base) => class extends Base {
     if (!t.dataset || !t.dataset.set || !this._draft) return;
     if (e.type === "input" && (t.dataset.bool || t.tagName === "SELECT")) return;
     let v = t.dataset.bool ? t.checked : t.value;
-    if (t.dataset.num) v = Number(v);
+    if (t.dataset.num) v = t.dataset.num === "null" && v === "" ? null : Number(v);
     if (t.dataset.csv) v = String(v).split(",").map((s) => s.trim()).filter(Boolean);
     const path = t.dataset.set.split(".");
     let o = this._draft;
     for (let i = 0; i < path.length - 1; i++) o = o[path[i]] = o[path[i]] ?? {};
     o[path[path.length - 1]] = v;
     this._dirtySettings = true;
-    if ((/^(heating|wallbox)\./.test(t.dataset.set) && e.type === "change" && !/\.manual\./.test(t.dataset.set)) || (/^displays\.\d+\.saver$/.test(t.dataset.set) && e.type === "change") || (/^displays\.\d+\.custom\.\d+\.(icon|tiles\.\d+\.(icon|entity))$/.test(t.dataset.set) && e.type === "change") || /^alerts\.rules\.\d+\.op$/.test(t.dataset.set) || /^alarm_actions\.\d+\.type$/.test(t.dataset.set) || (t.dataset.set === "doorbell.lock" && e.type === "change")) { this._rerenderSettings(); return; }
+    // Wartung nach Betriebsstunden: neuer Stundenzähler ohne Startstand → aktuellen Zählerstand übernehmen
+    if (/^maintenance\.tasks\.\d+\.sensor$/.test(t.dataset.set) && e.type === "change" && o.since_hours == null) {
+      const n = parseFloat(this._hass.states[v] ? this._hass.states[v].state : "");
+      if (Number.isFinite(n)) o.since_hours = Math.round(n * 100) / 100;
+    }
+    if ((/^(heating|wallbox)\./.test(t.dataset.set) && e.type === "change" && !/\.manual\./.test(t.dataset.set)) || (/^displays\.\d+\.saver$/.test(t.dataset.set) && e.type === "change") || (/^displays\.\d+\.custom\.\d+\.(icon|tiles\.\d+\.(icon|entity))$/.test(t.dataset.set) && e.type === "change") || /^alerts\.rules\.\d+\.op$/.test(t.dataset.set) || /^alarm_actions\.\d+\.type$/.test(t.dataset.set) || (t.dataset.set === "doorbell.lock" && e.type === "change") || (/^maintenance\.tasks\.\d+\.(mode|sensor)$/.test(t.dataset.set) && e.type === "change")) { this._rerenderSettings(); return; }
     const msg = this.shadowRoot.querySelector(".savebar .msg");
     if (msg) msg.textContent = "Ungespeicherte Änderungen";
     markDirty(this, (k) => this._tabDirty(k));

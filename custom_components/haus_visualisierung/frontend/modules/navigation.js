@@ -15,7 +15,7 @@ const navCount = (L) => Math.max(N_MIN, Math.min(N_MAX, Math.round(Number(((L &&
 /** Alle Einträge, die gerade sichtbar sind: { key, title, icon, act, to | path }. Verknüpfungen heißen `link:<Pfad>`. */
 function navEntries(h, L, model, isAdmin) {
   const hasEnergy = !!(model && (model.energy || (model.water && (model.water.water || model.water.gas))));
-  const pages = NAV.filter(([k]) => (k !== "energie" || hasEnergy) && (k !== "wartung" || maintVisible(L)) && (k !== "kalender" || kalOn(h, L)) && (k !== "listen" || lsOn(h, L)) && (k !== "grundriss" || planOn(L)) && (k !== "automationen" || isAdmin))
+  const pages = NAV.filter(([k]) => (k !== "energie" || hasEnergy) && (k !== "wartung" || maintVisible(L, h)) && (k !== "kalender" || kalOn(h, L)) && (k !== "listen" || lsOn(h, L)) && (k !== "grundriss" || planOn(L)) && (k !== "automationen" || isAdmin))
     .map(([k, t, i]) => ({ key: k, title: t, icon: i, act: "go", to: k === "overview" ? "" : k }));
   const links = activeLinks(h, L).map((l) => ({ key: `link:${l.path}`, title: l.title, icon: l.icon || "mdi:link", act: "link", path: l.path, link: true }));
   const set = isAdmin ? [{ key: "einstellungen", title: "Einstellungen", icon: "mdi:cog", act: "go", to: "einstellungen", end: true }] : [];

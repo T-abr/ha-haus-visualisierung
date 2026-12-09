@@ -48,7 +48,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `temperaturen.py` Regeln „Kühlgerät zu warm“, „Frostgefahr“, „Hitze im Raum“ (Erkennung wie `tempDetect` in
   `modules/alarmsensoren.js`); `briefkasten.py` „Post ist da“ (Regel `post`, Befehl `post_clear`); Frontend
   `modules/briefkasten.js` (Knopf in der Kopfzeile, Zeile im Schoner)
-- `weather.py` Wetterwarnungen; `maintenance.py` Wartung; `pin.py` PIN; `backup.py` Sicherungen
+- `weather.py` Wetterwarnungen; `maintenance.py` Wartung (nach Zeit/Betriebsstunden, feste Aufgabe `cw300` = Filter der Lüftung); `pin.py` PIN; `backup.py` Sicherungen
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der

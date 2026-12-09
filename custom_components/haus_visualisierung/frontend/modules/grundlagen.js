@@ -32,7 +32,7 @@ const DEFAULT_LAYOUT = {
   termine: { enabled: true, header: true, saver: true, page: true, days: 7, evening: 17, cals: {}, colors: {}, names: {} },
   listen: { enabled: true, page: true, card: true, header: true, saver: true, lists: {} },
   appliances: { enabled: true, auto: true, items: [] },
-  maintenance: { enabled: true, lead_days: 14, tasks: [] },
+  maintenance: { enabled: true, lead_days: 14, cw300: true, tasks: [] },
   displays: [],
   wallbox: { enabled: true, area: "", power: "", mode: "", soc: "", limit: "", energy: "", connected: "", charging: "", range: "", mode_names: {} },
   /* Einrichtungsassistent: ohne Angabe vom Server gilt er als erledigt (kein Assistent, bevor das Layout geladen ist) */

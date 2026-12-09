@@ -2,7 +2,7 @@
  * Erkennung über die Plattform und die festen Schlüssel (translation_key) der Entitäten, wie lueftung.py im Backend;
  * bei echter Anlage und Simulation gilt die echte. Kleine Karte auf der Klima-Seite (Stellwert, Modus, Temperaturen,
  * Bypass, Filter) mit Sprüngen auf die Ansichten der Lüftungsseite. Störung und Filterwechsel meldet nur das Backend
- * (Warnregel „Lüftung“), ebenso die Kopplung an den Hausmodus. Dazu eine kurze Karte rechts in der Übersicht (Modus,
+ * (Warnregel „Lüftung“; den Filter standardmäßig als Wartungsaufgabe, wartung.js), ebenso die Kopplung an den Hausmodus. Dazu eine kurze Karte rechts in der Übersicht (Modus,
  * Stellwert, Außenluft, Filter, Störung), Klick auf die Lüftungsseite bzw. die Klima-Seite. */
 
 import { DEFAULT_LAYOUT, esc, icon, isOn, NF0, NF1, num, setText } from "./grundlagen.js";

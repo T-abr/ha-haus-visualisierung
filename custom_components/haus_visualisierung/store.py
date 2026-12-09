@@ -21,7 +21,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .display import sanitize_displays
-from .maintenance import UNITS as MAINT_UNITS
+from .maintenance import MODES as MAINT_MODES, UNITS as MAINT_UNITS
 from .grundriss import sanitize_grundriss
 from .scenes import sanitize_scenes
 
@@ -476,6 +476,8 @@ def _maintenance(raw: dict) -> dict:
     if isinstance(raw.get("enabled"), bool):
         out["enabled"] = raw["enabled"]
     out["lead_days"] = _int(raw.get("lead_days"), 0, 90, out["lead_days"])
+    if isinstance(raw.get("cw300"), bool):
+        out["cw300"] = raw["cw300"]
     seen: set[str] = set()
     for i, t in enumerate(raw.get("tasks", [])[:50] if isinstance(raw.get("tasks"), list) else []):
         if not isinstance(t, dict):
@@ -488,6 +490,13 @@ def _maintenance(raw: dict) -> dict:
         seen.add(tid)
         ic = str(t.get("icon", ""))[:60]
         since = str(t.get("since", ""))[:10]
+        sensor = str(t.get("sensor", ""))[:255]
+        try:
+            since_h = round(float(t["since_hours"]), 2) if t.get("since_hours") not in (None, "") else None
+        except (TypeError, ValueError):
+            since_h = None
+        if since_h is not None and not 0 <= since_h < 1e9:
+            since_h = None
         out["tasks"].append({
             "id": tid,
             "title": str(t.get("title", ""))[:60],
@@ -496,6 +505,10 @@ def _maintenance(raw: dict) -> dict:
             "unit": t.get("unit") if t.get("unit") in MAINT_UNITS else "monate",
             "since": since if _DATE.match(since) else "",
             "note": str(t.get("note", ""))[:200],
+            "mode": t.get("mode") if t.get("mode") in MAINT_MODES else "zeit",
+            "sensor": sensor if _ENTITY.match(sensor) else "",
+            "hours": _int(t.get("hours"), 1, 100000, 1000),
+            "since_hours": since_h,
         })
     return out
 

@@ -14,7 +14,7 @@ import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
 import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
 import { planPageHTML } from "./grundriss.js";
-import { MAINT, maintDueCount, maintOn, maintPageHTML, setMaint } from "./wartung.js";
+import { MAINT, maintDueCount, maintPageHTML, setMaint } from "./wartung.js";
 import { navHTML } from "./navigation.js";
 import { LOGO, pageCss, setCssRoot, STYLES } from "./stile.js";
 import { HvBase } from "./basis.js";
@@ -333,7 +333,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const active = view === "raum" ? "overview" : view;
 
     // Leiste: Energie nur mit Energiedaten, Wartung nur mit Aufgaben (Zahl = fällige); Handy: feste Seiten + „Mehr“ (navigation.js)
-    const nDue = maintOn(L) ? maintDueCount(L) : 0;
+    const nDue = maintDueCount(L, h);
     const badge = (k) => (k === "alarme" ? `<i class="nbadge" data-u="navbadge"></i>` : k === "wartung" && nDue ? `<i class="nbadge on wbadge">${nDue}</i>` : "");
     const nav = navHTML(h, L, this._model, isAdmin, {
       active, badge, wall: this._wallIsOn(), logo: `${LOGO}<small>v${VERSION}</small>`,
