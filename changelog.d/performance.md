@@ -1,2 +1,0 @@
-### Performance
-- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 12–14 ms, Raumseite 11 ms, Licht 23–31 ms, Klima 20–23 ms, Energie 19–22 ms, Alarme 6 ms; hass-Setter Übersicht 22–26 µs, Unterseiten 0,5–21 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 3.0.0 im Rahmen der Messschwankung gleich; die Energie-Seite baut wegen der neuen Karte „Grundlast & Stromfresser“ etwas länger auf.
