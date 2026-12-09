@@ -6,6 +6,7 @@ import { BUILTIN_MODES, HOUSE_MODES, MODE_NAME, UPD, withDefaults } from "./grun
 import { rangeSet } from "./verlauf.js";
 import { rbShift } from "./rueckblick.js";
 import { ewDay } from "./grundlast.js";
+import { haReload } from "./heizanalyse.js";
 import { zlAction } from "./zeitleiste.js";
 import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
@@ -58,6 +59,7 @@ const AktionenMixin = (Base) => class extends Base {
         return;
       }
       case "zl-days": case "zl-kind": case "zl-reload": case "zl-img": case "zl-close": zlAction(act, t, this); return;
+      case "ha-reload": { const card = t.closest('[data-u="heizanalyse"]'); if (card) haReload(card, this); return; }
       case "ew-day": { const card = t.closest('[data-u="grundlast"]'); if (card) ewDay(card, this, t.dataset.d); return; }
       case "rb-month": { const card = t.closest('[data-u="rback"]'); if (card) rbShift(card, this, Number(t.dataset.d) || 0); return; }
       case "clim-kind": this._ck = t.dataset.k === "h" ? "h" : "t"; try { localStorage.setItem("hv-clim-kind", this._ck); } catch (err) { /* egal */ } this._render(); return;

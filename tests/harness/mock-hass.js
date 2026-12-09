@@ -300,6 +300,20 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
           pv: { actual: 3.1, expected: 8.4, day: 11.2, src: "Energie-Dashboard", low: true },
         };
       }
+      // Heizungs-Analyse (heizanalyse.py): Kennzahlen je Raum und Empfehlungen
+      if (msg.type.endsWith("/heiz_analyse")) {
+        api.log.push(["ws", "heiz_analyse", msg]);
+        if (/[?&]haleer\b/.test(location.search)) return { rooms: [], recs: [], outdoor: "sensor.aussen", days: 2, pause: [22, 5], min_days: 5, heat_limit: 15, house: { buckets: {}, labels: [] } };
+        const S = (n, dev, cool, rec, b) => ({ n, dev, cool, rec, reached: rec === null ? 0.2 : 1, buckets: b, rec_buckets: {} });
+        return {
+          outdoor: "sensor.aussentemperatur", days: 21, pause: [22, 5], min_days: 5, heat_limit: 15, settle: 4, curve: { slope: 0.6, level: 0 },
+          house: { buckets: { 0: -0.9, 1: -0.4, 2: 0.1 }, labels: ["unter 0 °C", "0 bis 5 °C", "5 bis 10 °C", "über 10 °C"] },
+          rooms: [{ area: "wohnzimmer", name: "Wohnzimmer", eid: "sensor.wohnzimmer_temperatur", soll: 21.5, s: S(21, -0.2, 1.1, 2, { 0: -0.6, 2: 0.2 }) },
+            { area: "kinderzimmer", name: "Kinderzimmer", eid: "sensor.kinderzimmer_temperatur", soll: null, s: S(21, -1.4, 1.6, null, { 0: -2.1, 2: -0.5 }) }],
+          recs: [{ key: "kurve", icon: "mdi:chart-bell-curve-cumulative", title: "Heizkurve steiler stellen", text: "Bei unter 0 °C im Schnitt −0,9 K, bei 5 bis 10 °C +0,1 K: Steilheit von 0,6 auf 0,7, dann einige Tage beobachten." },
+            { key: "abgleich", icon: "mdi:valve", title: "Heizkreise abgleichen", text: "Am Heizkreisverteiler mehr Durchfluss: Kinderzimmer (−0,9 K) gegenüber dem Hausmittel." }],
+        };
+      }
       if (msg.type === "energy/get_prefs") { api.log.push(["ws", "energy_prefs"]); return { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.netz_bezug_gesamt" }], flow_to: [] }], device_consumption: [] }; }
       // Standard-Dashboard: Home Assistant speichert es je Benutzer bzw. für alle (Schlüssel „core“)
       if (msg.type === "frontend/set_user_data" || msg.type === "frontend/set_system_data") {

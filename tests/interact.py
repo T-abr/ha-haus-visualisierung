@@ -3683,6 +3683,45 @@ def grundlast():
     check("GL: Regeln nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.grundlast"]').count() == 0)
 
 
+@gruppe("heizanalyse")
+def heizanalyse():
+    # ---------- Heizungs-Analyse (Klimaseite), Hinweis-Regel und Heizpause in den Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=klima"); pg.wait_for_timeout(900)
+    card = pg.locator(f"{P} .hacard")
+    t = card.inner_text() if card.count() else ""
+    check("HA: Karte „Heizungs-Analyse“ auf der Klimaseite", card.count() == 1 and "heizungs-analyse" in t.lower())
+    check("HA: Heiztage und Pause im Kopf", "21 Heiztage · Pause 22–5 Uhr" in t)
+    recs = card.locator(".harec")
+    check("HA: Empfehlungen mit Titel und Text", recs.count() == 2 and "Heizkurve steiler stellen" in recs.nth(0).inner_text()
+          and "von 0,6 auf 0,7" in recs.nth(0).inner_text())
+    check("HA: Abweichung je Außenklasse", card.locator(".habk span").count() == 3 and "unter 0 °C" in t and "−0,9 K" in t)
+    rows = card.locator(".hatab tbody tr")
+    r0, r1 = (rows.nth(0).inner_text(), rows.nth(1).inner_text()) if rows.count() == 2 else ("", "")
+    check("HA: Tabelle je Raum (Soll, tagsüber, nachts, im Ziel ab)", "21,5 °C" in r0 and "−0,2 K" in r0 and "−1,1 K" in r0 and "7 Uhr" in r0)
+    check("HA: ohne Thermostat Wohlfühlbereich, zu kühl farbig, selten im Ziel", "20–23 °C" in r1 and "selten" in r1
+          and rows.nth(1).locator("td.kalt").count() == 1)
+    card.locator("[data-act=ha-reload]").click(); pg.wait_for_timeout(300)
+    calls = [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "heiz_analyse"]
+    check("HA: ein Abruf, „Neu“ wertet neu aus", len(calls) == 2 and calls[1][2].get("force") is True)
+    # zu wenig Daten: Hinweis statt Tabelle
+    pg.goto(dense + "?haleer&view=klima"); pg.wait_for_timeout(900)
+    t = pg.locator(f"{P} .hacard").inner_text()
+    check("HA: zu wenig Heiztage", "Noch zu wenig Heiztage (2 von 5)" in t and pg.locator(f"{P} .hacard .hatab").count() == 0)
+    # Einstellungen → Haustechnik → Heizung: Heizpause und Regel
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); stab(pg, "technik", "heizung")
+    pf = pg.locator(f'{P} [data-set="heating.pause_from"]')
+    check("HA: Heizpause 22 bis 5 Uhr, Regel an", pf.input_value() == "22" and pg.locator(f'{P} [data-set="heating.pause_to"]').input_value() == "5"
+          and pg.locator(f'{P} [data-set="alerts.builtin.heizanalyse"]').is_checked())
+    pf.fill("21"); pf.dispatch_event("change"); pg.wait_for_timeout(150)
+    check("HA: ungespeichert markiert", pg.locator(f'{P} .snav.dirty[data-sk=heizung]').count() == 1)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.heating)")
+    check("HA: Heizpause gespeichert", saved and saved["pause_from"] == 21)
+    stab(pg, "alarme", "warnungen")
+    check("HA: Regel nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.heizanalyse"]').count() == 0)
+
+
 @gruppe("wasser")
 def wasser_gas():
     # ---------- Wasser & Gas: Karte auf der Energie-Seite, Dauerfluss nachts, Hauptventil ----------

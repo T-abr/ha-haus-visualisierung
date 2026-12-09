@@ -38,6 +38,7 @@ from .appliances import ApplianceTracker
 from .briefkasten import Mailbox, post_sensors
 from .alarms import ACKED, MUTED, AlarmBook
 from .energiewacht import EnergieWacht
+from .heizanalyse import HeizAnalyse
 from homeassistant.util import dt as dt_util
 
 from .akku import AkkuLader
@@ -278,6 +279,7 @@ class AlertMonitor:
         self._post_ids: set[str] = set()  # Einwurf- und Entnahme-Sensoren des Briefkastens
         self._post_clear: list[str] = []
         self.energie = EnergieWacht(hass, lambda: self.layout, self._schedule)
+        self.heizung = HeizAnalyse(hass, self, self._schedule)
         self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
         self.heim = Heimkommen(hass, self)
         self.air = AirWatch()
@@ -337,6 +339,7 @@ class AlertMonitor:
         self.appliances.update()
         self.weather.refresh(force=True)
         self.energie.refresh()
+        self.heizung.refresh()
         current = {a.key: a for a in self.evaluate()}
         self.book.sync(current, silent_new=True)
         for alert in current.values():
@@ -761,6 +764,8 @@ class AlertMonitor:
         out.extend(Alert(key, level, title, detail, "energie", icon=icon, to="energie")
                    for key, level, title, detail, icon in self.energie.evaluate(
                        cfg, b.get("grundlast", True) and mode_ok("grundlast"), b.get("pv_ertrag", True) and mode_ok("pv_ertrag")))
+        out.extend(Alert(key, "info", title, detail, "klima", icon=icon, to="klima")
+                   for key, title, detail, icon in self.heizung.evaluate(b.get("heizanalyse", True) and mode_ok("heizanalyse")))
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)
@@ -827,6 +832,7 @@ class AlertMonitor:
             self.appliances.update()
             self.weather.refresh()
             self.energie.refresh()
+        self.heizung.refresh()
         self._schedule(0)
 
     @callback

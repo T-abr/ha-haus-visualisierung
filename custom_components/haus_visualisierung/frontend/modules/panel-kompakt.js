@@ -12,6 +12,7 @@ import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
 import { battOpts } from "./wartung.js";
 import { pageEmpty } from "./hausschnitt.js";
 import { zlCard } from "./zeitleiste.js";
+import { haCardHTML } from "./heizanalyse.js";
 import { findLink } from "./erkennung.js";
 
 const KompaktMixin = (Base) => class extends Base {
@@ -120,7 +121,7 @@ const KompaktMixin = (Base) => class extends Base {
           return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${airSlotHTML(a)}${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
         }).join("")}</div>`;
     }
-    return out;
+    return out + haCardHTML();  // Heizungs-Analyse unter den Räumen
   }
 
   _vSecurityDense() {

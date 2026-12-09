@@ -21,7 +21,7 @@ const DEFAULT_LAYOUT = {
   start_view: "overview", battery_critical: 15, battery_low: 35, density: "kompakt",
   nav_mobile: { count: 4, pages: ["overview", "licht", "klima", "sicherheit"] }, header_style: "kompakt", overview_style: "auto",
   confirm_quick: true, show_trends: true, scenes: {}, grundriss: { temp_color: true, aussen: true, verbrauch: true, fluss: true, spanne: true, langtipp: true, alles_aus: true, spur: true, drei_d: true, dach: true, pv_dach: true, dach_form: "sattel", dach_dreh: false, nord: 0, pv_seite: ["auto", "auto"], pv_kwp: 0, floors: {} },
-  heating: { enabled: true, area: "", tank: [], tank_min: 30, tank_max: 65, stove: "", stove_pump: "", stove_hot: 50, curve: "", mixer: "", flow: "", outdoor: "",
+  heating: { enabled: true, area: "", tank: [], tank_min: 30, tank_max: 65, stove: "", stove_pump: "", stove_hot: 50, curve: "", mixer: "", flow: "", outdoor: "", pause_from: 22, pause_to: 5,
     manual_curve: false, manual: { slope: 0.3, level: 0, room: 20, min: 22, max: 40, limit: 16 }, parts: { tank: true, stove: true, curve: true }, extra: [] },
   wallpanel: { saver_min: 5, black_min: 0, return_min: 2, fullscreen: true, hide_sidebar: true, wake_alarm: true, alarm_plan: true, night_dim: true, wander: false, weather: "", wake_entity: "",
     night_from: "23:00", night_to: "06:00", clock_size: "l", sv_indoor: "",
@@ -41,7 +41,7 @@ const DEFAULT_LAYOUT = {
   doorbell: { enabled: true, entity: "", camera: "", lock: "", timeout: 60, pulse: 2 },
   push: { enabled: true, targets: [], persons: {}, extra: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
   alerts: {
-    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, luft: true, kameras: true, fridge: true, frost: true, heat: true, post: true, grundlast: true, pv_ertrag: true },
+    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, luft: true, kameras: true, fridge: true, frost: true, heat: true, post: true, grundlast: true, pv_ertrag: true, heizanalyse: true },
     modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30,
     fridge_max: 8, freezer_max: -12, frost_min: 3, heat_max: 28, temp_min: 30, base_pct: 20, base_w: 40, pv_pct: 60, pv_kwh: 2, rules: [],
   },
