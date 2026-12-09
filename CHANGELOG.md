@@ -2,6 +2,86 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 3.6.0 – 2026-12-09
+
+### Neu
+- Wanddisplay: Die Seite „Termine“ heißt jetzt „Heute“ und zeigt oben rechts das Wetter des Tages (Symbol, Temperatur
+  jetzt, Tief und Hoch, Regen bis Mitternacht), darunter Müll und Termine von heute und morgen (neuer Bereich `heute`,
+  braucht Firmware 0.12.0; ältere Firmware zeigt die Liste weiter ohne Wetterzeile).
+- Einkaufsliste und Pinnwand: neue Seite „Listen“ aus den To-do-Listen von Home Assistant. Einkauf zum Abhaken mit
+  Eingabefeld und „Zuletzt gekauft“ als Vorschlägen (schon Gekauftes wird wieder geöffnet statt doppelt angelegt),
+  Pinnwand als bunte Zettel (× entfernt nach Rückfrage), weitere Listen zum Abhaken mit „Erledigte entfernen“.
+  Die Art je Liste steht unter Einstellungen → Darstellung → Einkauf und Pinnwand; ohne Einstellung nach dem Namen.
+- Karte „Einkauf“ auf der Übersicht (offene Einkäufe zum Abhaken, leer ausgeblendet), „Einkauf 3“ in der Kopfzeile
+  und „Einkaufsliste: Milch, Brot +2“ im Bildschirmschoner; alles einzeln abschaltbar.
+- Karte „Grundlast & Stromfresser“ auf der Energie-Seite: Grundlast jeder Nacht (ruhigste Stunde zwischen 0 und 5 Uhr,
+  aus der Langzeitstatistik wie im Energie-Dashboard), Verlauf der letzten 30 Nächte mit Schnitt, Vergleich der letzten
+  3 Nächte mit den 4 Wochen davor und die 5 größten Verbraucher heute bzw. gestern mit Kosten.
+- Warnregel „Grundlast“ (Hinweis): meldet, wenn die Grundlast der letzten 3 Nächte deutlich über den 4 Wochen davor liegt.
+- PV-Ertrag gegen Prognose: Zeile „heute bisher … von … kWh erwartet“ in der Vorhersage-Karte, farbig bei Abweichung.
+- Warnregel „PV-Ertrag“ (Warnung): Ertrag deutlich unter der Stundenprognose bis jetzt, oder die Anlage liefert
+  30 Minuten lang nichts, obwohl Leistung erwartet ist.
+- Einstellungen → Energie → „Grundlast und PV-Ertrag“: beide Regeln mit Hausmodi und Schwellen unter „Erweitert“.
+- Push-Meldungen je Person: Handys werden automatisch über die Companion-App den Personen zugeordnet (von Hand
+  änderbar). Je Person einstellbar sind Stufen, „nur wenn zuhause“ bzw. „nur wenn unterwegs“, Themen (unter
+  „Erweitert“) und eine Ruhezeit nach Uhrzeit oder solange der Hausmodus „Nacht“ ist. In der Ruhezeit kommen
+  Warnungen und Hinweise lautlos an, Alarme immer laut; nicht quittierte Alarme eskalieren weiter an alle.
+  Dienste ohne Person (z. B. Telegram) stehen als „Weitere Empfänger“ zur Wahl.
+- Heimkommen (Einstellungen → Sicherheit → Heimkommen): erkennt aus dem GPS-Standort, wer gerade nach Hause kommt,
+  und schätzt die Ankunft (ein Fahrzeit-Sensor wie Waze hat Vorrang). Schild „10′“ am Personenbild in der Kopfzeile,
+  Hinweis im Bildschirmschoner und Popup „… kommt heim“ an den Wanddisplays (ohne neue Firmware). Ab der
+  eingestellten Minutenzahl gibt es auf Wunsch eine leise Push-Meldung an alle, die zuhause sind, und je Person
+  werden Szenen, Lichter, Schalter oder Skripte eingeschaltet und die Lüftung auf einen Modus gestellt,
+  standardmäßig nur, wenn niemand zuhause ist. Alarmanlage und Türschloss werden nie automatisch geschaltet.
+- Luftqualität je Raum: CO₂- und VOC-Fühler als Ampel (grün unter 1.000 ppm, gelb bis 1.400, rot darüber; VOC nur bei ppb oder µg/m³) in den Raumkacheln der Seite „Klima“, auf der Raumseite und in der neuen Karte „Luftqualität“ mit dem schlechtesten Raum. Grenzen unter Einstellungen → Haustechnik → Luftqualität.
+- Hinweis „Jetzt lüften, ca. 10 min“ in der Raumkachel bei CO₂ gelb oder rot oder bei über 60 % Feuchte, wenn die Außenluft spürbar trockener ist; „Fenster schließen“, wenn ein Fenster länger als 15 Minuten offen ist und der Raum 2° kälter wurde (Backlog 32). Mit Lüftung CW300 gibt es dort den Knopf „Stoßlüften“.
+- Warnregel „Luftqualität“: CO₂ 15 Minuten rot meldet einen Hinweis (nur im Hausmodus Zuhause, nicht bei offenem Fenster).
+- Lüftung CW300 bei schlechter Luft hochschalten (Schalter, Standard aus): von „Normal“ auf „Intensiv“, solange ein Raum rot ist, danach zurück auf „Normal“.
+- Warnregel „Kühlgerät zu warm“: Kühlschrank über 8 °C, Gefriergerät über −12 °C (Fühler nach Namen oder Label
+  „Haus Kühlgerät“), erst nach 30 Minuten über der Grenze.
+- Warnregel „Frostgefahr“: unter 3 °C in Garage, Keller, Gartenhaus, Werkstatt und Ähnlichem bzw. Bereichen und
+  Fühlern mit Label „Haus Frost“.
+- Warnregel „Hitze im Raum“ (Hinweis, Hausmodus Zuhause): Innenräume über 28 °C. Alle Grenzen und die Wartezeit unter
+  Einstellungen → Warnungen → Erweitert, Sensoren wählbar wie bei den anderen festen Regeln.
+- Briefkasten „Post ist da“: Öffnet der Kontakt am Briefkasten (Name oder Label „Haus Briefkasten“), zeigen Kopfzeile
+  und Bildschirmschoner „Post ist da · Uhrzeit“, dazu ein Hinweis mit Push und Popup am Display; am Display auch im
+  Schoner (Glocke, ohne neue Firmware). Weg nach Tippen auf den Knopf („geleert“), beim Öffnen der Entnahmeklappe
+  (Name mit Entnahme oder Tür) oder am nächsten Tag.
+- Wartung nach Betriebsstunden: Eine Aufgabe wird nach Zeit, nach Betriebsstunden oder nach dem fällig, was zuerst
+  eintritt. Die Stunden liefert ein Stundenzähler (Sensor in h, z. B. über den HA-Helfer „Verlaufsstatistik“);
+  „Erledigt“ merkt sich den Zählerstand. Beim Wählen des Zählers wird der aktuelle Stand als Startstand übernommen.
+- Lüftungsfilter der CW300 als feste Aufgabe auf der Seite „Wartung“ (abschaltbar in Einstellungen → Haustechnik →
+  Wartungsplaner): Laufzeit und Wechselintervall kommen von der Lüftung, „Erledigt“ setzt nach einer Rückfrage die
+  Filterlaufzeit an der Lüftung zurück, „Rückgängig“ stellt sie wieder her.
+
+### Geändert
+- Seite „Heute“ am Wanddisplay: Die Termine von heute stehen ohne eigene Überschrift oben, nur „Morgen“ bekommt eine.
+- Die Wanddisplays holen die Stunden-Solarprognose über dieselbe Funktion wie die neue Regel (`energiewacht.py`).
+- Die bisherige Empfängerliste der Push-Meldungen wird beim ersten Öffnen der Einstellungen auf Personen und
+  weitere Empfänger umgestellt; bis dahin gilt sie unverändert weiter.
+- Entwarnen und Entfernen einer Push-Meldung geht nur an die Handys, die sie bekommen haben.
+- Fühler von Kühl- und Gefriergeräten zählen nicht mehr als Raumtemperatur.
+- Die Meldung „Filter wechseln“ der Lüftung kommt jetzt aus der Wartung („Wartung fällig · Lüftungsfilter (CW300)“);
+  die Regel „Lüftung“ meldet nur noch Störungen, solange die feste Aufgabe eingeschaltet ist.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 12–14 ms, Raumseite 11 ms, Licht 23–31 ms, Klima 20–23 ms, Energie 19–22 ms, Alarme 6 ms; hass-Setter Übersicht 22–26 µs, Unterseiten 0,5–21 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 3.0.0 im Rahmen der Messschwankung gleich; die Energie-Seite baut wegen der neuen Karte „Grundlast & Stromfresser“ etwas länger auf.
+
+### Tests
+- Wetterzeile der Seite „Heute“ (Tagesvorhersage bzw. restliche Stunden, Regenbeginn) und Termine ohne Überschrift „Heute“.
+- Bedienprüfungen „listen“ (Seite, Karte, Kopfzeile, Schoner, Einstellungen, Handy) mit To-do-Listen im Test-Backend;
+  Backend-Test für die geprüften Einstellungen.
+- Backend: Grundlast je Nacht, Anstiegsregel, PV-Prognose bis jetzt, Quellen aus dem Energie-Dashboard, Regeln mit
+  Entwarnung und „PV liefert nichts“, dazu Grundlast und Stromfresser aus dem echten Recorder.
+- Bedienprüfungen: Gruppe „grundlast“ (Karte, Umschalter Heute/Gestern, Vorhersage-Zeile, Einstellungen).
+- Backend: Empfänger je Person, Ruhezeit, Themen, Ort, alte Empfängerliste, Heimkommen mit GPS und Fahrzeit-Sensor.
+- Bedienprüfungen: Push je Person, Schild am Personenbild, Abschnitt „Heimkommen“.
+- Backend: Ampel, Warnregel mit Verzögerung und Entwarnung, Kopplung an die Lüftung; Bedienprüfungen der Gruppe „luft“.
+- Backend: Temperaturregeln (Grenzen, Wartezeit, Entwarnung), Briefkasten (Einwurf, Entnahme, Befehl, Tageswechsel).
+- Bedienprüfungen „warnregeln“: Knopf in der Kopfzeile, Schoner, Meldungen, Einstellungen.
+- Backend: Betriebsstunden (Zählerstand, Zurücksetzen des Zählers, „beides“), Erledigt mit Zählerstand, CW300-Filter
+  zurücksetzen und wiederherstellen, keine doppelte Filtermeldung. Bedienprüfungen: Abschnitt „Wartung nach Betriebsstunden“.
+
 ## 3.5.3 – 2026-12-09
 
 ### Behoben
