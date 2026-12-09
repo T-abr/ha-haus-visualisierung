@@ -12,13 +12,18 @@ import { applWatch, updateAppl } from "./geraete.js";
 import { energyIds, energyWatch, updateEnDay, updateEnergy, updateEnPriceCard, updateEnTrend } from "./energie.js";
 import { priceWatch, updateWbPrice } from "./strompreis.js";
 import { termWatch, updateTermin } from "./termine.js";
+import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, updateList } from "./listen.js";
+import { updatePost } from "./briefkasten.js";
 import { updateRback } from "./rueckblick.js";
 import { updateZl } from "./zeitleiste.js";
 import { headerOf } from "./solar.js";
 import { autoWatch, updateAuto, updateAutoSum } from "./automationen.js";
 import { updateWater, waterWatch } from "./wasser.js";
+import { updateEw } from "./grundlast.js";
 import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
+import { airWatch, updateAirCard } from "./luft.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
+import { updateWt, wtWatch } from "./wartung.js";
 import { camWatch, updateKam } from "./kameras.js";
 import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
 
@@ -41,6 +46,11 @@ Object.assign(UPD, {
   roof: { watch: (el, c) => Object.values(headerOf(c._hass, c._layout)).filter((e) => typeof e === "string" && e), run: updateRoof },
   weather: { watch: (el, c) => [el.dataset.eid, c._model && c._model._oc && c._model._oc.tId].filter(Boolean), run: updateWeather },
   termin: { watch: (el, c) => termWatch(c._hass, c._layout), run: updateTermin },
+  lslist: { watch: lsWatch, run: updateList },
+  lscard: { watch: lsWatch, run: updateLsCard },
+  lshead: { watch: lsWatch, run: updateLsHead },
+  // Briefkasten: nur über den Alarm-Schnappschuss aktualisiert (_alRefresh)
+  post: { watch: () => [], run: updatePost },
   shade: { watch: shadeWatch, run: updateShade },
   fcast: { watch: fcastWatch, run: updateFcast },
   appl: { watch: applWatch, run: updateAppl },
@@ -53,7 +63,12 @@ Object.assign(UPD, {
   entrend: { watch: (el, c) => energyIds(c._model.energy), run: updateEnTrend },
   enprice: { watch: (el, c) => [...new Set([...energyIds(c._model.energy), ...priceWatch(c._model.price)])], run: updateEnPriceCard },
   water: { watch: (el, c) => waterWatch(c._model.water), run: updateWater },
+  // Grundlast & Stromfresser: Daten vom Backend (alle 5 min neu, angestoßen von den Energie-Messwerten)
+  grundlast: { watch: (el, c) => energyIds(c._model.energy), run: updateEw },
   lueftung: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVent },
+  // Seite „Wartung“: Stundenzähler und Filter der Lüftung
+  wthrs: { watch: (el, c) => wtWatch(c._layout, c._hass), run: updateWt },
+  luft: { watch: (el, c) => airWatch(c._hass, c._model), run: updateAirCard },
   // Karten rechts in der Übersicht (Heizung, Lüftung)
   heizside: { watch: (el, c) => heatSideWatch(c._model.heizung), run: updateHeatSide },
   lueftside: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVentSide },

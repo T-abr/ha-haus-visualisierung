@@ -150,12 +150,14 @@ async def test_seite_termine(hass: HomeAssistant, freezer: FrozenDateTimeFactory
     await _tick(hass)
     assert _attr(hass, "einstellungen")["seiten"] == ["start", "klima", "termine"]
     assert _attr(hass, "termine") == [
-        {"k": 1, "t": "Heute"},
         {"z": "ganztags", "t": "Geburtstag Oma", "s": "Familie", "f": "#ff0000"},
         {"z": "10:00", "t": "Zahnarzt", "s": "Tobias", "f": "#4cbf6b"},
         {"k": 1, "t": "Morgen"},
         {"z": "Abfuhr", "t": "Gelbe Tonne", "s": "Müllabfuhr", "f": "#f2c230"},
         {"z": "18:00", "t": "Training", "s": "Familie", "f": "#ff0000"},
     ]
+    # ohne Wetter-Entität keine Wetterzeile
+    assert _attr(hass, "heute") is None
     # ohne die Seite im Dock kommt nichts
     assert _attr(hass, "termine", "sensor.haus_display_bad") is None
+    assert _attr(hass, "heute", "sensor.haus_display_bad") is None

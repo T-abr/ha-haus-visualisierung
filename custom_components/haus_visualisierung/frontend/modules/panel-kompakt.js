@@ -7,6 +7,7 @@ import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
 import { sparkHTML } from "./klima.js";
 import { ventCardHTML } from "./lueftung.js";
+import { airCardHTML, airSlotHTML } from "./luft.js";
 import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
 import { battOpts } from "./wartung.js";
 import { pageEmpty } from "./hausschnitt.js";
@@ -42,7 +43,7 @@ const KompaktMixin = (Base) => class extends Base {
       <div class="hrow">
         <button class="iconbtn" data-act="go" data-to="" title="Übersicht">${icon("mdi:arrow-left")}</button>
         <h1>${icon(a.icon)}${esc(a.name)}</h1>
-        <span class="hero-clim"><span class="ht"></span><span class="hh"></span></span>
+        <span class="hero-clim"><span class="ht"></span><span class="hh"></span>${a.co2Id || a.vocId ? '<span class="haq" hidden><i></i><span></span></span>' : ""}</span>
         <span class="crumb">${esc(floor ? floor.short || floor.name : "")}</span>
         <div class="hero-badges"></div>
         <span class="sp"></span>
@@ -99,7 +100,7 @@ const KompaktMixin = (Base) => class extends Base {
 
   _vClimateDense() {
     const m = this._model, h = this._hass;
-    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = ventCardHTML(m.lueftung, h);
+    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h);
     if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1></div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
@@ -116,7 +117,7 @@ const KompaktMixin = (Base) => class extends Base {
           const cell = cl ? `<div class="tile row climate kcell" data-u="tile" data-eid="${esc(cl)}" data-act="more" data-long="1"><span class="tic">${icon("mdi:thermostat")}</span>
               <span class="rbtns"><button class="btn" data-act="clim" data-step="-1" data-eid="${esc(cl)}" title="Kälter">${icon("mdi:minus")}</button><span class="ttarget"></span><button class="btn" data-act="clim" data-step="1" data-eid="${esc(cl)}" title="Wärmer">${icon("mdi:plus")}</button></span>
               <span class="tstate"></span></div>` : `<span class="kna">–</span>`;
-          return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
+          return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${airSlotHTML(a)}${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
         }).join("")}</div>`;
     }
     return out;

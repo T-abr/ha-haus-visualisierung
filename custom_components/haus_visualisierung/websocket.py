@@ -8,6 +8,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
@@ -15,7 +16,8 @@ from . import automations, clients, display_setup
 from .backup import export_doc, parse_doc
 from .pin import PIN_RE, Throttle, make_hash, verify
 from .const import DOMAIN, HOUSE_MODES, VERSION
-from .maintenance import BATT, parse_date
+from .lueftung import PLATFORM as VENT_PLATFORM, vent_entities
+from .maintenance import BATT, CW300, counter, parse_date
 from .oberflaeche import SIGNAL_VERSION
 from .scenes import async_apply, sanitize_scenes
 from .fotos import IMG_URL as FOTO_URL
@@ -38,6 +40,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_action_test)
     websocket_api.async_register_command(hass, ws_presence_sim)
     websocket_api.async_register_command(hass, ws_appliance_ack)
+    websocket_api.async_register_command(hass, ws_post_clear)
     websocket_api.async_register_command(hass, ws_maintenance_done)
     websocket_api.async_register_command(hass, ws_pin_set)
     websocket_api.async_register_command(hass, ws_pin_check)
@@ -51,6 +54,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_zeitleiste)
     websocket_api.async_register_command(hass, ws_fotos)
     websocket_api.async_register_command(hass, ws_fotos_refresh)
+    websocket_api.async_register_command(hass, ws_energie_wacht)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -298,6 +302,17 @@ def ws_appliance_ack(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     connection.send_result(msg["id"], {"ok": True})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/post_clear"})
+@callback
+def ws_post_clear(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Briefkasten geleert: „Post ist da“ zurücksetzen (Knopf in der Kopfzeile)."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht geladen")
+        return
+    connection.send_result(msg["id"], {"ok": monitor.post.clear()})
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/maintenance_done",
@@ -309,27 +324,51 @@ def ws_appliance_ack(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @callback
 def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     """Wartungsaufgabe als erledigt markieren (heute oder an einem Datum) bzw. das letzte „Erledigt“ zurücknehmen.
-    `task` = `batt:<entity_id>` quittiert einen Batteriewechsel (Batterieseite). Darf jeder Benutzer, nicht nur Administratoren."""
+    `task` = `batt:<entity_id>` quittiert einen Batteriewechsel (Batterieseite), `cw300` den Filter der Lüftung CW300
+    (setzt dort die Filterlaufzeit zurück, Rückgängig stellt sie wieder her). Aufgaben nach Betriebsstunden merken sich
+    den Zählerstand. Darf jeder Benutzer, nicht nur Administratoren."""
     data = hass.data[DOMAIN]
     book = data.get("maintenance")
     task = msg["task"]
-    tasks = {t["id"] for t in data["store"].data.get("maintenance", {}).get("tasks", [])}
+    cfg = data["store"].data.get("maintenance", {})
+    tasks = {t["id"]: t for t in cfg.get("tasks", [])}
     batt = task.startswith(BATT) and hass.states.get(task[len(BATT):]) is not None
-    if book is None or (task not in tasks and not batt):
+    vent = vent_entities(hass) if task == CW300 and cfg.get("enabled", True) and cfg.get("cw300", True) else {}
+    cw300 = bool(vent.get("filter_laufzeit") and vent.get("filter_zurucksetzen"))
+    if book is None or (task not in tasks and not batt and not cw300):
         connection.send_error(msg["id"], "not_found", "Aufgabe nicht gefunden")
         return
+    get = hass.states.get
     if msg["undo"]:
+        hist = (book.data.get(task) or {}).get("history") or []
+        before = hist[-1].get("hours") if hist and isinstance(hist[-1], dict) else None
         if not book.undo(task):
             connection.send_error(msg["id"], "not_found", "Nichts zum Zurücknehmen")
             return
+        if cw300 and isinstance(before, (int, float)):
+            _vent_service(hass, vent, "set_filter_runtime", {"hours": before})
     else:
         today = dt_util.now().date()
         day = parse_date(msg["date"]) if msg.get("date") else today
         if day is None or day > today:
             connection.send_error(msg["id"], "invalid", "Ungültiges Datum")
             return
-        book.done(task, day, connection.user.name if connection.user else None)
+        t = tasks.get(task) or {}
+        hours = (counter(get, vent["filter_laufzeit"]) if cw300
+                 else counter(get, t.get("sensor")) if t.get("mode") in ("stunden", "beides") else None)
+        book.done(task, day, connection.user.name if connection.user else None, hours)
+        if cw300:
+            hass.async_create_task(hass.services.async_call("button", "press", {"entity_id": vent["filter_zurucksetzen"]}))
     connection.send_result(msg["id"], {"maintenance": book.snapshot()})
+
+
+@callback
+def _vent_service(hass: HomeAssistant, vent: dict[str, str], service: str, data: dict) -> None:
+    """Dienst der Lüftung CW300 für genau die Anlage aufrufen, deren Entitäten erkannt wurden."""
+    entry = er.async_get(hass).async_get(vent["filter_laufzeit"])
+    extra = {"config_entry_id": entry.config_entry_id} if entry and entry.config_entry_id else {}
+    if hass.services.has_service(VENT_PLATFORM, service):
+        hass.async_create_task(hass.services.async_call(VENT_PLATFORM, service, {**data, **extra}))
 
 
 # ---------- Sicherungen (backup.py) ----------
@@ -536,3 +575,14 @@ async def ws_fotos_refresh(hass: HomeAssistant, connection: websocket_api.Active
         return
     await album.async_refresh()
     connection.send_result(msg["id"], album.status())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energie_wacht"})
+@websocket_api.async_response
+async def ws_energie_wacht(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Grundlast der letzten Nächte, Stromfresser heute/gestern und PV-Ertrag gegen die Prognose (energiewacht.py)."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], await monitor.energie.async_info())

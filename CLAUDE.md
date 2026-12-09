@@ -33,6 +33,10 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `store.py` Layout-Einstellungen (`.storage/haus_visualisierung`); `websocket.py` alle Befehle `haus_visualisierung/*`
   (`save` nimmt `changes` = Liste geänderter Pfade, gespeichert per `store.async_patch`)
 - `alerts.py` alle Warnregeln (nur hier, das Frontend zeigt nur an), `alarms.py` Zustand/Protokoll, `actions.py` Eskalation
+- `personen.py` Push-Empfänger je Person (Handy über Companion-App, Stufen, Ort, Themen, Ruhezeit; `alerts.py` fragt
+  `Empfaenger`); Frontend `modules/personen.js` (Abschnitt in „Push-Benachrichtigungen“)
+- `heimkommen.py` Heimkommen (GPS-Annäherung/Fahrzeit-Sensor, Meldung an Anwesende, Aktionen; Schnappschuss `heim` im
+  Alarmbuch, Popup am Wanddisplay); Frontend `modules/heimkommen.js` (Schild am Personenbild, Schoner, Einstellungen)
 - `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation; `appliances.py` + `sensor.py` Haushaltsgeräte
 - `clients.py` Verbundene Geräte (Geräte-ID je Browser, Vorgaben vom Admin per Abo, `.storage/haus_visualisierung.geraete`);
   Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt im Reiter „Geräte“);
@@ -44,8 +48,16 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `kameras.py` Anbindung von UniFi Protect und „Protect Visualisierung“ (Panel `/protect`, Erkennung über Plattform +
   unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); Frontend
   `modules/kameras.js` (Karte auf Sicherheit, Sprünge `/protect/<live|ereignisse>/<Kamera>`)
+- `energiewacht.py` Grundlast je Nacht, Stromfresser, PV-Ertrag gegen Stundenprognose (Recorder-Statistik, Energie-Dashboard;
+  Regeln „Grundlast“ und „PV-Ertrag“, Befehl `energie_wacht`, `async_pv_forecast` auch für die Displays); Frontend
+  `modules/grundlast.js` (Karte auf der Energie-Seite, Zeile in der Vorhersage-Karte)
+- `luft.py` Luftqualität je Raum (CO₂-/VOC-Ampel, Regel „Luftqualität“, Lüftung CW300 auf Intensiv; Layout `luft`); Frontend
+  `modules/luft.js` (Ampel in Raumkacheln/Raumseite, Karte „Luftqualität“ auf Klima, Hinweis „Jetzt lüften“/„Fenster schließen“)
 - `wasser.py` Regel „Dauerfluss nachts“ und Wasserzähler (Layout `water`); Frontend `modules/wasser.js` (Karte Wasser & Gas, Hauptventil)
-- `weather.py` Wetterwarnungen; `maintenance.py` Wartung; `pin.py` PIN; `backup.py` Sicherungen
+- `temperaturen.py` Regeln „Kühlgerät zu warm“, „Frostgefahr“, „Hitze im Raum“ (Erkennung wie `tempDetect` in
+  `modules/alarmsensoren.js`); `briefkasten.py` „Post ist da“ (Regel `post`, Befehl `post_clear`); Frontend
+  `modules/briefkasten.js` (Knopf in der Kopfzeile, Zeile im Schoner)
+- `weather.py` Wetterwarnungen; `maintenance.py` Wartung (nach Zeit/Betriebsstunden, feste Aufgabe `cw300` = Filter der Lüftung); `pin.py` PIN; `backup.py` Sicherungen
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
@@ -75,7 +87,7 @@ Frontend (`frontend/`):
 - `haus-visualisierung.js` Einstieg des Panels (nur beim Öffnen geladen). Panel = `modules/panel.js` plus Mixins
   `panel-*.js` (Ansichten, Einstellungen, Alarmseite, Wandpanel, Klingel, Aktionen, Kompakt).
 - Fachmodule je Thema: `energie`, `klima`, `verlauf`, `rueckblick`, `strompreis`, `prognose`, `wetter`,
-  `wetterwarnung`, `zeitleiste`, `termine`, `heizung` (Karten Heizung/Lüftung rechts im Cockpit, Erkennung Solarthermie), `kalender` (Seite Familienkalender), `automationen`, `wartung`, `geraete`, `gutenacht`, `anwesenheit`, `pin`, `system`, `standard`,
+  `wetterwarnung`, `zeitleiste`, `termine`, `heizung` (Karten Heizung/Lüftung rechts im Cockpit, Erkennung Solarthermie), `kalender` (Seite Familienkalender), `listen` (Seite „Listen“: Einkauf, Pinnwand, To-do-Listen per Abo `todo/item/subscribe`; Karte, Kopfzeile, Schoner), `automationen`, `wartung`, `geraete`, `gutenacht`, `anwesenheit`, `pin`, `system`, `standard`,
   `technik`, `wanddisplay`, `warnungen`, `szenen` (Mixin: Raumkopf-Knöpfe und Editor). Gemeinsam genutzt: `basis`, `grundlagen`, `bausteine`, `modell`,
   `bindungen`, `aktualisierer`, `stile` (Änderungen daran lösen alle Bedienprüfungen aus).
 - Stile: `stile.js` nur Gemeinsames (Rahmen, Navigation, Kacheln, Räume, Übersicht, Warnungen, Handy). CSS einer Seite oder

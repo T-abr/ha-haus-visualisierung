@@ -1,0 +1,108 @@
+"""Heimkommen: „ist in 10 min zuhause“ (heimkommen.py, pytest tests/backend)."""
+import time
+from datetime import timedelta
+
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import async_mock_service
+
+from custom_components.haus_visualisierung.const import DOMAIN
+from custom_components.haus_visualisierung.heimkommen import distance_km, travel_minutes
+from hilfen import aenderungen
+from test_personen import _phone
+from test_push import _setup
+
+HOME = (50.0, 8.0)
+KM_LAT = 1 / 111.2  # Breitengrade je km
+
+
+def _at(hass, person, km, state="not_home"):
+    attrs = dict(hass.states.get(person).attributes)
+    attrs.update({"latitude": HOME[0] + km * KM_LAT, "longitude": HOME[1], "gps_accuracy": 10})
+    hass.states.async_set(person, state, attrs)
+
+
+def test_helpers(hass: HomeAssistant) -> None:
+    assert abs(distance_km(50, 8, 50 + 10 * KM_LAT, 8) - 10) < 0.05
+    hass.states.async_set("sensor.waze", "0.25", {"unit_of_measurement": "h"})
+    assert travel_minutes(hass.states.get("sensor.waze")) == 15
+    hass.states.async_set("sensor.waze", "unknown", {})
+    assert travel_minutes(hass.states.get("sensor.waze")) is None
+
+
+async def test_heimkommen(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    hass.states.async_set("zone.home", "0", {"latitude": HOME[0], "longitude": HOME[1], "radius": 100})
+    anna = async_mock_service(hass, "notify", "mobile_app_handy_anna")
+    async_mock_service(hass, "notify", "mobile_app_handy_tobias")
+    hass.states.async_set("scene.ankommen", "scening", {})
+    hass.states.async_set("light.flur", "off", {})
+    hass.states.async_set("lock.haustuer", "locked", {})
+    _phone(hass, "person.tobias", "Handy Tobias", "not_home")
+    _phone(hass, "person.anna", "Handy Anna", "home")
+    monitor = await _setup(hass)
+    heim = monitor.heim
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "changes": aenderungen({"heim": {
+        "enabled": True, "minutes": 10, "only_empty": False,
+        "persons": {"tobias": {"ents": ["scene.ankommen", "light.flur", "lock.haustuer"]}}}})})
+    await client.receive_json()
+    await hass.async_block_till_done()
+
+    # 20 km weg, fährt mit 1 km/min nach Hause
+    t0 = time.time()
+    for km in (20, 18, 16):
+        _at(hass, "person.tobias", km)
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=2))
+    snap = heim.snapshot()["person.tobias"]
+    assert round((snap["arrive"] - (t0 + 240)) / 60) == 16 and snap["soon"] is False and snap["dist"] == 15.9
+    assert monitor.book.snapshot()["heim"]["person.tobias"]["name"] == "Tobias"
+    assert not heim.fired
+
+    # unter 10 Minuten: einmal melden (an Anna, die zuhause ist) und schalten (nie das Schloss)
+    for km in (12, 9, 7):
+        _at(hass, "person.tobias", km)
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=2))
+    await hass.async_block_till_done()
+    assert len(heim.fired) == 1 and heim.snapshot()["person.tobias"]["soon"] is True
+    assert len(anna) == 1 and anna[0].data["title"] == "🏠 Tobias kommt heim"
+    assert anna[0].data["data"]["push"]["interruption-level"] == "passive"
+    assert heim.fired[0]["calls"] == [("scene", "turn_on", {"entity_id": "scene.ankommen"}),
+                                      ("homeassistant", "turn_on", {"entity_id": "light.flur"})]
+
+    # Ankunft: Meldung wieder entfernen, Heimfahrt vorbei
+    _at(hass, "person.tobias", 0, "home")
+    await hass.async_block_till_done()
+    assert heim.snapshot() == {} and anna[-1].data["message"] == "clear_notification"
+    assert len(heim.fired) == 1
+
+
+async def test_only_when_empty_and_turning_back(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    hass.states.async_set("zone.home", "0", {"latitude": HOME[0], "longitude": HOME[1], "radius": 100})
+    async_mock_service(hass, "notify", "mobile_app_handy_tobias")
+    hass.states.async_set("scene.ankommen", "scening", {})
+    hass.states.async_set("sensor.waze", "8", {"unit_of_measurement": "min"})
+    _phone(hass, "person.tobias", "Handy Tobias", "not_home")
+    hass.states.async_set("person.anna", "home", {})
+    monitor = await _setup(hass)
+    heim = monitor.heim
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "changes": aenderungen({"heim": {
+        "enabled": True, "persons": {"tobias": {"ents": ["scene.ankommen"], "travel": "sensor.waze"}}}})})
+    await client.receive_json()
+    await hass.async_block_till_done()
+    t0 = time.time()
+    # Fahrzeit-Sensor hat Vorrang: 8 min → gleich unter der Schwelle
+    for km in (30, 28, 26):
+        _at(hass, "person.tobias", km)
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=2))
+    await hass.async_block_till_done()
+    assert len(heim.fired) == 1 and heim.fired[0]["minutes"] == 8
+    assert heim.fired[0]["calls"] == []  # Anna ist zuhause → keine Aktionen (Standard „nur wenn niemand zuhause“)
+    # dreht um → Heimfahrt endet
+    for km in (27, 29, 31):
+        _at(hass, "person.tobias", km)
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=2))
+    assert heim.snapshot() == {}

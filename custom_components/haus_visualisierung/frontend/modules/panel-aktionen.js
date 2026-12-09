@@ -5,10 +5,13 @@ import { DOMAIN } from "./version.js";
 import { BUILTIN_MODES, HOUSE_MODES, MODE_NAME, UPD, withDefaults } from "./grundlagen.js";
 import { rangeSet } from "./verlauf.js";
 import { rbShift } from "./rueckblick.js";
+import { ewDay } from "./grundlast.js";
 import { zlAction } from "./zeitleiste.js";
 import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
 import { simAction } from "./anwesenheit.js";
+import { heimAction } from "./heimkommen.js";
+import { pushAction } from "./personen.js";
 import { defaultAction } from "./standard.js";
 import { clientAction } from "./verbunden.js";
 import { navSheet } from "./navigation.js";
@@ -19,8 +22,10 @@ import { applList } from "./geraete.js";
 import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
+import { lsAction, lsClear } from "./listen.js";
 import { gpAction } from "./grundriss.js";
 import { valveService } from "./wasser.js";
+import { postClear } from "./briefkasten.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice, checkFirmware } from "./wanddisplay.js";
 
@@ -53,6 +58,7 @@ const AktionenMixin = (Base) => class extends Base {
         return;
       }
       case "zl-days": case "zl-kind": case "zl-reload": case "zl-img": case "zl-close": zlAction(act, t, this); return;
+      case "ew-day": { const card = t.closest('[data-u="grundlast"]'); if (card) ewDay(card, this, t.dataset.d); return; }
       case "rb-month": { const card = t.closest('[data-u="rback"]'); if (card) rbShift(card, this, Number(t.dataset.d) || 0); return; }
       case "clim-kind": this._ck = t.dataset.k === "h" ? "h" : "t"; try { localStorage.setItem("hv-clim-kind", this._ck); } catch (err) { /* egal */ } this._render(); return;
       case "nav": this._go(t.dataset.to); return;
@@ -65,6 +71,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-bell-test": this._closeBell(); this._showBell(true, this._draft ? this._draft.doorbell : null); return;
       case "saver": navSheet(this.shadowRoot, false); this._saverShow(); return;
       case "nav-mehr": navSheet(this.shadowRoot); return;
+      case "post-clear": postClear(this, t); return;
       case "nav-mehr-zu": navSheet(this.shadowRoot, false); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }
@@ -93,6 +100,8 @@ const AktionenMixin = (Base) => class extends Base {
         return;
       }
       case "kal-shift": case "kal-today": case "kal-day": kalAction(this, act, t); return;
+      case "ls-add": case "ls-done": case "ls-undo": case "ls-del": lsAction(this, act, t); return;
+      case "ls-clear": lsClear(this, t); return;
       case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": case "gp-span": case "gp-3d": case "gp-roof": case "gp-front": case "gp-menu": case "gp-zoom":
         gpAction(this, act, t, this._pressAt); return;
       case "auto-set": autoSet(this, t); return;
@@ -129,6 +138,8 @@ const AktionenMixin = (Base) => class extends Base {
       return;
     }
     if (act.startsWith("s-sim-") && simAction(this, act, t)) return;
+    if (act.startsWith("s-heim-") && heimAction(this, act, t)) return;
+    if ((act === "s-push-plevel" || act === "s-push-topic") && pushAction(this, act, t)) return;
     if (act.startsWith("s-std-") && await defaultAction(this, act)) return;
     if (act.startsWith("s-cl-") && await clientAction(this, act, t)) return;
     if (!D) return;

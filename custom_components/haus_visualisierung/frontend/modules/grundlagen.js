@@ -12,6 +12,7 @@ const DEFAULT_LAYOUT = {
   water: { enabled: true, meter: "", gas: "", price_m3: 4.5, gas_ct: 11, gas_kwh_m3: 10.3, valve: "" },
   lueftung: { enabled: true, house_mode: false },
   kameras: { enabled: true, house_mode: false, privacy: [] },
+  luft: { enabled: true, co2_gelb: 1000, co2_rot: 1400, hinweis: true, alarm_min: 15, cw300: false },
   links: [
     { title: "Solar", icon: "mdi:solar-power-variant", path: "/solar-visualisierung", embed: true, mode: "theme" },
     { title: "Kameras", icon: "mdi:cctv", path: "/protect", embed: true, mode: "theme" },
@@ -30,22 +31,25 @@ const DEFAULT_LAYOUT = {
   forecast: { enabled: true, solar: true, solar_today: "", solar_tomorrow: "" },
   weather_alerts: { enabled: true, dwd: [], dwd_min: 2, rain: true, rain_min: 60, rain_mm: 0.3, rain_sensor: "", wind: true, wind_kmh: 50, awnings: [] },
   termine: { enabled: true, header: true, saver: true, page: true, days: 7, evening: 17, cals: {}, colors: {}, names: {} },
+  listen: { enabled: true, page: true, card: true, header: true, saver: true, lists: {} },
   appliances: { enabled: true, auto: true, items: [] },
-  maintenance: { enabled: true, lead_days: 14, tasks: [] },
+  maintenance: { enabled: true, lead_days: 14, cw300: true, tasks: [] },
   displays: [],
   wallbox: { enabled: true, area: "", power: "", mode: "", soc: "", limit: "", energy: "", connected: "", charging: "", range: "", mode_names: {} },
   /* Einrichtungsassistent: ohne Angabe vom Server gilt er als erledigt (kein Assistent, bevor das Layout geladen ist) */
   setup: { done: true },
   doorbell: { enabled: true, entity: "", camera: "", lock: "", timeout: 60, pulse: 2 },
-  push: { enabled: true, targets: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
+  push: { enabled: true, targets: [], persons: {}, extra: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
   alerts: {
-    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, kameras: true },
-    modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30, rules: [],
+    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, luft: true, kameras: true, fridge: true, frost: true, heat: true, post: true, grundlast: true, pv_ertrag: true },
+    modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30,
+    fridge_max: 8, freezer_max: -12, frost_min: 3, heat_max: 28, temp_min: 30, base_pct: 20, base_w: 40, pv_pct: 60, pv_kwh: 2, rules: [],
   },
   escalation: { enabled: true, minutes: 5, levels: ["alarm"], push_critical: true },
   alarm_actions: [],
   house_mode: { enabled: true, auto_away: true, away_delay: 10, auto_night: false, night_start: "23:00", night_end: "06:30", alarmo: "", alarmo_sync: false, check: true, check_devices: [],
     arm: { zuhause: "disarm", nacht: "arm_night", abwesend: "arm_away", urlaub: "arm_vacation" } },
+  heim: { enabled: false, minutes: 10, notify: true, only_empty: true, persons: {} },
   presence_sim: { enabled: false, modes: ["urlaub"], switch: "", entities: [], weeks: 2, jitter: 15 },
   pin: { door: true, disarm: true, arm: false, scope: "wall" },
 };
@@ -53,7 +57,7 @@ const DEFAULT_LAYOUT = {
 const HOUSE_MODES = [["zuhause", "Zuhause", "mdi:home-account"], ["nacht", "Nacht", "mdi:weather-night"], ["abwesend", "Abwesend", "mdi:home-export-outline"], ["urlaub", "Urlaub", "mdi:airplane"]];
 const MODE_NAME = Object.fromEntries(HOUSE_MODES.map(([k, t]) => [k, t]));
 const MODE_ICON = Object.fromEntries(HOUSE_MODES.map(([k, , i]) => [k, i]));
-const BUILTIN_MODES = { presence_away: ["abwesend", "urlaub"], mold: ["zuhause"] };
+const BUILTIN_MODES = { presence_away: ["abwesend", "urlaub"], mold: ["zuhause"], heat: ["zuhause"], luft: ["zuhause"] };
 const withDefaults = (l) => {
   const a = (l && l.alerts) || {};
   return {
@@ -64,6 +68,7 @@ const withDefaults = (l) => {
     alarm_actions: Array.isArray(l && l.alarm_actions) ? l.alarm_actions : [],
     house_mode: { ...structuredClone(DEFAULT_LAYOUT.house_mode), ...((l && l.house_mode) || {}), arm: { ...DEFAULT_LAYOUT.house_mode.arm, ...((l && l.house_mode && l.house_mode.arm) || {}) } },
     presence_sim: { ...structuredClone(DEFAULT_LAYOUT.presence_sim), ...((l && l.presence_sim) || {}) },
+    heim: { ...structuredClone(DEFAULT_LAYOUT.heim), ...((l && l.heim) || {}) },
     doorbell: { ...DEFAULT_LAYOUT.doorbell, ...((l && l.doorbell) || {}) },
     nav_mobile: { ...structuredClone(DEFAULT_LAYOUT.nav_mobile), ...((l && l.nav_mobile) || {}) },
     heating: { ...structuredClone(DEFAULT_LAYOUT.heating), ...((l && l.heating) || {}), manual: { ...DEFAULT_LAYOUT.heating.manual, ...((l && l.heating && l.heating.manual) || {}) },
@@ -75,12 +80,14 @@ const withDefaults = (l) => {
     water: { ...DEFAULT_LAYOUT.water, ...((l && l.water) || {}) },
     lueftung: { ...DEFAULT_LAYOUT.lueftung, ...((l && l.lueftung) || {}) },
     kameras: { ...DEFAULT_LAYOUT.kameras, ...((l && l.kameras) || {}) },
+    luft: { ...DEFAULT_LAYOUT.luft, ...((l && l.luft) || {}) },
     wallpanel: { ...DEFAULT_LAYOUT.wallpanel, ...((l && l.wallpanel) || {}) },
     forecast: { ...DEFAULT_LAYOUT.forecast, ...((l && l.forecast) || {}) },
     weather_alerts: { ...structuredClone(DEFAULT_LAYOUT.weather_alerts), ...((l && l.weather_alerts) || {}) },
     pin: { ...DEFAULT_LAYOUT.pin, ...((l && l.pin) || {}) },
     termine: { ...DEFAULT_LAYOUT.termine, ...((l && l.termine) || {}), cals: { ...((l && l.termine && l.termine.cals) || {}) },
       colors: { ...((l && l.termine && l.termine.colors) || {}) }, names: { ...((l && l.termine && l.termine.names) || {}) } },
+    listen: { ...DEFAULT_LAYOUT.listen, ...((l && l.listen) || {}), lists: { ...((l && l.listen && l.listen.lists) || {}) } },
     appliances: { ...DEFAULT_LAYOUT.appliances, ...((l && l.appliances) || {}), items: Array.isArray(l && l.appliances && l.appliances.items) ? l.appliances.items : [] },
     displays: Array.isArray(l && l.displays) ? l.displays : [],
     maintenance: { ...DEFAULT_LAYOUT.maintenance, ...((l && l.maintenance) || {}), tasks: Array.isArray(l && l.maintenance && l.maintenance.tasks) ? l.maintenance.tasks : [] },
@@ -347,7 +354,8 @@ const areaIcon = (a) => a.icon || (AREA_ICON_RULES.find(([re]) => re.test(a.name
 
 
 // Technische Temperaturen taugen nicht als Raumtemperatur
-const TECH_RE = /(vorlauf|r(ü|ue)cklauf|speicher|puffer|kessel|kamin|solar|kollektor|boiler|warmwasser|abgas|cpu)/i;
+/* Technische Fühler zählen nicht als Raumtemperatur, auch nicht Kühl- und Gefriergeräte (wie TECH_RE in alerts.py) */
+const TECH_RE = /(vorlauf|r(ü|ue)cklauf|speicher|puffer|kessel|kamin|solar|kollektor|boiler|warmwasser|abgas|cpu|k(ü|ue)hlschrank|k(ü|ue)hltruhe|gefrier|tiefk(ü|ue)hl|fridge|freezer)/i;
 const OUTDOOR_RE = /(au(ß|ss)en|garten|drau(ß|ss)en|outdoor|grundst(ü|ue)ck)/i;
 // Fühler im Wintergarten oder Gartenhaus messen nicht die Außentemperatur
 const NOT_OUTDOOR_SENSOR_RE = /(winter ?garten|garten ?haus|gartenh(ü|ue)tte)/i;
@@ -398,6 +406,7 @@ const NAV = [
   ["alarme", "Alarme", "mdi:bell-ring-outline"],
   ["batterien", "Batterien", "mdi:battery-heart-variant"],
   ["kalender", "Kalender", "mdi:calendar-month"], // nur mit Kalendern (kalender.js)
+  ["listen", "Listen", "mdi:format-list-checks"], // nur mit To-do-Listen (listen.js)
   ["wartung", "Wartung", "mdi:wrench-clock"],
   ["automationen", "Automationen", "mdi:robot"], // nur Administratoren
 ];

@@ -495,8 +495,15 @@ def schnellzugriff_abfrage():
 def push_einstellungen():
     # ---------- Push-Einstellungen ----------
     pg.goto(dense + "?view=einstellungen/push-benachrichtigungen"); pg.wait_for_timeout(600); auf(pg)
-    check("P: Empfänger gelistet", pg.locator(f"{P} .tchip").count() == 2 and "Keine Auswahl = alle Handys" in pg.locator(f"{P} .set", has_text="Push-Benachrichtigungen").inner_text())
-    pg.locator(f'{P} .tchip', has_text="mobile_app_pixel").click(); pg.wait_for_timeout(200)
+    sec = pg.locator(f"{P} .set", has_text="Push-Benachrichtigungen")
+    pg.locator(f"{P} .pperson").first.wait_for(timeout=3000)
+    check("P: Personen mit erkannten Handys", pg.locator(f"{P} .pperson").count() == 2 and "mobile_app_iphone_tobias" in pg.locator(f'{P} .pperson[data-person="tobias"] .pphead').inner_text()
+          and "Ruhezeit" in pg.locator(f'{P} .pperson[data-person="zweite_person"] .pphead').inner_text())
+    check("P: weitere Empfänger ohne Person", pg.locator(f"{P} [data-push-extra]").count() == 1 and "Weitere Empfänger" in sec.text_content())
+    pg.locator(f'{P} .tchip', has_text="mobile_app_pixel").filter(has=pg.locator("[data-push-extra]")).click(); pg.wait_for_timeout(200)
+    pg.locator(f'{P} .pperson[data-person="tobias"] [data-act=s-push-plevel][data-lvl=info]').click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} .pperson[data-person="tobias"] input[data-set="push.persons.tobias.quiet"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
+    pg.locator(f'{P} .pperson[data-person="tobias"] select[data-set="push.persons.tobias.where"]').select_option("unterwegs"); pg.wait_for_timeout(100)
     lv = pg.locator(f'{P} input[data-set="push.levels.info"]'); lv.evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} select[data-set="push.resolved"]').select_option("notify"); pg.wait_for_timeout(100)
     check("S: Bereich mit ungespeicherten Änderungen markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=meldungen]").get_attribute("class") and "dirty" not in pg.locator(f"{P} .stab[data-tab=darstellung]").get_attribute("class"))
@@ -505,12 +512,36 @@ def push_einstellungen():
     pg.locator(f'{P} input[data-set="confirm_quick"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => [r.layout.push, r.layout.confirm_quick])")
-    check("P: gespeichert", saved[0]["targets"] == ["mobile_app_pixel"] and saved[0]["levels"]["info"] is False and saved[0]["resolved"] == "notify" and saved[1] is False)
+    pt = saved[0]["persons"]["tobias"]
+    check("P: gespeichert", saved[0]["extra"] == ["mobile_app_pixel"] and saved[0]["levels"]["info"] is False and saved[0]["resolved"] == "notify" and saved[1] is False)
+    check("P: je Person gespeichert", pt["levels"]["info"] is False and pt["levels"]["alarm"] is True and pt["quiet"] is True and pt["where"] == "unterwegs"
+          and "zweite_person" not in saved[0]["persons"])
     stab(pg, "meldungen", "push-benachrichtigungen")
     pg.locator(f'{P} [data-act=s-push-test]').click(); pg.wait_for_timeout(300)
     check("P: Testmeldung", "mobile_app_pixel" in pg.locator(f"{P} .toast").inner_text())
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(300)
     pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(300)
+
+@gruppe("heimkommen")
+def heimkommen():
+    # ---------- Heimkommen: Schild am Personenbild, Einstellungen ----------
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(500)
+    pg.evaluate("window.__api.alarmSnap.heim = {'person.tobias': {name: 'Tobias', arrive: Date.now() / 1000 + 620, dist: 9.5, soon: true, n: 1}}; window.__api.alarmPush()"); pg.wait_for_timeout(300)
+    badge = pg.locator(f'{P} .person[data-eid="person.tobias"] .eta')
+    check("H: Schild mit Minuten am Personenbild", badge.count() == 1 and badge.inner_text() == "10′" and "in etwa 10 min zuhause" in pg.locator(f'{P} .person[data-eid="person.tobias"]').get_attribute("title"))
+    check("H: andere Person ohne Schild", pg.locator(f'{P} .person[data-eid="person.zweite_person"] .eta').count() == 0)
+    pg.evaluate("window.__api.alarmSnap.heim = {}; window.__api.alarmPush()"); pg.wait_for_timeout(300)
+    check("H: Schild weg nach Ankunft", badge.count() == 0)
+    pg.goto(dense + "?view=einstellungen/heimkommen"); pg.wait_for_timeout(600); auf(pg)
+    check("H: Abschnitt mit Personen", pg.locator(f"{P} .hmpers").count() == 2 and "nie automatisch" in pg.locator(f"{P} .set", has_text="Heimkommen").text_content())
+    pg.locator(f'{P} input[data-set="heim.enabled"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
+    inp = pg.locator(f'{P} [data-heim-input="tobias"]'); inp.fill("lock.haustuer"); pg.locator(f'{P} [data-act=s-heim-add][data-p=tobias]').click(); pg.wait_for_timeout(150)
+    check("H: Schloss abgelehnt", pg.locator(f"{P} .hmpers .pin").count() == 0)
+    scene = pg.evaluate("Object.keys(window.__api.hass.states).find((e) => e.startsWith('scene.') || e.startsWith('light.'))")
+    inp = pg.locator(f'{P} [data-heim-input="tobias"]'); inp.fill(scene); pg.locator(f'{P} [data-act=s-heim-add][data-p=tobias]').click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
+    heim = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.heim)")
+    check("H: gespeichert", heim["enabled"] is True and heim["persons"]["tobias"]["ents"] == [scene] and heim["minutes"] == 10)
 
 @gruppe("klingel")
 def klingel_overlay():
@@ -1021,7 +1052,7 @@ def alarm_sensoren():
     pg.goto(dense + "?view=einstellungen/warnungen"); pg.wait_for_timeout(600); auf(pg)
     btn = pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]")
     n0 = int(btn.inner_text().strip())
-    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 10 and n0 >= 3
+    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 14 and n0 >= 3
           and pg.locator(f"{P} [data-act=s-sens-open][data-k=appliances]").count() == 0)
     btn.click(); pg.wait_for_timeout(200)
     row = pg.locator(f"{P} .sensrow[data-sens=contacts]")
@@ -1059,9 +1090,9 @@ def einstellungen_reiter():
     check("ST: Abschnitt wählen zeigt nur ihn", pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Warnungen')").count() == 1
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
     sec_of = lambda t: (stab(pg, t), secs(t))[1]
-    check("ST: Energie mit Energie, Vorhersage, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "strompreis", "wallbox"])
-    check("ST: Haustechnik mit Heizung, Wasser und Gas, Haushaltsgeräte, Beschattung, Wetter, Wartung",
-          sec_of("technik") == ["heizung", "wasser-und-gas", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
+    check("ST: Energie mit Energie, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
+    check("ST: Haustechnik mit Heizung, Wasser und Gas, Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
+          sec_of("technik") == ["heizung", "wasser-und-gas", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
           and "muellabfuhr-und-termine" in sec_of("darstellung") and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -2278,6 +2309,80 @@ def kalender():
     check("KA: Seite aus – kein Menüpunkt", kp.locator(f"{P} .nav[data-to=kalender]").count() == 0)
     ctx.close()
 
+@gruppe("listen")
+def listen():
+    # ---------- Einkaufsliste und Pinnwand aus den To-do-Listen (Seite „Listen“, Karte, Kopfzeile, Schoner, Einstellungen) ----------
+    ctx = b.new_context(viewport={"width": 1440, "height": 1000}, locale="de-DE")
+    lp = ctx.new_page(); lp.on("pageerror", lambda e: errs.append(str(e)))
+    LP = "document.querySelector('haus-visualisierung-panel')"
+    lp.goto(dense); lp.wait_for_timeout(500)
+    check("LS: ohne To-do-Liste kein Menüpunkt", lp.locator(f"{P} .nav[data-to=listen]").count() == 0)
+    lp.evaluate("""(() => { const a = window.__api;
+      a.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch', 'Brot', { summary: 'Butter', status: 'completed' }, { summary: 'Eier', status: 'completed' }]);
+      a.todoSet('todo.pinnwand', 'Pinnwand', [{ summary: 'Paket bei Meyer', description: 'Hausnummer 12' }, 'Oma anrufen <b>']);
+      a.todoSet('todo.aufgaben', 'Aufgaben', ['Rasen mähen', { summary: 'Müll raus', status: 'completed' }]);
+      const p = document.querySelector('haus-visualisierung-panel'); p._dirty = true; p._schedule();
+    })()"""); lp.wait_for_timeout(500)
+    check("LS: Menüpunkt „Listen“ erscheint", lp.locator(f"{P} .nav[data-to=listen]").count() >= 1)
+    head = lp.locator(f"{P} .lshead")
+    check("LS: Kopfzeile „Einkauf 2“", head.count() == 1 and head.is_visible() and head.locator(".lshn").inner_text() == "2")
+    card = lp.locator(f"{P} .lsov")
+    check("LS: Karte „Einkauf“ auf der Übersicht mit offenen Einträgen", card.count() == 1 and card.is_visible() and card.locator(".lsit").count() == 2 and "2 offen" in card.inner_text())
+    card.locator(".lsit", has_text="Brot").click(); lp.wait_for_timeout(300)
+    log = lp.evaluate("window.__api.log")
+    check("LS: Karte – antippen hakt ab (todo.update_item)", any(x[0] == "todo" and x[1] == "update_item" and x[2].get("status") == "completed" for x in log))
+    check("LS: Kopfzeile zählt mit", head.locator(".lshn").inner_text() == "1")
+    # Seite
+    lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(500)
+    cards = lp.locator(f"{P} .lscard")
+    check("LS: Seite – Einkauf, Liste, Pinnwand in dieser Reihenfolge", cards.count() == 3 and [cards.nth(i).get_attribute("data-kind") for i in range(3)] == ["shop", "list", "board"])
+    shop = lp.locator(f"{P} .lscard.shop")
+    check("LS: Einkauf – offene Einträge und Vorschläge „Zuletzt gekauft“", shop.locator(".lsitems .lsit").count() == 1 and shop.locator(".lssug").count() == 3)
+    shop.locator(".lssug", has_text="Butter").click(); lp.wait_for_timeout(300)
+    check("LS: Vorschlag setzt wieder auf die Liste", shop.locator(".lsitems .lsit", has_text="Butter").count() == 1)
+    inp = shop.locator("input[data-ls-in]")
+    inp.fill("Käse"); inp.press("Enter"); lp.wait_for_timeout(300)
+    check("LS: Eingabetaste fügt hinzu (todo.add_item)", shop.locator(".lsitems .lsit", has_text="Käse").count() == 1 and inp.input_value() == "")
+    inp.fill("milch"); shop.locator("[data-act=ls-add]").click(); lp.wait_for_timeout(300)
+    check("LS: doppelter Eintrag wird nicht angelegt", shop.locator(".lsitems .lsit", has_text="Milch").count() == 1)
+    inp.fill("Eier"); inp.press("Enter"); lp.wait_for_timeout(300)
+    adds = [x for x in lp.evaluate("window.__api.log") if x[0] == "todo" and x[1] == "add_item"]
+    check("LS: schon gekauft – wird wieder geöffnet statt doppelt angelegt", shop.locator(".lsitems .lsit", has_text="Eier").count() == 1 and len(adds) == 1)
+    # Liste mit Erledigten
+    lst = lp.locator(f"{P} .lscard.list")
+    check("LS: Liste – erledigte durchgestrichen darunter", lst.locator(".lsit.done", has_text="Müll raus").count() == 1)
+    lst.locator("[data-act=ls-clear]").click(); lp.wait_for_timeout(300)
+    check("LS: Erledigte entfernen", lst.locator(".lsit.done").count() == 0)
+    # Pinnwand
+    board = lp.locator(f"{P} .lscard.board")
+    check("LS: Pinnwand – Zettel mit Beschreibung, Text maskiert", board.locator(".lsnote").count() == 2 and "Hausnummer 12" in board.inner_text() and board.locator(".lsnote b", has_text="Oma anrufen <b>").count() == 1)
+    board.locator(".lsnote", has_text="Paket").locator(".lsx").click(); lp.wait_for_timeout(200)
+    check("LS: Zettel entfernen fragt nach", lp.locator(f"{P} .modal").count() == 1 and "Zettel entfernen?" in lp.locator(f"{P} .modal").inner_text())
+    lp.locator(f"{P} [data-act=confirm-ok]").click(); lp.wait_for_timeout(300)
+    check("LS: Zettel entfernt (todo.remove_item)", board.locator(".lsnote").count() == 1)
+    # Bildschirmschoner
+    lp.evaluate(f"(() => {{ const p = {LP}; p._saverShow(); }})()"); lp.wait_for_timeout(400)
+    sv = lp.locator(f"{P} .saver .svcal")
+    check("LS: Bildschirmschoner „Einkaufsliste: …“", "Einkaufsliste: Milch" in sv.inner_text())
+    lp.evaluate(f"{LP}._saverHide()")
+    # Einstellungen: Art je Liste, Karte aus
+    lp.evaluate(f"{LP}._go('einstellungen/einkauf-und-pinnwand')"); lp.wait_for_timeout(500); auf(lp)
+    sec = lp.locator(f"{P} .set[data-sec=listen]")
+    check("LS: Einstellungen – eine Zeile je To-do-Liste", sec.locator("select[data-ls-kind]").count() == 3)
+    sec.locator('select[data-ls-kind="todo.aufgaben"]').select_option("-")
+    sec.locator('input[data-set="listen.card"]').evaluate("e => { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    lp.locator(f"{P} [data-act=s-save]").click(); lp.wait_for_timeout(300)
+    saved = lp.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.listen)")
+    check("LS: gespeichert (Art, Karte aus)", saved and saved["lists"].get("todo.aufgaben") == "-" and saved["card"] is False)
+    lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(400)
+    check("LS: ausgeblendete Liste fehlt auf der Seite", lp.locator(f"{P} .lscard").count() == 2)
+    lp.evaluate(f"{LP}._go('')"); lp.wait_for_timeout(400)
+    check("LS: Karte aus – nicht auf der Übersicht", lp.locator(f"{P} .lsov").count() == 0)
+    # Handy
+    lp.set_viewport_size({"width": 390, "height": 844}); lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(500)
+    check("LS: Handy – kein waagrechter Überstand", lp.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
+    ctx.close()
+
 @gruppe("prognose")
 def prognose():
     # ---------- Übersicht: Karte „Vorhersage“ mit Wetter und Solarprognose ----------
@@ -2853,6 +2958,73 @@ def wartung():
     check("WT: Rückgängig – Abschnitt und Seite verschwinden", pg.locator(f"{P} .brow").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
 
 
+@gruppe("wartung")
+def wartung_stunden():
+    # ---------- Wartung nach Betriebsstunden: Stundenzähler, Zeit oder Stunden, Lüftungsfilter der CW300 ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?lueftung&view=wartung"); pg.wait_for_timeout(600)
+    cw = pg.locator(f'{P} .wrow[data-task="cw300"]')
+    check("WS: Lüftungsfilter der CW300 als feste Aufgabe, Seite in der Navigation", cw.count() == 1 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 1)
+    check("WS: Stand der Lüftung (Rest, Laufzeit von Intervall), demnächst", "noch 160 h" in cw.inner_text() and "1.840 von 2.000 h" in cw.inner_text() and "soon" in cw.get_attribute("class"))
+    # Fällig → Erledigt mit Rückfrage; setzt die Laufzeit an der Lüftung zurück
+    pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(300)
+    check("WS: Filter fällig, Zahl an der Navigation", pg.locator(f'{P} .wsec.due .wrow[data-task="cw300"]').count() == 1
+          and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').inner_text() == "1")
+    pg.evaluate(f"{PP}._layout.confirm_quick = false")
+    pg.locator(f'{P} .wrow[data-task="cw300"] [data-act=wt-done]').click(); pg.wait_for_timeout(200)
+    check("WS: Erledigt nur mit Rückfrage", pg.locator(f"{P} .modal").count() == 1 and "Lüftungsfilter gewechselt?" in pg.locator(f"{P} .modal").inner_text()
+          and not [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "maintenance_done"])
+    pg.locator(f"{P} .modal [data-act=confirm-ok]").click(); pg.wait_for_timeout(400)
+    calls = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "maintenance_done"]
+    check("WS: Erledigt → cw300 ans Backend, Filter zurückgesetzt", len(calls) == 1 and calls[0]["task"] == "cw300"
+          and ["button", "press", {"entity_id": "button.kwl_filter_zurucksetzen"}] in pg.evaluate("window.__api.log"))
+    row = pg.locator(f'{P} .wrow[data-task="cw300"]')
+    check("WS: danach 0 von 2.000 h, nicht fällig", "0 von 2.000 h" in row.inner_text() and "ok" in row.get_attribute("class"))
+    row.locator("[data-act=wt-undo]").click(); pg.wait_for_timeout(400)
+    check("WS: Rückgängig stellt die Laufzeit an der Lüftung wieder her", ["lueftung_cw300", "set_filter_runtime", {"hours": 1840.4}] in pg.evaluate("window.__api.log"))
+    # Eigene Aufgabe nach Betriebsstunden: Stundenzähler wählen → Zählerstand wird Startstand
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1200, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
+    pg.goto(dense + "?lueftung&view=einstellungen/wartungsplaner"); pg.wait_for_timeout(600); auf(pg)
+    check("WS: Schalter für den Lüftungsfilter in den Einstellungen", pg.locator(f'{P} [data-set="maintenance.cw300"]').count() == 1)
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1200, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
+    pg.locator(f"{P} [data-act=s-wt-add]").click(); pg.wait_for_timeout(150)
+    r = pg.locator(f"{P} .wtask").first
+    r.locator('[data-set$=".title"]').fill("Pumpe warten")
+    r.locator('[data-set$=".mode"]').select_option("beides"); pg.wait_for_timeout(200)
+    r = pg.locator(f"{P} .wtask").first
+    check("WS: „beides“ zeigt Zeit- und Stundenfelder", r.locator('[data-set$=".interval"]').count() == 1 and r.locator('[data-set$=".sensor"]').count() == 1)
+    r.locator('[data-set$=".sensor"]').fill("sensor.pumpe_betriebsstunden"); r.locator('[data-set$=".sensor"]').dispatch_event("change"); pg.wait_for_timeout(200)
+    r = pg.locator(f"{P} .wtask").first
+    r.locator('[data-set$=".hours"]').fill("500")
+    check("WS: Zählerstand als Startstand übernommen", r.locator('[data-set$=".since_hours"]').input_value() == "1200" and "jetzt 1.200 h" in r.inner_text())
+    r.locator('[data-set$=".mode"]').select_option("stunden"); pg.wait_for_timeout(200)
+    check("WS: nur Stunden – keine Zeitfelder", pg.locator(f"{P} .wtask").first.locator('[data-set$=".interval"]').count() == 0)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    tk = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.maintenance.tasks)")
+    check("WS: gespeichert mit Zähler, Intervall und Startstand", len(tk) == 1 and tk[0]["mode"] == "stunden" and tk[0]["sensor"] == "sensor.pumpe_betriebsstunden"
+          and tk[0]["hours"] == 500 and tk[0]["since_hours"] == 1200)
+    tid = tk[0]["id"]
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1650, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
+    pg.locator(f'{P} .nav[data-to="wartung"]').click(); pg.wait_for_timeout(300)
+    row = pg.locator(f'{P} .wrow[data-task="{tid}"]')
+    check("WS: 450 von 500 h → demnächst, Intervall „alle 500 h“", "soon" in row.get_attribute("class") and "noch 50 h" in row.inner_text() and "alle 500 h" in row.inner_text())
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1720, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })"); pg.wait_for_timeout(300)
+    al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key === 'maint:{tid}').map(a => a.detail); }})()")
+    check("WS: nach 520 h fällig und gemeldet", "due" in row.get_attribute("class") and al == ["520 h gelaufen (alle 500 h)"])
+    row.locator("[data-act=wt-done]").click(); pg.wait_for_timeout(300)
+    calls = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "maintenance_done"]
+    check("WS: Erledigt merkt sich den Zählerstand, danach wieder 0 von 500 h", calls[-1]["task"] == tid and "0 von 500 h" in row.inner_text() and "ok" in row.get_attribute("class"))
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+    check("WS: Handy – nichts ragt aus der Seite", not pg.evaluate(WIDE))
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # Schalter aus → keine feste Aufgabe, Filtermeldung wieder aus der Regel „Lüftung“
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, maintenance: {{ ...p._layout.maintenance, cw300: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(300)
+    keys = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).map(a => a.key); }})()")
+    check("WS: Schalter aus – keine CW300-Aufgabe, Filter über die Regel „Lüftung“", pg.locator(f'{P} .wrow[data-task="cw300"]').count() == 0
+          and "maint:cw300" not in keys and "lueftung:binary_sensor.kwl_filter_wechseln" in keys)
+
+
 @gruppe("automationen")
 def automationen():
     # ---------- Automationen: nur Administratoren, an/aus, Suche, einfache Automation anlegen, HA-Editor ----------
@@ -3400,6 +3572,117 @@ def allgemein_erkennung():
     check("AL: Lademodi in den Wallbox-Einstellungen", pg.locator(f"{P} [data-wb-mode]").count() == 4)
 
 
+@gruppe("warnregeln")
+def warnregeln():
+    # ---------- Kühlgerät zu warm, Frostgefahr, Hitze, Briefkasten „Post ist da“ ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.evaluate("sessionStorage.removeItem('hv-alarms')")
+    pg.goto(dense + "?warnregeln"); pg.wait_for_timeout(900)
+    keys = lambda: pg.evaluate("Object.keys(window.__api.alarmSnap.alarms || {})")
+    btn = pg.locator(f"{P} .termin.post")
+    check("WR: Briefkasten erkannt – Knopf in der Kopfzeile, solange keine Post da ist verborgen", btn.count() == 1 and btn.is_hidden() and "post" not in keys())
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_klappe', 'on')"); pg.wait_for_timeout(400)
+    a = pg.evaluate("window.__api.alarmSnap.alarms.post || null")
+    check("WR: Einwurf öffnet → Hinweis „Post ist da“ mit Uhrzeit", bool(a) and a["level"] == "info" and a["title"] == "Post ist da" and a["detail"].startswith("eingeworfen um "))
+    check("WR: Kopfzeile zeigt „Post ist da · hh:mm“", btn.is_visible() and re.search(r"Post ist da · \d\d:\d\d", btn.inner_text()) is not None)
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_klappe', 'off')"); pg.wait_for_timeout(300)
+    check("WR: Klappe wieder zu – Post bleibt da", "post" in keys() and btn.is_visible())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverShow(); }})()"); pg.wait_for_timeout(300)
+    check("WR: Bildschirmschoner zeigt „Post ist da“", "Post ist da" in pg.locator(f"{P} .svcal").inner_text())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverHide(); }})()"); pg.wait_for_timeout(300)
+    btn.click(); pg.wait_for_timeout(400)
+    check("WR: Tippen = geleert (Befehl post_clear), Knopf und Meldung weg",
+          any(x[0] == "ws" and x[1] == "post_clear" for x in pg.evaluate("window.__api.log")) and btn.is_hidden() and "post" not in keys())
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_klappe', 'on')"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_entnahme', 'on')"); pg.wait_for_timeout(300)
+    check("WR: Entnahmeklappe öffnet → geleert", "post" not in keys())
+
+    # Temperaturen: erst nach 30 Minuten jenseits der Grenze
+    pg.evaluate("window.__api.set('sensor.kuehlschrank_temperatur', '9.5'); window.__api.set('sensor.gartenhaus_temperatur', '1')"); pg.wait_for_timeout(300)
+    check("WR: Kühlschrank 9,5 °C und Frost – noch keine Meldung vor Ablauf der Zeit",
+          not [k for k in keys() if k.startswith(("fridge:", "frost:"))])
+    pg.evaluate("(() => { for (const r of window.__api.temp.values()) r.since -= 31 * 60000; window.__api.alarmSync(); })()"); pg.wait_for_timeout(300)
+    al = pg.evaluate("window.__api.alarmSnap.alarms")
+    f, fr = al.get("fridge:sensor.kuehlschrank_temperatur"), al.get("frost:sensor.gartenhaus_temperatur")
+    check("WR: Kühlschrank zu warm (Warnung, Wert und Grenze)", bool(f) and f["level"] == "warn" and f["title"].startswith("Kühlschrank zu warm") and f["detail"] == "9,5 °C, Grenze 8 °C")
+    check("WR: Frostgefahr am Fühler mit Label „Haus Frost“", bool(fr) and fr["level"] == "warn" and fr["title"] == "Frostgefahr · Gartenhaus Temperatur")
+    check("WR: Kühlschrank zählt nicht als Raumtemperatur der Küche", pg.evaluate(f"{PP}._model.areas.get('kuche').tempId") == "sensor.kuche_temperatur")
+    pg.evaluate("window.__api.set('sensor.kuehlschrank_temperatur', '7.5')"); pg.wait_for_timeout(300)
+    check("WR: Entwarnung erst 1 °C unter der Grenze", "fridge:sensor.kuehlschrank_temperatur" in keys())
+    pg.evaluate("window.__api.set('sensor.kuehlschrank_temperatur', '6.5')"); pg.wait_for_timeout(300)
+    check("WR: … dann weg", "fridge:sensor.kuehlschrank_temperatur" not in keys())
+
+    # Einstellungen: vier neue feste Regeln mit Sensor-Auswahl, Grenzen unter „Erweitert“
+    pg.goto(dense + "?warnregeln&view=einstellungen/warnungen"); pg.wait_for_timeout(600); auf(pg)
+    n = lambda k: pg.locator(f"{P} [data-act=s-sens-open][data-k={k}]")
+    check("WR: Regeln Kühlgerät, Frost, Hitze, Briefkasten mit Schalter und Sensoren",
+          all(pg.locator(f'{P} [data-set="alerts.builtin.{k}"]').count() == 1 for k in ("fridge", "frost", "heat", "post"))
+          and n("fridge").inner_text().strip() == "1" and n("frost").inner_text().strip() == "1" and n("post").inner_text().strip() == "1"
+          and int(n("heat").inner_text().strip()) >= 3)
+    check("WR: Grenzen 8 / −12 / 3 / 28 °C und 30 Minuten",
+          [pg.locator(f'{P} [data-set="alerts.{k}"]').input_value() for k in ("fridge_max", "freezer_max", "frost_min", "heat_max", "temp_min")] == ["8", "-12", "3", "28", "30"])
+    n("post").click(); pg.wait_for_timeout(200)
+    check("WR: Briefkasten-Sensor in der Auswahl (Entnahmeklappe nicht als Einwurf)",
+          pg.locator(f'{P} .sensrow[data-sens=post] input[data-eid="binary_sensor.briefkasten_klappe"]').count() == 1
+          and pg.locator(f'{P} .sensrow[data-sens=post] input[data-eid="binary_sensor.briefkasten_entnahme"]').count() == 0)
+    # ohne Briefkasten kein Knopf in der Kopfzeile
+    pg.goto(dense); pg.wait_for_timeout(600)
+    check("WR: ohne Briefkasten kein Knopf", pg.locator(f"{P} .termin.post").count() == 0)
+
+
+@gruppe("grundlast")
+def grundlast():
+    # ---------- Grundlast & Stromfresser (Energie-Seite), PV-Ertrag gegen Prognose (Vorhersage), Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(900)
+    card = pg.locator(f"{P} .ewcard")
+    t = card.inner_text() if card.count() else ""
+    check("GL: Karte „Grundlast & Stromfresser“ auf der Energie-Seite", card.count() == 1 and "grundlast & stromfresser" in t.lower())
+    check("GL: letzte Nacht, Schnitt 3 Nächte mit Anstieg, 4 Wochen davor mit kWh im Jahr",
+          "Letzte Nacht" in t and "310 W" in t and "+49 %" in t and "208 W" in t and "kWh im Jahr" in t)
+    check("GL: 30 Nächte als Balken, gestiegene hervorgehoben, Linie für den Schnitt",
+          card.locator(".ewch rect").count() == 30 and card.locator(".ewch rect.hi").count() == 3 and card.locator(".ewref").count() == 1)
+    check("GL: Anstieg farbig", card.locator(".cts.more").count() == 1)
+    rows = card.locator(".ewrow")
+    check("GL: Stromfresser heute, größter zuerst", rows.count() == 2 and "Waschmaschine" in rows.nth(0).inner_text() and "1,4 kWh" in rows.nth(0).inner_text())
+    check("GL: Summe aller Geräte und Quelle", "alle Geräte 2,3 kWh" in t and "Energie-Dashboard" in t)
+    card.locator('[data-act=ew-day][data-d="y"]').click(); pg.wait_for_timeout(200)
+    check("GL: Umschalter Gestern", rows.count() == 1 and "Geschirrspüler" in rows.nth(0).inner_text()
+          and card.locator('[data-act=ew-day][data-d="y"]').get_attribute("aria-pressed") == "true")
+    card.locator('[data-act=ew-day][data-d="t"]').click(); pg.wait_for_timeout(200)
+    check("GL: ein Abruf beim Backend", len([x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "energie_wacht"]) == 1)
+    rows.nth(0).click(); pg.wait_for_timeout(200)
+    check("GL: Tipp auf ein Gerät öffnet die Details", pg.evaluate("window.__moreInfo") == "sensor.waschmaschine_energie")
+    # ohne Daten: Hinweis statt leerer Karte
+    pg.goto(dense + "?ewleer&view=energie"); pg.wait_for_timeout(900)
+    t = pg.locator(f"{P} .ewcard").inner_text()
+    check("GL: ohne Statistik Hinweise statt Werte", "Noch keine Grundlast" in t and "Einzelne Geräte" in t)
+    # Vorhersage: PV-Ertrag bisher gegen die Prognose bis jetzt
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(600)
+    fc = pg.locator(f"{P} .cside .fcast")
+    check("GL: ohne Solarprognose keine Ertragszeile", fc.locator(".fcist").inner_text().strip() == "")
+    pg.evaluate("""(() => { const a = window.__api, E = { unit_of_measurement: 'kWh', device_class: 'energy' };
+      a.set('sensor.energy_production_today', '11.2', E); a.set('sensor.energy_production_tomorrow', '20', E);
+      const p = document.querySelector('haus-visualisierung-panel'); p._dirty = true; p._schedule(); })()"""); pg.wait_for_timeout(500)
+    ist = fc.locator(".fcist")
+    check("GL: Vorhersage – heute bisher von erwartet, zu wenig farbig",
+          "heute bisher 3,1 von 8,4 kWh erwartet" in ist.inner_text() and "(37 %)" in ist.inner_text() and "low" in ist.get_attribute("class"))
+    # Einstellungen → Energie → Grundlast und PV-Ertrag
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500); stab(pg, "energie", "grundlast-und-pv-ertrag")
+    sec = pg.locator(f'{P} .set[data-sec=wacht]')
+    check("GL: Abschnitt mit beiden Regeln und Schwellen", sec.count() == 1
+          and sec.locator('[data-set="alerts.builtin.grundlast"]').is_checked() and sec.locator('[data-set="alerts.builtin.pv_ertrag"]').is_checked()
+          and sec.locator('[data-set="alerts.base_pct"]').input_value() == "20" and sec.locator('[data-set="alerts.pv_kwh"]').input_value() == "2")
+    inp = sec.locator('[data-set="alerts.pv_pct"]')
+    inp.fill("50"); inp.dispatch_event("change"); pg.wait_for_timeout(150)
+    check("GL: ungespeichert markiert", pg.locator(f'{P} .snav.dirty[data-sk=grundlast-und-pv-ertrag]').count() == 1)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.alerts)")
+    check("GL: Schwelle gespeichert", saved and saved["pv_pct"] == 50 and saved["builtin"]["grundlast"] is True)
+    stab(pg, "alarme", "warnungen")
+    check("GL: Regeln nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.grundlast"]').count() == 0)
+
+
 @gruppe("wasser")
 def wasser_gas():
     # ---------- Wasser & Gas: Karte auf der Energie-Seite, Dauerfluss nachts, Hauptventil ----------
@@ -3476,6 +3759,77 @@ def wasser_gas():
 
 
 
+@gruppe("luft")
+def luft():
+    # ---------- Luftqualität je Raum: Ampel, Kopfkarte, „Jetzt lüften“ / „Fenster schließen“, Stoßlüften, Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?lueftung&view=klima"); pg.wait_for_timeout(800)
+    col = lambda loc: loc.evaluate("e => getComputedStyle(e).backgroundColor")
+    card = pg.locator(f"{P} .aq[data-u=luft]")
+    check("LQ: Kopfkarte „Luftqualität“ auf der Klimaseite (Kompakt)", card.count() == 1 and "812 ppm" in card.inner_text() and "Büro" in card.inner_text()
+          and "gut" in card.locator(".techs").inner_text() and card.locator(".aqact [data-act=run]").count() == 0)
+    raq = pg.locator(f"{P} .krow[data-area=buro] .raq")
+    check("LQ: Ampel grün in der Raumzeile (Kompakt)", raq.is_visible() and "812 ppm" in raq.inner_text() and col(raq.locator("i")) == "rgb(79, 209, 139)")
+    check("LQ: Räume ohne CO₂-Fühler ohne Ampel", pg.locator(f"{P} .krow[data-area=bad] .raq").count() == 0)
+
+    pg.goto(base + "&lueftung&view=klima"); pg.wait_for_timeout(800)
+    pg.evaluate(f"{PP}._layout.confirm_quick = false")
+    tile = pg.locator(f"{P} .room[data-area=buro]")
+    check("LQ: Ampel in der Raumkachel (Komfort), kein Hinweis bei guter Luft", tile.locator(".raq").is_visible() and tile.locator(".rhint").is_hidden())
+    pg.evaluate("window.__api.set('sensor.buro_co2', 1550)"); pg.wait_for_timeout(300)
+    hint = tile.locator(".rhint")
+    check("LQ: CO₂ rot → Ampel rot, „Jetzt lüften, ca. 10 min“", col(tile.locator(".raq i")) == "rgb(255, 107, 91)" and hint.is_visible()
+          and "Jetzt lüften" in hint.inner_text() and "ca. 10 min" in hint.inner_text() and "CO₂ schlecht" in hint.inner_text())
+    card = pg.locator(f"{P} .aq[data-u=luft]")
+    check("LQ: Kopfkarte zeigt den schlechtesten Raum und „schlecht“", "1.550 ppm" in card.inner_text() and "schlecht" in card.locator(".techs").inner_text())
+    hint.locator("[data-act=run]").click(); pg.wait_for_timeout(300)
+    check("LQ: Knopf „Stoßlüften“ drückt den Knopf der echten Anlage", ["button", "press", {"entity_id": "button.kwl_stossluften"}] in pg.evaluate("window.__api.log"))
+    check("LQ: Kopfkarte hat den Knopf „Stoßlüften“", card.locator(".aqact [data-act=run]").count() == 1)
+    pg.evaluate("window.__api.set('select.kwl_modus', 'stosslueften')"); pg.wait_for_timeout(300)
+    check("LQ: beim Stoßlüften kein Knopf", card.locator(".aqact [data-act=run]").count() == 0)
+    pg.evaluate("window.__api.set('sensor.buro_co2', 1100)"); pg.wait_for_timeout(300)
+    check("LQ: CO₂ gelb → Ampel gelb, Hinweis bleibt", col(tile.locator(".raq i")) == "rgb(242, 201, 76)" and "CO₂ mäßig" in hint.inner_text())
+
+    # Fenster im Schlafzimmer seit 20 Minuten offen, Raum 2,4° kälter → „Fenster schließen“ (Temperatur beim Öffnen aus dem Verlauf)
+    sz = pg.locator(f"{P} .room[data-area=schlafzimmer] .rhint")
+    pg.evaluate("""(async () => { const v = await import('/modules/verlauf.js'); const r = v.TREND.get('sensor.schlafzimmer_temperatur');
+      const t = Date.now() - 20 * 60000; r.pts = [...r.pts.filter((p) => Math.abs(p[0] - t) > 30 * 60000), [t, 21.0]].sort((a, b) => a[0] - b[0]); })()""")
+    pg.evaluate("(() => { const s = window.__api.hass.states['binary_sensor.schlafzimmer_fenster']; s.last_changed = new Date(Date.now() - 20 * 60000).toISOString(); window.__api.set('sensor.schlafzimmer_temperatur', 18.6); })()")
+    pg.wait_for_timeout(300)
+    check("LQ: Fenster lange offen und Raum kälter → „Fenster schließen“", sz.is_visible() and "Fenster schließen" in sz.inner_text() and "2,4° kälter" in sz.inner_text()
+          and sz.locator("[data-act=run]").count() == 0)
+    pg.evaluate("window.__api.set('binary_sensor.schlafzimmer_fenster', 'off')"); pg.wait_for_timeout(300)
+    check("LQ: Fenster zu → kein Hinweis (Feuchte 52 %)", sz.is_hidden())
+    # Feuchte über 60 % und draußen spürbar trockener → lüften
+    pg.evaluate("window.__api.set('sensor.schlafzimmer_feuchte', 68)"); pg.wait_for_timeout(300)
+    check("LQ: feucht und draußen trockener → „Jetzt lüften“", sz.is_visible() and "draußen trockener" in sz.inner_text())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, luft: {{ ...p._layout.luft, hinweis: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("LQ: Hinweis abschaltbar", pg.locator(f"{P} .room[data-area=schlafzimmer] .rhint").is_hidden())
+
+    # Raumseite: Ampel neben Temperatur und Feuchte, Hinweis als Abzeichen, CO₂-Kachel in Ampelfarbe
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, luft: {{ ...p._layout.luft, hinweis: true }} }}; p._go('raum/buro'); }})()"); pg.wait_for_timeout(500)
+    haq = pg.locator(f"{P} .hero .haq")
+    check("LQ: Raumseite – Ampel mit CO₂-Wert", haq.is_visible() and "1.100 ppm CO₂" in haq.inner_text() and col(haq.locator("i")) == "rgb(242, 201, 76)")
+    check("LQ: Raumseite – Abzeichen „Jetzt lüften“", "Jetzt lüften" in pg.locator(f"{P} .hero-badges").inner_text())
+    check("LQ: CO₂-Kachel mit Ampelstufe", pg.locator(f'{P} .tile[data-eid="sensor.buro_co2"]').get_attribute("data-aq") == "1")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, luft: {{ ...p._layout.luft, enabled: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("LQ: ausgeschaltet – keine Ampel", pg.locator(f"{P} .hero .haq").is_hidden() and "lüften" not in pg.locator(f"{P} .hero-badges").inner_text())
+
+    # Einstellungen: Abschnitt „Luftqualität“ im Reiter Haustechnik, Kopplung nur mit Lüftung
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "luftqualitaet")
+    sec = pg.locator(f"{P} .set[data-sec=luftqualitaet]")
+    check("LQ: Abschnitt mit Grenzen, Hinweis und Regel", sec.count() == 1 and sec.locator('[data-set="luft.co2_gelb"]').input_value() == "1000"
+          and sec.locator('[data-set="luft.co2_rot"]').input_value() == "1400" and sec.locator('[data-set="alerts.builtin.luft"]').count() == 1
+          and sec.locator('[data-set="luft.cw300"]').count() == 0)
+    stab(pg, "alarme", "warnungen")
+    check("LQ: Regel nicht doppelt unter „Warnungen“", pg.locator(f'{P} .set[data-sec=warnungen] [data-set="alerts.builtin.luft"]').count() == 0)
+    pg.goto(dense + "?lueftung&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "luftqualitaet")
+    sec = pg.locator(f"{P} .set[data-sec=luftqualitaet]")
+    check("LQ: mit Lüftung – Schalter „Lüftung hochschalten“", sec.locator('[data-set="luft.cw300"]').count() == 1)
+    sec.locator('[data-set="luft.co2_rot"]').fill("1600"); sec.locator('[data-set="luft.co2_rot"]').dispatch_event("change"); pg.wait_for_timeout(200)
+    check("LQ: Grenze ändern → Punkt „ungespeichert“", "dirty" in pg.locator(f"{P} .snav[data-sk=luftqualitaet]").get_attribute("class"))
+
+
 @gruppe("lueftung")
 def lueftung():
     # ---------- Lüftung (Integration „Lüftung CW300“): Karte auf der Klima-Seite, Sprünge, Meldungen, Einstellungen ----------
@@ -3518,8 +3872,9 @@ def lueftung():
     check("LV: Störung nach einer Minute als Alarm mit Sprung zur Klima-Seite", bool(al) and al["level"] == "alarm" and al.get("to") == "klima" and "Störung" in al["title"])
     check("LV: keine doppelte Melder-Meldung", not [k for k in snap() if k.startswith("safety:") and "kwl" in k])
     pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(400)
-    al = snap().get("lueftung:binary_sensor.kwl_filter_wechseln")
-    check("LV: Filter wechseln als Hinweis mit Laufzeit", bool(al) and al["level"] == "info" and al.get("detail") == "1840 h Laufzeit")
+    al = snap().get("maint:cw300")
+    check("LV: Filter wechseln als Wartungshinweis mit Laufzeit (nicht doppelt)", bool(al) and al["level"] == "info" and al.get("detail") == "1840 h Laufzeit"
+          and al.get("to") == "wartung" and "lueftung:binary_sensor.kwl_filter_wechseln" not in snap())
     rb = card.locator(".lvfil [data-act=run]")
     check("LV: fälliger Filter – Knopf „Filter zurücksetzen“", rb.count() == 1 and "wechseln" in card.locator(".lvfil").inner_text())
     pg.evaluate(f"{PP}._layout.confirm_quick = false")

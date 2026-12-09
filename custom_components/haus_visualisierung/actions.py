@@ -35,7 +35,8 @@ _LOGGER = logging.getLogger(__name__)
 BUILTIN_PREFIX = {
     "contacts": "contact:", "window_heating": "heat:", "safety": "safety:", "alarm_panel": "alarmpanel:",
     "presence_away": "presence:", "locks": "lock:", "garage": "garage:", "battery": "battery", "offline": "offline", "mold": "mold:",
-    "water_flow": "water_flow:", "lueftung": "lueftung:", "kameras": "kameras:",
+    "water_flow": "water_flow:", "lueftung": "lueftung:", "kameras": "kameras:", "luft": "luft:", "grundlast": "grundlast", "pv_ertrag": "pv_ertrag:",
+    "fridge": "fridge:", "frost": "frost:", "heat": "hot:", "post": "post",
 }
 LEVEL_NAME = {"alarm": "Alarm", "warn": "Warnung", "info": "Hinweis"}
 TYPE_NAME = {"knx": "KNX-Telegramm", "switch": "Schalter", "siren": "Sirene", "tts": "Durchsage", "script": "Skript"}

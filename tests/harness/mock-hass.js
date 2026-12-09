@@ -1,8 +1,8 @@
-import { evaluate as evalAlertRules, FLOW, MOLD } from "./mock-alerts.js";
+import { evaluate as evalAlertRules, FLOW, MOLD, POST, TEMP } from "./mock-alerts.js";
 
 // Nachgebautes hass-Objekt mit Registern, Zuständen und Diensten.
 import { withDefaults } from "./modules/grundlagen.js";
-export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false, lueftung = false } = {}) {
+export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false, lueftung = false, warnregeln = false } = {}) {
   const states = {}, entities = {}, devices = {}, areas = {}, floors = {};
   let hass_panels_lueftung = false;
   const now = new Date().toISOString();
@@ -123,6 +123,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       ent("valve.hauptventil", "open", { friendly_name: "Hauptventil", device_class: "water" });
       ent("binary_sensor.wassermelder_keller", "off", { friendly_name: "Wassermelder Keller", device_class: "moisture" }, "flur");
     }
+    // Kühlschrank, Fühler mit Label „Haus Frost“ und Briefkasten nur mit ?warnregeln (Regeln Kühlgerät, Frost, Post)
+    if (warnregeln) {
+      temp("sensor.kuehlschrank_temperatur", "Kühlschrank Temperatur", "kuche", 5);
+      ent("sensor.gartenhaus_temperatur", 6, { friendly_name: "Gartenhaus Temperatur", device_class: "temperature", unit_of_measurement: "°C" }, null, { labels: ["haus_frost"] });
+      ent("binary_sensor.briefkasten_klappe", "off", { friendly_name: "Briefkasten Klappe", device_class: "opening" }, "eingang");
+      ent("binary_sensor.briefkasten_entnahme", "off", { friendly_name: "Briefkasten Entnahme", device_class: "door" }, "eingang");
+    }
     // Lüftungsanlage der Integration „Lüftung CW300“ nur mit ?lueftung: zwei Geräte (echte Anlage und Simulation),
     // Erkennung über Plattform und translation_key; die Entitäts-IDs sind absichtlich umbenannt
     if (lueftung) {
@@ -143,6 +150,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         lv("switch", "bypass_offnen", "off");
         lv("switch", "bypass_automatik", "on");
         lv("button", "filter_zurucksetzen", "unknown");
+        lv("button", "stossluften", "unknown");
         lv("sensor", "stossluften_ende", "unknown", { device_class: "timestamp" });
       }
       hass_panels_lueftung = true;
@@ -279,6 +287,19 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         const t = Date.now();
         return { events: [{ id: "e1", kinds: ["person"], camera_id: "c_entry", start: t - 600000, thumb: "" }, { id: "e2", kinds: ["vehicle"], camera_id: "c_einfahrt", start: t - 3600000, thumb: "" }], truncated: false, errors: [] };
       }
+      // Energie-Überwachung (energiewacht.py): Grundlast der letzten 30 Nächte, Stromfresser, PV-Ertrag gegen Prognose
+      if (msg.type.endsWith("/energie_wacht")) {
+        api.log.push(["ws", "energie_wacht"]);
+        if (/[?&]ewleer\b/.test(location.search)) return { base: { nights: [] }, top: { src: "" }, pv: { actual: null } };
+        const d0 = new Date(); d0.setHours(12, 0, 0, 0);
+        const nights = Array.from({ length: 30 }, (_, i) => ({ d: new Date(d0.getTime() - (29 - i) * 86400000).toLocaleDateString("sv-SE"), w: i >= 27 ? 310 : 200 + (i % 4) * 5 }));
+        return {
+          base: { nights, src: "Energie-Dashboard", from: 0, to: 5, recent: 310, ref: 207.5 },
+          top: { src: "Energie-Dashboard", today: [{ eid: "sensor.waschmaschine_energie", name: "Waschmaschine", kwh: 1.42 }, { eid: "sensor.trockner_energie", name: "Trockner", kwh: 0.9 }],
+            yesterday: [{ eid: "sensor.geschirrspueler_energie", name: "Geschirrspüler", kwh: 1.1 }], sum_today: 2.32, sum_yesterday: 1.1 },
+          pv: { actual: 3.1, expected: 8.4, day: 11.2, src: "Energie-Dashboard", low: true },
+        };
+      }
       if (msg.type === "energy/get_prefs") { api.log.push(["ws", "energy_prefs"]); return { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.netz_bezug_gesamt" }], flow_to: [] }], device_consumption: [] }; }
       // Standard-Dashboard: Home Assistant speichert es je Benutzer bzw. für alle (Schlüssel „core“)
       if (msg.type === "frontend/set_user_data" || msg.type === "frontend/set_system_data") {
@@ -301,6 +322,14 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         if (A.type === "knx" && !A.address) { const e = new Error("Aktion unvollständig (Entität, Gruppenadresse oder TTS-Dienst fehlt)"); e.code = "invalid"; throw e; }
         return { calls: A.type === "knx" ? [{ domain: "knx", service: "send", data: { address: A.address, payload: A.payload } }] : [{ domain: "script", service: "turn_on", data: {} }] };
       }
+      if (msg.type.endsWith("/post_clear")) {
+        // wie das Backend: „Post ist da“ zurücksetzen
+        api.log.push(["ws", "post_clear", msg]);
+        const ok = !!POST.since;
+        POST.since = 0; POST.by = "";
+        api.alarmSync();
+        return { ok };
+      }
       if (msg.type.endsWith("/appliance_ack")) {
         // wie das Backend: Gerät „fertig“ → „aus“
         api.log.push(["ws", "appliance_ack", msg]);
@@ -322,8 +351,11 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
           { url: svg(1000, 1500, "#68c"), w: 1000, h: 1500, caption: "", date: "2026-09-01T10:00:00Z" }];
         return { count: photos.length, updated: photos.length ? Date.now() / 1000 - 600 : 0, error: "", busy: false, photos };
       }
-      if (msg.type.endsWith("/push_info")) return { services: ["mobile_app_iphone_tobias", "mobile_app_pixel", "persistent_notification"], targets: ["mobile_app_iphone_tobias", "mobile_app_pixel"], active: [] };
-      if (msg.type.endsWith("/push_test")) { api.log.push(["ws", "push_test", {}]); return { targets: (layout.push && layout.push.targets && layout.push.targets.length) ? layout.push.targets : ["mobile_app_iphone_tobias", "mobile_app_pixel"] }; }
+      if (msg.type.endsWith("/push_info")) return { services: ["mobile_app_iphone_tobias", "mobile_app_pixel", "persistent_notification"], targets: ["mobile_app_iphone_tobias"], active: [],
+        persons: [{ id: "tobias", entity_id: "person.tobias", name: "Tobias", auto: ["mobile_app_iphone_tobias"], phones: ["mobile_app_iphone_tobias"], enabled: true, quiet: false, home: true },
+          { id: "zweite_person", entity_id: "person.zweite_person", name: "Zweite Person", auto: [], phones: [], enabled: true, quiet: true, home: true }],
+        extra: (layout.push && layout.push.targets || []).filter((t) => t !== "mobile_app_iphone_tobias") };
+      if (msg.type.endsWith("/push_test")) { api.log.push(["ws", "push_test", {}]); return { targets: ["mobile_app_iphone_tobias", ...((layout.push && layout.push.extra) || [])] }; }
       // PIN (wie websocket.py): gespeichert wird im Backend; hier im Klartext im Testzustand
       if (msg.type.endsWith("/pin_set")) {
         api.log.push(["ws", "pin_set", msg]);
@@ -427,11 +459,24 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         api.log.push(["ws", "maintenance_done", msg]);
         const tasks = ((layout.maintenance || {}).tasks || []).map((t) => t.id);
         const batt = msg.task.startsWith("batt:") && !!hass.states[msg.task.slice(5)];  // Batteriewechsel je Gerät
-        if (!tasks.includes(msg.task) && !batt) { const e = new Error("Aufgabe nicht gefunden"); e.code = "not_found"; throw e; }
+        const cw = msg.task === "cw300" && !!hass.states["sensor.kwl_filter_laufzeit"];  // Filter der Lüftung CW300
+        if (!tasks.includes(msg.task) && !batt && !cw) { const e = new Error("Aufgabe nicht gefunden"); e.code = "not_found"; throw e; }
         const M = api.maint, d = new Date(), day = msg.date || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         const e = M[msg.task] = M[msg.task] || { history: [] };
-        if (msg.undo) e.history = e.history.slice(0, -1); else e.history = [...e.history, { date: day, by: "Tobias" }];
-        if (e.history.length) { e.last = e.history[e.history.length - 1].date; e.by = "Tobias"; } else delete M[msg.task];
+        // Betriebsstunden: Zählerstand merken (CW300: Laufzeit davor, Rückgängig stellt sie wieder her)
+        const t = ((layout.maintenance || {}).tasks || []).find((x) => x.id === msg.task);
+        const cnt = cw ? "sensor.kwl_filter_laufzeit" : t && t.mode && t.mode !== "zeit" ? t.sensor : "";
+        const hv = cnt && hass.states[cnt] ? parseFloat(hass.states[cnt].state) : NaN;
+        if (msg.undo) {
+          const prev = e.history[e.history.length - 1];
+          e.history = e.history.slice(0, -1);
+          if (cw && prev && typeof prev.hours === "number") { api.log.push(["lueftung_cw300", "set_filter_runtime", { hours: prev.hours }]); api.set("sensor.kwl_filter_laufzeit", prev.hours); }
+        } else {
+          e.history = [...e.history, { date: day, by: "Tobias", ...(Number.isFinite(hv) ? { hours: hv } : {}) }];
+          if (cw) { api.log.push(["button", "press", { entity_id: "button.kwl_filter_zurucksetzen" }]); api.applyService("button", "press", { entity_id: "button.kwl_filter_zurucksetzen" });
+            api.set("sensor.kwl_filter_laufzeit", 0); api.set("binary_sensor.kwl_filter_wechseln", "off"); }
+        }
+        if (e.history.length) { const l = e.history[e.history.length - 1]; e.last = l.date; e.by = "Tobias"; if ("hours" in l) e.hours = l.hours; else delete e.hours; } else delete M[msg.task];
         api.maint = { ...M };
         if (api.layoutCb) setTimeout(() => api.layoutCb({ maintenance: api.maint }), 0);
         return { maintenance: api.maint };
@@ -527,6 +572,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       return { version: window.__HAUS_VIS__.VERSION, options: {}, layout, maintenance: api.maint };
     },
     connection: { subscribeMessage: async (cb, msg) => {
+      // To-do-Listen (wie todo/item/subscribe): sofort alle Einträge, danach bei jeder Änderung
+      if (msg && msg.type === "todo/item/subscribe") {
+        api.log.push(["ws", "todo_subscribe", { entity_id: msg.entity_id }]);
+        const l = (api.todoCbs[msg.entity_id] = api.todoCbs[msg.entity_id] || []);
+        l.push(cb); setTimeout(() => cb({ items: structuredClone(api.todo[msg.entity_id] || []) }), 0);
+        return () => { api.todoCbs[msg.entity_id] = (api.todoCbs[msg.entity_id] || []).filter((c) => c !== cb); };
+      }
       if (msg && msg.type === "weather/subscribe_forecast") {
         api.log.push(["ws", "subscribe_forecast", { entity_id: msg.entity_id, forecast_type: msg.forecast_type }]);
         api.fcCbs.push(cb); setTimeout(() => cb({ type: msg.forecast_type, forecast: api.forecast }), 0);
@@ -551,6 +603,25 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     // Vorhersage (täglich): heute, morgen … – mild; Tests setzen mit fcSet([[hoch, tief, Lage], …]) andere Werte
     forecast: [], fcCbs: [],
     calEvents: {}, calFail: false,
+    // To-do-Listen: Einträge je Entität; todoSet legt Liste samt Entität an (Zustand = offene Einträge)
+    todo: {}, todoCbs: {}, todoUid: 0,
+    todoSet(eid, name, items, features = 71) {
+      api.todo[eid] = items.map((it) => ({ uid: `u${++api.todoUid}`, status: "needs_action", ...(typeof it === "string" ? { summary: it } : it) }));
+      api.set(eid, String(api.todo[eid].filter((i) => i.status !== "completed").length), { friendly_name: name, supported_features: features });
+      (api.todoCbs[eid] || []).forEach((cb) => cb({ items: structuredClone(api.todo[eid]) }));
+    },
+    todoService(svc, data) {
+      const eid = [].concat(data.entity_id || [])[0], l = api.todo[eid];
+      if (!l) throw new Error(`unbekannte Liste ${eid}`);
+      const find = (k) => l.find((i) => i.uid === k || i.summary === k);
+      if (svc === "add_item") l.push({ uid: `u${++api.todoUid}`, summary: data.item, status: "needs_action", ...(data.description ? { description: data.description } : {}) });
+      else if (svc === "update_item") { const it = find(data.item); if (it && data.status) it.status = data.status; if (it && data.rename) it.summary = data.rename; }
+      else if (svc === "remove_item") { const it = find(data.item); if (it) l.splice(l.indexOf(it), 1); }
+      else if (svc === "remove_completed_items") api.todo[eid] = l.filter((i) => i.status !== "completed");
+      const now = api.todo[eid];
+      api.set(eid, String(now.filter((i) => i.status !== "completed").length));
+      (api.todoCbs[eid] || []).forEach((cb) => cb({ items: structuredClone(now) }));
+    },
     autoMeta: {}, // Automationen: Bereich und Beschreibung je Entität (Tests setzen sie)
     fcSet(rows) {
       const d0 = new Date(); d0.setHours(12, 0, 0, 0);
@@ -608,6 +679,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     alarmSnap: (() => { try { const s = JSON.parse(sessionStorage.getItem("hv-alarms")); if (s) return s; } catch (e) { /* neu */ } return { rev: 0, alarms: {}, log: [], today: { alarm: 0, warn: 0, info: 0 }, mode: { mode: "zuhause", since: 0, by: "Automatik", panel: null, sync: false, code: false } }; })(),
     mold: MOLD,
     flow: FLOW,
+    temp: TEMP,
+    post: POST,
     /* wie AlertMonitor._process + AlarmBook.sync: Warnregeln (mock-alerts.js) auswerten, aktive Meldungen in den Schnappschuss */
     alarmSync() {
       const P = document.querySelector("haus-visualisierung-panel");
@@ -655,6 +728,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       return { alarm: res };
     },
     applyService(d, svc, data) {
+      if (d === "todo") { api.todoService(svc, data); return; }
       const ids = [].concat(data.entity_id || []);
       for (const e of ids) {
         const st = hass.states[e]; if (!st) continue;

@@ -133,13 +133,16 @@ function buildModel(h, L) {
       }) || null;
     }
     if (!a.humId || !h.states[a.humId]) a.humId = sensors.find((e) => dc(h.states[e]) === "humidity") || null;
+    // Luftqualität (luft.js): erster CO₂- bzw. VOC-Fühler nach Namen (wie luft.py)
+    a.co2Id = sensors.find((e) => dc(h.states[e]) === "carbon_dioxide") || null;
+    a.vocId = sensors.find((e) => /^volatile_organic_compounds/.test(dc(h.states[e]) || "")) || null;
     a.lights = a.groups.light || [];
     a.covers = a.groups.cover || [];
     a.contacts = a.groups.contact || [];
     a.presence = a.groups.presence || [];
     a.climates = a.groups.climate || [];
     a.media = a.groups.media || [];
-    a.watch = [...a.lights, ...a.covers, ...a.contacts, ...a.presence, ...a.climates, ...a.media, ...(a.groups.lock || []), ...(a.groups.safety || []), a.tempId, a.humId].filter(Boolean);
+    a.watch = [...a.lights, ...a.covers, ...a.contacts, ...a.presence, ...a.climates, ...a.media, ...(a.groups.lock || []), ...(a.groups.safety || []), a.tempId, a.humId, a.co2Id, a.vocId].filter(Boolean);
   }
   for (const b of batteries) if (b.areaId && areas.has(b.areaId)) areas.get(b.areaId).batteries.push(b.eid);
 

@@ -25,12 +25,12 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | Bereich | Was die Visualisierung kann |
 | --- | --- |
 | **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
-| **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko |
-| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten |
+| **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“ |
+| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
-| **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push mit Aktionsknöpfen und Eskalation, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
-| **Alltag** | Müllabfuhr und Termine, Familienkalender, Wartungsplaner, Automationen anlegen und schalten |
+| **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push je Person mit Ruhezeiten, Aktionsknöpfen und Eskalation, Heimkommen, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
+| **Alltag** | Müllabfuhr und Termine, Familienkalender, Einkaufsliste und Pinnwand, Wartungsplaner, Automationen anlegen und schalten |
 | **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
 | **Einrichtung und Pflege** | Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
 
@@ -108,6 +108,9 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Wasser | `haus_wasser` | Wasserzähler (Zählerstand) |
 | Haus Gas | `haus_gas` | Gaszähler (Zählerstand) |
 | Haus Hauptventil | `haus_hauptventil` | Hauptventil Wasser (`valve`, Schalter) |
+| Haus Kühlgerät | `haus_kuehlgeraet` | Temperatur von Kühlschrank oder Gefriergerät (Warnung „zu warm“) |
+| Haus Frost | `haus_frost` | am Bereich: frostgefährdeter Raum; an Sensoren: Fühler für „Frostgefahr“ |
+| Haus Briefkasten | `haus_briefkasten` | Kontakt am Briefkasten („Post ist da“; Name mit Entnahme/Tür = Entnahmeklappe) |
 
 Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
@@ -189,6 +192,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Warnregel „Lüftung“: Störung des Abluftlüfters als Alarm (nach einer Minute), fälliger Filterwechsel als Hinweis;
   dann in der Lüftungs-Integration die eigenen Meldungen ausschalten. Auf Wunsch zieht die Lüftung mit dem Hausmodus
   mit: Abwesend und Urlaub stellen sie auf „Abwesend“, zurück zu Hause wieder auf „Normal“.
+- **Luftqualität je Raum:** CO₂- und VOC-Fühler der Räume als Ampel (CO₂ grün unter 1.000 ppm, gelb bis 1.400, rot
+  darüber, einstellbar; VOC nur bei Einheit ppb oder µg/m³) in den Raumkacheln der Klimaseite, auf der Raumseite und in
+  der Karte „Luftqualität“ mit dem schlechtesten Raum. Die Raumkachel zeigt „Jetzt lüften, ca. 10 min“ bei schlechter
+  Luft oder bei über 60 % Feuchte, wenn die Außenluft spürbar trockener ist, und „Fenster schließen“, wenn ein Fenster
+  länger als 15 Minuten offen ist und der Raum 2° kälter wurde; mit Lüftung CW300 dazu den Knopf „Stoßlüften“.
+  Warnregel „Luftqualität“: CO₂ 15 Minuten rot als Hinweis (nur Zuhause, nicht bei offenem Fenster). Auf Wunsch
+  schaltet die Lüftung CW300 von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück.
 
 ### Energie, Strompreis und Prognose
 
@@ -202,6 +212,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   bzw. je Monat fürs Jahr, Kosten zu festen Preisen (Wasser in €/m³ mit Abwasser, Gas in ct/kWh mit Umrechnung
   m³ → kWh) und dem Vergleich zum Schnitt der letzten 4 Wochen. Die Zähler kommen aus dem Energie-Dashboard, über
   die Labels oder die Geräteklasse (Wasser, Gas mit Zählerstand); die Werte aus der Langzeitstatistik.
+- **Grundlast und Stromfresser:** Karte auf der Energie-Seite mit der Grundlast jeder Nacht (ruhigste Stunde
+  zwischen 0 und 5 Uhr, Stundenmittel des Hausverbrauchs wie im Energie-Dashboard, sonst aus dem Hausverbrauch-Sensor
+  bzw. PV + Netz − Speicher), Verlauf der letzten 30 Nächte, Schnitt der letzten 3 Nächte gegen die 4 Wochen davor und
+  den 5 größten Verbrauchern heute bzw. gestern mit Kosten (Geräte aus „Einzelne Geräte“ im Energie-Dashboard, sonst
+  alle Energiezähler mit Gerät). Steigt die Grundlast deutlich (Standard: 20 % und 40 W), kommt ein Hinweis.
+- **PV-Ertrag gegen Prognose:** der Ertrag seit Mitternacht neben der Stundenprognose bis jetzt („heute bisher 3,1
+  von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
+  erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
   Autarkie, Stromkosten und Bilanz sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
 - **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
@@ -233,13 +251,28 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Sicherheit und Alarme
 
 - **Alarmmanager:** feste Warnregeln (Fenster und Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor,
-  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Wetter, Haushaltsgeräte,
-  Dauerfluss nachts) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
+  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Luftqualität, Kühlgerät zu warm,
+  Frostgefahr, Hitze im Raum, Briefkasten, Wetter, Haushaltsgeräte, Dauerfluss nachts, Grundlast, PV-Ertrag) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
   Stummschalten, Protokoll, Fehlalarm-Auswertung und Push-Meldungen mit Aktionsknöpfen über die Companion-App.
 - **Leck-Warnung „Dauerfluss nachts“:** läuft im Nachtfenster (Standard 0–5 Uhr) mindestens 30 Minuten am Stück
   Wasser (Zählerstand steigt mindestens alle 5 Minuten bzw. Durchfluss über 0), gibt es eine Warnung. Mit
   eingestelltem Hauptventil bieten Dauerfluss und ausgelöste Wassermelder im Alarmmanager „Hauptventil schließen“
   an, immer mit Rückfrage und nie automatisch.
+- **Temperatur-Warnungen:** Kühlschrank über 8 °C bzw. Gefriergerät über −12 °C (Fühler nach Namen oder Label „Haus
+  Kühlgerät“), Frostgefahr unter 3 °C in Garage, Keller, Gartenhaus und Ähnlichem (oder Label „Haus Frost“) und Hitze
+  über 28 °C in Innenräumen (Hinweis, nur Zuhause), jeweils erst nach 30 Minuten; Grenzen unter „Erweitert“.
+- **Briefkasten „Post ist da“:** Öffnet der Kontakt am Briefkasten (Name oder Label „Haus Briefkasten“), zeigen
+  Kopfzeile und Bildschirmschoner „Post ist da · 10:42“, dazu ein Hinweis (Push, Popup am Display). Weg ist er nach
+  Tippen auf den Knopf in der Kopfzeile, beim Öffnen einer Entnahmeklappe (Name mit Entnahme oder Tür) oder am
+  nächsten Tag.
+- **Push-Meldungen je Person:** Handys werden über die Companion-App den Personen zugeordnet (änderbar). Je Person
+  einstellbar: Stufen, „nur wenn zuhause“ bzw. „nur wenn unterwegs“, Themen und eine Ruhezeit (Uhrzeit oder solange
+  der Hausmodus „Nacht“ ist), in der Warnungen und Hinweise lautlos ankommen. Alarme kommen immer laut, Eskalation
+  an alle. Dienste ohne Person (z. B. Telegram) als weitere Empfänger.
+- **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt (optional mit Fahrzeit-Sensor, z. B. Waze),
+  zeigt „10′“ am Personenbild, im Schoner und als Popup am Wanddisplay. Vor der Ankunft auf Wunsch eine leise
+  Meldung an alle, die zuhause sind, und je Person Szenen, Licht oder Lüftung, standardmäßig nur bei leerem Haus.
+  Alarmanlage und Schloss werden nie automatisch geschaltet.
 - **Eskalation und Aktionen:** KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos) oder Skript, jeweils mit
   Zurücksetzen.
 - **Hausmodus** Zuhause, Nacht, Abwesend, Urlaub: Automatik nach Personen und Uhrzeit, Kopplung mit Alarmo, Regeln je
@@ -270,8 +303,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Familienkalender:** Seite „Kalender“ als Monatsraster mit mehrtägigen Terminen als Balken und allen Terminen des
   gewählten Tages daneben, Farbe und Name je Kalender (z. B. ein iCloud-Kalender je Familienmitglied), Müllabfuhr mit
   Tonnenfarbe. Apple-Kalender einbinden: siehe [Kalender](#kalender).
+- **Einkaufsliste und Pinnwand:** Seite „Listen“ aus den To-do-Listen von Home Assistant (z. B. Integration
+  „Einkaufsliste“ oder „Lokale To-do-Liste“, auch Bring!, Todoist, Google Tasks). Je Liste wählbar: Einkauf zum Abhaken
+  mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel oder Liste zum Abhaken; ohne Einstellung nach dem Namen.
+  Dazu die Karte „Einkauf“ auf der Übersicht, „Einkauf 3“ in der Kopfzeile und die offenen Einkäufe im Bildschirmschoner.
 - **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
   und Fälligkeit auf der Seite „Wartung“, „Erledigt“ für alle Benutzer, fällige Aufgaben als Hinweis in den Meldungen.
+  Fällig nach Zeit, nach Betriebsstunden (Stundenzähler) oder nach dem, was zuerst eintritt; der Filter der
+  Lüftung CW300 erscheint automatisch als Aufgabe, „Erledigt“ setzt seine Laufzeit an der Lüftung zurück.
   Batteriewechsel quittiert man auf der Seite „Batterien“ („Gewechselt“), die Wartung listet sie je Gerät mit Laufzeit.
 - **Automationen** (nur für Administratoren): alle Automationen von Home Assistant mit Bereich, Beschreibung und
   „zuletzt ausgelöst“, Suche und Schalter zum Aktivieren. Einfache Automationen (ein Auslöser: Uhrzeit, Sonne oder
@@ -318,11 +357,11 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   ans Gerät; neue Alarme füllen den Bildschirm rot, mit „Quittieren“ und „1 h stumm“ am Gerät, die PIN fragt ein
   Tastenfeld ab. Je Display lassen sich ein Raum (eigene Seite mit Klima, Hausmodus, Szenen, Licht und Rollos des Bereichs), ein
   Bewegungsmelder zum Aufwecken und Popups für kurze Meldungen („Waschmaschine fertig“, „Person an der Tür“) einstellen.
-  Kacheln der Startseite auch für Heizung, Lüftung, Wasser und Kameras; eine Seite „Termine“ zeigt heute und morgen in
+  Kacheln der Startseite auch für Heizung, Lüftung, Wasser und Kameras; eine Seite „Heute“ zeigt Wetter, Müll und Termine von heute und morgen in
   den Farben der Kalender, eine Seite „Wetter“ Temperatur, Regen und PV-Prognose der nächsten 12 Stunden, die Seite
   „Haus“ unter den Meldungen „Was war los?“ (Klingel, Türen, Kamera-Erkennungen, Alarme). Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile ab 0.12.0).
 
 ### Einstellungen und Pflege
 

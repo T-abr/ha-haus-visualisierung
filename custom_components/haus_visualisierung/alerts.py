@@ -1,7 +1,8 @@
 """Warnungen im Hintergrund auswerten und als Push-Benachrichtigung verschicken.
 
 Die Regeln stehen nur hier: feste Regeln (Fenster, Fenster beim Heizen, Melder, Schloss, Garagentor,
-Batterien, offline, Schimmelrisiko, Geräte, Wartung, Wetter) und eigene Regeln. Das Panel, das Wandpanel
+Batterien, offline, Schimmelrisiko, Kühlgerät, Frost, Hitze, Briefkasten, Geräte, Wartung, Wetter, Grundlast und
+PV-Ertrag über energiewacht.py) und eigene Regeln. Das Panel, das Wandpanel
 und die Displays zeigen die aktiven Meldungen nur an (Alarmmanager-Abo, alarms.py). So kommen Meldungen
 auch an, wenn kein Panel offen ist.
 """
@@ -34,7 +35,9 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 
 from .actions import ActionRunner
 from .appliances import ApplianceTracker
+from .briefkasten import Mailbox, post_sensors
 from .alarms import ACKED, MUTED, AlarmBook
+from .energiewacht import EnergieWacht
 from homeassistant.util import dt as dt_util
 
 from .akku import AkkuLader
@@ -42,9 +45,13 @@ from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_U
 from .erkennung import labelled
 from .kameras import cam_alerts, cam_watch, protect_entities
 from .lueftung import vent_alerts, vent_entities
-from .maintenance import due_info, due_text
+from .luft import AirWatch, air_alert_detail, air_cfg, room_co2
+from .maintenance import CW300, counter, task_due
+from .heimkommen import Heimkommen
 from .mode import HouseMode
+from .personen import Empfaenger, quiet_payload
 from .presence import PresenceSimulator
+from .temperaturen import FROST_RE, TempWatch, fridge_sensors
 from .wasser import FlowWatch, water_meters
 from .weather import WeatherWatch
 
@@ -67,7 +74,9 @@ STATELESS = {"scene", "button", "input_button", "event"}
 OUTDOOR_RE = re.compile(r"(au(ß|ss)en|garten|drau(ß|ss)en|outdoor|grundst(ü|ue)ck)", re.IGNORECASE)
 # Fühler im Wintergarten oder Gartenhaus messen nicht die Außentemperatur (wie NOT_OUTDOOR_SENSOR_RE im Frontend)
 NOT_OUTDOOR_SENSOR_RE = re.compile(r"(winter ?garten|garten ?haus|gartenh(ü|ue)tte)", re.IGNORECASE)
-TECH_RE = re.compile(r"(vorlauf|r(ü|ue)cklauf|speicher|puffer|kessel|kamin|solar|kollektor|boiler|warmwasser|abgas|cpu)", re.IGNORECASE)
+# Technische Fühler zählen nicht als Raumtemperatur, auch nicht Kühl- und Gefriergeräte (wie TECH_RE im Frontend)
+TECH_RE = re.compile(r"(vorlauf|r(ü|ue)cklauf|speicher|puffer|kessel|kamin|solar|kollektor|boiler|warmwasser|abgas|cpu"
+                     r"|k(ü|ue)hlschrank|k(ü|ue)hltruhe|gefrier|tiefk(ü|ue)hl|fridge|freezer)", re.IGNORECASE)
 LEVEL_ORDER = {"alarm": 3, "warn": 2, "info": 1}
 LEVEL_NAME = {"alarm": "Alarm", "warn": "Warnung", "info": "Hinweis"}
 BATT_ICON = "mdi:battery-alert-variant-outline"
@@ -226,7 +235,9 @@ class _Room:
     groups: dict[str, list[str]]
     temp_id: str | None = None
     hum_id: str | None = None
+    co2_id: str | None = None
     indoor: bool = True
+    frost: bool = False        # frostgefährdet (Garage, Keller … oder Label „Haus Frost“), Regel „Frostgefahr“
 
 
 class AlertMonitor:
@@ -249,6 +260,7 @@ class AlertMonitor:
         self._vent: dict[str, str] = {}  # Lüftungsanlage (lueftung.py): Schlüssel → Entität
         self._cams: dict = {}  # UniFi Protect (kameras.py): Kameras, Festplatten …
         self._last_sent: dict[str, float] = {}
+        self._sent_to: dict[str, list[str]] = {}  # Meldung → Ziele, die sie bekommen haben (für Entwarnen/Entfernen)
         self._baseline_done = False
         self._eval_pending: Callable[[], None] | None = None
         self._rebuild_due = False
@@ -261,15 +273,26 @@ class AlertMonitor:
         self.weather = WeatherWatch(hass, self)
         self.akku = AkkuLader(hass, self._schedule)
         self.flow = FlowWatch()
+        self.temps = TempWatch()
+        self.post = Mailbox(hass, self._schedule)
+        self._post_ids: set[str] = set()  # Einwurf- und Entnahme-Sensoren des Briefkastens
+        self._post_clear: list[str] = []
+        self.energie = EnergieWacht(hass, lambda: self.layout, self._schedule)
+        self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
+        self.heim = Heimkommen(hass, self)
+        self.air = AirWatch()
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
         hass = self.hass
         await self.book.async_load()
         await self.appliances.async_load()
+        await self.post.async_load()
         self.book.mode_info = self.house.status
+        self.book.heim_info = self.heim.snapshot
         self.house.async_start()
         self.sim.async_start()
+        self.heim.async_start()
         self.akku.async_start()
         self._rebuild()
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
@@ -289,6 +312,7 @@ class AlertMonitor:
     def async_stop(self) -> None:
         self.house.async_stop()
         self.sim.async_stop()
+        self.heim.async_stop()
         self.akku.async_stop()
         for unsub in self._unsubs:
             with contextlib.suppress(Exception):
@@ -312,6 +336,7 @@ class AlertMonitor:
         self._rebuild()
         self.appliances.update()
         self.weather.refresh(force=True)
+        self.energie.refresh()
         current = {a.key: a for a in self.evaluate()}
         self.book.sync(current, silent_new=True)
         for alert in current.values():
@@ -371,10 +396,12 @@ class AlertMonitor:
         for room in rooms.values():
             area = area_reg.async_get_area(room.area_id)
             room.temp_id, room.hum_id = self._room_climate(room, area)
+            room.co2_id = room_co2(hass.states.get, sorted(room.groups.get("sensor", []), key=self._sort_name))
             floor = floor_reg.async_get_floor(area.floor_id) if area and area.floor_id else None
             room.indoor = not OUTDOOR_RE.search(room.name) and not (area and "haus_aussen" in (area.labels or ())) and not (
                 floor and (floor.floor_id in outdoor_floors or OUTDOOR_RE.search(floor.name))
             )
+            room.frost = bool(FROST_RE.search(room.name)) or bool(area and "haus_frost" in (area.labels or ()))
         self._rooms = list(rooms.values())
         self._outdoor = self._find_outdoor()
         self._batteries = batteries
@@ -392,6 +419,8 @@ class AlertMonitor:
         self._vent = vent_entities(hass)
         self._cams = protect_entities(hass)
         self._detected = self._detect()
+        self.post.clear_ids = self._post_clear
+        self._post_ids = set(self.sensors("post")) | set(self._post_clear)
         # Ergänzte Sensoren der festen Regeln: Raum über die Registry, damit Name, Ziel und Heizen passen
         added = {e for c in (layout.get("alerts", {}).get("sensors") or {}).values() if isinstance(c, dict)
                  for e in (c.get("add") or []) if isinstance(e, str) and e}
@@ -405,7 +434,8 @@ class AlertMonitor:
         self.appliances.rebuild()
         self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
                        | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch()
-                       | set(self.sensors("water_flow"))
+                       | set(self.sensors("water_flow")) | self._post_ids
+                       | {e for k in ("fridge", "frost", "heat") for e in self.sensors(k)}
                        | {e for k, e in self._vent.items() if k in ("storung_abluftlufter", "filter_wechseln")}
                        | cam_watch(self._cams))
 
@@ -417,6 +447,8 @@ class AlertMonitor:
             return [e for r in self._rooms for e in r.groups.get(cat, [])]
 
         contacts = group("contact")
+        inserts, self._post_clear = post_sensors(self.hass.states.async_all("binary_sensor"),
+                                                 set(labelled(self.hass, "haus_briefkasten", ("binary_sensor",))))
         # Störung und Filter der Lüftung bzw. Festplatten von Protect meldet die eigene Regel
         vent = set(self._vent.values()) | set(self._cams.get("disks") or [])
         return {
@@ -432,6 +464,11 @@ class AlertMonitor:
             "alarm_panel": list(self._panels),
             "mold": [r.hum_id for r in self._rooms if r.hum_id and r.indoor],
             "water_flow": water_meters(self.hass, self.layout),
+            "fridge": fridge_sensors(self.hass.states.async_all("sensor"), set(labelled(self.hass, "haus_kuehlgeraet", ("sensor",)))),
+            "frost": list(dict.fromkeys([r.temp_id for r in self._rooms if r.temp_id and r.frost]
+                                        + labelled(self.hass, "haus_frost", ("sensor",)))),
+            "heat": [r.temp_id for r in self._rooms if r.temp_id and r.indoor and not r.frost],
+            "post": inserts,
         }
 
     def sensors(self, key: str) -> list[str]:
@@ -442,10 +479,14 @@ class AlertMonitor:
         out += [e for e in (c.get("add") or []) if isinstance(e, str) and e and e not in off]
         return list(dict.fromkeys(out))
 
+    def _sort_name(self, e: str) -> str:
+        st = self.hass.states.get(e)
+        return str((st.attributes.get("friendly_name") if st else e) or e).lower()
+
     def _room_climate(self, room: _Room, area: Any) -> tuple[str | None, str | None]:
         """Temperatur- und Feuchtefühler des Raums – wie im Panel: Vorgabe des Bereichs, sonst der erste passende."""
         get = self.hass.states.get
-        sensors = sorted(room.groups.get("sensor", []), key=lambda e: str((get(e).attributes.get("friendly_name") if get(e) else e) or e).lower())
+        sensors = sorted(room.groups.get("sensor", []), key=self._sort_name)
         t_id = getattr(area, "temperature_entity_id", None) if area else None
         h_id = getattr(area, "humidity_entity_id", None) if area else None
         if not t_id or get(t_id) is None:
@@ -528,21 +569,53 @@ class AlertMonitor:
             del self._mold[area_id]
         return out
 
+    def _air_alerts(self, rule_on: bool, mode: str, now: float) -> list[Alert]:
+        """Luftqualität (luft.py): Räume, deren CO₂ lange rot ist, als Hinweis; dazu die Kopplung an die Lüftung."""
+        get = self.hass.states.get
+        cfg = air_cfg(self.layout)
+        rooms = {r.area_id: r for r in self._rooms if r.co2_id and r.indoor}
+        red = self.air.update([(a, num(get(r.co2_id))) for a, r in rooms.items()], cfg, now)
+        self.air.couple(self.hass, cfg, self._vent.get("modus"), bool(red), mode)
+        out: list[Alert] = []
+        if not rule_on:
+            return out
+        for area_id in sorted(red):
+            r = rooms[area_id]
+            v = num(get(r.co2_id))
+            if v is None or any(is_on(get(e)) for e in r.groups.get("contact", [])):
+                continue
+            path = f"raum/{area_id}"
+            out.append(Alert(f"luft:{area_id}", "info", f"Luft verbraucht · {r.name}", air_alert_detail(v), path,
+                             icon="mdi:molecule-co2", eid=r.co2_id, to=path))
+        return out
+
     @property
     def maintenance(self):
         return self.hass.data.get(DOMAIN, {}).get("maintenance")
 
+    def _cw300_task(self) -> bool:
+        """Filter der Lüftung CW300 als feste Wartungsaufgabe (dann meldet die Regel „Lüftung“ nur Störungen)."""
+        cfg = self.layout.get("maintenance", {})
+        return bool(cfg.get("enabled", True) and cfg.get("cw300", True) and self._vent.get("filter_laufzeit"))
+
     def _maint_alerts(self) -> list[Alert]:
-        """Wartungsplaner: fällige Aufgaben als Hinweis (Seite Wartung)."""
+        """Wartungsplaner: fällige Aufgaben als Hinweis (Seite Wartung), nach Zeit und/oder Betriebsstunden."""
         cfg = self.layout.get("maintenance", {})
         if not cfg.get("enabled", True) or not self.maintenance:
             return []
-        state, today, out = self.maintenance.data, dt_util.now().date(), []
+        get, state, today, out = self.hass.states.get, self.maintenance.data, dt_util.now().date(), []
         for t in cfg.get("tasks", []):
-            _due, days = due_info(t, state, today)
-            if days is None or days <= 0:
-                out.append(Alert(f"maint:{t['id']}", "info", f"Wartung fällig · {t.get('title') or 'Aufgabe'}", due_text(days), "wartung",
+            due, text = task_due(t, state, today, get)
+            if due:
+                out.append(Alert(f"maint:{t['id']}", "info", f"Wartung fällig · {t.get('title') or 'Aufgabe'}", text, "wartung",
                                  icon=_mdi(t.get("icon")) or "mdi:wrench-clock", to="wartung"))
+        if self._cw300_task():
+            flag = get(self._vent.get("filter_wechseln", ""))
+            run, limit = counter(get, self._vent["filter_laufzeit"]), counter(get, self._vent.get("filter_wechselintervall"))
+            if (flag is not None and flag.state == "on") or (run is not None and limit and run >= limit):
+                text = f"{run:.0f} h Laufzeit" if run is not None else "Wechselintervall erreicht"
+                out.append(Alert(f"maint:{CW300}", "info", "Wartung fällig · Lüftungsfilter (CW300)", text, "wartung",
+                                 icon="mdi:air-filter", to="wartung"))
         return out
 
     # ---------- Auswertung (wie evalAlerts im Panel) ----------
@@ -661,6 +734,16 @@ class AlertMonitor:
             out.extend(self._mold_alerts(cfg, now))
         else:
             self._mold.clear()
+        for rule in ("fridge", "frost", "heat"):
+            if b.get(rule, True) and mode_ok(rule):
+                out.extend(Alert(key, level, title, detail, to, icon=icon, eid=eid, to=to)
+                           for key, level, title, detail, icon, eid, to in self.temps.alerts(
+                               rule, self.sensors(rule), get, cfg, now, self._name, self._area_of.get))
+            else:
+                self.temps.clear(rule)
+        if b.get("post", True) and mode_ok("post") and (p := self.post.alert()):
+            title, detail, since = p
+            out.append(Alert("post", "info", title, detail, "", icon="mdi:mailbox-up-outline", eid=self.post.by, ts=since))
         if b.get("water_flow", True) and mode_ok("water_flow"):
             for e, since in self.flow.alerts(self.sensors("water_flow"), get, cfg, now, dt_util.now()):
                 out.append(Alert(f"water_flow:{e}", "warn", f"Dauerfluss · {self._name(e)}",
@@ -668,12 +751,16 @@ class AlertMonitor:
                                  icon="mdi:pipe-leak", eid=e, to="energie", fmt="since", ts=since))
         else:
             self.flow.clear()
+        out.extend(self._air_alerts(b.get("luft", True) and mode_ok("luft"), mode, now))
         if b.get("lueftung", True) and mode_ok("lueftung"):
             out.extend(Alert(key, level, title, detail, "klima", icon=icon, eid=eid, to="klima", fmt=fm)
-                       for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now))
+                       for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now, filter_due=not self._cw300_task()))
         if b.get("kameras", True) and mode_ok("kameras"):
             out.extend(Alert(key, level, title, detail, "sicherheit", icon=icon, eid=eid, to="sicherheit", fmt=fm)
                        for key, level, title, detail, icon, eid, fm in cam_alerts(get, self._cams, now, self._name))
+        out.extend(Alert(key, level, title, detail, "energie", icon=icon, to="energie")
+                   for key, level, title, detail, icon in self.energie.evaluate(
+                       cfg, b.get("grundlast", True) and mode_ok("grundlast"), b.get("pv_ertrag", True) and mode_ok("pv_ertrag")))
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)
@@ -716,6 +803,8 @@ class AlertMonitor:
             self._schedule()
             return
         if eid in self._watch:
+            if eid in self._post_ids:
+                self.post.on_state(eid, self.sensors("post"), old, new)
             if eid in self.appliances.watch and self._baseline_done:
                 self.appliances.update()
             self._schedule()
@@ -737,6 +826,7 @@ class AlertMonitor:
         if self._baseline_done:
             self.appliances.update()
             self.weather.refresh()
+            self.energie.refresh()
         self._schedule(0)
 
     @callback
@@ -774,11 +864,8 @@ class AlertMonitor:
         return self.layout.get("push", {})
 
     def targets(self) -> list[str]:
-        cfg = self.push.get("targets") or []
-        services = self.hass.services.async_services().get("notify", {})
-        if cfg:
-            return [t for t in cfg if t in services]
-        return sorted(s for s in services if s.startswith("mobile_app_"))
+        """Alle Ziele ohne Filter (Eskalation, Testmeldung) – siehe personen.py."""
+        return self.empfaenger.everyone()
 
     @callback
     def _notify_new(self, alert: Alert) -> None:
@@ -840,15 +927,23 @@ class AlertMonitor:
     @callback
     def _send(self, alert: Alert, resolved: bool, clear: bool = False) -> None:
         payload = self.payload(alert, resolved, clear)
-        for target in self.targets():
-            self.hass.async_create_task(self._call(target, payload))
+        if resolved:
+            # Entwarnen bzw. entfernen nur dort, wo die Meldung angekommen ist (lautlos, wie die Meldung selbst)
+            targets = dict.fromkeys(self._sent_to.pop(alert.key, []), True)
+        else:
+            targets = self.empfaenger.for_alert(alert.key, alert.level)
+            self._sent_to[alert.key] = list(dict.fromkeys([*self._sent_to.get(alert.key, []), *targets]))
+        quiet = quiet_payload(payload) if not clear else payload
+        for target, still in targets.items():
+            self.hass.async_create_task(self._call(target, quiet if still else payload))
         if self.push.get("persistent", False):
             nid = f"haus_visualisierung_{alert.key}"
             if resolved:
                 pn_dismiss(self.hass, nid)
             else:
                 pn_create(self.hass, f"{alert.detail or LEVEL_NAME.get(alert.level, '')}", f"{LEVEL_NAME.get(alert.level, '')}: {alert.title}", nid)
-        self.sent.append({"key": alert.key, "resolved": resolved, "clear": clear, "payload": payload})
+        self.sent.append({"key": alert.key, "resolved": resolved, "clear": clear, "payload": payload,
+                          "targets": {t: bool(q) for t, q in targets.items()}})
         del self.sent[:-50]
 
     async def _call(self, target: str, payload: dict) -> None:
@@ -891,9 +986,12 @@ class AlertMonitor:
         payload = self.payload(esc)
         payload["data"]["push"]["sound"] = {"name": "default", "critical": 1, "volume": 1.0}
         payload["data"]["channel"] = "alarm_stream"
-        for target in self.targets():
+        targets = self.targets()
+        self._sent_to[alert.key] = list(dict.fromkeys([*self._sent_to.get(alert.key, []), *targets]))
+        for target in targets:
             self.hass.async_create_task(self._call(target, payload))
-        self.sent.append({"key": alert.key, "resolved": False, "clear": False, "payload": payload, "escalation": True})
+        self.sent.append({"key": alert.key, "resolved": False, "clear": False, "payload": payload, "escalation": True,
+                          "targets": targets})
         del self.sent[:-50]
 
     async def _user_name(self, user_id: str | None) -> str | None:
@@ -929,6 +1027,8 @@ class AlertMonitor:
     def status(self) -> dict:
         return {
             "targets": self.targets(),
+            "persons": self.empfaenger.status(),
+            "extra": self.empfaenger.extra(),
             "active": [{"key": a.key, "level": a.level, "title": a.title} for a in self._active.values()],
         }
 

@@ -5,6 +5,7 @@
 import { esc, icon, NF0, NF1, num, setHtml } from "./grundlagen.js";
 import { condIcon, condName, fcDays, shadeHeadline, shadeHints, weatherIdOf } from "./wetter.js";
 import { outdoorTemp } from "./klima.js";
+import { pvIstHTML } from "./grundlast.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -119,7 +120,7 @@ function fcastCardHTML(h, L, variant = "") {
   return `<div class="glass fcast${variant ? ` ${variant}` : ""}" data-u="fcast" data-eid="${esc(wid)}">
     <div class="fch">${wid ? `<button class="fcnow" data-act="more" data-eid="${esc(wid)}" title="Wetter"><ha-icon icon="mdi:weather-partly-cloudy"></ha-icon><b class="fct"></b><small class="fcc"></small></button>` : `<span class="fcnow">${icon("mdi:solar-power-variant")}<b>Solarprognose</b></span>`}
       <span class="sp"></span><span class="fcpv"></span></div>
-    <div class="fcs"></div><div class="fchint"></div></div>`;
+    <div class="fcist"></div><div class="fcs"></div><div class="fchint"></div></div>`;
 }
 
 const WD = (d, i) => (i === 0 ? "Heute" : i === 1 ? "Morgen" : d.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", ""));
@@ -143,6 +144,13 @@ function updateFcast(el, ctx) {
   if (sv && fin(sv.tomorrow)) pvParts.push(`morgen <b>${kwhTxt(sv.tomorrow)} kWh</b>`);
   setHtml(el.querySelector(".fcpv"), pvParts.length ? `${icon("mdi:solar-power-variant")}<span>PV ${pvParts.join(" · ")}</span>` : "");
   el.classList.toggle("haspv", !!pvParts.length);
+  // PV-Ertrag bisher gegen die Stundenprognose (Backend, energiewacht.py)
+  const ist = el.querySelector(".fcist");
+  if (ist) {
+    const r = sc ? pvIstHTML(h, L, () => { if (el.isConnected) updateFcast(el, ctx); }) : { html: "", low: false };
+    setHtml(ist, r.html);
+    ist.classList.toggle("low", r.low);
+  }
   // Tage: Wetter (bis 5), sonst nur die Tage der Solarprognose
   let days = wid ? fcDays(h, wid).slice(0, 5) : [];
   if (!days.length && sv && sv.byOffset.size) {

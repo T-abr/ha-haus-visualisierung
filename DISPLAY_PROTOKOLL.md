@@ -80,7 +80,7 @@ Palette der Visualisierung.
 `schoner`: Minuten ohne Berührung bis zum Bildschirmschoner (0 = aus), `schoner_hell`: Helligkeit dabei in %
 (gilt die geringere aus Schoner und Tag/Nacht). Ab Firmware 0.4.0.
 
-`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“) ab Firmware 0.10.0, `wetter` (Seite „Wetter“) ab 0.11.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
+`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
 „Nacht“) wahr ist; 0 = dunkel bis zur Berührung. `wecken`: bei neuer Alarm-Meldung hell schalten.
 
 ### `kopf`
@@ -106,7 +106,8 @@ Inhalt des Bildschirmschoners (nur wenn eingeschaltet, sonst `null`), wie am Wan
 
 Welche Elemente kommen, stellt man unter Einstellungen → Wandpanel → Bildschirmschoner ein (gilt für Panel und
 Displays): abgeschaltete Teile fehlen in `zeile`, `hinweis` bzw. `status` ist dann `null`. Optional steht in `zeile`
-die Innentemperatur (`home-thermometer`). Die Temperatur bei `weather-*` ist die des Außenfühlers, sonst der
+die Innentemperatur (`home-thermometer`). In `termine` steht vorneweg „Post ist da · 10:42“ (Symbol `bell`, `hot` = `true`), solange
+der Briefkasten Post meldet. Die Temperatur bei `weather-*` ist die des Außenfühlers, sonst der
 Wetter-Entität (wie `kopf.wetter.t`).
 
 ### `klingel`
@@ -168,7 +169,8 @@ Popup“). `null`, solange nichts wartet:
 
 Popups gibt es für neue Meldungen (Warnung, Info; Alarme nur, wenn das Alarm-Vollbild aus ist), fertige
 Haushaltsgeräte und (ab 2.9.0) Erkennungen „Person“ und „Paket“ der Klingelkamera von UniFi Protect („Person an der
-Tür“, Symbol `doorbell-video`, `s` = Kamera und Uhrzeit; „OK“ schließt nur das Popup); was beim Start der Integration schon offen ist, kommt nicht als Popup. `n` zählt jedes Popup: Ein
+Tür“, Symbol `doorbell-video`, `s` = Kamera und Uhrzeit; „OK“ schließt nur das Popup) sowie Heimkommen („Tobias kommt
+heim“, Symbol `home-account`, `s` = „in etwa 10 min“ und Uhrzeit; verschwindet bei der Ankunft, Protokoll unverändert); was beim Start der Integration schon offen ist, kommt nicht als Popup. `n` zählt jedes Popup: Ein
 neues `n` zeigt das Fenster (über Seiten und Schoner, unter Alarm, Klingel und PIN), bei `wecken` = `true` (nicht im
 Hausmodus „Nacht“) auch hell. `s` Details und Uhrzeit, `mehr` = weitere wartende Popups. „OK“ schließt es am Gerät
 sofort und schickt `popup:ok:<n>`; die Integration schickt dann das nächste oder `null`. Ein Popup verschwindet auch
@@ -251,7 +253,7 @@ Ab 2.9.0 (jede Firmware ab 0.4.0):
 
 Quellen wie die Karten der Übersicht im Panel: Integration „Solarthermie“ (sonst Speicher, Heizkurve und Vorlauf aus
 Einstellungen → Heizung), „Lüftung CW300“, Wasserzähler und Hauptventil aus Einstellungen → Wasser & Gas, UniFi Protect.
-Ab Firmware 0.10.0 öffnet ein Tipp auf `morgen` die Seite „Termine“, wenn sie im Dock steht.
+Ab Firmware 0.10.0 öffnet ein Tipp auf `morgen` die Seite „Termine“ (ab 0.12.0 „Heute“), wenn sie im Dock steht.
 
 ### `hinweis`
 
@@ -277,11 +279,12 @@ Dienst schicken (siehe unten); leer = kein Knopf.
 
 ### `termine`
 
-Seite „Termine“ (Firmware ab 0.10.0), `null`, solange `termine` nicht in `seiten` steht. Bis zu 8 Zeilen für heute und
-morgen, je Tag zuerst eine Überschrift:
+Seite „Heute“ (bis Firmware 0.11.0 „Termine“, ab 0.10.0), `null`, solange `termine` nicht in `seiten` steht. Bis zu 8
+Zeilen für heute und morgen; die Termine von heute stehen ohne Überschrift oben (die Seite heißt so), vor denen von
+morgen steht die Überschrift „Morgen“:
 
 ```json
-[{"k": 1, "t": "Heute"}, {"z": "ganztags", "t": "Geburtstag Oma", "s": "Familie", "f": "#5aa0ff"},
+[{"z": "ganztags", "t": "Geburtstag Oma", "s": "Familie", "f": "#5aa0ff"},
  {"z": "10:00", "t": "Zahnarzt", "s": "Tobias", "f": "#4cbf6b"},
  {"k": 1, "t": "Morgen"}, {"z": "Abfuhr", "t": "Gelbe Tonne", "s": "Müllabfuhr", "f": "#f2c230"}]
 ```
@@ -290,6 +293,19 @@ morgen, je Tag zuerst eine Überschrift:
 Kalenders wie auf der Seite „Kalender“ (Abfuhren: Farbe der Tonne). Termine wie in Kopfzeile und Schoner: laufende
 mehrtägige zählen zu heute, begonnene bleiben bis zu ihrem Ende, derselbe Termin aus zwei Kalendern nur einmal. `[]`
 zeigt „Heute und morgen nichts geplant“.
+
+### `heute`
+
+Wetterzeile oben rechts auf der Seite „Heute“ (Firmware ab 0.12.0), `null`, solange `termine` nicht in `seiten` steht
+oder keine Wetter-Entität gefunden ist:
+
+```json
+{"i": "weather-rainy", "t": "6°", "s": "2° bis 9° · Regen ab 15 Uhr"}
+```
+
+`i` Symbol und `t` Temperatur jetzt wie in der Kopfzeile, `s` Tief und Hoch des Tages (Tagesvorhersage, sonst die
+restlichen Stunden) und Regen bis Mitternacht aus der stündlichen Vorhersage („trocken“, „Regen jetzt“,
+„Regen ab 15 Uhr“); ohne Vorhersage der Wetterzustand („Regen“).
 
 ### `wetter`
 
@@ -370,6 +386,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Seite „Termine“ wird „Heute“ mit Wetterzeile, Bereich `heute`) | ab 3.6.0 | ab 0.12.0 |
 | 1 (Seite „Wetter“, „Was war los?“ auf der Seite Haus, Tipp aufs Wetter öffnet die Seite Wetter; Firmware aus GitHub-Releases) | ab 3.0.0 | ab 0.11.0 |
 | 1 (Seite „Termine“, Tipp auf Termine öffnet sie; Kacheln Heizung/Lüftung/Wasser/Kameras, Raumseite mit Hausmodus und Szenen, Kamera-Popups: jede ab 0.4.0 bzw. 0.9.0) | ab 2.9.0 | ab 0.10.0 |
 | 1 (Wecken über Bewegungsmelder, Popups, Raumseite) | ab 2.4.0 | ab 0.9.0 (Raumseite: jede ab 0.4.0) |

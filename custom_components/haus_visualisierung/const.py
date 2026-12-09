@@ -71,6 +71,14 @@ DEFAULT_LAYOUT: dict = {
         "enabled": True,               # Karte zeigen
         "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Lüftung „Abwesend“, zurück → „Normal“
     },
+    "luft": {                  # Luftqualität je Raum (luft.py, Panel modules/luft.js; Ampel auf Klima- und Raumseite)
+        "enabled": True,               # Ampel in Raumkacheln und Raumseite, Kopfkarte „Luftqualität“
+        "co2_gelb": 1000,              # CO₂ gelb ab … ppm
+        "co2_rot": 1400,               # CO₂ rot über … ppm
+        "hinweis": True,               # „Jetzt lüften“ / „Fenster schließen“ in den Raumkacheln
+        "alarm_min": 15,               # Warnregel „Luftqualität“: Hinweis nach … Minuten rot
+        "cw300": False,                # Lüftung CW300 auf „Intensiv“, solange ein Raum rot ist
+    },
     "kameras": {               # Kameras (UniFi Protect + Protect Visualisierung, kameras.py; Karte auf der Seite Sicherheit)
         "enabled": True,               # Karte „Kameras“ statt der einfachen Kamera-Kacheln
         "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Privatsphäre-Modus aus, zurück → an
@@ -110,7 +118,14 @@ DEFAULT_LAYOUT: dict = {
             "weather": True,           # Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
             "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
+            "luft": True,              # Luftqualität: CO₂ lange rot (luft.py)
             "kameras": True,           # UniFi Protect: Kamera offline, Protect nicht erreichbar, Festplatte (kameras.py)
+            "fridge": True,            # Kühlschrank/Gefriergerät zu warm (temperaturen.py)
+            "frost": True,             # Frostgefahr in Garage, Keller … (temperaturen.py)
+            "heat": True,              # Hitze im Raum (temperaturen.py, Hinweis)
+            "post": True,              # Briefkasten: Post ist da (briefkasten.py, Hinweis)
+            "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
+            "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden
@@ -119,12 +134,23 @@ DEFAULT_LAYOUT: dict = {
         "flow_from": "00:00",          # Dauerfluss: Nachtfenster von …
         "flow_to": "05:00",            # … bis (auch über Mitternacht)
         "flow_min": 30,                # … und ab … Minuten Wasserfluss am Stück
+        "fridge_max": 8,               # Kühlschrank zu warm über … °C
+        "freezer_max": -12,            # Gefriergerät zu warm über … °C
+        "frost_min": 3,                # Frostgefahr unter … °C
+        "heat_max": 28,                # Hitze im Raum über … °C
+        "temp_min": 30,                # Temperaturregeln erst nach … Minuten jenseits der Grenze melden
+        "base_pct": 20,                # Grundlast: letzte 3 Nächte mindestens … % über den 4 Wochen davor
+        "base_w": 40,                  # … und mindestens … W
+        "pv_pct": 60,                  # PV-Ertrag: melden unter … % der Prognose bis jetzt
+        "pv_kwh": 2,                   # … sobald bis jetzt mindestens … kWh erwartet waren
         "rules": [],                   # eigene Regeln
         "sensors": {},                 # feste Regeln: {Regel: {"off": [abgewählte erkannte], "add": [ergänzte]}}
     },
     "push": {                      # Push-Benachrichtigungen über die Companion-App
         "enabled": True,
-        "targets": [],                 # notify-Dienste ohne „notify.“; leer = alle mobile_app_*
+        "targets": [],                 # früher gewählte Empfänger (gilt, bis Personen eingestellt sind) – siehe personen.py
+        "persons": {},                 # je Person (ohne „person.“): {enabled, targets, levels, where, quiet …} – personen.py
+        "extra": [],                   # weitere Empfänger ohne Person (notify-Dienste ohne „notify.“)
         "levels": {"alarm": True, "warn": True, "info": True},
         "resolved": "clear",           # clear = Meldung entfernen | notify = Entwarnung | none
         "cooldown": 10,                # Minuten, bevor dieselbe Warnung erneut gemeldet wird
@@ -150,6 +176,13 @@ DEFAULT_LAYOUT: dict = {
         "disarm": True,                # Alarm aus: aus Nacht/Abwesend/Urlaub zurück auf Zuhause
         "arm": False,                  # Abwesend bzw. Urlaub einschalten
         "scope": "wall",               # wall = nur Wandpanels und Wanddisplays | all = alle Geräte
+    },
+    "heim": {                      # Heimkommen (heimkommen.py): „ist in 10 min zuhause“
+        "enabled": False,
+        "minutes": 10,                 # ab … Minuten vor der Ankunft melden und schalten
+        "notify": True,                # leise Push-Meldung an alle, die schon zuhause sind
+        "only_empty": True,            # Aktionen nur, wenn gerade niemand zuhause ist
+        "persons": {},                 # je Person (ohne „person.“): {enabled, travel, ents, vent}
     },
     "presence_sim": {              # Anwesenheits-Simulation (presence.py)
         "enabled": False,
@@ -222,6 +255,12 @@ DEFAULT_LAYOUT: dict = {
         "colors": {},                  # {calendar_id: "#rrggbb"} Farbe auf der Seite Kalender, fehlt = feste Reihe
         "names": {},                   # {calendar_id: "Anna"} Anzeigename, fehlt = Name der Entität
     },
+    "listen": {                    # Einkaufsliste und Pinnwand aus den To-do-Listen (todo.*), Seite „Listen“
+        "enabled": True, "page": True,
+        "card": True,                  # Karte „Einkauf“ auf der Übersicht
+        "header": True, "saver": True, # „Einkauf 3“ in der Kopfzeile, „Einkauf: Milch, Brot“ im Bildschirmschoner
+        "lists": {},                   # {todo_id: "shop"|"board"|"list"|"-"}, fehlt = nach Namen (Einkauf, Pinnwand, sonst Liste)
+    },
     "appliances": {                # Haushaltsgeräte: „läuft“/„fertig“, Energie und Kosten je Durchgang (appliances.py)
         "enabled": True,
         "auto": True,                  # ohne Einträge: Leistungssensoren nach Namen (Waschmaschine, Trockner, Spülmaschine)
@@ -230,7 +269,10 @@ DEFAULT_LAYOUT: dict = {
     "maintenance": {               # Wartungsplaner: wiederkehrende Aufgaben (erledigt-Daten: maintenance.py)
         "enabled": True,
         "lead_days": 14,               # „demnächst“ ab … Tagen vor der Fälligkeit
-        "tasks": [],                   # [{id, title, icon, interval, unit (tage|wochen|monate|jahre), since, note}]
+        "cw300": True,                 # Filter der Lüftung CW300 als feste Aufgabe (wenn erkannt)
+        # [{id, title, icon, interval, unit (tage|wochen|monate|jahre), since, note,
+        #   mode (zeit|stunden|beides), sensor (Stundenzähler), hours (Intervall in h), since_hours (Zählerstand)}]
+        "tasks": [],
     },
     "wallbox": {                   # Technik: Karte „Wallbox“ (EVCC u. a.)
         "enabled": True, "area": "", "power": "", "mode": "", "soc": "", "limit": "",
@@ -260,7 +302,7 @@ ARM_ACTIONS = ["none", "disarm", "arm_home", "arm_night", "arm_away", "arm_vacat
 # In welchen Hausmodi die festen Regeln gelten, wenn nichts eingestellt ist
 # Feste Warnregeln, deren Sensoren in den Einstellungen wählbar sind (alerts.sensors)
 SENSOR_RULES = ("contacts", "window_heating", "safety", "locks", "garage", "battery", "offline", "presence_away",
-                "alarm_panel", "mold", "water_flow")
-BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"]}
+                "alarm_panel", "mold", "water_flow", "fridge", "frost", "heat", "post")
+BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"], "heat": ["zuhause"], "luft": ["zuhause"]}
 ACTION_TYPES = ["knx", "switch", "siren", "tts", "script"]
 ACTION_WHEN = ["neu", "eskalation"]

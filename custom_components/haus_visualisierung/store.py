@@ -21,8 +21,9 @@ from .const import (
     STORAGE_VERSION,
 )
 from .display import sanitize_displays
-from .maintenance import UNITS as MAINT_UNITS
+from .maintenance import MODES as MAINT_MODES, UNITS as MAINT_UNITS
 from .grundriss import sanitize_grundriss
+from .personen import PERSON_DEFAULT, TOPIC_IDS, WHERE
 from .scenes import sanitize_scenes
 
 _LIST_OF_STR = (
@@ -65,6 +66,15 @@ def _alerts(raw: dict) -> dict:
     out["flow_from"] = _time(raw.get("flow_from"), out["flow_from"])
     out["flow_to"] = _time(raw.get("flow_to"), out["flow_to"])
     out["flow_min"] = _int(raw.get("flow_min"), 5, 300, 30)
+    out["fridge_max"] = _int(raw.get("fridge_max"), 0, 20, 8)
+    out["freezer_max"] = _int(raw.get("freezer_max"), -30, 0, -12)
+    out["frost_min"] = _int(raw.get("frost_min"), -10, 10, 3)
+    out["heat_max"] = _int(raw.get("heat_max"), 20, 45, 28)
+    out["temp_min"] = _int(raw.get("temp_min"), 0, 240, 30)
+    out["base_pct"] = _int(raw.get("base_pct"), 5, 200, 20)
+    out["base_w"] = _int(raw.get("base_w"), 5, 2000, 40)
+    out["pv_pct"] = _int(raw.get("pv_pct"), 10, 95, 60)
+    out["pv_kwh"] = _int(raw.get("pv_kwh"), 1, 50, 2)
     if isinstance(raw.get("modes"), dict):
         out["modes"] = {k: _modes(v) for k, v in raw["modes"].items() if k in out["builtin"] and isinstance(v, list)}
     rules = []
@@ -206,6 +216,57 @@ def _push(raw: dict) -> dict:
     if raw.get("resolved") in ("clear", "notify", "none"):
         out["resolved"] = raw["resolved"]
     out["cooldown"] = _int(raw.get("cooldown"), 0, 1440, out["cooldown"])
+    out["extra"] = list(dict.fromkeys(t.removeprefix("notify.") for t in _str_list(raw.get("extra"))))[:20]
+    persons = raw.get("persons") if isinstance(raw.get("persons"), dict) else {}
+    out["persons"] = {pid: _push_person(p) for pid, p in list(persons.items())[:30]
+                      if isinstance(pid, str) and _PID.match(pid) and isinstance(p, dict)}
+    return out
+
+
+_PID = re.compile(r"^[a-z0-9_]{1,80}$")
+
+
+def _push_person(raw: dict) -> dict:
+    """Push je Person (personen.py): an/aus, Handys, Stufen, Ort, Ruhezeit, abgewählte Themen."""
+    out = copy.deepcopy(PERSON_DEFAULT)
+    for key in ("enabled", "quiet", "quiet_night"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["targets"] = list(dict.fromkeys(t.removeprefix("notify.") for t in _str_list(raw.get("targets"))))[:10]
+    if isinstance(raw.get("levels"), dict):
+        for lvl in out["levels"]:
+            if isinstance(raw["levels"].get(lvl), bool):
+                out["levels"][lvl] = raw["levels"][lvl]
+    if raw.get("where") in WHERE:
+        out["where"] = raw["where"]
+    out["quiet_from"] = _time(raw.get("quiet_from"), out["quiet_from"])
+    out["quiet_to"] = _time(raw.get("quiet_to"), out["quiet_to"])
+    out["topics_off"] = [t for t in TOPIC_IDS if t in _str_list(raw.get("topics_off"))]
+    return out
+
+
+_HEIM_DOMAINS = ("scene.", "script.", "light.", "switch.", "input_boolean.", "fan.")
+
+
+def _heim(raw: dict) -> dict:
+    """Heimkommen (heimkommen.py): Schalter, Minuten, Meldung, Aktionen je Person."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["heim"])
+    for key in ("enabled", "notify", "only_empty"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["minutes"] = _int(raw.get("minutes"), 1, 60, out["minutes"])
+    persons = raw.get("persons") if isinstance(raw.get("persons"), dict) else {}
+    for pid, p in list(persons.items())[:30]:
+        if not (isinstance(pid, str) and _PID.match(pid) and isinstance(p, dict)):
+            continue
+        travel = _entity(p.get("travel"))
+        ents = [_entity(e) for e in p.get("ents", [])] if isinstance(p.get("ents"), list) else []
+        out["persons"][pid] = {
+            "enabled": p["enabled"] if isinstance(p.get("enabled"), bool) else True,
+            "travel": travel if travel.startswith("sensor.") else "",
+            "ents": list(dict.fromkeys(e for e in ents if e.startswith(_HEIM_DOMAINS)))[:12],
+            "vent": str(p.get("vent") or "").strip()[:40],
+        }
     return out
 
 
@@ -315,6 +376,20 @@ def _forecast(raw: dict) -> dict:
     for key in ("solar_today", "solar_tomorrow"):
         e = _entity(raw.get(key))
         out[key] = e if e.startswith("sensor.") else ""
+    return out
+
+
+def _listen(raw: dict) -> dict:
+    """Einkauf und Pinnwand: Schalter und Art je To-do-Liste."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["listen"])
+    for key in ("enabled", "page", "card", "header", "saver"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    lists = raw.get("lists") if isinstance(raw.get("lists"), dict) else {}
+    for eid, kind in list(lists.items())[:100]:
+        e = _entity(eid)
+        if e.startswith("todo.") and kind in ("shop", "board", "list", "-"):
+            out["lists"][e] = kind
     return out
 
 
@@ -437,6 +512,18 @@ def _nav_mobile(raw: dict) -> dict:
     return out
 
 
+def _luft(raw: dict) -> dict:
+    """Luftqualität: Schalter, CO₂-Grenzen (gelb unter rot), Minuten bis zur Meldung."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["luft"])
+    for key in ("enabled", "hinweis", "cw300"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["co2_gelb"] = _int(raw.get("co2_gelb"), 400, 5000, out["co2_gelb"])
+    out["co2_rot"] = max(out["co2_gelb"] + 50, _int(raw.get("co2_rot"), 450, 5000, out["co2_rot"]))
+    out["alarm_min"] = _int(raw.get("alarm_min"), 0, 240, out["alarm_min"])
+    return out
+
+
 def _kameras(raw: dict) -> dict:
     """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus."""
     out = copy.deepcopy(DEFAULT_LAYOUT["kameras"])
@@ -457,6 +544,8 @@ def _maintenance(raw: dict) -> dict:
     if isinstance(raw.get("enabled"), bool):
         out["enabled"] = raw["enabled"]
     out["lead_days"] = _int(raw.get("lead_days"), 0, 90, out["lead_days"])
+    if isinstance(raw.get("cw300"), bool):
+        out["cw300"] = raw["cw300"]
     seen: set[str] = set()
     for i, t in enumerate(raw.get("tasks", [])[:50] if isinstance(raw.get("tasks"), list) else []):
         if not isinstance(t, dict):
@@ -469,6 +558,13 @@ def _maintenance(raw: dict) -> dict:
         seen.add(tid)
         ic = str(t.get("icon", ""))[:60]
         since = str(t.get("since", ""))[:10]
+        sensor = str(t.get("sensor", ""))[:255]
+        try:
+            since_h = round(float(t["since_hours"]), 2) if t.get("since_hours") not in (None, "") else None
+        except (TypeError, ValueError):
+            since_h = None
+        if since_h is not None and not 0 <= since_h < 1e9:
+            since_h = None
         out["tasks"].append({
             "id": tid,
             "title": str(t.get("title", ""))[:60],
@@ -477,6 +573,10 @@ def _maintenance(raw: dict) -> dict:
             "unit": t.get("unit") if t.get("unit") in MAINT_UNITS else "monate",
             "since": since if _DATE.match(since) else "",
             "note": str(t.get("note", ""))[:200],
+            "mode": t.get("mode") if t.get("mode") in MAINT_MODES else "zeit",
+            "sensor": sensor if _ENTITY.match(sensor) else "",
+            "hours": _int(t.get("hours"), 1, 100000, 1000),
+            "since_hours": since_h,
         })
     return out
 
@@ -588,6 +688,8 @@ def sanitize(raw: Any) -> dict:
             result["pin"]["scope"] = pn["scope"]
     if isinstance(raw.get("presence_sim"), dict):
         result["presence_sim"] = _presence_sim(raw["presence_sim"])
+    if isinstance(raw.get("heim"), dict):
+        result["heim"] = _heim(raw["heim"])
     if isinstance(raw.get("doorbell"), dict):
         db = raw["doorbell"]
         out = copy.deepcopy(DEFAULT_LAYOUT["doorbell"])
@@ -624,8 +726,12 @@ def sanitize(raw: Any) -> dict:
         result["lueftung"] = _lueftung(raw["lueftung"])
     if isinstance(raw.get("kameras"), dict):
         result["kameras"] = _kameras(raw["kameras"])
+    if isinstance(raw.get("luft"), dict):
+        result["luft"] = _luft(raw["luft"])
     if isinstance(raw.get("termine"), dict):
         result["termine"] = _termine(raw["termine"])
+    if isinstance(raw.get("listen"), dict):
+        result["listen"] = _listen(raw["listen"])
     if isinstance(raw.get("appliances"), dict):
         result["appliances"] = _appliances(raw["appliances"])
     if isinstance(raw.get("maintenance"), dict):

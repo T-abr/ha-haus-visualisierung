@@ -9,7 +9,10 @@ import { techCfg, WB_MODES } from "./technik.js";
 import { FACES, guessFace, homeLoc, weatherIdOf } from "./wetter.js";
 import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
+import { heimSettingsHTML } from "./heimkommen.js";
+import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
+import { KINDS as LS_KINDS, listKind } from "./listen.js";
 import { kalCals } from "./kalender.js";
 import { applList } from "./geraete.js";
 import { maintSettingsHTML } from "./wartung.js";
@@ -25,6 +28,7 @@ import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
+import { airSettingsHTML } from "./luft.js";
 import { protectCams, pvPanel } from "./kameras.js";
 import { planSettingsHTML } from "./grundriss.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
@@ -101,18 +105,26 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
   ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
   ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"],
-  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"]];
-const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
+  ["luft", "CO₂ lange schlecht melden", "Hinweis"],
+  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"],
+  ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
+  ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
+  ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"]];
+/* Regeln mit eigener Funktion: Haustechnik (Geräte, Wartung, Wetter, Wasser, Lüftung) bzw. Energie (Grundlast, PV-Ertrag) */
+const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft"];
+const RULE_ENERGY = ["grundlast", "pv_ertrag"];
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
 const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
 const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
+const WACHT_PATHS = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const SET_TAB_KEYS = {
   raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
-  alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...FLOW_PATHS] }, "battery_critical", "battery_low"],
+  alarme: ["house_mode", "heim", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
-  energie: ["header", "energy", "forecast", "price", "wallbox"],
-  technik: ["water", "lueftung", "heating", "shading", "weather_alerts", "appliances", "maintenance",
+  energie: ["header", "energy", "forecast", "price", "wallbox",
+    ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
+  technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
   displays: ["displays", "wallpanel"],
   system: [],
@@ -234,6 +246,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${planSettingsHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
+      ${heimSettingsHTML(this, D)}
       ${pinSettingsHTML(D, this._alarmCodeRow())}
       ${this._setCheck ? this._setCheck(D) : ""}
       ${simSettingsHTML(this, D)}
@@ -252,16 +265,18 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${D.energy.battery_invert ? "checked" : ""}><span></span></label></div>`)}
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
+      ${this._setWacht(D)}
       ${this._setPrice(D)}
       ${this._setTech(D, "wb")}`;
     else if (tab === "technik") body = `${dlAll}${dlSensor}
       ${this._setTech(D, "heat")}
       ${this._setWater(D)}
       ${this._setVent(D)}
+      ${airSettingsHTML(h, D, this._ruleRow(D, "luft", "CO₂ lange schlecht melden", "Hinweis"))}
       ${this._setAppl(D)}
       ${this._setShade(D)}
       ${wxSettingsHTML(h, D, this._ruleRow(D, "weather", "Gilt in diesen Hausmodi", "Warnung", true))}
-      ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"))}`;
+      ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"), h)}`;
     else if (tab === "displays") body = `${clientsHTML(this, D)}
       ${this._setWall(D)}
       ${displaySettingsHTML(this, D)}`;
@@ -284,7 +299,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sw("show_other", "Bereich „Weitere“", "Auswahlen, Zahlen und Tasten")}
         ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}
         <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div></div>
-      ${this._setTermine(D)}`;
+      ${this._setTermine(D)}
+      ${this._setListen(D)}`;
     else if (tab === "system") body = systemSettingsHTML(this, D);
 
     return body;
@@ -304,6 +320,21 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Solarprognose zeigen</span><label class="tgl"><input type="checkbox" data-set="forecast.solar" data-bool="1" ${F.solar !== false ? "checked" : ""}><span></span></label></div>
       ${advanced(`${inp("solar_today", "PV-Prognose heute", "Energie in kWh; leer = automatisch")}
       ${inp("solar_tomorrow", "PV-Prognose morgen", "Energie in kWh; leer = automatisch")}`)}
+    </div>`;
+  }
+
+  /** Grundlast und PV-Ertrag: Warnregeln (gerechnet in energiewacht.py) mit ihren Schwellen. */
+  _setWacht(D) {
+    const A = D.alerts || {};
+    const nm = (key, label, hint, unit, min, max) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><input class="inp s" type="number" min="${min}" max="${max}" step="1" data-set="alerts.${key}" data-num="1" value="${esc(String(A[key] ?? ""))}"><span class="rl">${unit}</span></div>`;
+    return `<div class="set glass" data-sec="wacht"><h2>${icon("mdi:home-lightning-bolt-outline")}Grundlast und PV-Ertrag</h2>
+      <p class="hint">Karte „Grundlast &amp; Stromfresser“ auf der Seite „Energie“: je Nacht die ruhigste Stunde zwischen 0 und 5 Uhr (Hausverbrauch aus der Langzeitstatistik, wie im Energie-Dashboard), Verlauf der letzten 30 Nächte und die größten Verbraucher aus „Einzelne Geräte“ im Energie-Dashboard (sonst alle Energiezähler mit Gerät). Der PV-Ertrag bisher steht neben der Stundenprognose (Forecast.Solar, Solcast …) in der Karte „Vorhersage“.</p>
+      ${this._ruleRow(D, "grundlast", "Grundlast gestiegen melden", "Hinweis")}
+      ${this._ruleRow(D, "pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung")}
+      ${advanced(`${nm("base_pct", "Grundlast: Anstieg ab", "Schnitt der letzten 3 Nächte gegen die 4 Wochen davor", "%", 5, 200)}
+      ${nm("base_w", "Grundlast: mindestens", "so viel mehr, damit kleine Schwankungen nicht melden", "W", 5, 2000)}
+      ${nm("pv_pct", "PV-Ertrag: melden unter", "Anteil der Prognose bis jetzt; Entwarnung 10 Punkte darüber", "%", 10, 95)}
+      ${nm("pv_kwh", "PV-Ertrag: erst ab", "so viel muss bis jetzt erwartet sein (nicht am frühen Morgen oder an trüben Tagen)", "kWh", 1, 50)}`)}
     </div>`;
   }
 
@@ -335,6 +366,30 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Vorausschau<small>Tage, für den Tooltip in der Kopfzeile</small></span><input class="inp s" type="number" min="1" max="14" data-set="termine.days" data-num="1" value="${esc(String(T.days ?? 7))}"><span class="rl">Tage</span></div>`)}
       <div class="fl-title">Kalender</div>
       ${cals.length ? cals.map(row).join("") : '<p class="hint">Keine Kalender gefunden. Waste Collection Schedule oder eine andere Kalender-Integration in Home Assistant einrichten.</p>'}
+    </div>`;
+  }
+
+  /* Einkauf und Pinnwand: Art je To-do-Liste, Seite, Karte, Kopfzeile, Bildschirmschoner */
+  _setListen(D) {
+    const h = this._hass, S = D.listen || {}, M = S.lists || {};
+    const lists = Object.keys(h.states).filter((e) => e.startsWith("todo.")).sort((a, b) => entName(h, a).localeCompare(entName(h, b), "de"));
+    const NAME = Object.fromEntries([...LS_KINDS.map(([k, t]) => [k, t]), ["-", "Nicht anzeigen"]]);
+    const tg = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><label class="tgl"><input type="checkbox" data-set="listen.${key}" data-bool="1" ${S[key] !== false ? "checked" : ""}><span></span></label></div>`;
+    const row = (e) => {
+      const cur = M[e] || "", auto = listKind(h, { listen: { lists: {} } }, e);
+      return `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small class="st">${esc(e)}</small></span>
+        <select class="inp" data-ls-kind="${esc(e)}"><option value="">Automatisch (${NAME[auto]})</option>
+        ${[...LS_KINDS.map(([k, t]) => [k, t]), ["-", "Nicht anzeigen"]].map(([k, t]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+    };
+    return `<div class="set glass" data-sec="listen"><h2>${icon("mdi:cart-outline")}Einkauf und Pinnwand</h2>
+      <p class="hint">Die To-do-Listen von Home Assistant auf der Seite „Listen“: Einkauf zum Abhaken mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel, weitere Listen zum Abhaken. Listen mit „Einkauf“ im Namen zählen automatisch als Einkauf, mit „Pinnwand“ oder „Notizen“ als Pinnwand. Quelle ist z. B. die Integration „Einkaufsliste“ oder „Lokale To-do-Liste“ (Einstellungen → Geräte &amp; Dienste); Bring!, Todoist und Google Tasks gehen genauso.</p>
+      ${tg("enabled", "Listen zeigen")}
+      ${tg("page", "Seite „Listen“", "im Menü, sobald es eine Liste gibt")}
+      ${tg("card", "Karte „Einkauf“ auf der Übersicht", "die offenen Einkäufe zum Abhaken; leer ausgeblendet")}
+      ${tg("header", "In der Kopfzeile", "„Einkauf 3“, solange etwas offen ist")}
+      ${tg("saver", "Im Bildschirmschoner", "„Einkauf: Milch, Brot +2“")}
+      <div class="fl-title">To-do-Listen</div>
+      ${lists.length ? lists.map(row).join("") : '<p class="hint">Keine To-do-Liste gefunden. In Home Assistant die Integration „Einkaufsliste“ oder „Lokale To-do-Liste“ hinzufügen.</p>'}
     </div>`;
   }
 
@@ -381,7 +436,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass" data-sec="lueftung"><h2>${icon("mdi:hvac")}Lüftung</h2>
         <p class="hint">Karte „Lüftung“ auf der Seite „Klima“ aus der Integration „Lüftung CW300“: Stellwert, Modus, Temperaturen, Bypass und Filter${lvPanel(h) ? ", dazu Sprünge auf die Lüftungsseite" : ""}. Meldet die Haus Visualisierung Störung und Filterwechsel, in der Lüftungs-Integration unter „Konfigurieren“ die eigenen Meldungen ausschalten, sonst kommen sie doppelt.</p>
         ${tgl("enabled", "Lüftung zeigen", "Karte auf der Seite „Klima“", V.enabled !== false)}
-        ${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", "Störung als Alarm (nach einer Minute), Filter als Hinweis")}
+        ${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", D.maintenance && D.maintenance.cw300 === false ? "Störung als Alarm (nach einer Minute), Filter als Hinweis" : "Störung als Alarm (nach einer Minute); den Filter meldet die Wartung (Aufgabe „Lüftungsfilter (CW300)“)")}
         ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}</div>`;
   }
 
@@ -624,20 +679,18 @@ const EinstellungenMixin = (Base) => class extends Base {
     const P = D.push, info = this._pushInfo;
     if (!info && !this._pushLoading && this._hass.callWS) {
       this._pushLoading = true;
-      this._hass.callWS({ type: `${DOMAIN}/push_info` }).then((r) => { this._pushInfo = r; }).catch(() => { this._pushInfo = { services: [], targets: [], active: [] }; })
+      this._hass.callWS({ type: `${DOMAIN}/push_info` }).then((r) => { this._pushInfo = r; }).catch(() => { this._pushInfo = { services: [], targets: [], active: [], persons: [], extra: [] }; })
         .finally(() => { this._pushLoading = false; if (this._view === "einstellungen") { this._dirty = true; this._flush(); } });
     }
     const tg = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><label class="tgl"><input type="checkbox" data-set="${key}" data-bool="1" ${key.split(".").reduce((o, k) => o && o[k], D) ? "checked" : ""}><span></span></label></div>`;
     const services = info ? info.services.filter((x) => !["send_message", "persistent_notification"].includes(x)) : [];
-    const auto = info ? info.targets : [];
-    const targets = info ? (services.length ? services.map((sv) => `<label class="tchip${P.targets.includes(sv) ? " on" : ""}"><input type="checkbox" data-push-target="${esc(sv)}" ${P.targets.includes(sv) ? "checked" : ""}>${icon(sv.startsWith("mobile_app_") ? "mdi:cellphone" : "mdi:bell-outline")}${esc(sv)}</label>`).join("") : '<span class="lbl"><small>Keine notify-Dienste gefunden – ist die Companion-App eingerichtet?</small></span>') : '<span class="lbl"><small>Lade …</small></span>';
     return `<div class="set glass"><h2>${icon("mdi:cellphone-message")}Push-Benachrichtigungen</h2>
-      <p class="hint">Home Assistant prüft die Warnungen im Hintergrund – auch wenn kein Panel offen ist – und schickt neue Warnungen, Alarme und Hinweise über die Companion-App aufs Handy. Ein Tipp auf die Meldung öffnet die passende Seite. Nach einem Neustart von Home Assistant werden bereits bestehende Warnungen still übernommen; Alarme kommen trotzdem.</p>
+      <p class="hint">Home Assistant prüft die Warnungen im Hintergrund – auch wenn kein Panel offen ist – und schickt neue Warnungen, Alarme und Hinweise über die Companion-App aufs Handy. Ein Tipp auf die Meldung öffnet die passende Seite. Wer welche Meldungen bekommt, stellst du je Person ein; in ihrer Ruhezeit kommen Warnungen und Hinweise lautlos, Alarme immer laut. Nicht quittierte Alarme eskalieren an alle. Nach einem Neustart von Home Assistant werden bereits bestehende Warnungen still übernommen; Alarme kommen trotzdem.</p>
       ${tg("push.enabled", "Push-Benachrichtigungen senden")}
-      <div class="fl-title">Empfänger</div>
-      <div class="srow"><div class="tchips">${targets}</div></div>
-      <p class="hint">${P.targets.length ? "Nur die markierten Dienste erhalten Meldungen." : `Keine Auswahl = alle Handys mit der Companion-App${auto.length ? `: ${auto.map(esc).join(", ")}` : ""}.`}</p>
-      <div class="fl-title">Stufen</div>
+      <div class="fl-title">Personen</div>
+      ${info && !services.length ? '<p class="hint">Keine notify-Dienste gefunden – ist die Companion-App eingerichtet?</p>' : ""}
+      ${pushPersonsHTML(this, D, info, services)}
+      <div class="fl-title">Stufen für alle</div>
       ${tg("push.levels.alarm", "Alarme", "z. B. Rauch- oder Wassermelder")}
       ${tg("push.critical", "Alarme als kritische Meldung", "laut, auch bei „Nicht stören“ (iOS: kritische Hinweise erlauben; Android: Kanal „alarm_stream“)")}
       ${tg("push.levels.warn", "Warnungen", "z. B. Fenster offen, Schloss entriegelt")}
@@ -683,7 +736,8 @@ const EinstellungenMixin = (Base) => class extends Base {
     const types = [["knx", "KNX-Telegramm"], ["switch", "Schalter / Licht"], ["siren", "Sirene"], ["tts", "Durchsage (z. B. Sonos)"], ["script", "Skript"]];
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
-      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["kameras", "Kameras: offline, Festplatte"]];
+      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["luft", "Luftqualität"], ["kameras", "Kameras: offline, Festplatte"],
+      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
@@ -754,7 +808,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const B = A.builtin;
     const h = this._hass, m = this._model, det = m ? detectedSensors(h, m, D) : {}, sOpen = this._sensOpen || new Set();
     // Wetter, Haushaltsgeräte, Wartung und Dauerfluss stehen bei ihrer Funktion (Haustechnik)
-    const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k));
+    const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k) && !RULE_ENERGY.includes(k));
     const allM = HOUSE_MODES.map((x) => x[0]);
     const mchips = (path, cur) => modeChips(path, cur, "gilt in diesen Hausmodi");
     const ops = [["on", "ist an / offen"], ["off", "ist aus / zu"], ["gt", "größer als"], ["lt", "kleiner als"], ["eq", "ist gleich"], ["ne", "ist nicht"], ["unavailable", "nicht erreichbar"]];
@@ -782,7 +836,14 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${advanced(`
       <div class="srow"><span class="lbl">Fenster und Türen erst melden nach<small>Minuten offen; 0 = sofort</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.contacts_min" data-num="1" value="${A.contacts_min || 0}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko ab<small>% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter</small></span><input class="inp s" type="number" min="50" max="90" data-set="alerts.mold_hum" data-num="1" value="${A.mold_hum || 65}"></div>
-      <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>`)}
+      <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>
+      <div class="srow"><span class="lbl">Kühlschrank / Gefriergerät zu warm über<small>°C; Gefriergeräte erkennt der Name (Gefrier, Tiefkühl, Truhe)</small></span>
+        <input class="inp s" type="number" min="0" max="20" data-set="alerts.fridge_max" data-num="1" value="${A.fridge_max ?? 8}">
+        <input class="inp s" type="number" min="-30" max="0" data-set="alerts.freezer_max" data-num="1" value="${A.freezer_max ?? -12}"></div>
+      <div class="srow"><span class="lbl">Frostgefahr unter / Hitze im Raum über<small>°C</small></span>
+        <input class="inp s" type="number" min="-10" max="10" data-set="alerts.frost_min" data-num="1" value="${A.frost_min ?? 3}">
+        <input class="inp s" type="number" min="20" max="45" data-set="alerts.heat_max" data-num="1" value="${A.heat_max ?? 28}"></div>
+      <div class="srow"><span class="lbl">Temperaturen erst melden nach<small>Minuten jenseits der Grenze, damit eine kurz offene Kühlschranktür nicht meldet; Entwarnung 1 °C zurück</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.temp_min" data-num="1" value="${A.temp_min ?? 30}"></div>`)}
       <div class="fl-title">Eigene Regeln</div>
       ${rules ? modeLegend("Regel gilt in den markierten Hausmodi") : ""}
       ${rules || '<p class="hint">Noch keine eigenen Regeln. Beispiele: Speicher oben unter 45 °C, Kamin über 85 °C, Akku unter 15 %, Waschmaschine seit 3 Stunden an.</p>'}
@@ -963,14 +1024,16 @@ const EinstellungenMixin = (Base) => class extends Base {
     const t = e.target;
     if (t.dataset && t.dataset.bkFile && e.type === "change") { systemFile(this, t); return; }
     if (t.dataset && t.dataset.auto) { autoInput(this, t, e); return; }
-    if (t.dataset && t.dataset.pushTarget && e.type === "change" && this._draft) {
-      const sv = t.dataset.pushTarget, P = this._draft.push;
-      P.targets = t.checked ? [...new Set([...P.targets, sv])] : P.targets.filter((x) => x !== sv);
+    if (t.dataset && (t.dataset.pushExtra || t.dataset.pushPtarget) && e.type === "change" && pushInput(this, t)) return;
+    if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
+      setSensor(this._draft, t.dataset.sensTgl, t.dataset.eid, t.checked, !!t.dataset.det);
+      this._dirtySettings = true;
       this._rerenderSettings();
       return;
     }
-    if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
-      setSensor(this._draft, t.dataset.sensTgl, t.dataset.eid, t.checked, !!t.dataset.det);
+    if (t.dataset && t.dataset.lsKind && e.type === "change" && this._draft) {
+      const S = this._draft.listen = { ...(this._draft.listen || {}) }, M = S.lists = { ...(S.lists || {}) };
+      if (t.value) M[t.dataset.lsKind] = t.value; else delete M[t.dataset.lsKind];
       this._dirtySettings = true;
       this._rerenderSettings();
       return;
@@ -1045,14 +1108,19 @@ const EinstellungenMixin = (Base) => class extends Base {
     if (!t.dataset || !t.dataset.set || !this._draft) return;
     if (e.type === "input" && (t.dataset.bool || t.tagName === "SELECT")) return;
     let v = t.dataset.bool ? t.checked : t.value;
-    if (t.dataset.num) v = Number(v);
+    if (t.dataset.num) v = t.dataset.num === "null" && v === "" ? null : Number(v);
     if (t.dataset.csv) v = String(v).split(",").map((s) => s.trim()).filter(Boolean);
     const path = t.dataset.set.split(".");
     let o = this._draft;
     for (let i = 0; i < path.length - 1; i++) o = o[path[i]] = o[path[i]] ?? {};
     o[path[path.length - 1]] = v;
     this._dirtySettings = true;
-    if ((/^(heating|wallbox)\./.test(t.dataset.set) && e.type === "change" && !/\.manual\./.test(t.dataset.set)) || (/^displays\.\d+\.saver$/.test(t.dataset.set) && e.type === "change") || (/^displays\.\d+\.custom\.\d+\.(icon|tiles\.\d+\.(icon|entity))$/.test(t.dataset.set) && e.type === "change") || /^alerts\.rules\.\d+\.op$/.test(t.dataset.set) || /^alarm_actions\.\d+\.type$/.test(t.dataset.set) || (t.dataset.set === "doorbell.lock" && e.type === "change")) { this._rerenderSettings(); return; }
+    // Wartung nach Betriebsstunden: neuer Stundenzähler ohne Startstand → aktuellen Zählerstand übernehmen
+    if (/^maintenance\.tasks\.\d+\.sensor$/.test(t.dataset.set) && e.type === "change" && o.since_hours == null) {
+      const n = parseFloat(this._hass.states[v] ? this._hass.states[v].state : "");
+      if (Number.isFinite(n)) o.since_hours = Math.round(n * 100) / 100;
+    }
+    if ((/^(heating|wallbox)\./.test(t.dataset.set) && e.type === "change" && !/\.manual\./.test(t.dataset.set)) || (/^displays\.\d+\.saver$/.test(t.dataset.set) && e.type === "change") || (/^displays\.\d+\.custom\.\d+\.(icon|tiles\.\d+\.(icon|entity))$/.test(t.dataset.set) && e.type === "change") || /^alerts\.rules\.\d+\.op$/.test(t.dataset.set) || /^alarm_actions\.\d+\.type$/.test(t.dataset.set) || (t.dataset.set === "doorbell.lock" && e.type === "change") || (/^maintenance\.tasks\.\d+\.(mode|sensor)$/.test(t.dataset.set) && e.type === "change")) { this._rerenderSettings(); return; }
     const msg = this.shadowRoot.querySelector(".savebar .msg");
     if (msg) msg.textContent = "Ungespeicherte Änderungen";
     markDirty(this, (k) => this._tabDirty(k));

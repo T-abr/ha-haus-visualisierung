@@ -62,10 +62,11 @@ const advanced = (rows) => (rows.trim() ? `<details class="sadv"><summary data-a
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
-const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag"];
 const FLOW = ["flow_from", "flow_to", "flow_min"];
+const WACHT = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const alertsHere = (D) => {
-  const A = omit(D.alerts, FLOW);
+  const A = omit(D.alerts, [...FLOW, ...WACHT]);
   return { ...A, builtin: omit(A.builtin, MOVED), modes: omit(A.modes, MOVED) };
 };
 const SEC_DATA = {
@@ -74,9 +75,11 @@ const SEC_DATA = {
   grundriss: (D) => D.grundriss,
   energie: (D) => [D.header, D.energy],
   "vorhersage-und-pv-prognose": (D) => D.forecast,
+  "grundlast-und-pv-ertrag": (D) => [ruleOf(D, "grundlast"), ruleOf(D, "pv_ertrag"), WACHT.map((k) => (D.alerts || {})[k])],
   strompreis: (D) => D.price,
   "wasser-und-gas": (D) => [D.water, ruleOf(D, "water_flow"), FLOW.map((k) => (D.alerts || {})[k])],
   lueftung: (D) => [D.lueftung, ruleOf(D, "lueftung")],
+  luftqualitaet: (D) => [D.luft, ruleOf(D, "luft")],
   kameras: (D) => D.kameras,
   wallbox: (D) => D.wallbox,
   heizung: (D) => D.heating,
@@ -86,6 +89,7 @@ const SEC_DATA = {
   wartungsplaner: (D) => [D.maintenance, ruleOf(D, "maintenance")],
   hausmodus: (D) => omit(D.house_mode, ["check", "check_devices"]),
   "gute-nacht-und-verlassen-check": (D) => [(D.house_mode || {}).check, (D.house_mode || {}).check_devices],
+  heimkommen: (D) => D.heim,
   "pin-fuer-heikle-aktionen": (D) => D.pin,
   "anwesenheits-simulation": (D) => D.presence_sim,
   warnungen: (D) => [alertsHere(D), D.battery_critical, D.battery_low],
@@ -98,6 +102,7 @@ const SEC_DATA = {
   "navigation-auf-dem-handy": (D) => D.nav_mobile,
   "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick, D.camera_interval],
   "muellabfuhr-und-termine": (D) => D.termine,
+  "einkauf-und-pinnwand": (D) => D.listen,
   verknuepfungen: (D) => D.links,
 };
 function secDirty(p, k) {

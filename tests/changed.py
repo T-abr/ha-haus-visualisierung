@@ -35,12 +35,16 @@ GRUPPEN_FUER = {
     "modules/panel-wandpanel.js": {"wandpanel", "wetter"},
     "modules/echo.js": {"wandpanel"},  # Echo-Modus (Echo Show im Browser Silk)
     "modules/wetter.js": {"wetter", "wandpanel", "kopfzeile", "prognose"},
-    "modules/prognose.js": {"prognose"},
+    "modules/prognose.js": {"prognose", "grundlast"},
+    "modules/grundlast.js": {"grundlast", "prognose", "energie"},  # Grundlast & Stromfresser, PV-Ertrag gegen Prognose
     "modules/gutenacht.js": {"gutenacht"},
     "modules/szenen.js": {"szenen"},
     "modules/anwesenheit.js": {"anwesenheit"},
+    "modules/heimkommen.js": {"heimkommen", "wandpanel", "alarme"},  # Heimkommen: Schild in der Kopfzeile, Schoner, Einstellungen
+    "modules/personen.js": {"push"},  # Push je Person
     "modules/termine.js": {"termine", "wandpanel", "kopfzeile", "kalender"},
     "modules/kalender.js": {"kalender"},
+    "modules/listen.js": {"listen"},
     "modules/rueckblick.js": {"rueckblick"},
     "modules/zeitleiste.js": {"zeitleiste", "kameras"},
     "modules/geraete.js": {"geraete"},
@@ -54,9 +58,11 @@ GRUPPEN_FUER = {
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},
     "modules/karten.js": {"karten"},  # Karten für eigene Dashboards
     "modules/assistent.js": {"assistent"},  # Einrichtungsassistent
-    "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung", "kameras"},  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
+    "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung", "kameras", "warnregeln"},
+    "modules/briefkasten.js": {"warnregeln", "alarme"},  # Briefkasten „Post ist da“: Kopfzeile, Schoner, Erkennung  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
     "modules/wasser.js": {"wasser", "energie", "alarme"},  # Wasser & Gas, Dauerfluss, Hauptventil
-    "modules/lueftung.js": {"lueftung", "alarme", "uebersicht_technik"},  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen, Karte Übersicht
+    "modules/lueftung.js": {"lueftung", "alarme", "uebersicht_technik", "luft"},
+    "modules/luft.js": {"luft", "klima"},  # Luftqualität je Raum: Ampel, Kopfkarte, Hinweis „Jetzt lüften“, Einstellungen  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen, Karte Übersicht
     "modules/navigation.js": {"navigation", "handy", "alarme"},  # Leiste links/unten, Handy: feste Seiten + „Mehr“
     "modules/heizung.js": {"uebersicht_technik", "lueftung"},  # Karten Heizung/Lüftung rechts in der Übersicht (Cockpit)
     "modules/grundriss.js": {"grundriss"},  # Grundriss je Etage: Seite, Übersicht-Variante, Editor

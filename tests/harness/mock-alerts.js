@@ -5,9 +5,10 @@
 import { BUILTIN_MODES, DEFAULT_LAYOUT, dom, entName, HOUSE_MODES, isOn, isUnav, MODE_NAME, NF0, NF1, num, UNAV } from "./modules/grundlagen.js";
 import { dewPoint, humRooms, MOLD_HYST, outdoorClim, ventAdvice } from "./modules/klima.js";
 import { applList } from "./modules/geraete.js";
-import { maintOn, taskInfo } from "./modules/wartung.js";
+import { allTasks, taskInfo } from "./modules/wartung.js";
 import { chosenSensors, detectedSensors } from "./modules/alarmsensoren.js";
 import { ventEntities } from "./modules/lueftung.js";
+import { postSensors } from "./modules/briefkasten.js";
 
 const LEVELS = { alarm: 3, warn: 2, info: 1 };
 const WETTER = "sensor.haus_wetter";
@@ -31,6 +32,15 @@ function ruleMatch(st, r) {
 }
 
 /* Schimmelrisiko wie _mold_alerts: Zeitpunkt über der Grenze je Raum (Tests schieben ihn zurück) */
+/** Text der Wartungsmeldung wie task_due in maintenance.py bzw. _maint_alerts in alerts.py */
+function maintDetail(i) {
+  if (i.t.cw) return i.hrs && i.hrs.used !== undefined ? `${Math.round(i.hrs.used)} h Laufzeit` : "Wechselintervall erreicht";
+  const out = [];
+  if (i.tStatus === "due" && i.days !== undefined) out.push(i.days === null ? "noch nie erledigt" : i.days === 0 ? "heute fällig" : `seit ${-i.days} ${i.days === -1 ? "Tag" : "Tagen"} fällig`);
+  if (i.hStatus === "due" && i.hrs) out.push(i.hrs.never ? "noch nie erledigt" : `${Math.round(i.hrs.used)} h gelaufen (alle ${Math.round(i.hrs.limit)} h)`);
+  return [...new Set(out)].join(" · ");
+}
+
 export const MOLD = new Map();
 function moldAlerts(h, m, c, book, ids) {
   const now = Date.now(), limit = c.mold_hum || 65, wait = (c.mold_min ?? 30) * 60000, out = [];
@@ -93,6 +103,46 @@ function flowAlerts(h, c, ids, nm) {
   return out;
 }
 
+/* Temperaturregeln wie TempWatch (temperaturen.py): Lauf je "regel:eid" {since, on}; Tests schieben since zurück */
+export const TEMP = new Map();
+const FREEZER_RE = /(gefrier|tiefk(ü|ue)hl|truhe|freezer)/i;
+const de1 = (v) => NF1.format(Math.round(v * 10) / 10).replace(/,0$/, "");
+function tempAlerts(h, m, c, rule, ids, nm) {
+  const now = Date.now(), wait = (c.temp_min ?? 30) * 60000, out = [], seen = new Set();
+  const lim = (k, d) => (Number.isFinite(c[k]) ? c[k] : d);
+  for (const e of ids) {
+    const st = h.states[e], v = num(st), key = `${rule}:${e}`, a = m.eidArea.get(e);
+    seen.add(key);
+    const freezer = rule === "fridge" && FREEZER_RE.test(`${e} ${(st && st.attributes.friendly_name) || ""}`);
+    const limit = rule === "fridge" ? (freezer ? lim("freezer_max", -12) : lim("fridge_max", 8)) : rule === "frost" ? lim("frost_min", 3) : lim("heat_max", 28);
+    const above = rule !== "frost", prev = TEMP.get(key), active = !!(prev && prev.on);
+    if (v === null) { TEMP.delete(key); continue; }
+    const beyond = above ? v > limit : v < limit, holding = active && (above ? v > limit - 1 : v < limit + 1);
+    if (!beyond && !holding) { TEMP.delete(key); continue; }
+    const since = prev ? prev.since : now, on = active || now - since >= wait;
+    TEMP.set(key, { since, on });
+    if (!on) continue;
+    const to = a ? `raum/${a.id}` : "", room = a && a.tempId === e ? a.name : nm(e);
+    if (rule === "fridge") out.push({ key: `fridge:${e}`, level: "warn", icon: "mdi:fridge-alert-outline", title: `${freezer ? "Gefriergerät" : "Kühlschrank"} zu warm · ${nm(e)}`, detail: `${de1(v)} °C, Grenze ${de1(limit)} °C`, eid: e, to });
+    else if (rule === "frost") out.push({ key: `frost:${e}`, level: "warn", icon: "mdi:snowflake-alert", title: `Frostgefahr · ${room}`, detail: `${de1(v)} °C, unter ${de1(limit)} °C`, eid: e, to });
+    else out.push({ key: `hot:${e}`, level: "info", icon: "mdi:thermometer-high", title: `Hitze · ${room}`, detail: `${de1(v)} °C, über ${de1(limit)} °C`, eid: e, to });
+  }
+  for (const k of [...TEMP.keys()]) if (k.startsWith(`${rule}:`) && !seen.has(k)) TEMP.delete(k);
+  return out;
+}
+
+/* Briefkasten wie Mailbox (briefkasten.py): Einwurf aus → an = Post ist da, Entnahme aus → an = geleert */
+export const POST = { since: 0, by: "", last: {} };
+function postTrack(h, inserts, clears) {
+  for (const e of [...inserts, ...clears]) {
+    const now = h.states[e] && h.states[e].state, was = POST.last[e];
+    POST.last[e] = now;
+    if (now !== "on" || was === undefined || was === "on" || UNAV.has(was)) continue;
+    if (clears.includes(e)) { POST.since = 0; POST.by = ""; } else { POST.since = Date.now() / 1000; POST.by = e; }
+  }
+  if (POST.since && new Date(POST.since * 1000).toDateString() !== new Date().toDateString()) { POST.since = 0; POST.by = ""; }
+}
+
 /** Aktive Meldungen im Format von AlarmBook (alarms.py): key, level, title, detail, icon, eid, to, fmt, ts */
 export function evaluate(h, m, L, mode, book) {
   const c = L.alerts || DEFAULT_LAYOUT.alerts, out = [];
@@ -142,20 +192,28 @@ export function evaluate(h, m, L, mode, book) {
   }
   if (B.mold) out.push(...moldAlerts(h, m, c, book, S("mold")));
   else MOLD.clear();
+  for (const r of ["fridge", "frost", "heat"]) {
+    if (B[r]) out.push(...tempAlerts(h, m, c, r, S(r), nm));
+    else for (const k of [...TEMP.keys()]) if (k.startsWith(`${r}:`)) TEMP.delete(k);
+  }
+  postTrack(h, S("post"), postSensors(h).clear);
+  if (B.post && POST.since) out.push({ key: "post", level: "info", icon: "mdi:mailbox-up-outline", title: "Post ist da",
+    detail: `eingeworfen um ${new Date(POST.since * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`, eid: POST.by, ts: POST.since });
   if (B.water_flow) out.push(...flowAlerts(h, c, S("water_flow"), nm));
   else FLOW.clear();
   if (B.lueftung) {
     const V = ventEntities(h), f = V.storung_abluftlufter, w = V.filter_wechseln, run = num(h.states[V.filter_laufzeit]);
     if (f && isOn(h.states[f]) && sinceMin(h.states[f]) >= 1)
       out.push({ key: `lueftung:${f}`, level: "alarm", icon: "mdi:fan-alert", title: "Lüftung · Störung Abluftlüfter", detail: "Fehlercode an der Bedientafel ablesen", eid: f, to: "klima", fmt: "since" });
-    if (w && isOn(h.states[w]))
+    // Filter als feste Wartungsaufgabe (maintenance.cw300): dann meldet ihn die Wartung, wie alerts.py
+    if (w && isOn(h.states[w]) && !allTasks(L, h).some((t) => t.cw))
       out.push({ key: `lueftung:${w}`, level: "info", icon: "mdi:air-filter", title: "Lüftung · Filter wechseln", detail: run !== null ? `${Math.round(run)} h Laufzeit` : "Wechselintervall erreicht", eid: w, to: "klima" });
   }
   if (B.appliances) for (const a of applList(h, L).filter((x) => x.state === "fertig"))
     out.push({ key: `appliance:${a.id}`, level: "info", icon: a.icon || "mdi:check-circle-outline", title: `${a.name} fertig`, eid: a.power || "", fmt: "since", ts: a.end || a.since || 0 });
-  if (B.maintenance && maintOn(L)) for (const i of L.maintenance.tasks.map((t) => taskInfo(t, L)).filter((x) => x.status === "due"))
+  if (B.maintenance) for (const i of allTasks(L, h).map((t) => taskInfo(t, L, h)).filter((x) => x.status === "due"))
     out.push({ key: `maint:${i.t.id}`, level: "info", icon: i.t.icon || "mdi:wrench-clock", title: `Wartung fällig · ${i.t.title || "Aufgabe"}`,
-      detail: i.days === null ? "noch nie erledigt" : i.days === 0 ? "heute fällig" : `seit ${-i.days} ${i.days === -1 ? "Tag" : "Tagen"} fällig`, to: "wartung" });
+      detail: maintDetail(i), to: "wartung" });
   if (B.weather) {
     const st = h.states[WETTER], l = st && st.attributes.meldungen;
     if (Array.isArray(l)) for (const a of l) out.push({ key: a.key, level: a.level, icon: a.icon || "mdi:weather-lightning", title: a.title, detail: a.detail || "", to: a.path || "" });

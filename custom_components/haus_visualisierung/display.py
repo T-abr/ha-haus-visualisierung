@@ -107,7 +107,7 @@ BELL_IMG = (432, 243)  # Kamerabild im Overlay (16:9); die Firmware passt es mit
 BELL_AFTER_DOOR = 15   # Sekunden, die das Overlay nach „Tür öffnen“ noch offen bleibt
 WATER_TTL = 10 * 60     # Wasser heute aus der Langzeitstatistik höchstens so oft neu holen
 DETECT_POPUP = {"Person": "Person", "Paket": "Paket"}  # Erkennungen der Klingelkamera, die als Popup kommen
-TERMINE_ROWS = 8        # Zeilen der Seite „Termine“ (Firmware ab 0.10.0)
+TERMINE_ROWS = 8        # Zeilen der Seite „Heute“ (bis Firmware 0.11.0 „Termine“)
 # Farben der Kalender ohne eigene Einstellung (wie PALETTE in modules/kalender.js)
 CAL_PALETTE = ("#5aa0ff", "#f06292", "#4cbf6b", "#ffb74d", "#ba68c8", "#4dd0e1", "#e57373", "#aed581")
 # Solarthermie (eigene Integration, Panel /solarthermie): Statustexte wie modules/heizung.js
