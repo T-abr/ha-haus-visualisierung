@@ -53,6 +53,15 @@ from .zeitleiste import async_fetch, build_events, timeline_entities
 _LOGGER = logging.getLogger(__name__)
 
 
+def _rain(hours: list[tuple[datetime, dict]], rain: list[float | None], now: datetime) -> tuple[float, str]:
+    """Regenmenge der Stunden und wann er beginnt („jetzt“, „ab 15 Uhr“; leer = trocken)."""
+    total = sum(v for v in rain if v)
+    first = next((t for (t, _f), v in zip(hours, rain) if v and v >= 0.1), None)
+    if total < 0.1 or first is None:
+        return total, ""
+    return total, "jetzt" if first <= now else f"ab {first.strftime('%H')} Uhr"
+
+
 class DatenMixin:
     """Wanddisplay: Daten sammeln (Energie heute, Wetter, Kalender, Wasser, Termine, Raumklima, Gute Nacht)."""
 
@@ -217,12 +226,13 @@ class DatenMixin:
             self._cal["at"] = time.time()
             self._fetch("calendar", lambda: self._load_calendars(cals))
         if any("wetter" in d["pages"] for d in self.displays):
-            if eid and (self._hourly["eid"] != eid or time.time() - self._hourly["at"] > HOURLY_TTL):
-                self._hourly["at"] = time.time()
-                self._fetch("hourly", lambda: self._load_hourly(eid))
             if time.time() - self._pv["at"] > PV_TTL:
                 self._pv["at"] = time.time()
                 self._fetch("pv", self._load_pv)
+        if any("wetter" in d["pages"] or "termine" in d["pages"] for d in self.displays):  # „Heute“ braucht den Regen
+            if eid and (self._hourly["eid"] != eid or time.time() - self._hourly["at"] > HOURLY_TTL):
+                self._hourly["at"] = time.time()
+                self._fetch("hourly", lambda: self._load_hourly(eid))
         L = self._los
         if any("haus" in d["pages"] for d in self.displays) and (
                 time.time() - L["at"] > LOS_TTL or (L["due"] and time.time() >= L["due"])):
@@ -309,17 +319,49 @@ class DatenMixin:
             out.append({"z": f"{day}{t.strftime('%H:%M')}", "i": row[0], "f": row[1], "t": row[2]})
         return out
 
-    def wetter(self) -> dict:
-        """Seite „Wetter“: Temperatur, Regen und PV-Prognose der nächsten WX_HOURS Stunden, Werte schon auf 0–100 skaliert."""
-        k = self.kopf().get("wetter") or {}
-        eid = self.weather_eid()
+    def _hours(self, eid: str | None) -> list[tuple[datetime, dict]]:
+        """Stündliche Vorhersage ab der laufenden Stunde, nach Zeit sortiert (Ortszeit)."""
         now = dt_util.now()
         hours: list[tuple[datetime, dict]] = []
         for f in self._hourly["hours"] if self._hourly["eid"] == eid else []:
             t = dt_util.parse_datetime(str(f.get("datetime") or ""))
             if t is not None and t > now - timedelta(minutes=59):
                 hours.append((dt_util.as_local(t), f))
-        hours = sorted(hours, key=lambda x: x[0])[:WX_HOURS]
+        return sorted(hours, key=lambda x: x[0])
+
+    def heute(self) -> dict | None:
+        """Wetterzeile der Seite „Heute“: Symbol, Temperatur jetzt, Tief/Hoch des Tages und Regen bis Mitternacht."""
+        k = self.kopf().get("wetter")
+        if not k:
+            return None
+        eid = self.weather_eid()
+        now = dt_util.now()
+        days = self._weather["days"] if self._weather["eid"] == eid else []
+        today = days[0] if days else {}
+        hours = [(t, f) for t, f in self._hours(eid) if t.date() == now.date()]
+        hi, lo = today.get("temperature"), today.get("templow")
+        temps = [float(f["temperature"]) for _t, f in hours if isinstance(f.get("temperature"), (int, float))]
+        if not isinstance(hi, (int, float)) and temps:
+            hi = max(temps)
+        if not isinstance(lo, (int, float)) and temps:
+            lo = min(temps)
+        parts = []
+        if isinstance(lo, (int, float)) and isinstance(hi, (int, float)) and round(lo) != round(hi):
+            parts.append(f"{de(float(lo), 0)}° bis {de(float(hi), 0)}°")
+        elif isinstance(hi, (int, float)):
+            parts.append(f"bis {de(float(hi), 0)}°")
+        rain = [float(f["precipitation"]) if isinstance(f.get("precipitation"), (int, float)) else None for _t, f in hours]
+        if any(v is not None for v in rain):
+            _total, when = _rain(hours, rain, now)
+            parts.append(f"Regen {when}" if when else "trocken")
+        return {"i": k["i"], "t": k["t"], "s": " · ".join(parts) or k.get("txt", "")}
+
+    def wetter(self) -> dict:
+        """Seite „Wetter“: Temperatur, Regen und PV-Prognose der nächsten WX_HOURS Stunden, Werte schon auf 0–100 skaliert."""
+        k = self.kopf().get("wetter") or {}
+        eid = self.weather_eid()
+        now = dt_util.now()
+        hours = self._hours(eid)[:WX_HOURS]
         out: dict[str, Any] = {"i": k.get("i", "weather-partly-cloudy"), "jetzt": " · ".join(p for p in (k.get("t"), k.get("txt")) if p),
                                "h": [t.strftime("%H") for t, _f in hours]}
         fnum = lambda v: float(v) if isinstance(v, (int, float)) else None  # noqa: E731
@@ -336,10 +378,8 @@ class DatenMixin:
         if any(v is not None for v in rain):
             top = max([RAIN_MIN_MM, *[v for v in rain if v is not None]])
             out["r"] = [-1 if v is None else round(min(v, top) / top * 100) for v in rain]
-            total = sum(v for v in rain if v)
-            first = next((t for (t, _f), v in zip(hours, rain) if v and v >= 0.1), None)
-            when = "" if first is None else "jetzt" if first <= now else f"ab {first.strftime('%H')} Uhr"
-            out["r_v"] = "trocken" if total < 0.1 or first is None else f"{de(total, 1)} mm · {when}"
+            total, when = _rain(hours, rain, now)
+            out["r_v"] = "trocken" if not when else f"{de(total, 1)} mm · {when}"
         else:
             out["r"], out["r_v"] = [], "keine Angabe"
         W = self._pv["wh"]
@@ -412,16 +452,17 @@ class DatenMixin:
         return out
 
     def termine_liste(self) -> list[dict]:
-        """Seite „Termine“: Zeilen für heute und morgen, je Tag eine Überschrift {k: 1, t}; Termine {z, t, s, f}
+        """Seite „Heute“: Zeilen für heute und morgen, vor morgen eine Überschrift {k: 1, t}; Termine {z, t, s, f}
         (Uhrzeit bzw. „ganztags“, Titel, Kalender, Farbe), Abfuhren mit der Farbe der Tonne."""
         style = self.cal_style()
         evs = self._soon()
         rows: list[dict] = []
-        for day, word in ((0, "Heute"), (1, "Morgen")):
+        for day, word in ((0, ""), (1, "Morgen")):
             items = sorted((e for e in evs if e["rel"] == day), key=lambda e: (e["time"] or "", e["kind"] != "waste", e["title"].lower()))
             if not items:
                 continue
-            rows.append({"k": 1, "t": word})
+            if word:  # heute ohne Überschrift: die Seite heißt „Heute“ (Firmware ab 0.12.0)
+                rows.append({"k": 1, "t": word})
             for e in items:
                 if e["kind"] == "waste":
                     rows.append({"z": "Abfuhr", "t": e["title"], "s": "Müllabfuhr", "f": bin_of(e["title"])[0]})
