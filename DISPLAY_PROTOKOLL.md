@@ -106,7 +106,8 @@ Inhalt des Bildschirmschoners (nur wenn eingeschaltet, sonst `null`), wie am Wan
 
 Welche Elemente kommen, stellt man unter Einstellungen → Wandpanel → Bildschirmschoner ein (gilt für Panel und
 Displays): abgeschaltete Teile fehlen in `zeile`, `hinweis` bzw. `status` ist dann `null`. Optional steht in `zeile`
-die Innentemperatur (`home-thermometer`). Die Temperatur bei `weather-*` ist die des Außenfühlers, sonst der
+die Innentemperatur (`home-thermometer`). In `termine` steht vorneweg „Post ist da · 10:42“ (Symbol `bell`, `hot` = `true`), solange
+der Briefkasten Post meldet. Die Temperatur bei `weather-*` ist die des Außenfühlers, sonst der
 Wetter-Entität (wie `kopf.wetter.t`).
 
 ### `klingel`

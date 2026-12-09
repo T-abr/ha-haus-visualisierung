@@ -22,6 +22,7 @@ import { kalAction } from "./kalender.js";
 import { lsAction, lsClear } from "./listen.js";
 import { gpAction } from "./grundriss.js";
 import { valveService } from "./wasser.js";
+import { postClear } from "./briefkasten.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice, checkFirmware } from "./wanddisplay.js";
 
@@ -66,6 +67,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-bell-test": this._closeBell(); this._showBell(true, this._draft ? this._draft.doorbell : null); return;
       case "saver": navSheet(this.shadowRoot, false); this._saverShow(); return;
       case "nav-mehr": navSheet(this.shadowRoot); return;
+      case "post-clear": postClear(this, t); return;
       case "nav-mehr-zu": navSheet(this.shadowRoot, false); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }

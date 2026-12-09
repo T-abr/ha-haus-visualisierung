@@ -13,6 +13,7 @@ import { energyIds, energyWatch, updateEnDay, updateEnergy, updateEnPriceCard, u
 import { priceWatch, updateWbPrice } from "./strompreis.js";
 import { termWatch, updateTermin } from "./termine.js";
 import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, updateList } from "./listen.js";
+import { updatePost } from "./briefkasten.js";
 import { updateRback } from "./rueckblick.js";
 import { updateZl } from "./zeitleiste.js";
 import { headerOf } from "./solar.js";
@@ -45,6 +46,8 @@ Object.assign(UPD, {
   lslist: { watch: lsWatch, run: updateList },
   lscard: { watch: lsWatch, run: updateLsCard },
   lshead: { watch: lsWatch, run: updateLsHead },
+  // Briefkasten: nur über den Alarm-Schnappschuss aktualisiert (_alRefresh)
+  post: { watch: () => [], run: updatePost },
   shade: { watch: shadeWatch, run: updateShade },
   fcast: { watch: fcastWatch, run: updateFcast },
   appl: { watch: applWatch, run: updateAppl },

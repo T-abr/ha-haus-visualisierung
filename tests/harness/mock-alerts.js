@@ -8,6 +8,7 @@ import { applList } from "./modules/geraete.js";
 import { maintOn, taskInfo } from "./modules/wartung.js";
 import { chosenSensors, detectedSensors } from "./modules/alarmsensoren.js";
 import { ventEntities } from "./modules/lueftung.js";
+import { postSensors } from "./modules/briefkasten.js";
 
 const LEVELS = { alarm: 3, warn: 2, info: 1 };
 const WETTER = "sensor.haus_wetter";
@@ -93,6 +94,46 @@ function flowAlerts(h, c, ids, nm) {
   return out;
 }
 
+/* Temperaturregeln wie TempWatch (temperaturen.py): Lauf je "regel:eid" {since, on}; Tests schieben since zurück */
+export const TEMP = new Map();
+const FREEZER_RE = /(gefrier|tiefk(ü|ue)hl|truhe|freezer)/i;
+const de1 = (v) => NF1.format(Math.round(v * 10) / 10).replace(/,0$/, "");
+function tempAlerts(h, m, c, rule, ids, nm) {
+  const now = Date.now(), wait = (c.temp_min ?? 30) * 60000, out = [], seen = new Set();
+  const lim = (k, d) => (Number.isFinite(c[k]) ? c[k] : d);
+  for (const e of ids) {
+    const st = h.states[e], v = num(st), key = `${rule}:${e}`, a = m.eidArea.get(e);
+    seen.add(key);
+    const freezer = rule === "fridge" && FREEZER_RE.test(`${e} ${(st && st.attributes.friendly_name) || ""}`);
+    const limit = rule === "fridge" ? (freezer ? lim("freezer_max", -12) : lim("fridge_max", 8)) : rule === "frost" ? lim("frost_min", 3) : lim("heat_max", 28);
+    const above = rule !== "frost", prev = TEMP.get(key), active = !!(prev && prev.on);
+    if (v === null) { TEMP.delete(key); continue; }
+    const beyond = above ? v > limit : v < limit, holding = active && (above ? v > limit - 1 : v < limit + 1);
+    if (!beyond && !holding) { TEMP.delete(key); continue; }
+    const since = prev ? prev.since : now, on = active || now - since >= wait;
+    TEMP.set(key, { since, on });
+    if (!on) continue;
+    const to = a ? `raum/${a.id}` : "", room = a && a.tempId === e ? a.name : nm(e);
+    if (rule === "fridge") out.push({ key: `fridge:${e}`, level: "warn", icon: "mdi:fridge-alert-outline", title: `${freezer ? "Gefriergerät" : "Kühlschrank"} zu warm · ${nm(e)}`, detail: `${de1(v)} °C, Grenze ${de1(limit)} °C`, eid: e, to });
+    else if (rule === "frost") out.push({ key: `frost:${e}`, level: "warn", icon: "mdi:snowflake-alert", title: `Frostgefahr · ${room}`, detail: `${de1(v)} °C, unter ${de1(limit)} °C`, eid: e, to });
+    else out.push({ key: `hot:${e}`, level: "info", icon: "mdi:thermometer-high", title: `Hitze · ${room}`, detail: `${de1(v)} °C, über ${de1(limit)} °C`, eid: e, to });
+  }
+  for (const k of [...TEMP.keys()]) if (k.startsWith(`${rule}:`) && !seen.has(k)) TEMP.delete(k);
+  return out;
+}
+
+/* Briefkasten wie Mailbox (briefkasten.py): Einwurf aus → an = Post ist da, Entnahme aus → an = geleert */
+export const POST = { since: 0, by: "", last: {} };
+function postTrack(h, inserts, clears) {
+  for (const e of [...inserts, ...clears]) {
+    const now = h.states[e] && h.states[e].state, was = POST.last[e];
+    POST.last[e] = now;
+    if (now !== "on" || was === undefined || was === "on" || UNAV.has(was)) continue;
+    if (clears.includes(e)) { POST.since = 0; POST.by = ""; } else { POST.since = Date.now() / 1000; POST.by = e; }
+  }
+  if (POST.since && new Date(POST.since * 1000).toDateString() !== new Date().toDateString()) { POST.since = 0; POST.by = ""; }
+}
+
 /** Aktive Meldungen im Format von AlarmBook (alarms.py): key, level, title, detail, icon, eid, to, fmt, ts */
 export function evaluate(h, m, L, mode, book) {
   const c = L.alerts || DEFAULT_LAYOUT.alerts, out = [];
@@ -142,6 +183,13 @@ export function evaluate(h, m, L, mode, book) {
   }
   if (B.mold) out.push(...moldAlerts(h, m, c, book, S("mold")));
   else MOLD.clear();
+  for (const r of ["fridge", "frost", "heat"]) {
+    if (B[r]) out.push(...tempAlerts(h, m, c, r, S(r), nm));
+    else for (const k of [...TEMP.keys()]) if (k.startsWith(`${r}:`)) TEMP.delete(k);
+  }
+  postTrack(h, S("post"), postSensors(h).clear);
+  if (B.post && POST.since) out.push({ key: "post", level: "info", icon: "mdi:mailbox-up-outline", title: "Post ist da",
+    detail: `eingeworfen um ${new Date(POST.since * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`, eid: POST.by, ts: POST.since });
   if (B.water_flow) out.push(...flowAlerts(h, c, S("water_flow"), nm));
   else FLOW.clear();
   if (B.lueftung) {

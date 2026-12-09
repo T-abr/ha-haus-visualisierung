@@ -38,6 +38,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_action_test)
     websocket_api.async_register_command(hass, ws_presence_sim)
     websocket_api.async_register_command(hass, ws_appliance_ack)
+    websocket_api.async_register_command(hass, ws_post_clear)
     websocket_api.async_register_command(hass, ws_maintenance_done)
     websocket_api.async_register_command(hass, ws_pin_set)
     websocket_api.async_register_command(hass, ws_pin_check)
@@ -296,6 +297,17 @@ def ws_appliance_ack(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], "not_found", "Gerät ist nicht fertig")
         return
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/post_clear"})
+@callback
+def ws_post_clear(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Briefkasten geleert: „Post ist da“ zurücksetzen (Knopf in der Kopfzeile)."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht geladen")
+        return
+    connection.send_result(msg["id"], {"ok": monitor.post.clear()})
 
 
 @websocket_api.websocket_command(
