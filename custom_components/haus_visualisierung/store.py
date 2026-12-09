@@ -70,6 +70,10 @@ def _alerts(raw: dict) -> dict:
     out["frost_min"] = _int(raw.get("frost_min"), -10, 10, 3)
     out["heat_max"] = _int(raw.get("heat_max"), 20, 45, 28)
     out["temp_min"] = _int(raw.get("temp_min"), 0, 240, 30)
+    out["base_pct"] = _int(raw.get("base_pct"), 5, 200, 20)
+    out["base_w"] = _int(raw.get("base_w"), 5, 2000, 40)
+    out["pv_pct"] = _int(raw.get("pv_pct"), 10, 95, 60)
+    out["pv_kwh"] = _int(raw.get("pv_kwh"), 1, 50, 2)
     if isinstance(raw.get("modes"), dict):
         out["modes"] = {k: _modes(v) for k, v in raw["modes"].items() if k in out["builtin"] and isinstance(v, list)}
     rules = []

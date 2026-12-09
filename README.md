@@ -26,7 +26,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | --- | --- |
 | **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko |
-| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten |
+| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
 | **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push mit Aktionsknöpfen und Eskalation, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
@@ -205,6 +205,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   bzw. je Monat fürs Jahr, Kosten zu festen Preisen (Wasser in €/m³ mit Abwasser, Gas in ct/kWh mit Umrechnung
   m³ → kWh) und dem Vergleich zum Schnitt der letzten 4 Wochen. Die Zähler kommen aus dem Energie-Dashboard, über
   die Labels oder die Geräteklasse (Wasser, Gas mit Zählerstand); die Werte aus der Langzeitstatistik.
+- **Grundlast und Stromfresser:** Karte auf der Energie-Seite mit der Grundlast jeder Nacht (ruhigste Stunde
+  zwischen 0 und 5 Uhr, Stundenmittel des Hausverbrauchs wie im Energie-Dashboard, sonst aus dem Hausverbrauch-Sensor
+  bzw. PV + Netz − Speicher), Verlauf der letzten 30 Nächte, Schnitt der letzten 3 Nächte gegen die 4 Wochen davor und
+  den 5 größten Verbrauchern heute bzw. gestern mit Kosten (Geräte aus „Einzelne Geräte“ im Energie-Dashboard, sonst
+  alle Energiezähler mit Gerät). Steigt die Grundlast deutlich (Standard: 20 % und 40 W), kommt ein Hinweis.
+- **PV-Ertrag gegen Prognose:** der Ertrag seit Mitternacht neben der Stundenprognose bis jetzt („heute bisher 3,1
+  von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
+  erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
   Autarkie, Stromkosten und Bilanz sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
 - **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
@@ -237,7 +245,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 - **Alarmmanager:** feste Warnregeln (Fenster und Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor,
   Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Kühlgerät zu warm,
-  Frostgefahr, Hitze im Raum, Briefkasten, Wetter, Haushaltsgeräte, Dauerfluss nachts) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
+  Frostgefahr, Hitze im Raum, Briefkasten, Wetter, Haushaltsgeräte, Dauerfluss nachts, Grundlast, PV-Ertrag) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
   Stummschalten, Protokoll, Fehlalarm-Auswertung und Push-Meldungen mit Aktionsknöpfen über die Companion-App.
 - **Leck-Warnung „Dauerfluss nachts“:** läuft im Nachtfenster (Standard 0–5 Uhr) mindestens 30 Minuten am Stück
   Wasser (Zählerstand steigt mindestens alle 5 Minuten bzw. Durchfluss über 0), gibt es eine Warnung. Mit

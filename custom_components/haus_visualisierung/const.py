@@ -115,6 +115,8 @@ DEFAULT_LAYOUT: dict = {
             "frost": True,             # Frostgefahr in Garage, Keller … (temperaturen.py)
             "heat": True,              # Hitze im Raum (temperaturen.py, Hinweis)
             "post": True,              # Briefkasten: Post ist da (briefkasten.py, Hinweis)
+            "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
+            "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden
@@ -128,6 +130,10 @@ DEFAULT_LAYOUT: dict = {
         "frost_min": 3,                # Frostgefahr unter … °C
         "heat_max": 28,                # Hitze im Raum über … °C
         "temp_min": 30,                # Temperaturregeln erst nach … Minuten jenseits der Grenze melden
+        "base_pct": 20,                # Grundlast: letzte 3 Nächte mindestens … % über den 4 Wochen davor
+        "base_w": 40,                  # … und mindestens … W
+        "pv_pct": 60,                  # PV-Ertrag: melden unter … % der Prognose bis jetzt
+        "pv_kwh": 2,                   # … sobald bis jetzt mindestens … kWh erwartet waren
         "rules": [],                   # eigene Regeln
         "sensors": {},                 # feste Regeln: {Regel: {"off": [abgewählte erkannte], "add": [ergänzte]}}
     },

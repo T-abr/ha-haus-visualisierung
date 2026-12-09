@@ -54,6 +54,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_zeitleiste)
     websocket_api.async_register_command(hass, ws_fotos)
     websocket_api.async_register_command(hass, ws_fotos_refresh)
+    websocket_api.async_register_command(hass, ws_energie_wacht)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -574,3 +575,14 @@ async def ws_fotos_refresh(hass: HomeAssistant, connection: websocket_api.Active
         return
     await album.async_refresh()
     connection.send_result(msg["id"], album.status())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energie_wacht"})
+@websocket_api.async_response
+async def ws_energie_wacht(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Grundlast der letzten Nächte, Stromfresser heute/gestern und PV-Ertrag gegen die Prognose (energiewacht.py)."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], await monitor.energie.async_info())
