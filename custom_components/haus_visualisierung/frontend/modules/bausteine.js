@@ -3,6 +3,7 @@
 import { dc, dom, entName, esc, icon, isOn, weit } from "./grundlagen.js";
 import { CONTACT_DC, GROUP_META, PRESENCE_DC, SAFETY_DC } from "./modell.js";
 import { sparkHTML } from "./klima.js";
+import { airSlotHTML, hintSlotHTML } from "./luft.js";
 
 /* ------------------------------------------------------------------------ */
 /*  HTML-Bausteine                                                           */
@@ -17,7 +18,8 @@ function roomTileHTML(a, nav = true, opts = {}) {
         <span class="al al-heat" hidden title="Heizt">${icon("mdi:fire")}</span>
         <span class="al al-pres" hidden title="Präsenz"><i class="pulse"></i></span>
       </span></div>
-    <div class="room-clim"><span class="rt"></span><span class="rh"></span>${opts.dp && a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</div>
+    <div class="room-clim"><span class="rt"></span><span class="rh"></span>${opts.dp ? airSlotHTML(a) : ""}${opts.dp && a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</div>
+    ${opts.dp ? hintSlotHTML() : ""}
     ${opts.spark ? sparkHTML(a, opts.kind) : ""}
     ${opts.act ? '<div class="ract"></div>' : ""}
     <div class="room-foot">

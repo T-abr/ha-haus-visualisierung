@@ -7,6 +7,7 @@ import { headerOf } from "./solar.js";
 import { alertsByArea, alertWatch, CHIP_WATCH, CHIPS } from "./warnungen.js";
 import { heimBadge } from "./heimkommen.js";
 import { dewPoint, outdoorTemp, roomTarget, tempDev } from "./klima.js";
+import { heroAir, setDot, tileAir, updateRoomAir } from "./luft.js";
 import { condIcon, condName, dayOf, fcDays, shadeHeadline, shadeHints, W_COND } from "./wetter.js";
 
 /* ------------------------------------------------------------------------ */
@@ -78,6 +79,7 @@ function updateTile(el, ctx) {
         el.classList.toggle("crit", n !== null && n < L.battery_critical);
         el.classList.toggle("low", n !== null && n >= L.battery_critical && n < L.battery_low);
       }
+      tileAir(el, st, ctx._layout);
       return;
     }
     case "scene": case "button": case "input_button": {
@@ -117,6 +119,7 @@ function updateRoom(el, ctx) {
   setText(el, ".rt", s.t !== null ? `${NF1.format(s.t)}°` : "");
   setText(el, ".rh", s.hu !== null ? `${NF0.format(s.hu)} %` : "");
   if (el.querySelector(".rdp")) { const dp = dewPoint(s.t, s.hu); setText(el, ".rdp", dp !== null ? `Taupunkt ${NF1.format(dp)}°` : ""); }
+  updateRoomAir(el, ctx, a);
   el.classList.toggle("lit", s.lightsOn > 0);
   const dense = isDense(ctx._layout), chip = el.classList.contains("rchip");
   const ml = el.querySelector(".ml");
@@ -166,6 +169,9 @@ function updateHero(el, ctx) {
   for (const e of s.open) badges.push(`<span class="badge alert">${icon(entIcon(h, h.states[e]))}${esc(entName(h, e, a))} offen</span>`);
   if (s.presence) badges.push(`<span class="badge acc">${icon("mdi:motion-sensor")}Präsenz</span>`);
   if (s.heating) badges.push(`<span class="badge heat">${icon("mdi:fire")}Heizt</span>`);
+  const air = heroAir(ctx, a, el.classList.contains("slim")), haq = el.querySelector(".haq");
+  if (haq) { if (air.dot) setDot(haq, air.dot); else haq.hidden = true; }
+  if (air.badge) badges.unshift(air.badge);
   const b = el.querySelector(".hero-badges");
   const html = badges.join("");
   if (b && b._h !== html) { b.innerHTML = html; b._h = html; }

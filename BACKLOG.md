@@ -40,10 +40,11 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 29 | ~~Display: Wetter-/PV-Seite mit Stundenverlauf~~ | niedrig | M | umgesetzt |
 | 30 | ~~Display-Speicher: Schriften, gemeinsame Stile~~, interner Puffer | später | M–L | teilweise umgesetzt |
 | 31 | ~~Display-Firmware in kleinere Dateien aufteilen~~ | mittel | M | umgesetzt |
-| 32 | „Jetzt lüften“-Hinweis aus innen/außen Feuchte | mittel | S–M | neu |
+| 32 | ~~„Jetzt lüften“-Hinweis aus innen/außen Feuchte~~ | mittel | S–M | umgesetzt |
 | 33 | ~~Display: „Was war los?“ kurz auf der Seite Haus~~ | mittel | S–M | umgesetzt |
 | 34 | Aufräumen für 3.0.0 (Mindestversion HA, Altlasten, große Dateien) | hoch | M | für 3.0.0 |
 | 35 | Gastmodus mit eingeschränkter Ansicht und WLAN-QR-Code | mittel | M | neu |
+| 36 | Display: Luftqualität je Raum | niedrig | S–M | neu |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
@@ -184,7 +185,7 @@ etwa 20 KB fällt oder das Display spürbar träge wird. Die Ursache langer Loop
 nur den passenden Teil lesen; das spart Verlauf und Nutzung. Verhalten und Firmware bleiben gleich; Aufbau-Abschnitt
 im README des Display-Repos nachziehen.
 
-### 32. „Jetzt lüften“-Hinweis aus innen/außen Feuchte
+### 32. ~~„Jetzt lüften“-Hinweis aus innen/außen Feuchte~~ (umgesetzt mit der Luftqualität je Raum)
 Aus Temperatur und Feuchte innen und außen die absolute Feuchte berechnen (baut auf Taupunkt und Schimmelrisiko
 der Klimaseite auf): lohnt Lüften gerade, weil die Außenluft trockener ist, zeigt der Raum „Jetzt lüften, ca.
 10 min“; ist das Fenster lange offen und der Raum kühlt aus, „Fenster schließen“. Hinweis auf Raum- und Klimaseite,
@@ -218,6 +219,11 @@ Empfehlung (fett):
 
 Hinweis: Die Einschränkung betrifft nur die Oberfläche, nicht die Rechte in Home Assistant. WLAN-Zugangsdaten im
 Layout speichern, ändern nur Admins (QR-Format `WIFI:T:WPA;S:<SSID>;P:<Passwort>;;`).
+
+### 36. Display: Luftqualität je Raum
+CO₂-Ampel des Raums (Raumbezug je Display) auf der Seite Klima des Wanddisplays und der Hinweis „Jetzt lüften“ als
+kurze Zeile, Werte und Stufe rechnet die Integration (`luft.py`). Braucht neue Firmware. Vorgeschlagen mit der
+Luftqualität je Raum (Tobias, 2026-12-09: vorerst Backlog).
 
 ## Vorgemerkt (früher vorgeschlagen)
 

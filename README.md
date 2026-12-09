@@ -25,7 +25,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | Bereich | Was die Visualisierung kann |
 | --- | --- |
 | **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
-| **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko |
+| **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“ |
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
@@ -192,6 +192,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Warnregel „Lüftung“: Störung des Abluftlüfters als Alarm (nach einer Minute), fälliger Filterwechsel als Hinweis;
   dann in der Lüftungs-Integration die eigenen Meldungen ausschalten. Auf Wunsch zieht die Lüftung mit dem Hausmodus
   mit: Abwesend und Urlaub stellen sie auf „Abwesend“, zurück zu Hause wieder auf „Normal“.
+- **Luftqualität je Raum:** CO₂- und VOC-Fühler der Räume als Ampel (CO₂ grün unter 1.000 ppm, gelb bis 1.400, rot
+  darüber, einstellbar; VOC nur bei Einheit ppb oder µg/m³) in den Raumkacheln der Klimaseite, auf der Raumseite und in
+  der Karte „Luftqualität“ mit dem schlechtesten Raum. Die Raumkachel zeigt „Jetzt lüften, ca. 10 min“ bei schlechter
+  Luft oder bei über 60 % Feuchte, wenn die Außenluft spürbar trockener ist, und „Fenster schließen“, wenn ein Fenster
+  länger als 15 Minuten offen ist und der Raum 2° kälter wurde; mit Lüftung CW300 dazu den Knopf „Stoßlüften“.
+  Warnregel „Luftqualität“: CO₂ 15 Minuten rot als Hinweis (nur Zuhause, nicht bei offenem Fenster). Auf Wunsch
+  schaltet die Lüftung CW300 von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück.
 
 ### Energie, Strompreis und Prognose
 
@@ -244,7 +251,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Sicherheit und Alarme
 
 - **Alarmmanager:** feste Warnregeln (Fenster und Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor,
-  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Kühlgerät zu warm,
+  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Luftqualität, Kühlgerät zu warm,
   Frostgefahr, Hitze im Raum, Briefkasten, Wetter, Haushaltsgeräte, Dauerfluss nachts, Grundlast, PV-Ertrag) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
   Stummschalten, Protokoll, Fehlalarm-Auswertung und Push-Meldungen mit Aktionsknöpfen über die Companion-App.
 - **Leck-Warnung „Dauerfluss nachts“:** läuft im Nachtfenster (Standard 0–5 Uhr) mindestens 30 Minuten am Stück

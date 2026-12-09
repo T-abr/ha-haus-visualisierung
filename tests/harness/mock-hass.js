@@ -150,6 +150,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         lv("switch", "bypass_offnen", "off");
         lv("switch", "bypass_automatik", "on");
         lv("button", "filter_zurucksetzen", "unknown");
+        lv("button", "stossluften", "unknown");
         lv("sensor", "stossluften_ende", "unknown", { device_class: "timestamp" });
       }
       hass_panels_lueftung = true;

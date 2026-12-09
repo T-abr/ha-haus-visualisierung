@@ -21,6 +21,7 @@ import { autoWatch, updateAuto, updateAutoSum } from "./automationen.js";
 import { updateWater, waterWatch } from "./wasser.js";
 import { updateEw } from "./grundlast.js";
 import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
+import { airWatch, updateAirCard } from "./luft.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { updateWt, wtWatch } from "./wartung.js";
 import { camWatch, updateKam } from "./kameras.js";
@@ -67,6 +68,7 @@ Object.assign(UPD, {
   lueftung: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVent },
   // Seite „Wartung“: Stundenzähler und Filter der Lüftung
   wthrs: { watch: (el, c) => wtWatch(c._layout, c._hass), run: updateWt },
+  luft: { watch: (el, c) => airWatch(c._hass, c._model), run: updateAirCard },
   // Karten rechts in der Übersicht (Heizung, Lüftung)
   heizside: { watch: (el, c) => heatSideWatch(c._model.heizung), run: updateHeatSide },
   lueftside: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVentSide },

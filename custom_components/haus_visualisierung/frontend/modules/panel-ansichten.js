@@ -10,6 +10,7 @@ import { trendCardHTML } from "./verlauf.js";
 import { heatCardHTML, wbCardHTML } from "./technik.js";
 import { climRooms, climTrendHTML, humRooms } from "./klima.js";
 import { ventCardHTML, ventSideHTML } from "./lueftung.js";
+import { airCardHTML } from "./luft.js";
 import { heatSideHTML } from "./heizung.js";
 import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
 import { shadeCardHTML, weatherIdOf } from "./wetter.js";
@@ -149,7 +150,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       </div>
       <div class="hero-main">
         <div><h1>${icon(a.icon)}${esc(a.name)}</h1>
-          <div class="hero-clim"><span class="ht"></span><span class="hh"></span></div>
+          <div class="hero-clim"><span class="ht"></span><span class="hh"></span>${a.co2Id || a.vocId ? '<span class="haq" hidden><i></i><span></span></span>' : ""}</div>
           <div class="hero-badges"></div></div>
         <div class="hero-acts">
           ${a.lights.length ? `<button class="pbtn hl" data-act="area-lights" data-area="${esc(a.id)}">${icon("mdi:lightbulb-group")}<span>Licht</span></button>` : ""}
@@ -223,7 +224,7 @@ const AnsichtenMixin = (Base) => class extends Base {
 
   _vClimate() {
     const m = this._model, h = this._hass;
-    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = ventCardHTML(m.lueftung, h);
+    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h);
     if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1></div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
