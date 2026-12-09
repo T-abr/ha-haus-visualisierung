@@ -318,11 +318,11 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   ans Gerät; neue Alarme füllen den Bildschirm rot, mit „Quittieren“ und „1 h stumm“ am Gerät, die PIN fragt ein
   Tastenfeld ab. Je Display lassen sich ein Raum (eigene Seite mit Klima, Hausmodus, Szenen, Licht und Rollos des Bereichs), ein
   Bewegungsmelder zum Aufwecken und Popups für kurze Meldungen („Waschmaschine fertig“, „Person an der Tür“) einstellen.
-  Kacheln der Startseite auch für Heizung, Lüftung, Wasser und Kameras; eine Seite „Termine“ zeigt heute und morgen in
+  Kacheln der Startseite auch für Heizung, Lüftung, Wasser und Kameras; eine Seite „Heute“ zeigt Wetter, Müll und Termine von heute und morgen in
   den Farben der Kalender, eine Seite „Wetter“ Temperatur, Regen und PV-Prognose der nächsten 12 Stunden, die Seite
   „Haus“ unter den Meldungen „Was war los?“ (Klingel, Türen, Kamera-Erkennungen, Alarme). Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile ab 0.12.0).
 
 ### Einstellungen und Pflege
 

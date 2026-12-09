@@ -247,6 +247,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
             "alarm": _dumps(self.alarm() if d["alarm"] else None),
             "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]]} for pg in self.pages(d)]),
             "termine": _dumps(self.termine_liste() if "termine" in d["pages"] else None),
+            "heute": _dumps(self.heute() if "termine" in d["pages"] else None),
             "wetter": _dumps(self.wetter() if "wetter" in d["pages"] else None),
             "wecken": _dumps(self.wecken(d)),
             "popup": _dumps(self.popup(d) if d["popup"] else None),

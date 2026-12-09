@@ -240,7 +240,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     assert sent["protokoll"] == str(PROTOCOL) and json.loads(sent["einstellungen"])["name"] == "Flur"
     # leeres Haus ohne Meldungen: ruhige Hinweiszeile statt leerer Fläche
     assert json.loads(sent["hinweis"]) == {"i": "shield-check", "f": "#4fd18b", "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
-    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "wetter"}
+    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "heute", "wetter"}
     assert json.loads(sent["schoner"]) is None
     assert json.loads(sent["eigene"]) == []
     assert json.loads(sent["klingel"]) is None
@@ -254,7 +254,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     # „hallo“ nach dem Verbinden → alles neu; Tipp mit Gerätenamen wirkt auf das zugeordnete Display
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "hallo"}, blocking=True)
     await hass.async_block_till_done()
-    assert len(calls) == n + 18
+    assert len(calls) == n + 19
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "modus:abwesend"}, blocking=True)
     await _tick(hass)
     assert monitor.house.mode == "abwesend"
@@ -756,6 +756,10 @@ async def test_display_wetter_und_was_war_los(hass: HomeAssistant, freezer: Froz
     assert w["t"][0] < w["t"][-1] and min(w["t"]) >= 0 and max(w["t"]) <= 100 and w["t_v"] == "4° bis 15°"
     assert w["r"] == [0, 0, 40, 40] + [0] * 8 and w["r_v"] == "0,8 mm · ab 12 Uhr"
     assert w["p"] == [] and w["p_v"] == "keine Prognose"
+    # Wetterzeile der Seite „Heute“: ohne Tagesvorhersage Tief/Hoch aus den restlichen Stunden des Tages
+    assert hub.heute() == {"i": "weather-rainy", "t": "6°", "s": "4° bis 17° · Regen ab 12 Uhr"}
+    hub._weather = {**hub._weather, "eid": "weather.home", "days": [{"temperature": 9.2, "templow": 1.6}]}
+    assert hub.heute()["s"] == "2° bis 9° · Regen ab 12 Uhr"
     # Solarprognose je Stunde (Wh) wie aus dem Energie-Dashboard
     hub._pv["wh"] = {(start + timedelta(hours=h)).timestamp(): v for h, v in ((0, 1200.0), (1, 2400.0), (2, 0.0))}
     w = hub.wetter()
