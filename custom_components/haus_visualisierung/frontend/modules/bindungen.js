@@ -24,6 +24,7 @@ import { updateVent, updateVentSide, ventWatch } from "./lueftung.js";
 import { airWatch, updateAirCard } from "./luft.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { updateWt, wtWatch } from "./wartung.js";
+import { updateHa } from "./heizanalyse.js";
 import { camWatch, updateKam } from "./kameras.js";
 import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
 
@@ -66,6 +67,8 @@ Object.assign(UPD, {
   // Grundlast & Stromfresser: Daten vom Backend (alle 5 min neu, angestoßen von den Energie-Messwerten)
   grundlast: { watch: (el, c) => energyIds(c._model.energy), run: updateEw },
   lueftung: { watch: (el, c) => ventWatch(c._model.lueftung), run: updateVent },
+  // Heizungs-Analyse (Klimaseite): Daten vom Backend, einmal beim Anzeigen (alle 30 min neu)
+  heizanalyse: { watch: () => [], run: (el, c) => updateHa(el, c) },
   // Seite „Wartung“: Stundenzähler und Filter der Lüftung
   wthrs: { watch: (el, c) => wtWatch(c._layout, c._hass), run: updateWt },
   luft: { watch: (el, c) => airWatch(c._hass, c._model), run: updateAirCard },

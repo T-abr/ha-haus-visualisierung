@@ -62,7 +62,7 @@ const advanced = (rows) => (rows.trim() ? `<details class="sadv"><summary data-a
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
-const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag"];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag", "heizanalyse"];
 const FLOW = ["flow_from", "flow_to", "flow_min"];
 const WACHT = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const alertsHere = (D) => {
@@ -82,7 +82,7 @@ const SEC_DATA = {
   luftqualitaet: (D) => [D.luft, ruleOf(D, "luft")],
   kameras: (D) => D.kameras,
   wallbox: (D) => D.wallbox,
-  heizung: (D) => D.heating,
+  heizung: (D) => [D.heating, ruleOf(D, "heizanalyse")],
   haushaltsgeraete: (D) => [D.appliances, ruleOf(D, "appliances")],
   beschattung: (D) => D.shading,
   wetterwarnungen: (D) => [D.weather_alerts, ruleOf(D, "weather")],

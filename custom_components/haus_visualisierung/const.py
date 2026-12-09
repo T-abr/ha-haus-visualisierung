@@ -126,6 +126,7 @@ DEFAULT_LAYOUT: dict = {
             "post": True,              # Briefkasten: Post ist da (briefkasten.py, Hinweis)
             "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
             "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
+            "heizanalyse": True,       # Heizungs-Empfehlungen: Heizkurve, Pause, Abgleich (heizanalyse.py, Hinweis)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden
@@ -213,6 +214,7 @@ DEFAULT_LAYOUT: dict = {
         "manual": {"slope": 0.3, "level": 0, "room": 20, "min": 22, "max": 40, "limit": 16},
         "parts": {"tank": True, "stove": True, "curve": True},  # Bausteine der Karte
         "extra": [],                   # Baustein „Werte“: weitere Entitäten (Wärmepumpe, Rücklauf …); leer = Label „Haus Heizung“
+        "pause_from": 22, "pause_to": 5,  # Heizungs-Analyse: Heizpause nachts (Uhr; gleich = keine Pause), heizanalyse.py
     },
     "wallpanel": {                 # Wandpanel (welches Gerät eins ist, merkt sich der Browser)
         "saver_min": 5, "black_min": 0, "return_min": 2, "fullscreen": True, "hide_sidebar": True,

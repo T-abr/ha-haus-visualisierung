@@ -109,9 +109,10 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"],
   ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
   ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
-  ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"]];
+  ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"],
+  ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"]];
 /* Regeln mit eigener Funktion: Haustechnik (Geräte, Wartung, Wetter, Wasser, Lüftung) bzw. Energie (Grundlast, PV-Ertrag) */
-const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft"];
+const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "heizanalyse"];
 const RULE_ENERGY = ["grundlast", "pv_ertrag"];
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
@@ -561,12 +562,18 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${fld("heating", "curve", "Heizkurve (Soll-Vorlauf)", "Sensor der Integration mit Attributen slope, level, curve …", AH.curve)}
       ${fld("heating", "flow", "Vorlauf Ist", "", AH.flow)}
       ${(eh && eh.curve ? advanced : (x) => x)(`
-      ${fld("heating", "outdoor", "Außentemperatur", "nur ohne Heizkurven-Sensor nötig", AH.outdoor)}
+      ${fld("heating", "outdoor", "Außentemperatur", "für die Heizungs-Analyse und die Heizkurve ohne Sensor", AH.outdoor)}
       ${fld("heating", "mixer", "Mischer-Stellgröße", "Sensor der Mischerregelung", AH.mixer)}
       ${tg("heating.manual_curve", H.manual_curve, "Heizkurve selbst berechnen", "ohne Integration: Werte unten, Formel wie in der Integration")}
       ${H.manual_curve || !(eh && eh.curve) ? `<div class="srow sub techman">
         ${[["slope", "Steilheit", 0.1, 3, 0.05], ["level", "Niveau K", -15, 15, 0.5], ["room", "Raum °C", 15, 28, 0.5], ["min", "Min °C", 15, 45, 1], ["max", "Max °C", 25, 70, 1], ["limit", "Heizgrenze °C", 5, 25, 1]]
           .map(([k, t, mn, mx, st]) => `<label class="tml"><small>${t}</small><input class="inp xs" type="number" min="${mn}" max="${mx}" step="${st}" data-set="heating.manual.${k}" data-num="1" value="${M[k]}"></label>`).join("")}</div>` : ""}`)}
+      <div class="fl-title">Heizungs-Analyse</div>
+      <p class="hint">Karte auf der Klimaseite: wertet die letzten 30 Tage aus (Raumtemperaturen gegen Soll und Außentemperatur, Auskühlung in der Heizpause) und empfiehlt Heizkurve, Pause und Abgleich der Heizkreise.</p>
+      <div class="srow"><span class="lbl">Heizpause nachts<small>Uhrzeit aus bis an; gleiche Zeit = keine Pause</small></span>
+        <input class="inp s" type="number" min="0" max="23" data-set="heating.pause_from" data-num="1" value="${H.pause_from ?? 22}"><span class="rl">bis</span>
+        <input class="inp s" type="number" min="0" max="23" data-set="heating.pause_to" data-num="1" value="${H.pause_to ?? 5}"><span class="rl">Uhr</span></div>
+      ${this._ruleRow(D, "heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis")}
     </div>`;
   }
 
@@ -737,7 +744,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
       ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["luft", "Luftqualität"], ["kameras", "Kameras: offline, Festplatte"],
-      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"]];
+      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;

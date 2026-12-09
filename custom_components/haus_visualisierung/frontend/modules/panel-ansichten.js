@@ -22,6 +22,7 @@ import { lsCardHTML, lsHeadHTML } from "./listen.js";
 import { enDayHTML, energyFlowHTML, enPriceCard, enTrendHTML } from "./energie.js";
 import { waterCardHTML } from "./wasser.js";
 import { ewCardHTML } from "./grundlast.js";
+import { haCardHTML } from "./heizanalyse.js";
 import { rbCard } from "./rueckblick.js";
 import { zlCard } from "./zeitleiste.js";
 import { headerOf, svJumpsHTML } from "./solar.js";
@@ -237,7 +238,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       const cl = list.filter((a) => a.climates.length);
       if (cl.length) out += `<div class="sgrid" style="margin-top:14px">${cl.map((a) => sectionHTML(h, a, "climate", a.climates, a.name, a.icon, true)).join("")}</div>`;
     }
-    return out;
+    return out + haCardHTML();  // Heizungs-Analyse unter den Räumen
   }
 
   /* ---------- Energie ---------- */

@@ -37,6 +37,7 @@ GRUPPEN_FUER = {
     "modules/wetter.js": {"wetter", "wandpanel", "kopfzeile", "prognose"},
     "modules/prognose.js": {"prognose", "grundlast"},
     "modules/grundlast.js": {"grundlast", "prognose", "energie"},  # Grundlast & Stromfresser, PV-Ertrag gegen Prognose
+    "modules/heizanalyse.js": {"heizanalyse", "klima"},  # Heizungs-Analyse auf der Klimaseite
     "modules/gutenacht.js": {"gutenacht"},
     "modules/szenen.js": {"szenen"},
     "modules/anwesenheit.js": {"anwesenheit"},

@@ -25,7 +25,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | Bereich | Was die Visualisierung kann |
 | --- | --- |
 | **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
-| **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“ |
+| **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“, Heizungs-Analyse mit Empfehlungen für Heizkurve, Nachtpause und Abgleich |
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
@@ -217,6 +217,13 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   bzw. PV + Netz − Speicher), Verlauf der letzten 30 Nächte, Schnitt der letzten 3 Nächte gegen die 4 Wochen davor und
   den 5 größten Verbrauchern heute bzw. gestern mit Kosten (Geräte aus „Einzelne Geräte“ im Energie-Dashboard, sonst
   alle Energiezähler mit Gerät). Steigt die Grundlast deutlich (Standard: 20 % und 40 W), kommt ein Hinweis.
+- **Heizungs-Analyse:** Karte unten auf der Klimaseite für träge Heizungen wie die Fußbodenheizung. Aus den
+  Stundenwerten der letzten 30 Tage (Langzeitstatistik der Raumtemperaturen und des Außenfühlers, nur Tage mit Außen
+  im Mittel unter 15 °C) je Raum: Abweichung vom Soll tagsüber, Auskühlung in der Heizpause (Einstellungen →
+  Haustechnik → Heizung, Standard 22–5 Uhr) und wann der Raum morgens wieder im Ziel ist, dazu die Abweichung des
+  Hauses je Außenklasse (unter 0, 0–5, 5–10, über 10 °C). Daraus Empfehlungen: Heizkurve steiler/flacher (mit
+  Steilheit der Heizkurve, falls bekannt), Niveau anheben/absenken, Heizpause früher beenden (ggf. nur bei Frost)
+  oder früher beginnen und Heizkreise am Verteiler abgleichen. Jede Empfehlung kommt auch als Hinweis.
 - **PV-Ertrag gegen Prognose:** der Ertrag seit Mitternacht neben der Stundenprognose bis jetzt („heute bisher 3,1
   von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
   erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.

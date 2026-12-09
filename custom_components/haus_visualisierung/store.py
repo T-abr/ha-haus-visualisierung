@@ -300,6 +300,8 @@ def _heating(raw: dict) -> dict:
     if out["tank_max"] <= out["tank_min"]:
         out["tank_max"] = min(99, out["tank_min"] + 10)
     out["stove_hot"] = _int(raw.get("stove_hot"), 20, 120, out["stove_hot"])
+    out["pause_from"] = _int(raw.get("pause_from"), 0, 23, out["pause_from"])  # Heizpause für die Heizungs-Analyse
+    out["pause_to"] = _int(raw.get("pause_to"), 0, 23, out["pause_to"])
     parts = raw.get("parts") if isinstance(raw.get("parts"), dict) else {}
     out["parts"] = {k: parts[k] if isinstance(parts.get(k), bool) else v for k, v in out["parts"].items()}
     out["extra"] = [e for e in (_entity(x) for x in raw.get("extra", []) if isinstance(raw.get("extra"), list)) if e][:12]

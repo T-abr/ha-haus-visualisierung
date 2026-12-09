@@ -55,6 +55,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_fotos)
     websocket_api.async_register_command(hass, ws_fotos_refresh)
     websocket_api.async_register_command(hass, ws_energie_wacht)
+    websocket_api.async_register_command(hass, ws_heiz_analyse)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -586,3 +587,14 @@ async def ws_energie_wacht(hass: HomeAssistant, connection: websocket_api.Active
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
     connection.send_result(msg["id"], await monitor.energie.async_info())
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/heiz_analyse", vol.Optional("force"): bool})
+@websocket_api.async_response
+async def ws_heiz_analyse(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Heizungs-Analyse: Kennzahlen je Raum und Empfehlungen (heizanalyse.py); force = Statistik neu lesen."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], await monitor.heizung.async_info(bool(msg.get("force"))))
