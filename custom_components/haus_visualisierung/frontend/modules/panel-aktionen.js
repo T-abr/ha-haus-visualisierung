@@ -9,6 +9,8 @@ import { zlAction } from "./zeitleiste.js";
 import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
 import { simAction } from "./anwesenheit.js";
+import { heimAction } from "./heimkommen.js";
+import { pushAction } from "./personen.js";
 import { defaultAction } from "./standard.js";
 import { clientAction } from "./verbunden.js";
 import { navSheet } from "./navigation.js";
@@ -129,6 +131,8 @@ const AktionenMixin = (Base) => class extends Base {
       return;
     }
     if (act.startsWith("s-sim-") && simAction(this, act, t)) return;
+    if (act.startsWith("s-heim-") && heimAction(this, act, t)) return;
+    if ((act === "s-push-plevel" || act === "s-push-topic") && pushAction(this, act, t)) return;
     if (act.startsWith("s-std-") && await defaultAction(this, act)) return;
     if (act.startsWith("s-cl-") && await clientAction(this, act, t)) return;
     if (!D) return;

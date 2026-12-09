@@ -168,7 +168,8 @@ Popup“). `null`, solange nichts wartet:
 
 Popups gibt es für neue Meldungen (Warnung, Info; Alarme nur, wenn das Alarm-Vollbild aus ist), fertige
 Haushaltsgeräte und (ab 2.9.0) Erkennungen „Person“ und „Paket“ der Klingelkamera von UniFi Protect („Person an der
-Tür“, Symbol `doorbell-video`, `s` = Kamera und Uhrzeit; „OK“ schließt nur das Popup); was beim Start der Integration schon offen ist, kommt nicht als Popup. `n` zählt jedes Popup: Ein
+Tür“, Symbol `doorbell-video`, `s` = Kamera und Uhrzeit; „OK“ schließt nur das Popup) sowie Heimkommen („Tobias kommt
+heim“, Symbol `home-account`, `s` = „in etwa 10 min“ und Uhrzeit; verschwindet bei der Ankunft, Protokoll unverändert); was beim Start der Integration schon offen ist, kommt nicht als Popup. `n` zählt jedes Popup: Ein
 neues `n` zeigt das Fenster (über Seiten und Schoner, unter Alarm, Klingel und PIN), bei `wecken` = `true` (nicht im
 Hausmodus „Nacht“) auch hell. `s` Details und Uhrzeit, `mehr` = weitere wartende Popups. „OK“ schließt es am Gerät
 sofort und schickt `popup:ok:<n>`; die Integration schickt dann das nächste oder `null`. Ein Popup verschwindet auch

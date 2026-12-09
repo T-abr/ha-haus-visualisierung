@@ -11,6 +11,7 @@ import { saverTermHTML } from "./termine.js";
 import { headerOf } from "./solar.js";
 import { outdoorTemp } from "./klima.js";
 import { applSaverHint } from "./geraete.js";
+import { heimSaverHTML } from "./heimkommen.js";
 import { isSilk } from "./echo.js";
 import { clientWall, startView } from "./verbunden.js";
 import { defCss, useCss } from "./stile.js";
@@ -360,7 +361,7 @@ const WandpanelMixin = (Base) => class extends Base {
     const hl = W.sv_shade && this._model ? shadeHeadline(shadeHints(h, this._model, this._layout)) : "";
     setHtml(el.querySelector(".svcal"), saverTermHTML(h, this._layout));
     const ap = W.sv_appl ? applSaverHint(h, this._layout) : null;
-    setHtml(el.querySelector(".svhint"), [ap ? `<span class="svappl">${icon(ap.icon)}${esc(ap.text)}</span>` : "", hl ? `<span>${icon("mdi:window-shutter-alert")}${esc(hl)}</span>` : ""].filter(Boolean).join("<br>"));
+    setHtml(el.querySelector(".svhint"), [heimSaverHTML(), ap ? `<span class="svappl">${icon(ap.icon)}${esc(ap.text)}</span>` : "", hl ? `<span>${icon("mdi:window-shutter-alert")}${esc(hl)}</span>` : ""].filter(Boolean).join("<br>"));
     const al = W.sv_status && this._model ? evalAlerts(h, this._model, this._layout) : [];
     const top = al.length ? al.reduce((a, b) => (LEVELS[b.level] > LEVELS[a.level] ? b : a)) : null;
     setHtml(el.querySelector(".svstat"), !W.sv_status ? "" : top ? `<span class="${top.level}">${icon(LEVEL_ICON[top.level])}${al.length === 1 ? esc(top.title) : `${al.length} Meldungen · ${esc(top.title)}`}</span>` : `<span class="ok">${icon("mdi:shield-check")}Alles in Ordnung</span>`);

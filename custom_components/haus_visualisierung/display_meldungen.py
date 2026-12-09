@@ -66,7 +66,7 @@ class MeldungenMixin:
 
     # ---------- Popups (Backlog 27): kurze Meldungen mit „OK“ ----------
     def _popup_sources(self) -> dict[str, dict[str, Any]]:
-        """Was als Popup erscheinen darf: neue Meldungen (Alarme nur ohne Vollbild) und fertige Haushaltsgeräte."""
+        """Was als Popup erscheinen darf: neue Meldungen (Alarme nur ohne Vollbild), fertige Haushaltsgeräte, Heimkommen."""
         out: dict[str, dict[str, Any]] = {}
         for a in self._alerts():
             lvl = a.get("level")
@@ -81,6 +81,12 @@ class MeldungenMixin:
                 ic = str(r.get("icon") or "").removeprefix("mdi:")
                 out[f"g:{r['id']}"] = {"lvl": "geraet", "i": ic if ic in DISPLAY_ICONS else "check-circle-outline", "f": C_OK,
                                        "t": f"{r['name']} fertig", "s": ""}
+        # Heimkommen: „Tobias kommt heim“, sobald die Ankunft in den eingestellten Minuten liegt (bis zur Ankunft)
+        for eid, h in self.monitor.heim.snapshot().items():
+            if h.get("soon"):
+                mins = max(1, round((h["arrive"] - time.time()) / 60))
+                out[f"h:{eid}:{h['n']}"] = {"lvl": "heim", "i": "home-account", "f": C_OK, "t": f"{h['name']} kommt heim",
+                                           "s": f"in etwa {mins} min"}
         now = time.time()
         for k, p in list(self._det_popups.items()):
             if now - p["at"] >= POPUP_S:

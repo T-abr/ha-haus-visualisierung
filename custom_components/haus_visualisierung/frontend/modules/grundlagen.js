@@ -37,7 +37,7 @@ const DEFAULT_LAYOUT = {
   /* Einrichtungsassistent: ohne Angabe vom Server gilt er als erledigt (kein Assistent, bevor das Layout geladen ist) */
   setup: { done: true },
   doorbell: { enabled: true, entity: "", camera: "", lock: "", timeout: 60, pulse: 2 },
-  push: { enabled: true, targets: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
+  push: { enabled: true, targets: [], persons: {}, extra: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
   alerts: {
     builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, kameras: true },
     modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30, rules: [],
@@ -46,6 +46,7 @@ const DEFAULT_LAYOUT = {
   alarm_actions: [],
   house_mode: { enabled: true, auto_away: true, away_delay: 10, auto_night: false, night_start: "23:00", night_end: "06:30", alarmo: "", alarmo_sync: false, check: true, check_devices: [],
     arm: { zuhause: "disarm", nacht: "arm_night", abwesend: "arm_away", urlaub: "arm_vacation" } },
+  heim: { enabled: false, minutes: 10, notify: true, only_empty: true, persons: {} },
   presence_sim: { enabled: false, modes: ["urlaub"], switch: "", entities: [], weeks: 2, jitter: 15 },
   pin: { door: true, disarm: true, arm: false, scope: "wall" },
 };
@@ -64,6 +65,7 @@ const withDefaults = (l) => {
     alarm_actions: Array.isArray(l && l.alarm_actions) ? l.alarm_actions : [],
     house_mode: { ...structuredClone(DEFAULT_LAYOUT.house_mode), ...((l && l.house_mode) || {}), arm: { ...DEFAULT_LAYOUT.house_mode.arm, ...((l && l.house_mode && l.house_mode.arm) || {}) } },
     presence_sim: { ...structuredClone(DEFAULT_LAYOUT.presence_sim), ...((l && l.presence_sim) || {}) },
+    heim: { ...structuredClone(DEFAULT_LAYOUT.heim), ...((l && l.heim) || {}) },
     doorbell: { ...DEFAULT_LAYOUT.doorbell, ...((l && l.doorbell) || {}) },
     nav_mobile: { ...structuredClone(DEFAULT_LAYOUT.nav_mobile), ...((l && l.nav_mobile) || {}) },
     heating: { ...structuredClone(DEFAULT_LAYOUT.heating), ...((l && l.heating) || {}), manual: { ...DEFAULT_LAYOUT.heating.manual, ...((l && l.heating && l.heating.manual) || {}) },

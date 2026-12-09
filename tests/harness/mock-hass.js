@@ -322,8 +322,11 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
           { url: svg(1000, 1500, "#68c"), w: 1000, h: 1500, caption: "", date: "2026-09-01T10:00:00Z" }];
         return { count: photos.length, updated: photos.length ? Date.now() / 1000 - 600 : 0, error: "", busy: false, photos };
       }
-      if (msg.type.endsWith("/push_info")) return { services: ["mobile_app_iphone_tobias", "mobile_app_pixel", "persistent_notification"], targets: ["mobile_app_iphone_tobias", "mobile_app_pixel"], active: [] };
-      if (msg.type.endsWith("/push_test")) { api.log.push(["ws", "push_test", {}]); return { targets: (layout.push && layout.push.targets && layout.push.targets.length) ? layout.push.targets : ["mobile_app_iphone_tobias", "mobile_app_pixel"] }; }
+      if (msg.type.endsWith("/push_info")) return { services: ["mobile_app_iphone_tobias", "mobile_app_pixel", "persistent_notification"], targets: ["mobile_app_iphone_tobias"], active: [],
+        persons: [{ id: "tobias", entity_id: "person.tobias", name: "Tobias", auto: ["mobile_app_iphone_tobias"], phones: ["mobile_app_iphone_tobias"], enabled: true, quiet: false, home: true },
+          { id: "zweite_person", entity_id: "person.zweite_person", name: "Zweite Person", auto: [], phones: [], enabled: true, quiet: true, home: true }],
+        extra: (layout.push && layout.push.targets || []).filter((t) => t !== "mobile_app_iphone_tobias") };
+      if (msg.type.endsWith("/push_test")) { api.log.push(["ws", "push_test", {}]); return { targets: ["mobile_app_iphone_tobias", ...((layout.push && layout.push.extra) || [])] }; }
       // PIN (wie websocket.py): gespeichert wird im Backend; hier im Klartext im Testzustand
       if (msg.type.endsWith("/pin_set")) {
         api.log.push(["ws", "pin_set", msg]);

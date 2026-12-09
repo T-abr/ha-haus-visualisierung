@@ -124,7 +124,9 @@ DEFAULT_LAYOUT: dict = {
     },
     "push": {                      # Push-Benachrichtigungen über die Companion-App
         "enabled": True,
-        "targets": [],                 # notify-Dienste ohne „notify.“; leer = alle mobile_app_*
+        "targets": [],                 # früher gewählte Empfänger (gilt, bis Personen eingestellt sind) – siehe personen.py
+        "persons": {},                 # je Person (ohne „person.“): {enabled, targets, levels, where, quiet …} – personen.py
+        "extra": [],                   # weitere Empfänger ohne Person (notify-Dienste ohne „notify.“)
         "levels": {"alarm": True, "warn": True, "info": True},
         "resolved": "clear",           # clear = Meldung entfernen | notify = Entwarnung | none
         "cooldown": 10,                # Minuten, bevor dieselbe Warnung erneut gemeldet wird
@@ -150,6 +152,13 @@ DEFAULT_LAYOUT: dict = {
         "disarm": True,                # Alarm aus: aus Nacht/Abwesend/Urlaub zurück auf Zuhause
         "arm": False,                  # Abwesend bzw. Urlaub einschalten
         "scope": "wall",               # wall = nur Wandpanels und Wanddisplays | all = alle Geräte
+    },
+    "heim": {                      # Heimkommen (heimkommen.py): „ist in 10 min zuhause“
+        "enabled": False,
+        "minutes": 10,                 # ab … Minuten vor der Ankunft melden und schalten
+        "notify": True,                # leise Push-Meldung an alle, die schon zuhause sind
+        "only_empty": True,            # Aktionen nur, wenn gerade niemand zuhause ist
+        "persons": {},                 # je Person (ohne „person.“): {enabled, travel, ents, vent}
     },
     "presence_sim": {              # Anwesenheits-Simulation (presence.py)
         "enabled": False,

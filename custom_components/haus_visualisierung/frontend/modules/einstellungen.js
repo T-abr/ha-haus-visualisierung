@@ -86,6 +86,7 @@ const SEC_DATA = {
   wartungsplaner: (D) => [D.maintenance, ruleOf(D, "maintenance")],
   hausmodus: (D) => omit(D.house_mode, ["check", "check_devices"]),
   "gute-nacht-und-verlassen-check": (D) => [(D.house_mode || {}).check, (D.house_mode || {}).check_devices],
+  heimkommen: (D) => D.heim,
   "pin-fuer-heikle-aktionen": (D) => D.pin,
   "anwesenheits-simulation": (D) => D.presence_sim,
   warnungen: (D) => [alertsHere(D), D.battery_critical, D.battery_low],

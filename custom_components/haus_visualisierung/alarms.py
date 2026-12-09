@@ -55,6 +55,7 @@ class AlarmBook:
         self.code: str = ""                  # Code der Alarmanlage (nur im Backend, nie im Panel)
         self.pin: dict = {}                  # PIN für heikle Aktionen als {salt, hash} (pin.py), nie im Panel
         self.mode_info: Callable[[], dict] | None = None
+        self.heim_info: Callable[[], dict] | None = None  # Heimkommen (heimkommen.py): wer ist unterwegs nach Hause
 
     # ---------- Speichern ----------
     async def async_load(self) -> None:
@@ -253,6 +254,7 @@ class AlarmBook:
             "log": self.log[-SNAPSHOT_LOG:],
             "today": {lvl: sum(1 for e in today if e.get("level") == lvl) for lvl in ("alarm", "warn", "info")},
             "mode": self.mode_info() if self.mode_info else {"mode": self.mode.get("mode", "zuhause")},
+            "heim": self.heim_info() if self.heim_info else {},
         }
 
     def query(self, days: int = 7, level: str | None = None, key: str | None = None) -> list[dict]:
