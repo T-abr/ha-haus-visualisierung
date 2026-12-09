@@ -272,6 +272,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Tonnenfarbe. Apple-Kalender einbinden: siehe [Kalender](#kalender).
 - **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
   und Fälligkeit auf der Seite „Wartung“, „Erledigt“ für alle Benutzer, fällige Aufgaben als Hinweis in den Meldungen.
+  Fällig nach Zeit, nach Betriebsstunden (Stundenzähler) oder nach dem, was zuerst eintritt; der Filter der
+  Lüftung CW300 erscheint automatisch als Aufgabe, „Erledigt“ setzt seine Laufzeit an der Lüftung zurück.
   Batteriewechsel quittiert man auf der Seite „Batterien“ („Gewechselt“), die Wartung listet sie je Gerät mit Laufzeit.
 - **Automationen** (nur für Administratoren): alle Automationen von Home Assistant mit Bereich, Beschreibung und
   „zuletzt ausgelöst“, Suche und Schalter zum Aktivieren. Einfache Automationen (ein Auslöser: Uhrzeit, Sonne oder

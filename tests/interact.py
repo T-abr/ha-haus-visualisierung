@@ -2853,6 +2853,73 @@ def wartung():
     check("WT: Rückgängig – Abschnitt und Seite verschwinden", pg.locator(f"{P} .brow").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
 
 
+@gruppe("wartung")
+def wartung_stunden():
+    # ---------- Wartung nach Betriebsstunden: Stundenzähler, Zeit oder Stunden, Lüftungsfilter der CW300 ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?lueftung&view=wartung"); pg.wait_for_timeout(600)
+    cw = pg.locator(f'{P} .wrow[data-task="cw300"]')
+    check("WS: Lüftungsfilter der CW300 als feste Aufgabe, Seite in der Navigation", cw.count() == 1 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 1)
+    check("WS: Stand der Lüftung (Rest, Laufzeit von Intervall), demnächst", "noch 160 h" in cw.inner_text() and "1.840 von 2.000 h" in cw.inner_text() and "soon" in cw.get_attribute("class"))
+    # Fällig → Erledigt mit Rückfrage; setzt die Laufzeit an der Lüftung zurück
+    pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(300)
+    check("WS: Filter fällig, Zahl an der Navigation", pg.locator(f'{P} .wsec.due .wrow[data-task="cw300"]').count() == 1
+          and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').inner_text() == "1")
+    pg.evaluate(f"{PP}._layout.confirm_quick = false")
+    pg.locator(f'{P} .wrow[data-task="cw300"] [data-act=wt-done]').click(); pg.wait_for_timeout(200)
+    check("WS: Erledigt nur mit Rückfrage", pg.locator(f"{P} .modal").count() == 1 and "Lüftungsfilter gewechselt?" in pg.locator(f"{P} .modal").inner_text()
+          and not [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "maintenance_done"])
+    pg.locator(f"{P} .modal [data-act=confirm-ok]").click(); pg.wait_for_timeout(400)
+    calls = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "maintenance_done"]
+    check("WS: Erledigt → cw300 ans Backend, Filter zurückgesetzt", len(calls) == 1 and calls[0]["task"] == "cw300"
+          and ["button", "press", {"entity_id": "button.kwl_filter_zurucksetzen"}] in pg.evaluate("window.__api.log"))
+    row = pg.locator(f'{P} .wrow[data-task="cw300"]')
+    check("WS: danach 0 von 2.000 h, nicht fällig", "0 von 2.000 h" in row.inner_text() and "ok" in row.get_attribute("class"))
+    row.locator("[data-act=wt-undo]").click(); pg.wait_for_timeout(400)
+    check("WS: Rückgängig stellt die Laufzeit an der Lüftung wieder her", ["lueftung_cw300", "set_filter_runtime", {"hours": 1840.4}] in pg.evaluate("window.__api.log"))
+    # Eigene Aufgabe nach Betriebsstunden: Stundenzähler wählen → Zählerstand wird Startstand
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1200, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
+    pg.goto(dense + "?lueftung&view=einstellungen/wartungsplaner"); pg.wait_for_timeout(600); auf(pg)
+    check("WS: Schalter für den Lüftungsfilter in den Einstellungen", pg.locator(f'{P} [data-set="maintenance.cw300"]').count() == 1)
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1200, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
+    pg.locator(f"{P} [data-act=s-wt-add]").click(); pg.wait_for_timeout(150)
+    r = pg.locator(f"{P} .wtask").first
+    r.locator('[data-set$=".title"]').fill("Pumpe warten")
+    r.locator('[data-set$=".mode"]').select_option("beides"); pg.wait_for_timeout(200)
+    r = pg.locator(f"{P} .wtask").first
+    check("WS: „beides“ zeigt Zeit- und Stundenfelder", r.locator('[data-set$=".interval"]').count() == 1 and r.locator('[data-set$=".sensor"]').count() == 1)
+    r.locator('[data-set$=".sensor"]').fill("sensor.pumpe_betriebsstunden"); r.locator('[data-set$=".sensor"]').dispatch_event("change"); pg.wait_for_timeout(200)
+    r = pg.locator(f"{P} .wtask").first
+    r.locator('[data-set$=".hours"]').fill("500")
+    check("WS: Zählerstand als Startstand übernommen", r.locator('[data-set$=".since_hours"]').input_value() == "1200" and "jetzt 1.200 h" in r.inner_text())
+    r.locator('[data-set$=".mode"]').select_option("stunden"); pg.wait_for_timeout(200)
+    check("WS: nur Stunden – keine Zeitfelder", pg.locator(f"{P} .wtask").first.locator('[data-set$=".interval"]').count() == 0)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    tk = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.maintenance.tasks)")
+    check("WS: gespeichert mit Zähler, Intervall und Startstand", len(tk) == 1 and tk[0]["mode"] == "stunden" and tk[0]["sensor"] == "sensor.pumpe_betriebsstunden"
+          and tk[0]["hours"] == 500 and tk[0]["since_hours"] == 1200)
+    tid = tk[0]["id"]
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1650, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
+    pg.locator(f'{P} .nav[data-to="wartung"]').click(); pg.wait_for_timeout(300)
+    row = pg.locator(f'{P} .wrow[data-task="{tid}"]')
+    check("WS: 450 von 500 h → demnächst, Intervall „alle 500 h“", "soon" in row.get_attribute("class") and "noch 50 h" in row.inner_text() and "alle 500 h" in row.inner_text())
+    pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1720, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })"); pg.wait_for_timeout(300)
+    al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key === 'maint:{tid}').map(a => a.detail); }})()")
+    check("WS: nach 520 h fällig und gemeldet", "due" in row.get_attribute("class") and al == ["520 h gelaufen (alle 500 h)"])
+    row.locator("[data-act=wt-done]").click(); pg.wait_for_timeout(300)
+    calls = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "maintenance_done"]
+    check("WS: Erledigt merkt sich den Zählerstand, danach wieder 0 von 500 h", calls[-1]["task"] == tid and "0 von 500 h" in row.inner_text() and "ok" in row.get_attribute("class"))
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+    check("WS: Handy – nichts ragt aus der Seite", not pg.evaluate(WIDE))
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # Schalter aus → keine feste Aufgabe, Filtermeldung wieder aus der Regel „Lüftung“
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, maintenance: {{ ...p._layout.maintenance, cw300: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(300)
+    keys = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).map(a => a.key); }})()")
+    check("WS: Schalter aus – keine CW300-Aufgabe, Filter über die Regel „Lüftung“", pg.locator(f'{P} .wrow[data-task="cw300"]').count() == 0
+          and "maint:cw300" not in keys and "lueftung:binary_sensor.kwl_filter_wechseln" in keys)
+
+
 @gruppe("automationen")
 def automationen():
     # ---------- Automationen: nur Administratoren, an/aus, Suche, einfache Automation anlegen, HA-Editor ----------
@@ -3518,8 +3585,9 @@ def lueftung():
     check("LV: Störung nach einer Minute als Alarm mit Sprung zur Klima-Seite", bool(al) and al["level"] == "alarm" and al.get("to") == "klima" and "Störung" in al["title"])
     check("LV: keine doppelte Melder-Meldung", not [k for k in snap() if k.startswith("safety:") and "kwl" in k])
     pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(400)
-    al = snap().get("lueftung:binary_sensor.kwl_filter_wechseln")
-    check("LV: Filter wechseln als Hinweis mit Laufzeit", bool(al) and al["level"] == "info" and al.get("detail") == "1840 h Laufzeit")
+    al = snap().get("maint:cw300")
+    check("LV: Filter wechseln als Wartungshinweis mit Laufzeit (nicht doppelt)", bool(al) and al["level"] == "info" and al.get("detail") == "1840 h Laufzeit"
+          and al.get("to") == "wartung" and "lueftung:binary_sensor.kwl_filter_wechseln" not in snap())
     rb = card.locator(".lvfil [data-act=run]")
     check("LV: fälliger Filter – Knopf „Filter zurücksetzen“", rb.count() == 1 and "wechseln" in card.locator(".lvfil").inner_text())
     pg.evaluate(f"{PP}._layout.confirm_quick = false")

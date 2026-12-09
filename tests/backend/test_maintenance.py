@@ -2,12 +2,13 @@
 from datetime import date, timedelta
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_mock_service
 from test_push import _setup, _tick
 
 from custom_components.haus_visualisierung.const import DOMAIN
-from custom_components.haus_visualisierung.maintenance import add_interval, due_info, due_text
+from custom_components.haus_visualisierung.maintenance import add_interval, due_info, due_text, hours_info, task_due
 from custom_components.haus_visualisierung.store import sanitize
 from hilfen import aenderungen
 
@@ -39,7 +40,41 @@ def test_einstellungen_pruefen() -> None:
     a, b = m["tasks"][0], m["tasks"][1]
     assert len(a["title"]) == 60 and a["icon"] == "mdi:wrench-clock" and a["interval"] == 1 and a["unit"] == "monate" and a["since"] == ""
     assert b["unit"] == "wochen" and b["interval"] == 3 and b["since"] == "2026-11-01"
-    assert sanitize({})["maintenance"] == {"enabled": True, "lead_days": 14, "tasks": []}
+    assert a["mode"] == "zeit" and a["sensor"] == "" and a["hours"] == 1000 and a["since_hours"] is None
+    assert sanitize({})["maintenance"] == {"enabled": True, "lead_days": 14, "cw300": True, "tasks": []}
+    h = sanitize({"maintenance": {"cw300": False, "tasks": [
+        {"id": "p", "mode": "stunden", "sensor": "sensor.pumpe_h", "hours": 500, "since_hours": "1200.5"},
+        {"id": "q", "mode": "egal", "sensor": "kein sensor", "hours": -3, "since_hours": "abc"}]}})["maintenance"]
+    assert h["cw300"] is False
+    assert {k: h["tasks"][0][k] for k in ("mode", "sensor", "hours", "since_hours")} == {"mode": "stunden", "sensor": "sensor.pumpe_h", "hours": 500, "since_hours": 1200.5}
+    assert {k: h["tasks"][1][k] for k in ("mode", "sensor", "hours", "since_hours")} == {"mode": "zeit", "sensor": "", "hours": 1, "since_hours": None}
+
+
+class _St:
+    def __init__(self, state) -> None:
+        self.state = state
+
+
+def test_betriebsstunden() -> None:
+    t = {"id": "p", "mode": "stunden", "sensor": "sensor.z", "hours": 500, "since_hours": 1200.0, "since": "2026-01-01", "interval": 1, "unit": "jahre"}
+    today = date(2026, 7, 1)
+    get = lambda v: (lambda e: _St(v) if e == "sensor.z" else None)  # noqa: E731
+    assert hours_info(t, {}, 1650.0) == (450.0, 50.0)
+    assert task_due(t, {}, today, get(1650)) == (False, "")
+    assert task_due(t, {}, today, get(1720)) == (True, "520 h gelaufen (alle 500 h)")
+    # Erledigt mit Zählerstand zählt ab dort; Zähler zurückgesetzt → zählt ab 0
+    assert hours_info(t, {"p": {"last": "2026-06-01", "hours": 1700.0}}, 1750.0) == (50.0, 450.0)
+    assert hours_info(t, {"p": {"last": "2026-06-01", "hours": 1700.0}}, 30.0) == (30.0, 470.0)
+    # Startdatum in den Einstellungen später als „Erledigt“ → Stand aus den Einstellungen
+    assert hours_info({**t, "since": "2026-06-15"}, {"p": {"last": "2026-06-01", "hours": 1700.0}}, 1750.0) == (550.0, -50.0)
+    # Ohne Startstand: noch nie erledigt; Zähler nicht verfügbar → nicht fällig
+    assert task_due({**t, "since_hours": None}, {}, today, get(10)) == (True, "noch nie erledigt")
+    assert task_due(t, {}, today, get("unavailable")) == (False, "")
+    # beides: was zuerst eintritt (hier die Zeit)
+    b = {**t, "mode": "beides", "since": "2025-06-01"}
+    assert task_due(b, {}, today, get(1300)) == (True, "seit 30 Tagen fällig")
+    assert task_due(b, {}, today, get(1800))[1] == "seit 30 Tagen fällig · 600 h gelaufen (alle 500 h)"
+    assert task_due({**t, "mode": "zeit"}, {}, today, get(9999)) == (False, "")
     assert sanitize({})["alerts"]["builtin"]["maintenance"] is True
 
 
@@ -140,3 +175,47 @@ async def test_batteriewechsel(hass: HomeAssistant, hass_ws_client) -> None:
     # Rückgängig
     await client.send_json({"id": 3, "type": f"{DOMAIN}/maintenance_done", "task": "batt:sensor.kueche_fenster_batterie", "undo": True})
     assert (await client.receive_json())["result"]["maintenance"] == {}
+
+
+async def test_betriebsstunden_erledigt(hass: HomeAssistant, hass_ws_client) -> None:
+    monitor = await _setup(hass)
+    client = await hass_ws_client(hass)
+    hass.states.async_set("sensor.pumpe_h", "1720", {"unit_of_measurement": "h"})
+    await hass.data[DOMAIN]["store"].async_patch([{"path": ["maintenance", "tasks"], "value": [
+        {"id": "pumpe", "title": "Pumpe", "mode": "stunden", "sensor": "sensor.pumpe_h", "hours": 500, "since_hours": 1200}]}])
+    await _tick(hass)
+    assert monitor._active["maint:pumpe"].detail == "520 h gelaufen (alle 500 h)"
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/maintenance_done", "task": "pumpe"})
+    res = await client.receive_json()
+    assert res["result"]["maintenance"]["pumpe"]["hours"] == 1720 and res["result"]["maintenance"]["pumpe"]["history"][0]["hours"] == 1720
+    await _tick(hass)
+    assert "maint:pumpe" not in monitor._active
+    hass.states.async_set("sensor.pumpe_h", "2230", {"unit_of_measurement": "h"})
+    await _tick(hass, 31)  # Stundenzähler werden nicht beobachtet, sondern mit dem 30-s-Takt ausgewertet
+    await _tick(hass)
+    assert monitor._active["maint:pumpe"].detail == "510 h gelaufen (alle 500 h)"
+
+
+async def test_cw300_filter(hass: HomeAssistant, hass_ws_client) -> None:
+    from test_lueftung import _anlage
+
+    ids = _anlage(hass, "Lueftung", "CW300")
+    await _setup(hass)
+    press = async_mock_service(hass, "button", "press")
+    runtime = async_mock_service(hass, "lueftung_cw300", "set_filter_runtime")
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/maintenance_done", "task": "cw300"})
+    res = await client.receive_json()
+    assert res["success"] and res["result"]["maintenance"]["cw300"]["history"][0]["hours"] == 120.5
+    await hass.async_block_till_done()
+    assert [c.data["entity_id"] for c in press] == [ids["filter_zurucksetzen"]]
+    # Rückgängig: Laufzeit an der Lüftung wiederherstellen (für genau diese Anlage)
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/maintenance_done", "task": "cw300", "undo": True})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    entry = er.async_get(hass).async_get(ids["filter_laufzeit"]).config_entry_id
+    assert [dict(c.data) for c in runtime] == [{"hours": 120.5, "config_entry_id": entry}]
+    # Schalter aus → keine Aufgabe
+    await hass.data[DOMAIN]["store"].async_patch([{"path": ["maintenance", "cw300"], "value": False}])
+    await client.send_json({"id": 3, "type": f"{DOMAIN}/maintenance_done", "task": "cw300"})
+    assert (await client.receive_json())["error"]["code"] == "not_found"

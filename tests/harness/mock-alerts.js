@@ -5,7 +5,7 @@
 import { BUILTIN_MODES, DEFAULT_LAYOUT, dom, entName, HOUSE_MODES, isOn, isUnav, MODE_NAME, NF0, NF1, num, UNAV } from "./modules/grundlagen.js";
 import { dewPoint, humRooms, MOLD_HYST, outdoorClim, ventAdvice } from "./modules/klima.js";
 import { applList } from "./modules/geraete.js";
-import { maintOn, taskInfo } from "./modules/wartung.js";
+import { allTasks, taskInfo } from "./modules/wartung.js";
 import { chosenSensors, detectedSensors } from "./modules/alarmsensoren.js";
 import { ventEntities } from "./modules/lueftung.js";
 
@@ -31,6 +31,15 @@ function ruleMatch(st, r) {
 }
 
 /* Schimmelrisiko wie _mold_alerts: Zeitpunkt über der Grenze je Raum (Tests schieben ihn zurück) */
+/** Text der Wartungsmeldung wie task_due in maintenance.py bzw. _maint_alerts in alerts.py */
+function maintDetail(i) {
+  if (i.t.cw) return i.hrs && i.hrs.used !== undefined ? `${Math.round(i.hrs.used)} h Laufzeit` : "Wechselintervall erreicht";
+  const out = [];
+  if (i.tStatus === "due" && i.days !== undefined) out.push(i.days === null ? "noch nie erledigt" : i.days === 0 ? "heute fällig" : `seit ${-i.days} ${i.days === -1 ? "Tag" : "Tagen"} fällig`);
+  if (i.hStatus === "due" && i.hrs) out.push(i.hrs.never ? "noch nie erledigt" : `${Math.round(i.hrs.used)} h gelaufen (alle ${Math.round(i.hrs.limit)} h)`);
+  return [...new Set(out)].join(" · ");
+}
+
 export const MOLD = new Map();
 function moldAlerts(h, m, c, book, ids) {
   const now = Date.now(), limit = c.mold_hum || 65, wait = (c.mold_min ?? 30) * 60000, out = [];
@@ -148,14 +157,15 @@ export function evaluate(h, m, L, mode, book) {
     const V = ventEntities(h), f = V.storung_abluftlufter, w = V.filter_wechseln, run = num(h.states[V.filter_laufzeit]);
     if (f && isOn(h.states[f]) && sinceMin(h.states[f]) >= 1)
       out.push({ key: `lueftung:${f}`, level: "alarm", icon: "mdi:fan-alert", title: "Lüftung · Störung Abluftlüfter", detail: "Fehlercode an der Bedientafel ablesen", eid: f, to: "klima", fmt: "since" });
-    if (w && isOn(h.states[w]))
+    // Filter als feste Wartungsaufgabe (maintenance.cw300): dann meldet ihn die Wartung, wie alerts.py
+    if (w && isOn(h.states[w]) && !allTasks(L, h).some((t) => t.cw))
       out.push({ key: `lueftung:${w}`, level: "info", icon: "mdi:air-filter", title: "Lüftung · Filter wechseln", detail: run !== null ? `${Math.round(run)} h Laufzeit` : "Wechselintervall erreicht", eid: w, to: "klima" });
   }
   if (B.appliances) for (const a of applList(h, L).filter((x) => x.state === "fertig"))
     out.push({ key: `appliance:${a.id}`, level: "info", icon: a.icon || "mdi:check-circle-outline", title: `${a.name} fertig`, eid: a.power || "", fmt: "since", ts: a.end || a.since || 0 });
-  if (B.maintenance && maintOn(L)) for (const i of L.maintenance.tasks.map((t) => taskInfo(t, L)).filter((x) => x.status === "due"))
+  if (B.maintenance) for (const i of allTasks(L, h).map((t) => taskInfo(t, L, h)).filter((x) => x.status === "due"))
     out.push({ key: `maint:${i.t.id}`, level: "info", icon: i.t.icon || "mdi:wrench-clock", title: `Wartung fällig · ${i.t.title || "Aufgabe"}`,
-      detail: i.days === null ? "noch nie erledigt" : i.days === 0 ? "heute fällig" : `seit ${-i.days} ${i.days === -1 ? "Tag" : "Tagen"} fällig`, to: "wartung" });
+      detail: maintDetail(i), to: "wartung" });
   if (B.weather) {
     const st = h.states[WETTER], l = st && st.attributes.meldungen;
     if (Array.isArray(l)) for (const a of l) out.push({ key: a.key, level: a.level, icon: a.icon || "mdi:weather-lightning", title: a.title, detail: a.detail || "", to: a.path || "" });

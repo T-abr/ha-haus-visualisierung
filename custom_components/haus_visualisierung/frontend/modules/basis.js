@@ -233,6 +233,8 @@ class HvBase extends HTMLElement {
       const script = dom(t.dataset.eid) === "script";
       title = `${script ? "Skript" : "Szene"} „${entName(h, t.dataset.eid)}“ ausführen?`; ok = "Ausführen"; ic = script ? "mdi:script-text-play" : "mdi:palette";
     }
+    // Eigene Rückfrage am Knopf (data-ctitle, data-ctext, data-cok, data-cicon), z. B. Filter der Lüftung in der Wartung
+    if (t.dataset.ctitle && act !== "list-covers") { title = t.dataset.ctitle; text = t.dataset.ctext || ""; ok = t.dataset.cok || ok; ic = t.dataset.cicon || ic; }
     this._closeConfirm(false);
     this._confirmFor = t;
     const m = document.createElement("div");

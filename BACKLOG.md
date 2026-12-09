@@ -94,7 +94,7 @@ vorhandenen Vorhersage: „Heute nicht gießen, morgen 8 mm Regen“ bzw. „3 T
 Ventil mit Laufzeit starten, nur auf Tippen. Gleiche Logik wie die Beschattungshinweise.
 
 ### 7. ~~Wartungsplaner fürs Haus~~ (umgesetzt, siehe CHANGELOG)
-Offen geblieben: Aufgaben nach Betriebsstunden. ~~Batteriewechsel direkt aus der Batterieseite übernehmen~~ (umgesetzt: Knopf „Gewechselt“, Abschnitt „Batteriewechsel“).
+~~Aufgaben nach Betriebsstunden~~ (umgesetzt: Zeit/Stunden/beides, Lüftungsfilter der CW300 als feste Aufgabe). ~~Batteriewechsel direkt aus der Batterieseite übernehmen~~ (umgesetzt: Knopf „Gewechselt“, Abschnitt „Batteriewechsel“).
 
 Liste wiederkehrender Aufgaben mit Fälligkeit: Lüftungsfilter, Heizungswartung, Rauchmelder testen, Kaminkehrer,
 Batteriewechsel (aus der Batterieseite übernommen), Wasserfilter, Auto/Wallbox. Fällige Punkte in den Meldungen,

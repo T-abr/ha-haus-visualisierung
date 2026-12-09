@@ -4,6 +4,12 @@ Die Aufgaben selbst (Titel, Intervall, Startdatum) stehen im Layout und werden i
 Wann eine Aufgabe zuletzt erledigt wurde, liegt getrennt davon in `.storage/haus_visualisierung.wartung`:
 „Erledigt“ darf jeder Benutzer drücken, und ein offener Entwurf in den Einstellungen überschreibt es nicht.
 Im selben Speicher stehen Batteriewechsel je Gerät (Schlüssel `batt:<entity_id>`), quittiert auf der Batterieseite.
+
+Betriebsstunden: Eine Aufgabe ist nach Zeit (`mode` „zeit“), nach Betriebsstunden („stunden“) oder nach beidem fällig,
+je nachdem, was zuerst eintritt („beides“). Die Stunden liefert ein vorhandener Stundenzähler (`sensor`, zählt immer
+weiter); „Erledigt“ merkt sich den Zählerstand (`hours`), bis dahin gilt der Stand aus den Einstellungen (`since_hours`).
+Der Filter der Lüftung CW300 ist eine feste Aufgabe (Schlüssel `cw300`, Schalter `maintenance.cw300`): Laufzeit und
+Intervall zählt die Lüftung selbst, „Erledigt“ setzt dort die Filterlaufzeit zurück (websocket.py).
 """
 
 from __future__ import annotations
@@ -24,6 +30,8 @@ STORAGE_VERSION = 1
 UNITS = ("tage", "wochen", "monate", "jahre")
 HISTORY = 10  # so viele Erledigt-Einträge je Aufgabe aufheben
 BATT = "batt:"  # Schlüssel-Präfix für Batteriewechsel je Gerät (keine Aufgabe im Layout)
+MODES = ("zeit", "stunden", "beides")
+CW300 = "cw300"  # feste Aufgabe: Filter der Lüftung CW300 (keine Aufgabe im Layout)
 
 
 def parse_date(raw: Any) -> date | None:
@@ -57,6 +65,52 @@ def due_info(task: dict, state: dict, today: date) -> tuple[date | None, int | N
         return None, None
     due = add_interval(last, int(task.get("interval") or 1), task.get("unit") or "monate")
     return due, (due - today).days
+
+
+def counter(get, eid: str | None) -> float | None:
+    """Zählerstand eines Stundenzählers; None ohne Sensor oder ohne gültigen Wert."""
+    st = get(eid) if eid else None
+    try:
+        return float(st.state) if st is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def hours_base(task: dict, state: dict) -> float | None:
+    """Zählerstand beim letzten Erledigt: aus „Erledigt“, außer das Datum in den Einstellungen ist später."""
+    s = state.get(task.get("id")) or {}
+    done_h, set_h = s.get("hours"), task.get("since_hours")
+    done_d, since_d = parse_date(s.get("last")), parse_date(task.get("since"))
+    if isinstance(done_h, (int, float)) and (set_h is None or (done_d and (since_d is None or done_d >= since_d))):
+        return float(done_h)
+    return float(set_h) if isinstance(set_h, (int, float)) else None
+
+
+def hours_info(task: dict, state: dict, now_h: float | None) -> tuple[float | None, float | None]:
+    """(gelaufen seit dem letzten Erledigt, Rest bis fällig) in Stunden; (None, None) ohne Zählerstand."""
+    base = hours_base(task, state)
+    if now_h is None or base is None:
+        return None, None
+    used = now_h - base if now_h >= base else now_h  # Zähler zurückgesetzt: zählt wieder ab 0
+    return used, float(task.get("hours") or 0) - used
+
+
+def task_due(task: dict, state: dict, today: date, get) -> tuple[bool, str]:
+    """(fällig?, Text für die Meldung) nach Zeit, Betriebsstunden oder beidem (was zuerst eintritt)."""
+    mode = task.get("mode") or "zeit"
+    texts: list[str] = []
+    if mode in ("zeit", "beides"):
+        _due, days = due_info(task, state, today)
+        if days is None or days <= 0:
+            texts.append(due_text(days))
+    if mode in ("stunden", "beides") and task.get("sensor"):
+        now_h = counter(get, task["sensor"])
+        used, rest = hours_info(task, state, now_h)
+        if now_h is not None and used is None:
+            texts.append("noch nie erledigt")
+        elif rest is not None and rest <= 0:
+            texts.append(f"{used:.0f} h gelaufen (alle {float(task.get('hours') or 0):.0f} h)")
+    return bool(texts), " · ".join(dict.fromkeys(texts))
 
 
 def due_text(days: int | None) -> str:
@@ -102,14 +156,27 @@ class MaintenanceBook:
         return _remove
 
     @callback
-    def done(self, task_id: str, day: date, user: str | None) -> None:
+    def done(self, task_id: str, day: date, user: str | None, hours: float | None = None) -> None:
+        """Erledigt; `hours` = Zählerstand dabei (Betriebsstunden) bzw. Filterlaufzeit davor (CW300, für Rückgängig)."""
         entry = self.data.setdefault(task_id, {"history": []})
         hist = [h for h in entry.get("history", []) if isinstance(h, dict)]
-        hist.append({"date": day.isoformat(), "by": user})
+        item: dict[str, Any] = {"date": day.isoformat(), "by": user}
+        if hours is not None:
+            item["hours"] = round(float(hours), 2)
+        hist.append(item)
         hist.sort(key=lambda h: str(h.get("date")))
         entry["history"] = hist[-HISTORY:]
-        entry["last"], entry["by"] = hist[-1]["date"], hist[-1].get("by")
+        self._last(entry)
         self._changed()
+
+    @staticmethod
+    def _last(entry: dict) -> None:
+        last = entry["history"][-1]
+        entry["last"], entry["by"] = last["date"], last.get("by")
+        if "hours" in last:
+            entry["hours"] = last["hours"]
+        else:
+            entry.pop("hours", None)
 
     @callback
     def undo(self, task_id: str) -> bool:
@@ -119,7 +186,7 @@ class MaintenanceBook:
             return False
         entry["history"] = entry["history"][:-1]
         if entry["history"]:
-            entry["last"], entry["by"] = entry["history"][-1]["date"], entry["history"][-1].get("by")
+            self._last(entry)
         else:
             del self.data[task_id]
         self._changed()
@@ -133,8 +200,8 @@ class MaintenanceBook:
 
     @callback
     def prune(self, ids: set[str]) -> None:
-        """Einträge gelöschter Aufgaben verwerfen (Batteriewechsel bleiben)."""
-        gone = [k for k in self.data if k not in ids and not k.startswith(BATT)]
+        """Einträge gelöschter Aufgaben verwerfen (Batteriewechsel und der CW300-Filter bleiben)."""
+        gone = [k for k in self.data if k not in ids and k != CW300 and not k.startswith(BATT)]
         for k in gone:
             del self.data[k]
         if gone:

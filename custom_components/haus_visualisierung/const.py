@@ -230,7 +230,10 @@ DEFAULT_LAYOUT: dict = {
     "maintenance": {               # Wartungsplaner: wiederkehrende Aufgaben (erledigt-Daten: maintenance.py)
         "enabled": True,
         "lead_days": 14,               # „demnächst“ ab … Tagen vor der Fälligkeit
-        "tasks": [],                   # [{id, title, icon, interval, unit (tage|wochen|monate|jahre), since, note}]
+        "cw300": True,                 # Filter der Lüftung CW300 als feste Aufgabe (wenn erkannt)
+        # [{id, title, icon, interval, unit (tage|wochen|monate|jahre), since, note,
+        #   mode (zeit|stunden|beides), sensor (Stundenzähler), hours (Intervall in h), since_hours (Zählerstand)}]
+        "tasks": [],
     },
     "wallbox": {                   # Technik: Karte „Wallbox“ (EVCC u. a.)
         "enabled": True, "area": "", "power": "", "mode": "", "soc": "", "limit": "",

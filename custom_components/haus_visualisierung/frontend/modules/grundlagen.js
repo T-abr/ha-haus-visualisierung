@@ -31,7 +31,7 @@ const DEFAULT_LAYOUT = {
   weather_alerts: { enabled: true, dwd: [], dwd_min: 2, rain: true, rain_min: 60, rain_mm: 0.3, rain_sensor: "", wind: true, wind_kmh: 50, awnings: [] },
   termine: { enabled: true, header: true, saver: true, page: true, days: 7, evening: 17, cals: {}, colors: {}, names: {} },
   appliances: { enabled: true, auto: true, items: [] },
-  maintenance: { enabled: true, lead_days: 14, tasks: [] },
+  maintenance: { enabled: true, lead_days: 14, cw300: true, tasks: [] },
   displays: [],
   wallbox: { enabled: true, area: "", power: "", mode: "", soc: "", limit: "", energy: "", connected: "", charging: "", range: "", mode_names: {} },
   /* Einrichtungsassistent: ohne Angabe vom Server gilt er als erledigt (kein Assistent, bevor das Layout geladen ist) */

@@ -4,7 +4,8 @@
   nach dem Umbenennen von Entitäts-IDs. Mehrere Einträge (echte Anlage und Simulation): die echte Anlage zuerst.
   Dieselbe Erkennung hat das Panel in `modules/lueftung.js`.
 - Warnregel „Lüftung“ (ausgewertet über alerts.py): Störung des Abluftlüfters als Alarm, sobald sie eine Minute
-  ansteht (wie die Integration selbst), fälliger Filterwechsel als Hinweis.
+  ansteht (wie die Integration selbst), fälliger Filterwechsel als Hinweis. Ist der Filter als Aufgabe im
+  Wartungsplaner (Schalter `maintenance.cw300`, Standard), meldet ihn die Wartung und diese Regel nur die Störung.
 - Hausmodus-Kopplung (Schalter `lueftung.house_mode`): Abwesend/Urlaub stellt die Lüftung auf „Abwesend“ (außer sie
   ist aus), die Rückkehr nach Zuhause/Nacht wieder auf „Normal“, aber nur, wenn sie dann noch auf „Abwesend“ steht.
 """
@@ -44,15 +45,15 @@ def vent_entities(hass: HomeAssistant) -> dict[str, str]:
     return by_dev[min(by_dev, key=lambda d: (simulated(d), d))]
 
 
-def vent_alerts(get, ents: dict[str, str], now: float) -> list[tuple]:
-    """Meldungen (key, level, title, detail, icon, eid, fmt) für alerts.py."""
+def vent_alerts(get, ents: dict[str, str], now: float, filter_due: bool = True) -> list[tuple]:
+    """Meldungen (key, level, title, detail, icon, eid, fmt) für alerts.py; `filter_due` = auch den Filterwechsel melden."""
     out: list[tuple] = []
     fault = ents.get("storung_abluftlufter")
     st: State | None = get(fault) if fault else None
     if st is not None and st.state == "on" and now - st.last_changed.timestamp() >= FAULT_DELAY:
         out.append((f"lueftung:{fault}", "alarm", "Lüftung · Störung Abluftlüfter",
                     "Fehlercode an der Bedientafel ablesen", "mdi:fan-alert", fault, "since"))
-    filt = ents.get("filter_wechseln")
+    filt = ents.get("filter_wechseln") if filter_due else None
     st = get(filt) if filt else None
     if st is not None and st.state == "on":
         run = get(ents.get("filter_laufzeit", ""))

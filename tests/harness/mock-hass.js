@@ -427,11 +427,24 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         api.log.push(["ws", "maintenance_done", msg]);
         const tasks = ((layout.maintenance || {}).tasks || []).map((t) => t.id);
         const batt = msg.task.startsWith("batt:") && !!hass.states[msg.task.slice(5)];  // Batteriewechsel je Gerät
-        if (!tasks.includes(msg.task) && !batt) { const e = new Error("Aufgabe nicht gefunden"); e.code = "not_found"; throw e; }
+        const cw = msg.task === "cw300" && !!hass.states["sensor.kwl_filter_laufzeit"];  // Filter der Lüftung CW300
+        if (!tasks.includes(msg.task) && !batt && !cw) { const e = new Error("Aufgabe nicht gefunden"); e.code = "not_found"; throw e; }
         const M = api.maint, d = new Date(), day = msg.date || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         const e = M[msg.task] = M[msg.task] || { history: [] };
-        if (msg.undo) e.history = e.history.slice(0, -1); else e.history = [...e.history, { date: day, by: "Tobias" }];
-        if (e.history.length) { e.last = e.history[e.history.length - 1].date; e.by = "Tobias"; } else delete M[msg.task];
+        // Betriebsstunden: Zählerstand merken (CW300: Laufzeit davor, Rückgängig stellt sie wieder her)
+        const t = ((layout.maintenance || {}).tasks || []).find((x) => x.id === msg.task);
+        const cnt = cw ? "sensor.kwl_filter_laufzeit" : t && t.mode && t.mode !== "zeit" ? t.sensor : "";
+        const hv = cnt && hass.states[cnt] ? parseFloat(hass.states[cnt].state) : NaN;
+        if (msg.undo) {
+          const prev = e.history[e.history.length - 1];
+          e.history = e.history.slice(0, -1);
+          if (cw && prev && typeof prev.hours === "number") { api.log.push(["lueftung_cw300", "set_filter_runtime", { hours: prev.hours }]); api.set("sensor.kwl_filter_laufzeit", prev.hours); }
+        } else {
+          e.history = [...e.history, { date: day, by: "Tobias", ...(Number.isFinite(hv) ? { hours: hv } : {}) }];
+          if (cw) { api.log.push(["button", "press", { entity_id: "button.kwl_filter_zurucksetzen" }]); api.applyService("button", "press", { entity_id: "button.kwl_filter_zurucksetzen" });
+            api.set("sensor.kwl_filter_laufzeit", 0); api.set("binary_sensor.kwl_filter_wechseln", "off"); }
+        }
+        if (e.history.length) { const l = e.history[e.history.length - 1]; e.last = l.date; e.by = "Tobias"; if ("hours" in l) e.hours = l.hours; else delete e.hours; } else delete M[msg.task];
         api.maint = { ...M };
         if (api.layoutCb) setTimeout(() => api.layoutCb({ maintenance: api.maint }), 0);
         return { maintenance: api.maint };

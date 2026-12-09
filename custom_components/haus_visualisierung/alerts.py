@@ -42,7 +42,7 @@ from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_U
 from .erkennung import labelled
 from .kameras import cam_alerts, cam_watch, protect_entities
 from .lueftung import vent_alerts, vent_entities
-from .maintenance import due_info, due_text
+from .maintenance import CW300, counter, task_due
 from .mode import HouseMode
 from .presence import PresenceSimulator
 from .wasser import FlowWatch, water_meters
@@ -532,17 +532,29 @@ class AlertMonitor:
     def maintenance(self):
         return self.hass.data.get(DOMAIN, {}).get("maintenance")
 
+    def _cw300_task(self) -> bool:
+        """Filter der Lüftung CW300 als feste Wartungsaufgabe (dann meldet die Regel „Lüftung“ nur Störungen)."""
+        cfg = self.layout.get("maintenance", {})
+        return bool(cfg.get("enabled", True) and cfg.get("cw300", True) and self._vent.get("filter_laufzeit"))
+
     def _maint_alerts(self) -> list[Alert]:
-        """Wartungsplaner: fällige Aufgaben als Hinweis (Seite Wartung)."""
+        """Wartungsplaner: fällige Aufgaben als Hinweis (Seite Wartung), nach Zeit und/oder Betriebsstunden."""
         cfg = self.layout.get("maintenance", {})
         if not cfg.get("enabled", True) or not self.maintenance:
             return []
-        state, today, out = self.maintenance.data, dt_util.now().date(), []
+        get, state, today, out = self.hass.states.get, self.maintenance.data, dt_util.now().date(), []
         for t in cfg.get("tasks", []):
-            _due, days = due_info(t, state, today)
-            if days is None or days <= 0:
-                out.append(Alert(f"maint:{t['id']}", "info", f"Wartung fällig · {t.get('title') or 'Aufgabe'}", due_text(days), "wartung",
+            due, text = task_due(t, state, today, get)
+            if due:
+                out.append(Alert(f"maint:{t['id']}", "info", f"Wartung fällig · {t.get('title') or 'Aufgabe'}", text, "wartung",
                                  icon=_mdi(t.get("icon")) or "mdi:wrench-clock", to="wartung"))
+        if self._cw300_task():
+            flag = get(self._vent.get("filter_wechseln", ""))
+            run, limit = counter(get, self._vent["filter_laufzeit"]), counter(get, self._vent.get("filter_wechselintervall"))
+            if (flag is not None and flag.state == "on") or (run is not None and limit and run >= limit):
+                text = f"{run:.0f} h Laufzeit" if run is not None else "Wechselintervall erreicht"
+                out.append(Alert(f"maint:{CW300}", "info", "Wartung fällig · Lüftungsfilter (CW300)", text, "wartung",
+                                 icon="mdi:air-filter", to="wartung"))
         return out
 
     # ---------- Auswertung (wie evalAlerts im Panel) ----------
@@ -670,7 +682,7 @@ class AlertMonitor:
             self.flow.clear()
         if b.get("lueftung", True) and mode_ok("lueftung"):
             out.extend(Alert(key, level, title, detail, "klima", icon=icon, eid=eid, to="klima", fmt=fm)
-                       for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now))
+                       for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now, filter_due=not self._cw300_task()))
         if b.get("kameras", True) and mode_ok("kameras"):
             out.extend(Alert(key, level, title, detail, "sicherheit", icon=icon, eid=eid, to="sicherheit", fmt=fm)
                        for key, level, title, detail, icon, eid, fm in cam_alerts(get, self._cams, now, self._name))

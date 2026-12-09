@@ -29,6 +29,8 @@ def _anlage(hass, title: str, model: str, area_id: str | None = None) -> dict[st
         ("binary_sensor", "storung_abluftlufter", "off", {"device_class": "problem"}),
         ("binary_sensor", "filter_wechseln", "off", {"device_class": "problem"}),
         ("sensor", "filter_laufzeit", "120.5", {"unit_of_measurement": "h"}),
+        ("number", "filter_wechselintervall", "4000", {"unit_of_measurement": "h"}),
+        ("button", "filter_zurucksetzen", "unknown", {}),
     ):
         e = reg.async_get_or_create(domain, "lueftung_cw300", f"{entry.entry_id}_{key}", suggested_object_id=f"{slug}_{key}",
                                     config_entry=entry, device_id=dev.id, translation_key=key)
@@ -69,10 +71,17 @@ async def test_stoerung_und_filter(hass: HomeAssistant, freezer) -> None:
     assert a.level == "alarm" and a.to == "klima" and "Störung" in a.title
     assert not [k for k in monitor._active if k.startswith("safety:")]
 
+    # Filter ist feste Aufgabe im Wartungsplaner: Meldung aus der Wartung, nicht doppelt aus der Regel „Lüftung“
     hass.states.async_set(ids["filter_wechseln"], "on", {"device_class": "problem"})
     await _tick(hass)
+    f = monitor._active["maint:cw300"]
+    assert f.level == "info" and f.detail == "120 h Laufzeit" and f.path == "wartung" and "Lüftungsfilter" in f.title
+    assert f"lueftung:{ids['filter_wechseln']}" not in monitor._active
+    # Schalter aus → wieder über die Regel „Lüftung“
+    await hass.data[DOMAIN]["store"].async_patch([{"path": ["maintenance", "cw300"], "value": False}])
+    await _tick(hass)
     f = monitor._active[f"lueftung:{ids['filter_wechseln']}"]
-    assert f.level == "info" and f.detail == "120 h Laufzeit"
+    assert f.level == "info" and f.detail == "120 h Laufzeit" and "maint:cw300" not in monitor._active
 
     hass.states.async_set(ids["storung_abluftlufter"], "off", {"device_class": "problem"})
     await _tick(hass)
