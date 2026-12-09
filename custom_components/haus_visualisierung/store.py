@@ -23,6 +23,7 @@ from .const import (
 from .display import sanitize_displays
 from .maintenance import MODES as MAINT_MODES, UNITS as MAINT_UNITS
 from .grundriss import sanitize_grundriss
+from .personen import PERSON_DEFAULT, TOPIC_IDS, WHERE
 from .scenes import sanitize_scenes
 
 _LIST_OF_STR = (
@@ -215,6 +216,57 @@ def _push(raw: dict) -> dict:
     if raw.get("resolved") in ("clear", "notify", "none"):
         out["resolved"] = raw["resolved"]
     out["cooldown"] = _int(raw.get("cooldown"), 0, 1440, out["cooldown"])
+    out["extra"] = list(dict.fromkeys(t.removeprefix("notify.") for t in _str_list(raw.get("extra"))))[:20]
+    persons = raw.get("persons") if isinstance(raw.get("persons"), dict) else {}
+    out["persons"] = {pid: _push_person(p) for pid, p in list(persons.items())[:30]
+                      if isinstance(pid, str) and _PID.match(pid) and isinstance(p, dict)}
+    return out
+
+
+_PID = re.compile(r"^[a-z0-9_]{1,80}$")
+
+
+def _push_person(raw: dict) -> dict:
+    """Push je Person (personen.py): an/aus, Handys, Stufen, Ort, Ruhezeit, abgewählte Themen."""
+    out = copy.deepcopy(PERSON_DEFAULT)
+    for key in ("enabled", "quiet", "quiet_night"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["targets"] = list(dict.fromkeys(t.removeprefix("notify.") for t in _str_list(raw.get("targets"))))[:10]
+    if isinstance(raw.get("levels"), dict):
+        for lvl in out["levels"]:
+            if isinstance(raw["levels"].get(lvl), bool):
+                out["levels"][lvl] = raw["levels"][lvl]
+    if raw.get("where") in WHERE:
+        out["where"] = raw["where"]
+    out["quiet_from"] = _time(raw.get("quiet_from"), out["quiet_from"])
+    out["quiet_to"] = _time(raw.get("quiet_to"), out["quiet_to"])
+    out["topics_off"] = [t for t in TOPIC_IDS if t in _str_list(raw.get("topics_off"))]
+    return out
+
+
+_HEIM_DOMAINS = ("scene.", "script.", "light.", "switch.", "input_boolean.", "fan.")
+
+
+def _heim(raw: dict) -> dict:
+    """Heimkommen (heimkommen.py): Schalter, Minuten, Meldung, Aktionen je Person."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["heim"])
+    for key in ("enabled", "notify", "only_empty"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["minutes"] = _int(raw.get("minutes"), 1, 60, out["minutes"])
+    persons = raw.get("persons") if isinstance(raw.get("persons"), dict) else {}
+    for pid, p in list(persons.items())[:30]:
+        if not (isinstance(pid, str) and _PID.match(pid) and isinstance(p, dict)):
+            continue
+        travel = _entity(p.get("travel"))
+        ents = [_entity(e) for e in p.get("ents", [])] if isinstance(p.get("ents"), list) else []
+        out["persons"][pid] = {
+            "enabled": p["enabled"] if isinstance(p.get("enabled"), bool) else True,
+            "travel": travel if travel.startswith("sensor.") else "",
+            "ents": list(dict.fromkeys(e for e in ents if e.startswith(_HEIM_DOMAINS)))[:12],
+            "vent": str(p.get("vent") or "").strip()[:40],
+        }
     return out
 
 
@@ -624,6 +676,8 @@ def sanitize(raw: Any) -> dict:
             result["pin"]["scope"] = pn["scope"]
     if isinstance(raw.get("presence_sim"), dict):
         result["presence_sim"] = _presence_sim(raw["presence_sim"])
+    if isinstance(raw.get("heim"), dict):
+        result["heim"] = _heim(raw["heim"])
     if isinstance(raw.get("doorbell"), dict):
         db = raw["doorbell"]
         out = copy.deepcopy(DEFAULT_LAYOUT["doorbell"])

@@ -46,7 +46,9 @@ from .erkennung import labelled
 from .kameras import cam_alerts, cam_watch, protect_entities
 from .lueftung import vent_alerts, vent_entities
 from .maintenance import CW300, counter, task_due
+from .heimkommen import Heimkommen
 from .mode import HouseMode
+from .personen import Empfaenger, quiet_payload
 from .presence import PresenceSimulator
 from .temperaturen import FROST_RE, TempWatch, fridge_sensors
 from .wasser import FlowWatch, water_meters
@@ -256,6 +258,7 @@ class AlertMonitor:
         self._vent: dict[str, str] = {}  # Lüftungsanlage (lueftung.py): Schlüssel → Entität
         self._cams: dict = {}  # UniFi Protect (kameras.py): Kameras, Festplatten …
         self._last_sent: dict[str, float] = {}
+        self._sent_to: dict[str, list[str]] = {}  # Meldung → Ziele, die sie bekommen haben (für Entwarnen/Entfernen)
         self._baseline_done = False
         self._eval_pending: Callable[[], None] | None = None
         self._rebuild_due = False
@@ -273,6 +276,8 @@ class AlertMonitor:
         self._post_ids: set[str] = set()  # Einwurf- und Entnahme-Sensoren des Briefkastens
         self._post_clear: list[str] = []
         self.energie = EnergieWacht(hass, lambda: self.layout, self._schedule)
+        self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
+        self.heim = Heimkommen(hass, self)
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -281,8 +286,10 @@ class AlertMonitor:
         await self.appliances.async_load()
         await self.post.async_load()
         self.book.mode_info = self.house.status
+        self.book.heim_info = self.heim.snapshot
         self.house.async_start()
         self.sim.async_start()
+        self.heim.async_start()
         self.akku.async_start()
         self._rebuild()
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
@@ -302,6 +309,7 @@ class AlertMonitor:
     def async_stop(self) -> None:
         self.house.async_stop()
         self.sim.async_stop()
+        self.heim.async_stop()
         self.akku.async_stop()
         for unsub in self._unsubs:
             with contextlib.suppress(Exception):
@@ -827,11 +835,8 @@ class AlertMonitor:
         return self.layout.get("push", {})
 
     def targets(self) -> list[str]:
-        cfg = self.push.get("targets") or []
-        services = self.hass.services.async_services().get("notify", {})
-        if cfg:
-            return [t for t in cfg if t in services]
-        return sorted(s for s in services if s.startswith("mobile_app_"))
+        """Alle Ziele ohne Filter (Eskalation, Testmeldung) – siehe personen.py."""
+        return self.empfaenger.everyone()
 
     @callback
     def _notify_new(self, alert: Alert) -> None:
@@ -893,15 +898,23 @@ class AlertMonitor:
     @callback
     def _send(self, alert: Alert, resolved: bool, clear: bool = False) -> None:
         payload = self.payload(alert, resolved, clear)
-        for target in self.targets():
-            self.hass.async_create_task(self._call(target, payload))
+        if resolved:
+            # Entwarnen bzw. entfernen nur dort, wo die Meldung angekommen ist (lautlos, wie die Meldung selbst)
+            targets = dict.fromkeys(self._sent_to.pop(alert.key, []), True)
+        else:
+            targets = self.empfaenger.for_alert(alert.key, alert.level)
+            self._sent_to[alert.key] = list(dict.fromkeys([*self._sent_to.get(alert.key, []), *targets]))
+        quiet = quiet_payload(payload) if not clear else payload
+        for target, still in targets.items():
+            self.hass.async_create_task(self._call(target, quiet if still else payload))
         if self.push.get("persistent", False):
             nid = f"haus_visualisierung_{alert.key}"
             if resolved:
                 pn_dismiss(self.hass, nid)
             else:
                 pn_create(self.hass, f"{alert.detail or LEVEL_NAME.get(alert.level, '')}", f"{LEVEL_NAME.get(alert.level, '')}: {alert.title}", nid)
-        self.sent.append({"key": alert.key, "resolved": resolved, "clear": clear, "payload": payload})
+        self.sent.append({"key": alert.key, "resolved": resolved, "clear": clear, "payload": payload,
+                          "targets": {t: bool(q) for t, q in targets.items()}})
         del self.sent[:-50]
 
     async def _call(self, target: str, payload: dict) -> None:
@@ -944,9 +957,12 @@ class AlertMonitor:
         payload = self.payload(esc)
         payload["data"]["push"]["sound"] = {"name": "default", "critical": 1, "volume": 1.0}
         payload["data"]["channel"] = "alarm_stream"
-        for target in self.targets():
+        targets = self.targets()
+        self._sent_to[alert.key] = list(dict.fromkeys([*self._sent_to.get(alert.key, []), *targets]))
+        for target in targets:
             self.hass.async_create_task(self._call(target, payload))
-        self.sent.append({"key": alert.key, "resolved": False, "clear": False, "payload": payload, "escalation": True})
+        self.sent.append({"key": alert.key, "resolved": False, "clear": False, "payload": payload, "escalation": True,
+                          "targets": targets})
         del self.sent[:-50]
 
     async def _user_name(self, user_id: str | None) -> str | None:
@@ -982,6 +998,8 @@ class AlertMonitor:
     def status(self) -> dict:
         return {
             "targets": self.targets(),
+            "persons": self.empfaenger.status(),
+            "extra": self.empfaenger.extra(),
             "active": [{"key": a.key, "level": a.level, "title": a.title} for a in self._active.values()],
         }
 

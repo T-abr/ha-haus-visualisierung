@@ -29,7 +29,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
-| **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push mit Aktionsknöpfen und Eskalation, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
+| **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push je Person mit Ruhezeiten, Aktionsknöpfen und Eskalation, Heimkommen, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
 | **Alltag** | Müllabfuhr und Termine, Familienkalender, Einkaufsliste und Pinnwand, Wartungsplaner, Automationen anlegen und schalten |
 | **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
 | **Einrichtung und Pflege** | Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
@@ -258,6 +258,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Kopfzeile und Bildschirmschoner „Post ist da · 10:42“, dazu ein Hinweis (Push, Popup am Display). Weg ist er nach
   Tippen auf den Knopf in der Kopfzeile, beim Öffnen einer Entnahmeklappe (Name mit Entnahme oder Tür) oder am
   nächsten Tag.
+- **Push-Meldungen je Person:** Handys werden über die Companion-App den Personen zugeordnet (änderbar). Je Person
+  einstellbar: Stufen, „nur wenn zuhause“ bzw. „nur wenn unterwegs“, Themen und eine Ruhezeit (Uhrzeit oder solange
+  der Hausmodus „Nacht“ ist), in der Warnungen und Hinweise lautlos ankommen. Alarme kommen immer laut, Eskalation
+  an alle. Dienste ohne Person (z. B. Telegram) als weitere Empfänger.
+- **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt (optional mit Fahrzeit-Sensor, z. B. Waze),
+  zeigt „10′“ am Personenbild, im Schoner und als Popup am Wanddisplay. Vor der Ankunft auf Wunsch eine leise
+  Meldung an alle, die zuhause sind, und je Person Szenen, Licht oder Lüftung, standardmäßig nur bei leerem Haus.
+  Alarmanlage und Schloss werden nie automatisch geschaltet.
 - **Eskalation und Aktionen:** KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos) oder Skript, jeweils mit
   Zurücksetzen.
 - **Hausmodus** Zuhause, Nacht, Abwesend, Urlaub: Automatik nach Personen und Uhrzeit, Kopplung mit Alarmo, Regeln je

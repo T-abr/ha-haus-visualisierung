@@ -5,6 +5,7 @@ import { CONTACT_DC, PRESENCE_DC, SAFETY_DC } from "./modell.js";
 import { roomActive } from "./bausteine.js";
 import { headerOf } from "./solar.js";
 import { alertsByArea, alertWatch, CHIP_WATCH, CHIPS } from "./warnungen.js";
+import { heimBadge } from "./heimkommen.js";
 import { dewPoint, outdoorTemp, roomTarget, tempDev } from "./klima.js";
 import { condIcon, condName, dayOf, fcDays, shadeHeadline, shadeHints, W_COND } from "./wetter.js";
 
@@ -268,7 +269,9 @@ function updateWeather(el, ctx) {
 function updatePerson(el, ctx) {
   const st = ctx._hass.states[el.dataset.eid];
   el.classList.toggle("home", !!st && st.state === "home");
-  el.title = st ? `${st.attributes.friendly_name || ""}: ${st.state === "home" ? "Zuhause" : st.state === "not_home" ? "Unterwegs" : st.state}` : "";
+  // Heimkommen: Schild mit den Minuten bis zur Ankunft (heimkommen.js)
+  const eta = heimBadge(el);
+  el.title = st ? `${st.attributes.friendly_name || ""}: ${st.state === "home" ? "Zuhause" : st.state === "not_home" ? "Unterwegs" : st.state}${eta}` : "";
 }
 
 function updateGroupCount(el, ctx) {

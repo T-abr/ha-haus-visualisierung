@@ -495,8 +495,15 @@ def schnellzugriff_abfrage():
 def push_einstellungen():
     # ---------- Push-Einstellungen ----------
     pg.goto(dense + "?view=einstellungen/push-benachrichtigungen"); pg.wait_for_timeout(600); auf(pg)
-    check("P: Empfänger gelistet", pg.locator(f"{P} .tchip").count() == 2 and "Keine Auswahl = alle Handys" in pg.locator(f"{P} .set", has_text="Push-Benachrichtigungen").inner_text())
-    pg.locator(f'{P} .tchip', has_text="mobile_app_pixel").click(); pg.wait_for_timeout(200)
+    sec = pg.locator(f"{P} .set", has_text="Push-Benachrichtigungen")
+    pg.locator(f"{P} .pperson").first.wait_for(timeout=3000)
+    check("P: Personen mit erkannten Handys", pg.locator(f"{P} .pperson").count() == 2 and "mobile_app_iphone_tobias" in pg.locator(f'{P} .pperson[data-person="tobias"] .pphead').inner_text()
+          and "Ruhezeit" in pg.locator(f'{P} .pperson[data-person="zweite_person"] .pphead').inner_text())
+    check("P: weitere Empfänger ohne Person", pg.locator(f"{P} [data-push-extra]").count() == 1 and "Weitere Empfänger" in sec.text_content())
+    pg.locator(f'{P} .tchip', has_text="mobile_app_pixel").filter(has=pg.locator("[data-push-extra]")).click(); pg.wait_for_timeout(200)
+    pg.locator(f'{P} .pperson[data-person="tobias"] [data-act=s-push-plevel][data-lvl=info]').click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} .pperson[data-person="tobias"] input[data-set="push.persons.tobias.quiet"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
+    pg.locator(f'{P} .pperson[data-person="tobias"] select[data-set="push.persons.tobias.where"]').select_option("unterwegs"); pg.wait_for_timeout(100)
     lv = pg.locator(f'{P} input[data-set="push.levels.info"]'); lv.evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} select[data-set="push.resolved"]').select_option("notify"); pg.wait_for_timeout(100)
     check("S: Bereich mit ungespeicherten Änderungen markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=meldungen]").get_attribute("class") and "dirty" not in pg.locator(f"{P} .stab[data-tab=darstellung]").get_attribute("class"))
@@ -505,12 +512,36 @@ def push_einstellungen():
     pg.locator(f'{P} input[data-set="confirm_quick"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => [r.layout.push, r.layout.confirm_quick])")
-    check("P: gespeichert", saved[0]["targets"] == ["mobile_app_pixel"] and saved[0]["levels"]["info"] is False and saved[0]["resolved"] == "notify" and saved[1] is False)
+    pt = saved[0]["persons"]["tobias"]
+    check("P: gespeichert", saved[0]["extra"] == ["mobile_app_pixel"] and saved[0]["levels"]["info"] is False and saved[0]["resolved"] == "notify" and saved[1] is False)
+    check("P: je Person gespeichert", pt["levels"]["info"] is False and pt["levels"]["alarm"] is True and pt["quiet"] is True and pt["where"] == "unterwegs"
+          and "zweite_person" not in saved[0]["persons"])
     stab(pg, "meldungen", "push-benachrichtigungen")
     pg.locator(f'{P} [data-act=s-push-test]').click(); pg.wait_for_timeout(300)
     check("P: Testmeldung", "mobile_app_pixel" in pg.locator(f"{P} .toast").inner_text())
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(300)
     pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(300)
+
+@gruppe("heimkommen")
+def heimkommen():
+    # ---------- Heimkommen: Schild am Personenbild, Einstellungen ----------
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(500)
+    pg.evaluate("window.__api.alarmSnap.heim = {'person.tobias': {name: 'Tobias', arrive: Date.now() / 1000 + 620, dist: 9.5, soon: true, n: 1}}; window.__api.alarmPush()"); pg.wait_for_timeout(300)
+    badge = pg.locator(f'{P} .person[data-eid="person.tobias"] .eta')
+    check("H: Schild mit Minuten am Personenbild", badge.count() == 1 and badge.inner_text() == "10′" and "in etwa 10 min zuhause" in pg.locator(f'{P} .person[data-eid="person.tobias"]').get_attribute("title"))
+    check("H: andere Person ohne Schild", pg.locator(f'{P} .person[data-eid="person.zweite_person"] .eta').count() == 0)
+    pg.evaluate("window.__api.alarmSnap.heim = {}; window.__api.alarmPush()"); pg.wait_for_timeout(300)
+    check("H: Schild weg nach Ankunft", badge.count() == 0)
+    pg.goto(dense + "?view=einstellungen/heimkommen"); pg.wait_for_timeout(600); auf(pg)
+    check("H: Abschnitt mit Personen", pg.locator(f"{P} .hmpers").count() == 2 and "nie automatisch" in pg.locator(f"{P} .set", has_text="Heimkommen").text_content())
+    pg.locator(f'{P} input[data-set="heim.enabled"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
+    inp = pg.locator(f'{P} [data-heim-input="tobias"]'); inp.fill("lock.haustuer"); pg.locator(f'{P} [data-act=s-heim-add][data-p=tobias]').click(); pg.wait_for_timeout(150)
+    check("H: Schloss abgelehnt", pg.locator(f"{P} .hmpers .pin").count() == 0)
+    scene = pg.evaluate("Object.keys(window.__api.hass.states).find((e) => e.startsWith('scene.') || e.startsWith('light.'))")
+    inp = pg.locator(f'{P} [data-heim-input="tobias"]'); inp.fill(scene); pg.locator(f'{P} [data-act=s-heim-add][data-p=tobias]').click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
+    heim = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.heim)")
+    check("H: gespeichert", heim["enabled"] is True and heim["persons"]["tobias"]["ents"] == [scene] and heim["minutes"] == 10)
 
 @gruppe("klingel")
 def klingel_overlay():

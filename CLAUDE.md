@@ -33,6 +33,10 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `store.py` Layout-Einstellungen (`.storage/haus_visualisierung`); `websocket.py` alle Befehle `haus_visualisierung/*`
   (`save` nimmt `changes` = Liste geänderter Pfade, gespeichert per `store.async_patch`)
 - `alerts.py` alle Warnregeln (nur hier, das Frontend zeigt nur an), `alarms.py` Zustand/Protokoll, `actions.py` Eskalation
+- `personen.py` Push-Empfänger je Person (Handy über Companion-App, Stufen, Ort, Themen, Ruhezeit; `alerts.py` fragt
+  `Empfaenger`); Frontend `modules/personen.js` (Abschnitt in „Push-Benachrichtigungen“)
+- `heimkommen.py` Heimkommen (GPS-Annäherung/Fahrzeit-Sensor, Meldung an Anwesende, Aktionen; Schnappschuss `heim` im
+  Alarmbuch, Popup am Wanddisplay); Frontend `modules/heimkommen.js` (Schild am Personenbild, Schoner, Einstellungen)
 - `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation; `appliances.py` + `sensor.py` Haushaltsgeräte
 - `clients.py` Verbundene Geräte (Geräte-ID je Browser, Vorgaben vom Admin per Abo, `.storage/haus_visualisierung.geraete`);
   Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt im Reiter „Geräte“);

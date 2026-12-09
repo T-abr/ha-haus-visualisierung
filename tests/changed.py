@@ -40,6 +40,8 @@ GRUPPEN_FUER = {
     "modules/gutenacht.js": {"gutenacht"},
     "modules/szenen.js": {"szenen"},
     "modules/anwesenheit.js": {"anwesenheit"},
+    "modules/heimkommen.js": {"heimkommen", "wandpanel", "alarme"},  # Heimkommen: Schild in der Kopfzeile, Schoner, Einstellungen
+    "modules/personen.js": {"push"},  # Push je Person
     "modules/termine.js": {"termine", "wandpanel", "kopfzeile", "kalender"},
     "modules/kalender.js": {"kalender"},
     "modules/listen.js": {"listen"},

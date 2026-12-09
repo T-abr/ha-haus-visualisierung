@@ -9,6 +9,8 @@ import { techCfg, WB_MODES } from "./technik.js";
 import { FACES, guessFace, homeLoc, weatherIdOf } from "./wetter.js";
 import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
+import { heimSettingsHTML } from "./heimkommen.js";
+import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
 import { kalCals } from "./kalender.js";
@@ -116,7 +118,7 @@ const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const WACHT_PATHS = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const SET_TAB_KEYS = {
   raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
-  alarme: ["house_mode", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
+  alarme: ["house_mode", "heim", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox",
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
@@ -242,6 +244,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${planSettingsHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
+      ${heimSettingsHTML(this, D)}
       ${pinSettingsHTML(D, this._alarmCodeRow())}
       ${this._setCheck ? this._setCheck(D) : ""}
       ${simSettingsHTML(this, D)}
@@ -673,20 +676,18 @@ const EinstellungenMixin = (Base) => class extends Base {
     const P = D.push, info = this._pushInfo;
     if (!info && !this._pushLoading && this._hass.callWS) {
       this._pushLoading = true;
-      this._hass.callWS({ type: `${DOMAIN}/push_info` }).then((r) => { this._pushInfo = r; }).catch(() => { this._pushInfo = { services: [], targets: [], active: [] }; })
+      this._hass.callWS({ type: `${DOMAIN}/push_info` }).then((r) => { this._pushInfo = r; }).catch(() => { this._pushInfo = { services: [], targets: [], active: [], persons: [], extra: [] }; })
         .finally(() => { this._pushLoading = false; if (this._view === "einstellungen") { this._dirty = true; this._flush(); } });
     }
     const tg = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><label class="tgl"><input type="checkbox" data-set="${key}" data-bool="1" ${key.split(".").reduce((o, k) => o && o[k], D) ? "checked" : ""}><span></span></label></div>`;
     const services = info ? info.services.filter((x) => !["send_message", "persistent_notification"].includes(x)) : [];
-    const auto = info ? info.targets : [];
-    const targets = info ? (services.length ? services.map((sv) => `<label class="tchip${P.targets.includes(sv) ? " on" : ""}"><input type="checkbox" data-push-target="${esc(sv)}" ${P.targets.includes(sv) ? "checked" : ""}>${icon(sv.startsWith("mobile_app_") ? "mdi:cellphone" : "mdi:bell-outline")}${esc(sv)}</label>`).join("") : '<span class="lbl"><small>Keine notify-Dienste gefunden – ist die Companion-App eingerichtet?</small></span>') : '<span class="lbl"><small>Lade …</small></span>';
     return `<div class="set glass"><h2>${icon("mdi:cellphone-message")}Push-Benachrichtigungen</h2>
-      <p class="hint">Home Assistant prüft die Warnungen im Hintergrund – auch wenn kein Panel offen ist – und schickt neue Warnungen, Alarme und Hinweise über die Companion-App aufs Handy. Ein Tipp auf die Meldung öffnet die passende Seite. Nach einem Neustart von Home Assistant werden bereits bestehende Warnungen still übernommen; Alarme kommen trotzdem.</p>
+      <p class="hint">Home Assistant prüft die Warnungen im Hintergrund – auch wenn kein Panel offen ist – und schickt neue Warnungen, Alarme und Hinweise über die Companion-App aufs Handy. Ein Tipp auf die Meldung öffnet die passende Seite. Wer welche Meldungen bekommt, stellst du je Person ein; in ihrer Ruhezeit kommen Warnungen und Hinweise lautlos, Alarme immer laut. Nicht quittierte Alarme eskalieren an alle. Nach einem Neustart von Home Assistant werden bereits bestehende Warnungen still übernommen; Alarme kommen trotzdem.</p>
       ${tg("push.enabled", "Push-Benachrichtigungen senden")}
-      <div class="fl-title">Empfänger</div>
-      <div class="srow"><div class="tchips">${targets}</div></div>
-      <p class="hint">${P.targets.length ? "Nur die markierten Dienste erhalten Meldungen." : `Keine Auswahl = alle Handys mit der Companion-App${auto.length ? `: ${auto.map(esc).join(", ")}` : ""}.`}</p>
-      <div class="fl-title">Stufen</div>
+      <div class="fl-title">Personen</div>
+      ${info && !services.length ? '<p class="hint">Keine notify-Dienste gefunden – ist die Companion-App eingerichtet?</p>' : ""}
+      ${pushPersonsHTML(this, D, info, services)}
+      <div class="fl-title">Stufen für alle</div>
       ${tg("push.levels.alarm", "Alarme", "z. B. Rauch- oder Wassermelder")}
       ${tg("push.critical", "Alarme als kritische Meldung", "laut, auch bei „Nicht stören“ (iOS: kritische Hinweise erlauben; Android: Kanal „alarm_stream“)")}
       ${tg("push.levels.warn", "Warnungen", "z. B. Fenster offen, Schloss entriegelt")}
@@ -1020,12 +1021,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const t = e.target;
     if (t.dataset && t.dataset.bkFile && e.type === "change") { systemFile(this, t); return; }
     if (t.dataset && t.dataset.auto) { autoInput(this, t, e); return; }
-    if (t.dataset && t.dataset.pushTarget && e.type === "change" && this._draft) {
-      const sv = t.dataset.pushTarget, P = this._draft.push;
-      P.targets = t.checked ? [...new Set([...P.targets, sv])] : P.targets.filter((x) => x !== sv);
-      this._rerenderSettings();
-      return;
-    }
+    if (t.dataset && (t.dataset.pushExtra || t.dataset.pushPtarget) && e.type === "change" && pushInput(this, t)) return;
     if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
       setSensor(this._draft, t.dataset.sensTgl, t.dataset.eid, t.checked, !!t.dataset.det);
       this._dirtySettings = true;
