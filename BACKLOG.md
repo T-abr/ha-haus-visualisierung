@@ -43,6 +43,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 32 | „Jetzt lüften“-Hinweis aus innen/außen Feuchte | mittel | S–M | neu |
 | 33 | ~~Display: „Was war los?“ kurz auf der Seite Haus~~ | mittel | S–M | umgesetzt |
 | 34 | Aufräumen für 3.0.0 (Mindestversion HA, Altlasten, große Dateien) | hoch | M | für 3.0.0 |
+| 35 | Gastmodus mit eingeschränkter Ansicht und WLAN-QR-Code | mittel | M | neu |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
@@ -200,6 +201,23 @@ Bewusst nicht abwärtskompatibel, deshalb in der Hauptversion: Mindestversion vo
 Liste vorlegen), große Dateien nach Themen teilen (`display.py` 1.785 Zeilen, `frontend/modules/stile.js` 1.248
 Zeilen; Stile je Modul nachladen, damit das Panel schneller startet). Dazu: Warnzeichen eingeklappter Bereiche in
 der Seitenleiste der Einstellungen wieder sichtbar machen (fehlen seit PR #134).
+
+### 35. Gastmodus mit eingeschränkter Ansicht und WLAN-QR-Code
+Vorschlag vom 2026-12-09, von Tobias am selben Tag ins Backlog gestellt (vorerst nicht bauen). Gäste sehen eine
+reduzierte Oberfläche und können sich per QR-Code ins Gäste-WLAN einbuchen. Offene Fragen an Tobias, jeweils mit
+Empfehlung (fett):
+1. Einschalten: **eigener Schalter `switch.haus_gastmodus`, unabhängig vom Hausmodus** oder fünfter Hausmodus „Gäste“.
+2. Geltungsbereich: **als Gastgerät markierte Geräte (Verbundene Geräte) plus ein wählbarer Gast-Benutzer** oder alle
+   Geräte ohne Admin-Benutzer.
+3. Inhalt: **Übersicht, Licht, Beschattung, Klima, Kalender (anpassbar); Sicherheit, Alarme, Kameras, Energie,
+   Wartung, Automationen, Einstellungen ausgeblendet** oder nur eine eigene Gästeseite.
+4. QR-Code: **Karte auf der Übersicht (groß per Tipp) und im Bildschirmschoner, solange der Gastmodus an ist**;
+   4"-Display erst mit neuer Firmware. Alternative: nur ein Knopf in der Kopfzeile.
+5. Ende: **von Hand, optional mit Enddatum** oder nur von Hand.
+6. Gastansicht verlassen: **nur mit der vorhandenen PIN** oder ohne PIN.
+
+Hinweis: Die Einschränkung betrifft nur die Oberfläche, nicht die Rechte in Home Assistant. WLAN-Zugangsdaten im
+Layout speichern, ändern nur Admins (QR-Format `WIFI:T:WPA;S:<SSID>;P:<Passwort>;;`).
 
 ## Vorgemerkt (früher vorgeschlagen)
 
