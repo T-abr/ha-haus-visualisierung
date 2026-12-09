@@ -2,6 +2,14 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 3.5.3 – 2026-12-09
+
+### Behoben
+- Grundriss-Editor: In den Einstellungen ausgeblendete Bereiche fehlten in der Raumliste (und Etagen, deren Bereiche alle ausgeblendet sind, in der Etagenauswahl). Der Editor zeigt jetzt wie „Etagen & Bereiche“ alle Bereiche aus Home Assistant.
+
+### Tests
+- Bedienprüfung `grundriss_ausgeblendet`: ausgeblendeter Bereich erscheint im Editor.
+
 ## 3.5.2 – 2026-12-08
 
 ### Behoben
