@@ -65,6 +65,11 @@ def _alerts(raw: dict) -> dict:
     out["flow_from"] = _time(raw.get("flow_from"), out["flow_from"])
     out["flow_to"] = _time(raw.get("flow_to"), out["flow_to"])
     out["flow_min"] = _int(raw.get("flow_min"), 5, 300, 30)
+    out["fridge_max"] = _int(raw.get("fridge_max"), 0, 20, 8)
+    out["freezer_max"] = _int(raw.get("freezer_max"), -30, 0, -12)
+    out["frost_min"] = _int(raw.get("frost_min"), -10, 10, 3)
+    out["heat_max"] = _int(raw.get("heat_max"), 20, 45, 28)
+    out["temp_min"] = _int(raw.get("temp_min"), 0, 240, 30)
     if isinstance(raw.get("modes"), dict):
         out["modes"] = {k: _modes(v) for k, v in raw["modes"].items() if k in out["builtin"] and isinstance(v, list)}
     rules = []

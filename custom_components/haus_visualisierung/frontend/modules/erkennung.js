@@ -29,6 +29,9 @@ const ROLLEN = {
   haus_wasser: ["Haus Wasser", "Wasserzähler (Zählerstand)"],
   haus_gas: ["Haus Gas", "Gaszähler (Zählerstand)"],
   haus_hauptventil: ["Haus Hauptventil", "Hauptventil Wasser"],
+  haus_kuehlgeraet: ["Haus Kühlgerät", "Temperatur von Kühlschrank oder Gefriergerät (Warnung „zu warm“)"],
+  haus_frost: ["Haus Frost", "frostgefährdeter Raum (Bereich) bzw. Fühler (Entität), Warnung „Frostgefahr“"],
+  haus_briefkasten: ["Haus Briefkasten", "Kontakt am Briefkasten („Post ist da“)"],
 };
 
 /* Integrationen (Plattform der Entität), an denen sich Geräte ohne passenden Namen erkennen lassen */

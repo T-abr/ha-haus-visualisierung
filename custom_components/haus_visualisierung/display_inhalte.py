@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from .alerts import UNAV, is_on, num
 from .const import DEFAULT_LAYOUT, DOMAIN
 from .display import (
+    C_ACCENT,
     C_ALERT,
     C_COOL,
     C_DIM,
@@ -371,6 +372,11 @@ class InhalteMixin:
         if W["sv_mode"]:
             zeile.append({"i": K["modus"]["i"], "t": K["modus"]["n"]})
         termine = []
+        # Briefkasten: „Post ist da“ vorneweg (Symbol Glocke, bis die Firmware einen Briefkasten kennt)
+        post = self.monitor.book.alarms.get("post")
+        if post and post.get("status") != "stumm" and self.monitor.post.since:
+            at = dt_util.as_local(dt_util.utc_from_timestamp(self.monitor.post.since)).strftime("%H:%M")
+            termine.append({"i": "bell", "f": C_ACCENT, "t": f"Post ist da · {at}", "hot": True})
         T = self.termine() if (self.layout.get("termine") or {}).get("saver", True) is not False else None
         if T:
             if T["waste"]:

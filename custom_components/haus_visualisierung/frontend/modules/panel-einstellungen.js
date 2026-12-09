@@ -101,7 +101,9 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["presence_away", "Bewegung erkannt, während niemand zu Hause ist", "Alarm"], ["alarm_panel", "Alarmanlage ausgelöst (z. B. Alarmo)", "Alarm"],
   ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
   ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"],
-  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"]];
+  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"],
+  ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
+  ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"]];
 const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung"];
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
@@ -683,7 +685,8 @@ const EinstellungenMixin = (Base) => class extends Base {
     const types = [["knx", "KNX-Telegramm"], ["switch", "Schalter / Licht"], ["siren", "Sirene"], ["tts", "Durchsage (z. B. Sonos)"], ["script", "Skript"]];
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
-      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["kameras", "Kameras: offline, Festplatte"]];
+      ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["kameras", "Kameras: offline, Festplatte"],
+      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
@@ -782,7 +785,14 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${advanced(`
       <div class="srow"><span class="lbl">Fenster und Türen erst melden nach<small>Minuten offen; 0 = sofort</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.contacts_min" data-num="1" value="${A.contacts_min || 0}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko ab<small>% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter</small></span><input class="inp s" type="number" min="50" max="90" data-set="alerts.mold_hum" data-num="1" value="${A.mold_hum || 65}"></div>
-      <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>`)}
+      <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>
+      <div class="srow"><span class="lbl">Kühlschrank / Gefriergerät zu warm über<small>°C; Gefriergeräte erkennt der Name (Gefrier, Tiefkühl, Truhe)</small></span>
+        <input class="inp s" type="number" min="0" max="20" data-set="alerts.fridge_max" data-num="1" value="${A.fridge_max ?? 8}">
+        <input class="inp s" type="number" min="-30" max="0" data-set="alerts.freezer_max" data-num="1" value="${A.freezer_max ?? -12}"></div>
+      <div class="srow"><span class="lbl">Frostgefahr unter / Hitze im Raum über<small>°C</small></span>
+        <input class="inp s" type="number" min="-10" max="10" data-set="alerts.frost_min" data-num="1" value="${A.frost_min ?? 3}">
+        <input class="inp s" type="number" min="20" max="45" data-set="alerts.heat_max" data-num="1" value="${A.heat_max ?? 28}"></div>
+      <div class="srow"><span class="lbl">Temperaturen erst melden nach<small>Minuten jenseits der Grenze, damit eine kurz offene Kühlschranktür nicht meldet; Entwarnung 1 °C zurück</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.temp_min" data-num="1" value="${A.temp_min ?? 30}"></div>`)}
       <div class="fl-title">Eigene Regeln</div>
       ${rules ? modeLegend("Regel gilt in den markierten Hausmodi") : ""}
       ${rules || '<p class="hint">Noch keine eigenen Regeln. Beispiele: Speicher oben unter 45 °C, Kamin über 85 °C, Akku unter 15 %, Waschmaschine seit 3 Stunden an.</p>'}

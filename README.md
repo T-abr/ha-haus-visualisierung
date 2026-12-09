@@ -108,6 +108,9 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Wasser | `haus_wasser` | Wasserzähler (Zählerstand) |
 | Haus Gas | `haus_gas` | Gaszähler (Zählerstand) |
 | Haus Hauptventil | `haus_hauptventil` | Hauptventil Wasser (`valve`, Schalter) |
+| Haus Kühlgerät | `haus_kuehlgeraet` | Temperatur von Kühlschrank oder Gefriergerät (Warnung „zu warm“) |
+| Haus Frost | `haus_frost` | am Bereich: frostgefährdeter Raum; an Sensoren: Fühler für „Frostgefahr“ |
+| Haus Briefkasten | `haus_briefkasten` | Kontakt am Briefkasten („Post ist da“; Name mit Entnahme/Tür = Entnahmeklappe) |
 
 Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
@@ -233,13 +236,20 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Sicherheit und Alarme
 
 - **Alarmmanager:** feste Warnregeln (Fenster und Türen, Fenster offen beim Heizen, Melder, Schlösser, Garagentor,
-  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Wetter, Haushaltsgeräte,
-  Dauerfluss nachts) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
+  Batterien, nicht erreichbare Geräte, Bewegung bei Abwesenheit, Alarmanlage, Schimmelrisiko, Kühlgerät zu warm,
+  Frostgefahr, Hitze im Raum, Briefkasten, Wetter, Haushaltsgeräte, Dauerfluss nachts) und eigene Regeln. Die Sensoren der festen Regeln lassen sich abwählen und ergänzen. Dazu Leitstelle, Quittieren,
   Stummschalten, Protokoll, Fehlalarm-Auswertung und Push-Meldungen mit Aktionsknöpfen über die Companion-App.
 - **Leck-Warnung „Dauerfluss nachts“:** läuft im Nachtfenster (Standard 0–5 Uhr) mindestens 30 Minuten am Stück
   Wasser (Zählerstand steigt mindestens alle 5 Minuten bzw. Durchfluss über 0), gibt es eine Warnung. Mit
   eingestelltem Hauptventil bieten Dauerfluss und ausgelöste Wassermelder im Alarmmanager „Hauptventil schließen“
   an, immer mit Rückfrage und nie automatisch.
+- **Temperatur-Warnungen:** Kühlschrank über 8 °C bzw. Gefriergerät über −12 °C (Fühler nach Namen oder Label „Haus
+  Kühlgerät“), Frostgefahr unter 3 °C in Garage, Keller, Gartenhaus und Ähnlichem (oder Label „Haus Frost“) und Hitze
+  über 28 °C in Innenräumen (Hinweis, nur Zuhause), jeweils erst nach 30 Minuten; Grenzen unter „Erweitert“.
+- **Briefkasten „Post ist da“:** Öffnet der Kontakt am Briefkasten (Name oder Label „Haus Briefkasten“), zeigen
+  Kopfzeile und Bildschirmschoner „Post ist da · 10:42“, dazu ein Hinweis (Push, Popup am Display). Weg ist er nach
+  Tippen auf den Knopf in der Kopfzeile, beim Öffnen einer Entnahmeklappe (Name mit Entnahme oder Tür) oder am
+  nächsten Tag.
 - **Eskalation und Aktionen:** KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos) oder Skript, jeweils mit
   Zurücksetzen.
 - **Hausmodus** Zuhause, Nacht, Abwesend, Urlaub: Automatik nach Personen und Uhrzeit, Kopplung mit Alarmo, Regeln je

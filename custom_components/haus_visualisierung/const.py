@@ -111,6 +111,10 @@ DEFAULT_LAYOUT: dict = {
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
             "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
             "kameras": True,           # UniFi Protect: Kamera offline, Protect nicht erreichbar, Festplatte (kameras.py)
+            "fridge": True,            # Kühlschrank/Gefriergerät zu warm (temperaturen.py)
+            "frost": True,             # Frostgefahr in Garage, Keller … (temperaturen.py)
+            "heat": True,              # Hitze im Raum (temperaturen.py, Hinweis)
+            "post": True,              # Briefkasten: Post ist da (briefkasten.py, Hinweis)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden
@@ -119,6 +123,11 @@ DEFAULT_LAYOUT: dict = {
         "flow_from": "00:00",          # Dauerfluss: Nachtfenster von …
         "flow_to": "05:00",            # … bis (auch über Mitternacht)
         "flow_min": 30,                # … und ab … Minuten Wasserfluss am Stück
+        "fridge_max": 8,               # Kühlschrank zu warm über … °C
+        "freezer_max": -12,            # Gefriergerät zu warm über … °C
+        "frost_min": 3,                # Frostgefahr unter … °C
+        "heat_max": 28,                # Hitze im Raum über … °C
+        "temp_min": 30,                # Temperaturregeln erst nach … Minuten jenseits der Grenze melden
         "rules": [],                   # eigene Regeln
         "sensors": {},                 # feste Regeln: {Regel: {"off": [abgewählte erkannte], "add": [ergänzte]}}
     },
@@ -260,7 +269,7 @@ ARM_ACTIONS = ["none", "disarm", "arm_home", "arm_night", "arm_away", "arm_vacat
 # In welchen Hausmodi die festen Regeln gelten, wenn nichts eingestellt ist
 # Feste Warnregeln, deren Sensoren in den Einstellungen wählbar sind (alerts.sensors)
 SENSOR_RULES = ("contacts", "window_heating", "safety", "locks", "garage", "battery", "offline", "presence_away",
-                "alarm_panel", "mold", "water_flow")
-BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"]}
+                "alarm_panel", "mold", "water_flow", "fridge", "frost", "heat", "post")
+BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"], "heat": ["zuhause"]}
 ACTION_TYPES = ["knx", "switch", "siren", "tts", "script"]
 ACTION_WHEN = ["neu", "eskalation"]

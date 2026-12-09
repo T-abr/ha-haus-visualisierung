@@ -1,7 +1,7 @@
 """Warnungen im Hintergrund auswerten und als Push-Benachrichtigung verschicken.
 
 Die Regeln stehen nur hier: feste Regeln (Fenster, Fenster beim Heizen, Melder, Schloss, Garagentor,
-Batterien, offline, Schimmelrisiko, Geräte, Wartung, Wetter) und eigene Regeln. Das Panel, das Wandpanel
+Batterien, offline, Schimmelrisiko, Kühlgerät, Frost, Hitze, Briefkasten, Geräte, Wartung, Wetter) und eigene Regeln. Das Panel, das Wandpanel
 und die Displays zeigen die aktiven Meldungen nur an (Alarmmanager-Abo, alarms.py). So kommen Meldungen
 auch an, wenn kein Panel offen ist.
 """
@@ -34,6 +34,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 
 from .actions import ActionRunner
 from .appliances import ApplianceTracker
+from .briefkasten import Mailbox, post_sensors
 from .alarms import ACKED, MUTED, AlarmBook
 from homeassistant.util import dt as dt_util
 
@@ -45,6 +46,7 @@ from .lueftung import vent_alerts, vent_entities
 from .maintenance import due_info, due_text
 from .mode import HouseMode
 from .presence import PresenceSimulator
+from .temperaturen import FROST_RE, TempWatch, fridge_sensors
 from .wasser import FlowWatch, water_meters
 from .weather import WeatherWatch
 
@@ -67,7 +69,9 @@ STATELESS = {"scene", "button", "input_button", "event"}
 OUTDOOR_RE = re.compile(r"(au(ß|ss)en|garten|drau(ß|ss)en|outdoor|grundst(ü|ue)ck)", re.IGNORECASE)
 # Fühler im Wintergarten oder Gartenhaus messen nicht die Außentemperatur (wie NOT_OUTDOOR_SENSOR_RE im Frontend)
 NOT_OUTDOOR_SENSOR_RE = re.compile(r"(winter ?garten|garten ?haus|gartenh(ü|ue)tte)", re.IGNORECASE)
-TECH_RE = re.compile(r"(vorlauf|r(ü|ue)cklauf|speicher|puffer|kessel|kamin|solar|kollektor|boiler|warmwasser|abgas|cpu)", re.IGNORECASE)
+# Technische Fühler zählen nicht als Raumtemperatur, auch nicht Kühl- und Gefriergeräte (wie TECH_RE im Frontend)
+TECH_RE = re.compile(r"(vorlauf|r(ü|ue)cklauf|speicher|puffer|kessel|kamin|solar|kollektor|boiler|warmwasser|abgas|cpu"
+                     r"|k(ü|ue)hlschrank|k(ü|ue)hltruhe|gefrier|tiefk(ü|ue)hl|fridge|freezer)", re.IGNORECASE)
 LEVEL_ORDER = {"alarm": 3, "warn": 2, "info": 1}
 LEVEL_NAME = {"alarm": "Alarm", "warn": "Warnung", "info": "Hinweis"}
 BATT_ICON = "mdi:battery-alert-variant-outline"
@@ -227,6 +231,7 @@ class _Room:
     temp_id: str | None = None
     hum_id: str | None = None
     indoor: bool = True
+    frost: bool = False        # frostgefährdet (Garage, Keller … oder Label „Haus Frost“), Regel „Frostgefahr“
 
 
 class AlertMonitor:
@@ -261,12 +266,17 @@ class AlertMonitor:
         self.weather = WeatherWatch(hass, self)
         self.akku = AkkuLader(hass, self._schedule)
         self.flow = FlowWatch()
+        self.temps = TempWatch()
+        self.post = Mailbox(hass, self._schedule)
+        self._post_ids: set[str] = set()  # Einwurf- und Entnahme-Sensoren des Briefkastens
+        self._post_clear: list[str] = []
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
         hass = self.hass
         await self.book.async_load()
         await self.appliances.async_load()
+        await self.post.async_load()
         self.book.mode_info = self.house.status
         self.house.async_start()
         self.sim.async_start()
@@ -375,6 +385,7 @@ class AlertMonitor:
             room.indoor = not OUTDOOR_RE.search(room.name) and not (area and "haus_aussen" in (area.labels or ())) and not (
                 floor and (floor.floor_id in outdoor_floors or OUTDOOR_RE.search(floor.name))
             )
+            room.frost = bool(FROST_RE.search(room.name)) or bool(area and "haus_frost" in (area.labels or ()))
         self._rooms = list(rooms.values())
         self._outdoor = self._find_outdoor()
         self._batteries = batteries
@@ -392,6 +403,8 @@ class AlertMonitor:
         self._vent = vent_entities(hass)
         self._cams = protect_entities(hass)
         self._detected = self._detect()
+        self.post.clear_ids = self._post_clear
+        self._post_ids = set(self.sensors("post")) | set(self._post_clear)
         # Ergänzte Sensoren der festen Regeln: Raum über die Registry, damit Name, Ziel und Heizen passen
         added = {e for c in (layout.get("alerts", {}).get("sensors") or {}).values() if isinstance(c, dict)
                  for e in (c.get("add") or []) if isinstance(e, str) and e}
@@ -405,7 +418,8 @@ class AlertMonitor:
         self.appliances.rebuild()
         self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
                        | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch()
-                       | set(self.sensors("water_flow"))
+                       | set(self.sensors("water_flow")) | self._post_ids
+                       | {e for k in ("fridge", "frost", "heat") for e in self.sensors(k)}
                        | {e for k, e in self._vent.items() if k in ("storung_abluftlufter", "filter_wechseln")}
                        | cam_watch(self._cams))
 
@@ -417,6 +431,8 @@ class AlertMonitor:
             return [e for r in self._rooms for e in r.groups.get(cat, [])]
 
         contacts = group("contact")
+        inserts, self._post_clear = post_sensors(self.hass.states.async_all("binary_sensor"),
+                                                 set(labelled(self.hass, "haus_briefkasten", ("binary_sensor",))))
         # Störung und Filter der Lüftung bzw. Festplatten von Protect meldet die eigene Regel
         vent = set(self._vent.values()) | set(self._cams.get("disks") or [])
         return {
@@ -432,6 +448,11 @@ class AlertMonitor:
             "alarm_panel": list(self._panels),
             "mold": [r.hum_id for r in self._rooms if r.hum_id and r.indoor],
             "water_flow": water_meters(self.hass, self.layout),
+            "fridge": fridge_sensors(self.hass.states.async_all("sensor"), set(labelled(self.hass, "haus_kuehlgeraet", ("sensor",)))),
+            "frost": list(dict.fromkeys([r.temp_id for r in self._rooms if r.temp_id and r.frost]
+                                        + labelled(self.hass, "haus_frost", ("sensor",)))),
+            "heat": [r.temp_id for r in self._rooms if r.temp_id and r.indoor and not r.frost],
+            "post": inserts,
         }
 
     def sensors(self, key: str) -> list[str]:
@@ -661,6 +682,16 @@ class AlertMonitor:
             out.extend(self._mold_alerts(cfg, now))
         else:
             self._mold.clear()
+        for rule in ("fridge", "frost", "heat"):
+            if b.get(rule, True) and mode_ok(rule):
+                out.extend(Alert(key, level, title, detail, to, icon=icon, eid=eid, to=to)
+                           for key, level, title, detail, icon, eid, to in self.temps.alerts(
+                               rule, self.sensors(rule), get, cfg, now, self._name, self._area_of.get))
+            else:
+                self.temps.clear(rule)
+        if b.get("post", True) and mode_ok("post") and (p := self.post.alert()):
+            title, detail, since = p
+            out.append(Alert("post", "info", title, detail, "", icon="mdi:mailbox-up-outline", eid=self.post.by, ts=since))
         if b.get("water_flow", True) and mode_ok("water_flow"):
             for e, since in self.flow.alerts(self.sensors("water_flow"), get, cfg, now, dt_util.now()):
                 out.append(Alert(f"water_flow:{e}", "warn", f"Dauerfluss · {self._name(e)}",
@@ -716,6 +747,8 @@ class AlertMonitor:
             self._schedule()
             return
         if eid in self._watch:
+            if eid in self._post_ids:
+                self.post.on_state(eid, self.sensors("post"), old, new)
             if eid in self.appliances.watch and self._baseline_done:
                 self.appliances.update()
             self._schedule()

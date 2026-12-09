@@ -2,8 +2,10 @@
    um eigene Entitäten ergänzbar. Gespeichert unter alerts.sensors = {Regel: {off: [erkannt, abgewählt], add: [ergänzt]}}.
    Die Erkennung entspricht AlertMonitor._detected (alerts.py); die Warnregeln selbst rechnet nur das Backend. */
 
-import { dc, dom, entName, esc, icon } from "./grundlagen.js";
-import { humRooms } from "./klima.js";
+import { dc, dom, entName, esc, hasLabel, icon } from "./grundlagen.js";
+import { climRooms, humRooms } from "./klima.js";
+import { labelledAreas } from "./erkennung.js";
+import { postSensors } from "./briefkasten.js";
 import { waterMeters } from "./wasser.js";
 import { ventEntities } from "./lueftung.js";
 
@@ -20,7 +22,26 @@ const SENS_RULES = {
   alarm_panel: "Alarmanlagen (alarm_control_panel)",
   mold: "Feuchtefühler der Innenräume",
   water_flow: "Wasserzähler (eingestellter oder alle mit Zählerstand); Durchflusssensoren (l/min) lassen sich ergänzen",
+  fridge: "Temperaturfühler mit Kühlschrank, Gefrier, Tiefkühl … im Namen oder Label „Haus Kühlgerät“; Gefriergeräte haben eine eigene Grenze",
+  frost: "Raumtemperatur von Garage, Keller, Gartenhaus, Werkstatt … bzw. Bereichen und Fühlern mit Label „Haus Frost“",
+  heat: "Raumtemperatur der Innenräume (ohne die Räume der Regel „Frostgefahr“)",
+  post: "Kontakte mit Briefkasten, Postkasten, Mailbox … im Namen oder Label „Haus Briefkasten“; heißt einer nach der Entnahme (Entnahme, Tür), setzt er „Post ist da“ zurück",
 };
+
+/* Temperaturregeln (wie temperaturen.py): Kühlgeräte nach Name/Label, frostgefährdete Räume nach Name/Label */
+const FRIDGE_RE = /(k(ü|ue)hlschrank|k(ü|ue)hltruhe|k(ü|ue)hlger(ä|ae)t|k(ü|ue)hlbox|k(ü|ue)hlraum|gefrier|tiefk(ü|ue)hl|fridge|freezer|refrigerator)/i;
+const FROST_RE = /(garage|keller|gartenhaus|gartenh(ü|ue)tte|werkstatt|wintergarten|schuppen|carport|dachboden|abstellraum)/i;
+function tempDetect(h, m) {
+  const temp = (e) => e.startsWith("sensor.") && dc(h.states[e]) === "temperature";
+  const fridge = Object.keys(h.states).filter((e) => temp(e) && (hasLabel(h, e, "haus_kuehlgeraet")
+    || FRIDGE_RE.test(`${e} ${h.states[e].attributes.friendly_name || ""}`))).sort();
+  const frostAreas = new Set(labelledAreas(h, "haus_frost"));
+  const isFrost = (a) => FROST_RE.test(a.name) || frostAreas.has(a.id);
+  const frost = [...new Set([...m.visibleAreas.filter((a) => a.tempId && isFrost(a)).map((a) => a.tempId),
+    ...Object.keys(h.states).filter((e) => temp(e) && hasLabel(h, e, "haus_frost")).sort()])];
+  const heat = climRooms(m).filter((a) => !isFrost(a)).map((a) => a.tempId);
+  return { fridge, frost, heat };
+}
 
 /** Automatisch erkannte Sensoren je Regel (ohne Auswahl); L für den eingestellten Wasserzähler */
 function detectedSensors(h, m, L) {
@@ -38,6 +59,8 @@ function detectedSensors(h, m, L) {
     alarm_panel: m._panels || [],
     mold: humRooms(m).map((a) => a.humId),
     water_flow: waterMeters(h, L),
+    ...tempDetect(h, m),
+    post: postSensors(h).insert,
   };
 }
 

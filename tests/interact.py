@@ -1021,7 +1021,7 @@ def alarm_sensoren():
     pg.goto(dense + "?view=einstellungen/warnungen"); pg.wait_for_timeout(600); auf(pg)
     btn = pg.locator(f"{P} [data-act=s-sens-open][data-k=contacts]")
     n0 = int(btn.inner_text().strip())
-    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 10 and n0 >= 3
+    check("AS: feste Regeln mit Sensoren haben einen Knopf mit der Anzahl", pg.locator(f"{P} [data-act=s-sens-open]").count() == 14 and n0 >= 3
           and pg.locator(f"{P} [data-act=s-sens-open][data-k=appliances]").count() == 0)
     btn.click(); pg.wait_for_timeout(200)
     row = pg.locator(f"{P} .sensrow[data-sens=contacts]")
@@ -3398,6 +3398,64 @@ def allgemein_erkennung():
           and pg.locator(f'{P} [data-set="heating.extra"]').count() == 1)
     stab(pg, "energie", "wallbox")
     check("AL: Lademodi in den Wallbox-Einstellungen", pg.locator(f"{P} [data-wb-mode]").count() == 4)
+
+
+@gruppe("warnregeln")
+def warnregeln():
+    # ---------- Kühlgerät zu warm, Frostgefahr, Hitze, Briefkasten „Post ist da“ ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.evaluate("sessionStorage.removeItem('hv-alarms')")
+    pg.goto(dense + "?warnregeln"); pg.wait_for_timeout(900)
+    keys = lambda: pg.evaluate("Object.keys(window.__api.alarmSnap.alarms || {})")
+    btn = pg.locator(f"{P} .termin.post")
+    check("WR: Briefkasten erkannt – Knopf in der Kopfzeile, solange keine Post da ist verborgen", btn.count() == 1 and btn.is_hidden() and "post" not in keys())
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_klappe', 'on')"); pg.wait_for_timeout(400)
+    a = pg.evaluate("window.__api.alarmSnap.alarms.post || null")
+    check("WR: Einwurf öffnet → Hinweis „Post ist da“ mit Uhrzeit", bool(a) and a["level"] == "info" and a["title"] == "Post ist da" and a["detail"].startswith("eingeworfen um "))
+    check("WR: Kopfzeile zeigt „Post ist da · hh:mm“", btn.is_visible() and re.search(r"Post ist da · \d\d:\d\d", btn.inner_text()) is not None)
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_klappe', 'off')"); pg.wait_for_timeout(300)
+    check("WR: Klappe wieder zu – Post bleibt da", "post" in keys() and btn.is_visible())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverShow(); }})()"); pg.wait_for_timeout(300)
+    check("WR: Bildschirmschoner zeigt „Post ist da“", "Post ist da" in pg.locator(f"{P} .svcal").inner_text())
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverHide(); }})()"); pg.wait_for_timeout(300)
+    btn.click(); pg.wait_for_timeout(400)
+    check("WR: Tippen = geleert (Befehl post_clear), Knopf und Meldung weg",
+          any(x[0] == "ws" and x[1] == "post_clear" for x in pg.evaluate("window.__api.log")) and btn.is_hidden() and "post" not in keys())
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_klappe', 'on')"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__api.set('binary_sensor.briefkasten_entnahme', 'on')"); pg.wait_for_timeout(300)
+    check("WR: Entnahmeklappe öffnet → geleert", "post" not in keys())
+
+    # Temperaturen: erst nach 30 Minuten jenseits der Grenze
+    pg.evaluate("window.__api.set('sensor.kuehlschrank_temperatur', '9.5'); window.__api.set('sensor.gartenhaus_temperatur', '1')"); pg.wait_for_timeout(300)
+    check("WR: Kühlschrank 9,5 °C und Frost – noch keine Meldung vor Ablauf der Zeit",
+          not [k for k in keys() if k.startswith(("fridge:", "frost:"))])
+    pg.evaluate("(() => { for (const r of window.__api.temp.values()) r.since -= 31 * 60000; window.__api.alarmSync(); })()"); pg.wait_for_timeout(300)
+    al = pg.evaluate("window.__api.alarmSnap.alarms")
+    f, fr = al.get("fridge:sensor.kuehlschrank_temperatur"), al.get("frost:sensor.gartenhaus_temperatur")
+    check("WR: Kühlschrank zu warm (Warnung, Wert und Grenze)", bool(f) and f["level"] == "warn" and f["title"].startswith("Kühlschrank zu warm") and f["detail"] == "9,5 °C, Grenze 8 °C")
+    check("WR: Frostgefahr am Fühler mit Label „Haus Frost“", bool(fr) and fr["level"] == "warn" and fr["title"] == "Frostgefahr · Gartenhaus Temperatur")
+    check("WR: Kühlschrank zählt nicht als Raumtemperatur der Küche", pg.evaluate(f"{PP}._model.areas.get('kuche').tempId") == "sensor.kuche_temperatur")
+    pg.evaluate("window.__api.set('sensor.kuehlschrank_temperatur', '7.5')"); pg.wait_for_timeout(300)
+    check("WR: Entwarnung erst 1 °C unter der Grenze", "fridge:sensor.kuehlschrank_temperatur" in keys())
+    pg.evaluate("window.__api.set('sensor.kuehlschrank_temperatur', '6.5')"); pg.wait_for_timeout(300)
+    check("WR: … dann weg", "fridge:sensor.kuehlschrank_temperatur" not in keys())
+
+    # Einstellungen: vier neue feste Regeln mit Sensor-Auswahl, Grenzen unter „Erweitert“
+    pg.goto(dense + "?warnregeln&view=einstellungen/warnungen"); pg.wait_for_timeout(600); auf(pg)
+    n = lambda k: pg.locator(f"{P} [data-act=s-sens-open][data-k={k}]")
+    check("WR: Regeln Kühlgerät, Frost, Hitze, Briefkasten mit Schalter und Sensoren",
+          all(pg.locator(f'{P} [data-set="alerts.builtin.{k}"]').count() == 1 for k in ("fridge", "frost", "heat", "post"))
+          and n("fridge").inner_text().strip() == "1" and n("frost").inner_text().strip() == "1" and n("post").inner_text().strip() == "1"
+          and int(n("heat").inner_text().strip()) >= 3)
+    check("WR: Grenzen 8 / −12 / 3 / 28 °C und 30 Minuten",
+          [pg.locator(f'{P} [data-set="alerts.{k}"]').input_value() for k in ("fridge_max", "freezer_max", "frost_min", "heat_max", "temp_min")] == ["8", "-12", "3", "28", "30"])
+    n("post").click(); pg.wait_for_timeout(200)
+    check("WR: Briefkasten-Sensor in der Auswahl (Entnahmeklappe nicht als Einwurf)",
+          pg.locator(f'{P} .sensrow[data-sens=post] input[data-eid="binary_sensor.briefkasten_klappe"]').count() == 1
+          and pg.locator(f'{P} .sensrow[data-sens=post] input[data-eid="binary_sensor.briefkasten_entnahme"]').count() == 0)
+    # ohne Briefkasten kein Knopf in der Kopfzeile
+    pg.goto(dense); pg.wait_for_timeout(600)
+    check("WR: ohne Briefkasten kein Knopf", pg.locator(f"{P} .termin.post").count() == 0)
 
 
 @gruppe("wasser")

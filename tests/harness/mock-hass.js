@@ -1,8 +1,8 @@
-import { evaluate as evalAlertRules, FLOW, MOLD } from "./mock-alerts.js";
+import { evaluate as evalAlertRules, FLOW, MOLD, POST, TEMP } from "./mock-alerts.js";
 
 // Nachgebautes hass-Objekt mit Registern, Zuständen und Diensten.
 import { withDefaults } from "./modules/grundlagen.js";
-export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false, lueftung = false } = {}) {
+export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false, lueftung = false, warnregeln = false } = {}) {
   const states = {}, entities = {}, devices = {}, areas = {}, floors = {};
   let hass_panels_lueftung = false;
   const now = new Date().toISOString();
@@ -122,6 +122,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       ent("sensor.gaszaehler", 4321.5, { friendly_name: "Gaszähler", device_class: "gas", unit_of_measurement: "m³", state_class: "total_increasing" });
       ent("valve.hauptventil", "open", { friendly_name: "Hauptventil", device_class: "water" });
       ent("binary_sensor.wassermelder_keller", "off", { friendly_name: "Wassermelder Keller", device_class: "moisture" }, "flur");
+    }
+    // Kühlschrank, Fühler mit Label „Haus Frost“ und Briefkasten nur mit ?warnregeln (Regeln Kühlgerät, Frost, Post)
+    if (warnregeln) {
+      temp("sensor.kuehlschrank_temperatur", "Kühlschrank Temperatur", "kuche", 5);
+      ent("sensor.gartenhaus_temperatur", 6, { friendly_name: "Gartenhaus Temperatur", device_class: "temperature", unit_of_measurement: "°C" }, null, { labels: ["haus_frost"] });
+      ent("binary_sensor.briefkasten_klappe", "off", { friendly_name: "Briefkasten Klappe", device_class: "opening" }, "eingang");
+      ent("binary_sensor.briefkasten_entnahme", "off", { friendly_name: "Briefkasten Entnahme", device_class: "door" }, "eingang");
     }
     // Lüftungsanlage der Integration „Lüftung CW300“ nur mit ?lueftung: zwei Geräte (echte Anlage und Simulation),
     // Erkennung über Plattform und translation_key; die Entitäts-IDs sind absichtlich umbenannt
@@ -300,6 +307,14 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         const A = msg.action || {};
         if (A.type === "knx" && !A.address) { const e = new Error("Aktion unvollständig (Entität, Gruppenadresse oder TTS-Dienst fehlt)"); e.code = "invalid"; throw e; }
         return { calls: A.type === "knx" ? [{ domain: "knx", service: "send", data: { address: A.address, payload: A.payload } }] : [{ domain: "script", service: "turn_on", data: {} }] };
+      }
+      if (msg.type.endsWith("/post_clear")) {
+        // wie das Backend: „Post ist da“ zurücksetzen
+        api.log.push(["ws", "post_clear", msg]);
+        const ok = !!POST.since;
+        POST.since = 0; POST.by = "";
+        api.alarmSync();
+        return { ok };
       }
       if (msg.type.endsWith("/appliance_ack")) {
         // wie das Backend: Gerät „fertig“ → „aus“
@@ -608,6 +623,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     alarmSnap: (() => { try { const s = JSON.parse(sessionStorage.getItem("hv-alarms")); if (s) return s; } catch (e) { /* neu */ } return { rev: 0, alarms: {}, log: [], today: { alarm: 0, warn: 0, info: 0 }, mode: { mode: "zuhause", since: 0, by: "Automatik", panel: null, sync: false, code: false } }; })(),
     mold: MOLD,
     flow: FLOW,
+    temp: TEMP,
+    post: POST,
     /* wie AlertMonitor._process + AlarmBook.sync: Warnregeln (mock-alerts.js) auswerten, aktive Meldungen in den Schnappschuss */
     alarmSync() {
       const P = document.querySelector("haus-visualisierung-panel");

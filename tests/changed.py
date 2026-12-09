@@ -54,7 +54,8 @@ GRUPPEN_FUER = {
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},
     "modules/karten.js": {"karten"},  # Karten für eigene Dashboards
     "modules/assistent.js": {"assistent"},  # Einrichtungsassistent
-    "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung", "kameras"},  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
+    "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung", "kameras", "warnregeln"},
+    "modules/briefkasten.js": {"warnregeln", "alarme"},  # Briefkasten „Post ist da“: Kopfzeile, Schoner, Erkennung  # Sensoren der festen Warnregeln (Einstellungen → Alarme)
     "modules/wasser.js": {"wasser", "energie", "alarme"},  # Wasser & Gas, Dauerfluss, Hauptventil
     "modules/lueftung.js": {"lueftung", "alarme", "uebersicht_technik"},  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen, Karte Übersicht
     "modules/navigation.js": {"navigation", "handy", "alarme"},  # Leiste links/unten, Handy: feste Seiten + „Mehr“
