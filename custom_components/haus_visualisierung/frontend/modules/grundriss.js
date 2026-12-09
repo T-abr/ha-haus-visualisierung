@@ -21,6 +21,7 @@ import { svPanel, SV_PANEL } from "./solar.js";
 import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
 import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
+import { buildModel } from "./modell.js";
 
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
 const UPLOAD_URL = `/api/${DOMAIN}/grundriss_upload`;
@@ -1605,8 +1606,23 @@ function cleanSvg(text) {
 
 const edState = (p) => (p._gpEd = p._gpEd || { floor: null, tool: "rect", area: null, dev: null, draft: [], snap: true, msg: "" });
 
+/** Etagen für den Editor: alle Bereiche, auch in den Einstellungen ausgeblendete, mit dem Entwurf (Reihenfolge,
+ *  Außen-Etagen) wie die Liste „Etagen & Bereiche“; Raum-Objekte aus dem Panel-Modell (Geräte, Werte) */
+function edModel(p) {
+  const h = p._hass, D = p._draft, m = p._model;
+  if (!m || !h || !D) return null;
+  const key = JSON.stringify([D.floor_order, D.area_order, D.outdoor_floors]);
+  const c = p._gpEdModel;
+  if (c && c.m === m && c.areas === h.areas && c.floors === h.floors && c.key === key) return c.full;
+  const full = buildModel(h, { ...D, hidden_areas: [] });
+  for (const f of full.floors) f.areas = f.areas.map((a) => m.areas.get(a.id) || a);
+  full.outdoor = full.floors.filter((f) => f.outdoor);
+  p._gpEdModel = { m, areas: h.areas, floors: h.floors, key, full };
+  return full;
+}
 function edFloors(p) {
-  return p._model ? p._model.floors : [];
+  const m = edModel(p);
+  return m ? m.floors : [];
 }
 
 /** Abschnitt „Grundriss“ in Einstellungen → Haus */
@@ -1744,7 +1760,7 @@ function edInner(p) {
   const f = floors.find((x) => x.id === S.floor), c = edFloor(p, f.id, false) || { img: "", w: GRID[0], h: GRID[1], look: "dim", rooms: [], items: [] };
   const W = c.w, H = c.h, done = new Map(c.rooms.map((r) => [r.area, r]));
   // Außenbereiche (Bereiche der Außen-Etagen) lassen sich auf jeder Innen-Etage markieren; Energie-Symbole gehören zu keinem Raum
-  const outs = !f.outdoor && feat(p._draft, "aussen") ? (p._model.outdoor || []).flatMap((x) => x.areas) : [];
+  const outs = !f.outdoor && feat(p._draft, "aussen") ? ((edModel(p) || {}).outdoor || []).flatMap((x) => x.areas) : [];
   const fAreas = [...f.areas, ...outs], ens = energyDevs(p._model);
   if (S.area === EN_AREA && (S.tool !== "dev" || !ens.length)) S.area = null;
   if (S.area !== EN_AREA && (!S.area || !fAreas.some((a) => a.id === S.area))) S.area = (fAreas.find((a) => !done.has(a.id)) || fAreas[0] || {}).id || null;
