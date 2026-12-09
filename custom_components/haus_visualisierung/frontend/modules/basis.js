@@ -227,6 +227,8 @@ class HvBase extends HTMLElement {
       text = { arm_away: "Die Alarmanlage wird scharf geschaltet (abwesend).", arm_night: "Die Alarmanlage wird scharf geschaltet (Nacht).", arm_vacation: "Die Alarmanlage wird scharf geschaltet (Urlaub).", arm_home: "Die Alarmanlage wird scharf geschaltet (zuhause)." }[arm] || "";
     } else if (act === "valve-close") {
       title = "Hauptventil schließen?"; text = `${entName(h, t.dataset.eid)} sperrt das Wasser im ganzen Haus, bis es wieder geöffnet wird.`; ok = "Schließen"; ic = "mdi:valve-closed";
+    } else if (act === "ls-del") {
+      title = "Zettel entfernen?"; text = `„${t.dataset.text || ""}“ verschwindet von der Pinnwand.`; ok = "Entfernen"; ic = "mdi:pin-off-outline";
     } else if (act === "run" && /^(input_)?button\./.test(t.dataset.eid)) {
       title = `„${entName(h, t.dataset.eid)}“ drücken?`; ok = "Drücken"; ic = "mdi:gesture-tap-button";
     } else if (act === "run") {

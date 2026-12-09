@@ -19,6 +19,7 @@ import { applList } from "./geraete.js";
 import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
+import { lsAction, lsClear } from "./listen.js";
 import { gpAction } from "./grundriss.js";
 import { valveService } from "./wasser.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
@@ -93,6 +94,8 @@ const AktionenMixin = (Base) => class extends Base {
         return;
       }
       case "kal-shift": case "kal-today": case "kal-day": kalAction(this, act, t); return;
+      case "ls-add": case "ls-done": case "ls-undo": case "ls-del": lsAction(this, act, t); return;
+      case "ls-clear": lsClear(this, t); return;
       case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": case "gp-span": case "gp-3d": case "gp-roof": case "gp-front": case "gp-menu": case "gp-zoom":
         gpAction(this, act, t, this._pressAt); return;
       case "auto-set": autoSet(this, t); return;

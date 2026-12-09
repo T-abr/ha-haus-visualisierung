@@ -318,6 +318,20 @@ def _forecast(raw: dict) -> dict:
     return out
 
 
+def _listen(raw: dict) -> dict:
+    """Einkauf und Pinnwand: Schalter und Art je To-do-Liste."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["listen"])
+    for key in ("enabled", "page", "card", "header", "saver"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    lists = raw.get("lists") if isinstance(raw.get("lists"), dict) else {}
+    for eid, kind in list(lists.items())[:100]:
+        e = _entity(eid)
+        if e.startswith("todo.") and kind in ("shop", "board", "list", "-"):
+            out["lists"][e] = kind
+    return out
+
+
 def _termine(raw: dict) -> dict:
     """Müllabfuhr und Termine: Schalter, Vorlauf, Vorabend-Stunde, Art, Farbe und Name je Kalender."""
     out = copy.deepcopy(DEFAULT_LAYOUT["termine"])
@@ -626,6 +640,8 @@ def sanitize(raw: Any) -> dict:
         result["kameras"] = _kameras(raw["kameras"])
     if isinstance(raw.get("termine"), dict):
         result["termine"] = _termine(raw["termine"])
+    if isinstance(raw.get("listen"), dict):
+        result["listen"] = _listen(raw["listen"])
     if isinstance(raw.get("appliances"), dict):
         result["appliances"] = _appliances(raw["appliances"])
     if isinstance(raw.get("maintenance"), dict):

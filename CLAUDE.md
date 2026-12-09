@@ -75,7 +75,7 @@ Frontend (`frontend/`):
 - `haus-visualisierung.js` Einstieg des Panels (nur beim Öffnen geladen). Panel = `modules/panel.js` plus Mixins
   `panel-*.js` (Ansichten, Einstellungen, Alarmseite, Wandpanel, Klingel, Aktionen, Kompakt).
 - Fachmodule je Thema: `energie`, `klima`, `verlauf`, `rueckblick`, `strompreis`, `prognose`, `wetter`,
-  `wetterwarnung`, `zeitleiste`, `termine`, `heizung` (Karten Heizung/Lüftung rechts im Cockpit, Erkennung Solarthermie), `kalender` (Seite Familienkalender), `automationen`, `wartung`, `geraete`, `gutenacht`, `anwesenheit`, `pin`, `system`, `standard`,
+  `wetterwarnung`, `zeitleiste`, `termine`, `heizung` (Karten Heizung/Lüftung rechts im Cockpit, Erkennung Solarthermie), `kalender` (Seite Familienkalender), `listen` (Seite „Listen“: Einkauf, Pinnwand, To-do-Listen per Abo `todo/item/subscribe`; Karte, Kopfzeile, Schoner), `automationen`, `wartung`, `geraete`, `gutenacht`, `anwesenheit`, `pin`, `system`, `standard`,
   `technik`, `wanddisplay`, `warnungen`, `szenen` (Mixin: Raumkopf-Knöpfe und Editor). Gemeinsam genutzt: `basis`, `grundlagen`, `bausteine`, `modell`,
   `bindungen`, `aktualisierer`, `stile` (Änderungen daran lösen alle Bedienprüfungen aus).
 - Stile: `stile.js` nur Gemeinsames (Rahmen, Navigation, Kacheln, Räume, Übersicht, Warnungen, Handy). CSS einer Seite oder

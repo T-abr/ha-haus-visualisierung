@@ -30,6 +30,7 @@ const DEFAULT_LAYOUT = {
   forecast: { enabled: true, solar: true, solar_today: "", solar_tomorrow: "" },
   weather_alerts: { enabled: true, dwd: [], dwd_min: 2, rain: true, rain_min: 60, rain_mm: 0.3, rain_sensor: "", wind: true, wind_kmh: 50, awnings: [] },
   termine: { enabled: true, header: true, saver: true, page: true, days: 7, evening: 17, cals: {}, colors: {}, names: {} },
+  listen: { enabled: true, page: true, card: true, header: true, saver: true, lists: {} },
   appliances: { enabled: true, auto: true, items: [] },
   maintenance: { enabled: true, lead_days: 14, tasks: [] },
   displays: [],
@@ -81,6 +82,7 @@ const withDefaults = (l) => {
     pin: { ...DEFAULT_LAYOUT.pin, ...((l && l.pin) || {}) },
     termine: { ...DEFAULT_LAYOUT.termine, ...((l && l.termine) || {}), cals: { ...((l && l.termine && l.termine.cals) || {}) },
       colors: { ...((l && l.termine && l.termine.colors) || {}) }, names: { ...((l && l.termine && l.termine.names) || {}) } },
+    listen: { ...DEFAULT_LAYOUT.listen, ...((l && l.listen) || {}), lists: { ...((l && l.listen && l.listen.lists) || {}) } },
     appliances: { ...DEFAULT_LAYOUT.appliances, ...((l && l.appliances) || {}), items: Array.isArray(l && l.appliances && l.appliances.items) ? l.appliances.items : [] },
     displays: Array.isArray(l && l.displays) ? l.displays : [],
     maintenance: { ...DEFAULT_LAYOUT.maintenance, ...((l && l.maintenance) || {}), tasks: Array.isArray(l && l.maintenance && l.maintenance.tasks) ? l.maintenance.tasks : [] },
@@ -398,6 +400,7 @@ const NAV = [
   ["alarme", "Alarme", "mdi:bell-ring-outline"],
   ["batterien", "Batterien", "mdi:battery-heart-variant"],
   ["kalender", "Kalender", "mdi:calendar-month"], // nur mit Kalendern (kalender.js)
+  ["listen", "Listen", "mdi:format-list-checks"], // nur mit To-do-Listen (listen.js)
   ["wartung", "Wartung", "mdi:wrench-clock"],
   ["automationen", "Automationen", "mdi:robot"], // nur Administratoren
 ];

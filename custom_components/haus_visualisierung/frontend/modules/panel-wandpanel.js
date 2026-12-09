@@ -8,6 +8,7 @@ import { curMode, evalAlerts, LEVEL_ICON, LEVELS } from "./warnungen.js";
 import { finite } from "./verlauf.js";
 import { dayOf, fcDays, shadeHeadline, shadeHints } from "./wetter.js";
 import { saverTermHTML } from "./termine.js";
+import { saverListHTML } from "./listen.js";
 import { headerOf } from "./solar.js";
 import { outdoorTemp } from "./klima.js";
 import { applSaverHint } from "./geraete.js";
@@ -358,7 +359,7 @@ const WandpanelMixin = (Base) => class extends Base {
     if (W.sv_mode) parts.push(`<span>${icon(MODE_ICON[md])}${MODE_NAME[md]}</span>`);
     setHtml(el.querySelector(".svrow"), parts.join(""));
     const hl = W.sv_shade && this._model ? shadeHeadline(shadeHints(h, this._model, this._layout)) : "";
-    setHtml(el.querySelector(".svcal"), saverTermHTML(h, this._layout));
+    setHtml(el.querySelector(".svcal"), saverTermHTML(h, this._layout) + saverListHTML(h, this._layout));
     const ap = W.sv_appl ? applSaverHint(h, this._layout) : null;
     setHtml(el.querySelector(".svhint"), [ap ? `<span class="svappl">${icon(ap.icon)}${esc(ap.text)}</span>` : "", hl ? `<span>${icon("mdi:window-shutter-alert")}${esc(hl)}</span>` : ""].filter(Boolean).join("<br>"));
     const al = W.sv_status && this._model ? evalAlerts(h, this._model, this._layout) : [];
