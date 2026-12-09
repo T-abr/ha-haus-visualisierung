@@ -3874,6 +3874,19 @@ def grundriss():
 
 
 @gruppe("grundriss")
+def grundriss_ausgeblendet():
+    # ---------- Grundriss-Editor: auch ausgeblendete Bereiche zum Zeichnen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
+    E = f"{P} .gped"
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, hidden_areas: ['hauswirtschaftsraum'] }}; p._draft.hidden_areas = ['hauswirtschaftsraum']; p._dirty = true; p._flush(); }})()")
+    pg.wait_for_timeout(300)
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("kg"); pg.wait_for_timeout(200)
+    check("GR-Editor: ausgeblendeter Bereich trotzdem in der Raumliste", pg.locator(f"{E} .gper[data-v=hauswirtschaftsraum]").count() == 1
+          and pg.locator(f"{E} .gper[data-v=heizungsraum]").count() == 1)
+
+
+@gruppe("grundriss")
 def grundriss_mauern():
     # ---------- Grundriss: alle Etagen an den Außenmauern gleich groß und deckungsgleich ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
