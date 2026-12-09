@@ -10,6 +10,7 @@ import { FACES, guessFace, homeLoc, weatherIdOf } from "./wetter.js";
 import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
 import { calKind } from "./termine.js";
+import { KINDS as LS_KINDS, listKind } from "./listen.js";
 import { kalCals } from "./kalender.js";
 import { applList } from "./geraete.js";
 import { maintSettingsHTML } from "./wartung.js";
@@ -284,7 +285,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sw("show_other", "Bereich „Weitere“", "Auswahlen, Zahlen und Tasten")}
         ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}
         <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div></div>
-      ${this._setTermine(D)}`;
+      ${this._setTermine(D)}
+      ${this._setListen(D)}`;
     else if (tab === "system") body = systemSettingsHTML(this, D);
 
     return body;
@@ -335,6 +337,30 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Vorausschau<small>Tage, für den Tooltip in der Kopfzeile</small></span><input class="inp s" type="number" min="1" max="14" data-set="termine.days" data-num="1" value="${esc(String(T.days ?? 7))}"><span class="rl">Tage</span></div>`)}
       <div class="fl-title">Kalender</div>
       ${cals.length ? cals.map(row).join("") : '<p class="hint">Keine Kalender gefunden. Waste Collection Schedule oder eine andere Kalender-Integration in Home Assistant einrichten.</p>'}
+    </div>`;
+  }
+
+  /* Einkauf und Pinnwand: Art je To-do-Liste, Seite, Karte, Kopfzeile, Bildschirmschoner */
+  _setListen(D) {
+    const h = this._hass, S = D.listen || {}, M = S.lists || {};
+    const lists = Object.keys(h.states).filter((e) => e.startsWith("todo.")).sort((a, b) => entName(h, a).localeCompare(entName(h, b), "de"));
+    const NAME = Object.fromEntries([...LS_KINDS.map(([k, t]) => [k, t]), ["-", "Nicht anzeigen"]]);
+    const tg = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><label class="tgl"><input type="checkbox" data-set="listen.${key}" data-bool="1" ${S[key] !== false ? "checked" : ""}><span></span></label></div>`;
+    const row = (e) => {
+      const cur = M[e] || "", auto = listKind(h, { listen: { lists: {} } }, e);
+      return `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small class="st">${esc(e)}</small></span>
+        <select class="inp" data-ls-kind="${esc(e)}"><option value="">Automatisch (${NAME[auto]})</option>
+        ${[...LS_KINDS.map(([k, t]) => [k, t]), ["-", "Nicht anzeigen"]].map(([k, t]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+    };
+    return `<div class="set glass" data-sec="listen"><h2>${icon("mdi:cart-outline")}Einkauf und Pinnwand</h2>
+      <p class="hint">Die To-do-Listen von Home Assistant auf der Seite „Listen“: Einkauf zum Abhaken mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel, weitere Listen zum Abhaken. Listen mit „Einkauf“ im Namen zählen automatisch als Einkauf, mit „Pinnwand“ oder „Notizen“ als Pinnwand. Quelle ist z. B. die Integration „Einkaufsliste“ oder „Lokale To-do-Liste“ (Einstellungen → Geräte &amp; Dienste); Bring!, Todoist und Google Tasks gehen genauso.</p>
+      ${tg("enabled", "Listen zeigen")}
+      ${tg("page", "Seite „Listen“", "im Menü, sobald es eine Liste gibt")}
+      ${tg("card", "Karte „Einkauf“ auf der Übersicht", "die offenen Einkäufe zum Abhaken; leer ausgeblendet")}
+      ${tg("header", "In der Kopfzeile", "„Einkauf 3“, solange etwas offen ist")}
+      ${tg("saver", "Im Bildschirmschoner", "„Einkauf: Milch, Brot +2“")}
+      <div class="fl-title">To-do-Listen</div>
+      ${lists.length ? lists.map(row).join("") : '<p class="hint">Keine To-do-Liste gefunden. In Home Assistant die Integration „Einkaufsliste“ oder „Lokale To-do-Liste“ hinzufügen.</p>'}
     </div>`;
   }
 
@@ -971,6 +997,13 @@ const EinstellungenMixin = (Base) => class extends Base {
     }
     if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
       setSensor(this._draft, t.dataset.sensTgl, t.dataset.eid, t.checked, !!t.dataset.det);
+      this._dirtySettings = true;
+      this._rerenderSettings();
+      return;
+    }
+    if (t.dataset && t.dataset.lsKind && e.type === "change" && this._draft) {
+      const S = this._draft.listen = { ...(this._draft.listen || {}) }, M = S.lists = { ...(S.lists || {}) };
+      if (t.value) M[t.dataset.lsKind] = t.value; else delete M[t.dataset.lsKind];
       this._dirtySettings = true;
       this._rerenderSettings();
       return;

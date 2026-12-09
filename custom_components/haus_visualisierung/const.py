@@ -222,6 +222,12 @@ DEFAULT_LAYOUT: dict = {
         "colors": {},                  # {calendar_id: "#rrggbb"} Farbe auf der Seite Kalender, fehlt = feste Reihe
         "names": {},                   # {calendar_id: "Anna"} Anzeigename, fehlt = Name der Entität
     },
+    "listen": {                    # Einkaufsliste und Pinnwand aus den To-do-Listen (todo.*), Seite „Listen“
+        "enabled": True, "page": True,
+        "card": True,                  # Karte „Einkauf“ auf der Übersicht
+        "header": True, "saver": True, # „Einkauf 3“ in der Kopfzeile, „Einkauf: Milch, Brot“ im Bildschirmschoner
+        "lists": {},                   # {todo_id: "shop"|"board"|"list"|"-"}, fehlt = nach Namen (Einkauf, Pinnwand, sonst Liste)
+    },
     "appliances": {                # Haushaltsgeräte: „läuft“/„fertig“, Energie und Kosten je Durchgang (appliances.py)
         "enabled": True,
         "auto": True,                  # ohne Einträge: Leistungssensoren nach Namen (Waschmaschine, Trockner, Spülmaschine)

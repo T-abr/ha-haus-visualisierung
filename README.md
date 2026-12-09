@@ -30,7 +30,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
 | **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push mit Aktionsknöpfen und Eskalation, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
-| **Alltag** | Müllabfuhr und Termine, Familienkalender, Wartungsplaner, Automationen anlegen und schalten |
+| **Alltag** | Müllabfuhr und Termine, Familienkalender, Einkaufsliste und Pinnwand, Wartungsplaner, Automationen anlegen und schalten |
 | **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
 | **Einrichtung und Pflege** | Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
 
@@ -270,6 +270,10 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Familienkalender:** Seite „Kalender“ als Monatsraster mit mehrtägigen Terminen als Balken und allen Terminen des
   gewählten Tages daneben, Farbe und Name je Kalender (z. B. ein iCloud-Kalender je Familienmitglied), Müllabfuhr mit
   Tonnenfarbe. Apple-Kalender einbinden: siehe [Kalender](#kalender).
+- **Einkaufsliste und Pinnwand:** Seite „Listen“ aus den To-do-Listen von Home Assistant (z. B. Integration
+  „Einkaufsliste“ oder „Lokale To-do-Liste“, auch Bring!, Todoist, Google Tasks). Je Liste wählbar: Einkauf zum Abhaken
+  mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel oder Liste zum Abhaken; ohne Einstellung nach dem Namen.
+  Dazu die Karte „Einkauf“ auf der Übersicht, „Einkauf 3“ in der Kopfzeile und die offenen Einkäufe im Bildschirmschoner.
 - **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
   und Fälligkeit auf der Seite „Wartung“, „Erledigt“ für alle Benutzer, fällige Aufgaben als Hinweis in den Meldungen.
   Batteriewechsel quittiert man auf der Seite „Batterien“ („Gewechselt“), die Wartung listet sie je Gerät mit Laufzeit.

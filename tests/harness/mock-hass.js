@@ -527,6 +527,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       return { version: window.__HAUS_VIS__.VERSION, options: {}, layout, maintenance: api.maint };
     },
     connection: { subscribeMessage: async (cb, msg) => {
+      // To-do-Listen (wie todo/item/subscribe): sofort alle Einträge, danach bei jeder Änderung
+      if (msg && msg.type === "todo/item/subscribe") {
+        api.log.push(["ws", "todo_subscribe", { entity_id: msg.entity_id }]);
+        const l = (api.todoCbs[msg.entity_id] = api.todoCbs[msg.entity_id] || []);
+        l.push(cb); setTimeout(() => cb({ items: structuredClone(api.todo[msg.entity_id] || []) }), 0);
+        return () => { api.todoCbs[msg.entity_id] = (api.todoCbs[msg.entity_id] || []).filter((c) => c !== cb); };
+      }
       if (msg && msg.type === "weather/subscribe_forecast") {
         api.log.push(["ws", "subscribe_forecast", { entity_id: msg.entity_id, forecast_type: msg.forecast_type }]);
         api.fcCbs.push(cb); setTimeout(() => cb({ type: msg.forecast_type, forecast: api.forecast }), 0);
@@ -551,6 +558,25 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     // Vorhersage (täglich): heute, morgen … – mild; Tests setzen mit fcSet([[hoch, tief, Lage], …]) andere Werte
     forecast: [], fcCbs: [],
     calEvents: {}, calFail: false,
+    // To-do-Listen: Einträge je Entität; todoSet legt Liste samt Entität an (Zustand = offene Einträge)
+    todo: {}, todoCbs: {}, todoUid: 0,
+    todoSet(eid, name, items, features = 71) {
+      api.todo[eid] = items.map((it) => ({ uid: `u${++api.todoUid}`, status: "needs_action", ...(typeof it === "string" ? { summary: it } : it) }));
+      api.set(eid, String(api.todo[eid].filter((i) => i.status !== "completed").length), { friendly_name: name, supported_features: features });
+      (api.todoCbs[eid] || []).forEach((cb) => cb({ items: structuredClone(api.todo[eid]) }));
+    },
+    todoService(svc, data) {
+      const eid = [].concat(data.entity_id || [])[0], l = api.todo[eid];
+      if (!l) throw new Error(`unbekannte Liste ${eid}`);
+      const find = (k) => l.find((i) => i.uid === k || i.summary === k);
+      if (svc === "add_item") l.push({ uid: `u${++api.todoUid}`, summary: data.item, status: "needs_action", ...(data.description ? { description: data.description } : {}) });
+      else if (svc === "update_item") { const it = find(data.item); if (it && data.status) it.status = data.status; if (it && data.rename) it.summary = data.rename; }
+      else if (svc === "remove_item") { const it = find(data.item); if (it) l.splice(l.indexOf(it), 1); }
+      else if (svc === "remove_completed_items") api.todo[eid] = l.filter((i) => i.status !== "completed");
+      const now = api.todo[eid];
+      api.set(eid, String(now.filter((i) => i.status !== "completed").length));
+      (api.todoCbs[eid] || []).forEach((cb) => cb({ items: structuredClone(now) }));
+    },
     autoMeta: {}, // Automationen: Bereich und Beschreibung je Entität (Tests setzen sie)
     fcSet(rows) {
       const d0 = new Date(); d0.setHours(12, 0, 0, 0);
@@ -655,6 +681,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       return { alarm: res };
     },
     applyService(d, svc, data) {
+      if (d === "todo") { api.todoService(svc, data); return; }
       const ids = [].concat(data.entity_id || []);
       for (const e of ids) {
         const st = hass.states[e]; if (!st) continue;

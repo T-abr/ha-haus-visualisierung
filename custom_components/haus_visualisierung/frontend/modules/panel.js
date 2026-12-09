@@ -12,6 +12,7 @@ import { fcListen, fcUnlisten } from "./wetter.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
+import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
 import { planPageHTML } from "./grundriss.js";
 import { MAINT, maintDueCount, maintOn, maintPageHTML, setMaint } from "./wartung.js";
 import { navHTML } from "./navigation.js";
@@ -113,6 +114,13 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       this._saverDirty = true;
     });
     termListen(this._onTermine);
+    // Einkaufsliste und Pinnwand: Einträge kommen per Abo, nicht über Zustände – Listen, Karte, Kopfzeile und Schoner auffrischen
+    this._onListen = this._onListen || (() => {
+      if (!this._model) return;
+      this.shadowRoot.querySelectorAll('[data-u="lslist"], [data-u="lscard"], [data-u="lshead"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+      this._saverDirty = true;
+    });
+    lsListen(this._onListen);
     if (!this._alWired) {
       this._alWired = true;
       const r = this.shadowRoot;
@@ -171,6 +179,14 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       // Einstellungen: Sortieren per Ziehen
       r.addEventListener("pointerdown", (e) => this._sortStart(e));
       r.addEventListener("keydown", (e) => this._sortKey(e));
+      // Listen: Eingabetaste im Eingabefeld = Hinzufügen
+      r.addEventListener("keydown", (e) => {
+        const inp = e.key === "Enter" && !e.isComposing && e.target.closest && e.target.closest("[data-ls-in]");
+        if (!inp) return;
+        e.preventDefault();
+        const b = inp.parentElement && inp.parentElement.querySelector('[data-act="ls-add"]');
+        if (b) b.click();
+      });
     }
     this._wallStart();
     this._ro = new ResizeObserver(() => this._updateNarrow());
@@ -185,6 +201,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     clearInterval(this._alertT);
     fcUnlisten(this._onForecast);
     termUnlisten(this._onTermine);
+    lsUnlisten(this._onListen);
+    lsStop();
     clearInterval(this._wallT); this._wallT = 0;
     if (this._wallWired) {
       window.removeEventListener("pointerdown", this._onWallAct, true);
@@ -462,6 +480,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "alarme": return this._vAlarme();
       case "batterien": return d ? this._vBatteriesDense() : this._vBatteries();
       case "kalender": return kalPageHTML(this);
+      case "listen": return lsPageHTML(this);
       case "grundriss": return planPageHTML(this);
       case "wartung": return maintPageHTML(this._layout, !!(this._hass.user && this._hass.user.is_admin), this._hass, this._model);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : this._vOverview();

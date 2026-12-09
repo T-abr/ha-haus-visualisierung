@@ -2278,6 +2278,80 @@ def kalender():
     check("KA: Seite aus – kein Menüpunkt", kp.locator(f"{P} .nav[data-to=kalender]").count() == 0)
     ctx.close()
 
+@gruppe("listen")
+def listen():
+    # ---------- Einkaufsliste und Pinnwand aus den To-do-Listen (Seite „Listen“, Karte, Kopfzeile, Schoner, Einstellungen) ----------
+    ctx = b.new_context(viewport={"width": 1440, "height": 1000}, locale="de-DE")
+    lp = ctx.new_page(); lp.on("pageerror", lambda e: errs.append(str(e)))
+    LP = "document.querySelector('haus-visualisierung-panel')"
+    lp.goto(dense); lp.wait_for_timeout(500)
+    check("LS: ohne To-do-Liste kein Menüpunkt", lp.locator(f"{P} .nav[data-to=listen]").count() == 0)
+    lp.evaluate("""(() => { const a = window.__api;
+      a.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch', 'Brot', { summary: 'Butter', status: 'completed' }, { summary: 'Eier', status: 'completed' }]);
+      a.todoSet('todo.pinnwand', 'Pinnwand', [{ summary: 'Paket bei Meyer', description: 'Hausnummer 12' }, 'Oma anrufen <b>']);
+      a.todoSet('todo.aufgaben', 'Aufgaben', ['Rasen mähen', { summary: 'Müll raus', status: 'completed' }]);
+      const p = document.querySelector('haus-visualisierung-panel'); p._dirty = true; p._schedule();
+    })()"""); lp.wait_for_timeout(500)
+    check("LS: Menüpunkt „Listen“ erscheint", lp.locator(f"{P} .nav[data-to=listen]").count() >= 1)
+    head = lp.locator(f"{P} .lshead")
+    check("LS: Kopfzeile „Einkauf 2“", head.count() == 1 and head.is_visible() and head.locator(".lshn").inner_text() == "2")
+    card = lp.locator(f"{P} .lsov")
+    check("LS: Karte „Einkauf“ auf der Übersicht mit offenen Einträgen", card.count() == 1 and card.is_visible() and card.locator(".lsit").count() == 2 and "2 offen" in card.inner_text())
+    card.locator(".lsit", has_text="Brot").click(); lp.wait_for_timeout(300)
+    log = lp.evaluate("window.__api.log")
+    check("LS: Karte – antippen hakt ab (todo.update_item)", any(x[0] == "todo" and x[1] == "update_item" and x[2].get("status") == "completed" for x in log))
+    check("LS: Kopfzeile zählt mit", head.locator(".lshn").inner_text() == "1")
+    # Seite
+    lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(500)
+    cards = lp.locator(f"{P} .lscard")
+    check("LS: Seite – Einkauf, Liste, Pinnwand in dieser Reihenfolge", cards.count() == 3 and [cards.nth(i).get_attribute("data-kind") for i in range(3)] == ["shop", "list", "board"])
+    shop = lp.locator(f"{P} .lscard.shop")
+    check("LS: Einkauf – offene Einträge und Vorschläge „Zuletzt gekauft“", shop.locator(".lsitems .lsit").count() == 1 and shop.locator(".lssug").count() == 3)
+    shop.locator(".lssug", has_text="Butter").click(); lp.wait_for_timeout(300)
+    check("LS: Vorschlag setzt wieder auf die Liste", shop.locator(".lsitems .lsit", has_text="Butter").count() == 1)
+    inp = shop.locator("input[data-ls-in]")
+    inp.fill("Käse"); inp.press("Enter"); lp.wait_for_timeout(300)
+    check("LS: Eingabetaste fügt hinzu (todo.add_item)", shop.locator(".lsitems .lsit", has_text="Käse").count() == 1 and inp.input_value() == "")
+    inp.fill("milch"); shop.locator("[data-act=ls-add]").click(); lp.wait_for_timeout(300)
+    check("LS: doppelter Eintrag wird nicht angelegt", shop.locator(".lsitems .lsit", has_text="Milch").count() == 1)
+    inp.fill("Eier"); inp.press("Enter"); lp.wait_for_timeout(300)
+    adds = [x for x in lp.evaluate("window.__api.log") if x[0] == "todo" and x[1] == "add_item"]
+    check("LS: schon gekauft – wird wieder geöffnet statt doppelt angelegt", shop.locator(".lsitems .lsit", has_text="Eier").count() == 1 and len(adds) == 1)
+    # Liste mit Erledigten
+    lst = lp.locator(f"{P} .lscard.list")
+    check("LS: Liste – erledigte durchgestrichen darunter", lst.locator(".lsit.done", has_text="Müll raus").count() == 1)
+    lst.locator("[data-act=ls-clear]").click(); lp.wait_for_timeout(300)
+    check("LS: Erledigte entfernen", lst.locator(".lsit.done").count() == 0)
+    # Pinnwand
+    board = lp.locator(f"{P} .lscard.board")
+    check("LS: Pinnwand – Zettel mit Beschreibung, Text maskiert", board.locator(".lsnote").count() == 2 and "Hausnummer 12" in board.inner_text() and board.locator(".lsnote b", has_text="Oma anrufen <b>").count() == 1)
+    board.locator(".lsnote", has_text="Paket").locator(".lsx").click(); lp.wait_for_timeout(200)
+    check("LS: Zettel entfernen fragt nach", lp.locator(f"{P} .modal").count() == 1 and "Zettel entfernen?" in lp.locator(f"{P} .modal").inner_text())
+    lp.locator(f"{P} [data-act=confirm-ok]").click(); lp.wait_for_timeout(300)
+    check("LS: Zettel entfernt (todo.remove_item)", board.locator(".lsnote").count() == 1)
+    # Bildschirmschoner
+    lp.evaluate(f"(() => {{ const p = {LP}; p._saverShow(); }})()"); lp.wait_for_timeout(400)
+    sv = lp.locator(f"{P} .saver .svcal")
+    check("LS: Bildschirmschoner „Einkaufsliste: …“", "Einkaufsliste: Milch" in sv.inner_text())
+    lp.evaluate(f"{LP}._saverHide()")
+    # Einstellungen: Art je Liste, Karte aus
+    lp.evaluate(f"{LP}._go('einstellungen/einkauf-und-pinnwand')"); lp.wait_for_timeout(500); auf(lp)
+    sec = lp.locator(f"{P} .set[data-sec=listen]")
+    check("LS: Einstellungen – eine Zeile je To-do-Liste", sec.locator("select[data-ls-kind]").count() == 3)
+    sec.locator('select[data-ls-kind="todo.aufgaben"]').select_option("-")
+    sec.locator('input[data-set="listen.card"]').evaluate("e => { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    lp.locator(f"{P} [data-act=s-save]").click(); lp.wait_for_timeout(300)
+    saved = lp.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.listen)")
+    check("LS: gespeichert (Art, Karte aus)", saved and saved["lists"].get("todo.aufgaben") == "-" and saved["card"] is False)
+    lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(400)
+    check("LS: ausgeblendete Liste fehlt auf der Seite", lp.locator(f"{P} .lscard").count() == 2)
+    lp.evaluate(f"{LP}._go('')"); lp.wait_for_timeout(400)
+    check("LS: Karte aus – nicht auf der Übersicht", lp.locator(f"{P} .lsov").count() == 0)
+    # Handy
+    lp.set_viewport_size({"width": 390, "height": 844}); lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(500)
+    check("LS: Handy – kein waagrechter Überstand", lp.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
+    ctx.close()
+
 @gruppe("prognose")
 def prognose():
     # ---------- Übersicht: Karte „Vorhersage“ mit Wetter und Solarprognose ----------

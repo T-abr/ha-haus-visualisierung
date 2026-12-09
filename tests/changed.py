@@ -41,6 +41,7 @@ GRUPPEN_FUER = {
     "modules/anwesenheit.js": {"anwesenheit"},
     "modules/termine.js": {"termine", "wandpanel", "kopfzeile", "kalender"},
     "modules/kalender.js": {"kalender"},
+    "modules/listen.js": {"listen"},
     "modules/rueckblick.js": {"rueckblick"},
     "modules/zeitleiste.js": {"zeitleiste", "kameras"},
     "modules/geraete.js": {"geraete"},

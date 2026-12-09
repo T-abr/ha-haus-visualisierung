@@ -12,6 +12,7 @@ import { applWatch, updateAppl } from "./geraete.js";
 import { energyIds, energyWatch, updateEnDay, updateEnergy, updateEnPriceCard, updateEnTrend } from "./energie.js";
 import { priceWatch, updateWbPrice } from "./strompreis.js";
 import { termWatch, updateTermin } from "./termine.js";
+import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, updateList } from "./listen.js";
 import { updateRback } from "./rueckblick.js";
 import { updateZl } from "./zeitleiste.js";
 import { headerOf } from "./solar.js";
@@ -41,6 +42,9 @@ Object.assign(UPD, {
   roof: { watch: (el, c) => Object.values(headerOf(c._hass, c._layout)).filter((e) => typeof e === "string" && e), run: updateRoof },
   weather: { watch: (el, c) => [el.dataset.eid, c._model && c._model._oc && c._model._oc.tId].filter(Boolean), run: updateWeather },
   termin: { watch: (el, c) => termWatch(c._hass, c._layout), run: updateTermin },
+  lslist: { watch: lsWatch, run: updateList },
+  lscard: { watch: lsWatch, run: updateLsCard },
+  lshead: { watch: lsWatch, run: updateLsHead },
   shade: { watch: shadeWatch, run: updateShade },
   fcast: { watch: fcastWatch, run: updateFcast },
   appl: { watch: applWatch, run: updateAppl },
