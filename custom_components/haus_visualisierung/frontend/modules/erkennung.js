@@ -32,6 +32,7 @@ const ROLLEN = {
   haus_kuehlgeraet: ["Haus Kühlgerät", "Temperatur von Kühlschrank oder Gefriergerät (Warnung „zu warm“)"],
   haus_frost: ["Haus Frost", "frostgefährdeter Raum (Bereich) bzw. Fühler (Entität), Warnung „Frostgefahr“"],
   haus_briefkasten: ["Haus Briefkasten", "Kontakt am Briefkasten („Post ist da“)"],
+  haus_lueftung: ["Haus Lüftung", "Lüftungsanlage ohne Lüftung CW300 (Gerät oder Entitäten)"],
 };
 
 /* Integrationen (Plattform der Entität), an denen sich Geräte ohne passenden Namen erkennen lassen */

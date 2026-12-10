@@ -3,7 +3,7 @@
  * Hinweis im Schoner) aus dem Schnappschuss des Alarmmanagers und der Abschnitt in den Einstellungen. */
 
 import { entName, esc, icon } from "./grundlagen.js";
-import { ventEntities } from "./lueftung.js";
+import { modeOptions, optName, ventEntities, ventMode } from "./lueftung.js";
 import { ALARMS } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -47,8 +47,7 @@ function heimSettingsHTML(p, D) {
   const persons = ids.filter((e) => e.startsWith("person."));
   const opt = (e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`;
   const tg = (path, on) => `<label class="tgl"><input type="checkbox" data-set="${path}" data-bool="1" ${on ? "checked" : ""}><span></span></label>`;
-  const vsel = ventEntities(h).modus, vst = vsel && h.states[vsel];
-  const vopts = (vst && vst.attributes.options) || [];
+  const VM = ventMode(h, ventEntities(h, D), D), vopts = modeOptions(VM.st);
   const card = (eid) => {
     const id = pid(eid), P = (H.persons && H.persons[id]) || {}, on = P.enabled !== false, base = `heim.persons.${id}`;
     const st = h.states[eid], gps = st && st.attributes.latitude !== undefined;
@@ -60,7 +59,7 @@ function heimSettingsHTML(p, D) {
       <div class="srow"><span class="lbl">Einschalten<small>Szenen, Lichter, Schalter oder Skripte</small></span>${chips ? `<div class="pins" style="padding-left:0">${chips}</div>` : ""}</div>
       <div class="srow"><input class="inp w" list="dl-heim-act" placeholder="z. B. scene.ankommen oder light.flur" data-heim-input="${esc(id)}">
         <button class="pbtn sm" data-act="s-heim-add" data-p="${esc(id)}">${icon("mdi:plus")}Hinzufügen</button></div>
-      ${vopts.length ? `<div class="srow"><span class="lbl">Lüftung</span><select class="inp" data-set="${base}.vent"><option value="">nicht ändern</option>${vopts.map((o) => `<option value="${esc(o)}" ${P.vent === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>` : ""}
+      ${vopts.length ? `<div class="srow"><span class="lbl">Lüftung</span><select class="inp" data-set="${base}.vent"><option value="">nicht ändern</option>${vopts.map((o) => `<option value="${esc(o)}" ${P.vent === o ? "selected" : ""}>${esc(optName(VM, o))}</option>`).join("")}</select></div>` : ""}
     </div>`;
   };
   return `<div class="set glass" data-sec="heim"><h2>${icon("mdi:home-import-outline")}Heimkommen</h2>

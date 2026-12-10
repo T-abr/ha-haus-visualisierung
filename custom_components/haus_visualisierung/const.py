@@ -67,9 +67,11 @@ DEFAULT_LAYOUT: dict = {
         "gas_kwh_m3": 10.3,            # Gas kWh je m³ (Brennwert × Zustandszahl)
         "valve": "",                   # Hauptventil (valve/switch); schließen nur auf Tippen mit Rückfrage
     },
-    "lueftung": {              # Lüftung (Integration „Lüftung CW300“, lueftung.py; Karte auf der Klima-Seite)
+    "lueftung": {              # Lüftung (Integration „Lüftung CW300“ oder frei zugeordnet, lueftung.py; Karte auf der Klima-Seite)
         "enabled": True,               # Karte zeigen
         "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Lüftung „Abwesend“, zurück → „Normal“
+        "ents": {},                    # {Schlüssel (lueftung.KEYS): Entität}; fehlt = CW300 bzw. Label „Haus Lüftung“
+        "modes": {},                   # {fester Modus (aus, abwesend, normal, intensiv, stosslueften): Option}; fehlt = geschätzt
     },
     "luft": {                  # Luftqualität je Raum (luft.py, Panel modules/luft.js; Ampel auf Klima- und Raumseite)
         "enabled": True,               # Ampel in Raumkacheln und Raumseite, Kopfkarte „Luftqualität“
@@ -117,7 +119,7 @@ DEFAULT_LAYOUT: dict = {
             "maintenance": True,       # Wartungsplaner: Aufgabe fällig
             "weather": True,           # Unwetter (DWD), Regen bei offenem Fenster, Sturm bei ausgefahrener Markise
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
-            "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
+            "lueftung": True,          # Lüftung: Störung, Filter wechseln (lueftung.py)
             "luft": True,              # Luftqualität: CO₂ lange rot (luft.py)
             "kameras": True,           # UniFi Protect: Kamera offline, Protect nicht erreichbar, Festplatte (kameras.py)
             "fridge": True,            # Kühlschrank/Gefriergerät zu warm (temperaturen.py)

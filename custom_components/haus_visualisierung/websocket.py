@@ -335,7 +335,7 @@ def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveCon
     tasks = {t["id"]: t for t in cfg.get("tasks", [])}
     batt = task.startswith(BATT) and hass.states.get(task[len(BATT):]) is not None
     vent = vent_entities(hass) if task == CW300 and cfg.get("enabled", True) and cfg.get("cw300", True) else {}
-    cw300 = bool(vent.get("filter_laufzeit") and vent.get("filter_zurucksetzen"))
+    cw300 = bool(vent.get("filter_laufzeit"))  # Filter der Lüftung (CW300 oder frei zugeordnet)
     if book is None or (task not in tasks and not batt and not cw300):
         connection.send_error(msg["id"], "not_found", "Aufgabe nicht gefunden")
         return
@@ -358,8 +358,8 @@ def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveCon
         hours = (counter(get, vent["filter_laufzeit"]) if cw300
                  else counter(get, t.get("sensor")) if t.get("mode") in ("stunden", "beides") else None)
         book.done(task, day, connection.user.name if connection.user else None, hours)
-        if cw300:
-            hass.async_create_task(hass.services.async_call("button", "press", {"entity_id": vent["filter_zurucksetzen"]}))
+        if cw300 and (reset := vent.get("filter_zurucksetzen")):
+            hass.async_create_task(hass.services.async_call(reset.split(".", 1)[0], "press", {"entity_id": reset}))
     connection.send_result(msg["id"], {"maintenance": book.snapshot()})
 
 
@@ -367,7 +367,9 @@ def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveCon
 def _vent_service(hass: HomeAssistant, vent: dict[str, str], service: str, data: dict) -> None:
     """Dienst der Lüftung CW300 für genau die Anlage aufrufen, deren Entitäten erkannt wurden."""
     entry = er.async_get(hass).async_get(vent["filter_laufzeit"])
-    extra = {"config_entry_id": entry.config_entry_id} if entry and entry.config_entry_id else {}
+    if not entry or entry.platform != VENT_PLATFORM:
+        return  # andere Lüftung: kein Dienst zum Zurückstellen der Laufzeit
+    extra = {"config_entry_id": entry.config_entry_id} if entry.config_entry_id else {}
     if hass.services.has_service(VENT_PLATFORM, service):
         hass.async_create_task(hass.services.async_call(VENT_PLATFORM, service, {**data, **extra}))
 

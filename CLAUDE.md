@@ -43,8 +43,9 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `akku.py` Akku-Schonladen je Gerät (`cfg.akku`: Sensor, Steckdose, Schwellen; Warnung „lädt nicht“ über alerts.py)
 - `automations.py` Seite „Automationen“ (Liste, an/aus; nur Admins); anlegen per HA-Konfigurations-API im Frontend
 - `scenes.py` Szenen je Raum (Bereinigen, Schalten) + `scene.py` Entitäten `scene.haus_<id>`
-- `lueftung.py` Anbindung der Integration „Lüftung CW300“ (Erkennung über Plattform + translation_key, Regel „Lüftung“,
-  Hausmodus-Kopplung); Frontend `modules/lueftung.js` (Karte auf der Klimaseite, Sprünge `/lueftung-cw300/<ansicht>`)
+- `lueftung.py` Lüftung: CW300 (Plattform + translation_key) oder frei zugeordnet (`lueftung.ents`, Label `haus_lueftung`),
+  Modi über `vent_mode`/`set_mode` (select oder fan, Zuordnung `lueftung.modes`), Regel „Lüftung“, Hausmodus-Kopplung;
+  Frontend `modules/lueftung.js` (gleiche Erkennung, Karte auf der Klimaseite, Sprünge `/lueftung-cw300/<ansicht>`)
 - `kameras.py` Anbindung von UniFi Protect und „Protect Visualisierung“ (Panel `/protect`, Erkennung über Plattform +
   unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); Frontend
   `modules/kameras.js` (Karte auf Sicherheit, Sprünge `/protect/<live|ereignisse>/<Kamera>`)

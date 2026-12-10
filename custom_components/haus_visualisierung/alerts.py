@@ -45,7 +45,7 @@ from .akku import AkkuLader
 from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_URL_PATH
 from .erkennung import labelled
 from .kameras import cam_alerts, cam_watch, protect_entities
-from .lueftung import vent_alerts, vent_entities
+from .lueftung import is_cw300, vent_alerts, vent_entities
 from .luft import AirWatch, air_alert_detail, air_cfg, room_co2
 from .maintenance import CW300, counter, task_due
 from .heimkommen import Heimkommen
@@ -578,7 +578,7 @@ class AlertMonitor:
         cfg = air_cfg(self.layout)
         rooms = {r.area_id: r for r in self._rooms if r.co2_id and r.indoor}
         red = self.air.update([(a, num(get(r.co2_id))) for a, r in rooms.items()], cfg, now)
-        self.air.couple(self.hass, cfg, self._vent.get("modus"), bool(red), mode)
+        self.air.couple(self.hass, cfg, self._vent, bool(red), mode)
         out: list[Alert] = []
         if not rule_on:
             return out
@@ -597,7 +597,7 @@ class AlertMonitor:
         return self.hass.data.get(DOMAIN, {}).get("maintenance")
 
     def _cw300_task(self) -> bool:
-        """Filter der Lüftung CW300 als feste Wartungsaufgabe (dann meldet die Regel „Lüftung“ nur Störungen)."""
+        """Filter der Lüftung (CW300 oder frei zugeordnet) als feste Wartungsaufgabe (dann meldet die Regel „Lüftung“ nur Störungen)."""
         cfg = self.layout.get("maintenance", {})
         return bool(cfg.get("enabled", True) and cfg.get("cw300", True) and self._vent.get("filter_laufzeit"))
 
@@ -617,7 +617,8 @@ class AlertMonitor:
             run, limit = counter(get, self._vent["filter_laufzeit"]), counter(get, self._vent.get("filter_wechselintervall"))
             if (flag is not None and flag.state == "on") or (run is not None and limit and run >= limit):
                 text = f"{run:.0f} h Laufzeit" if run is not None else "Wechselintervall erreicht"
-                out.append(Alert(f"maint:{CW300}", "info", "Wartung fällig · Lüftungsfilter (CW300)", text, "wartung",
+                out.append(Alert(f"maint:{CW300}", "info", "Wartung fällig · Lüftungsfilter"
+                                 + (" (CW300)" if is_cw300(self.hass, self._vent["filter_laufzeit"]) else ""), text, "wartung",
                                  icon="mdi:air-filter", to="wartung"))
         return out
 
@@ -757,7 +758,8 @@ class AlertMonitor:
         out.extend(self._air_alerts(b.get("luft", True) and mode_ok("luft"), mode, now))
         if b.get("lueftung", True) and mode_ok("lueftung"):
             out.extend(Alert(key, level, title, detail, "klima", icon=icon, eid=eid, to="klima", fmt=fm)
-                       for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now, filter_due=not self._cw300_task()))
+                       for key, level, title, detail, icon, eid, fm in vent_alerts(get, self._vent, now, filter_due=not self._cw300_task(),
+                                                                                         cw300=is_cw300(self.hass, self._vent.get("storung_abluftlufter"))))
         if b.get("kameras", True) and mode_ok("kameras"):
             out.extend(Alert(key, level, title, detail, "sicherheit", icon=icon, eid=eid, to="sicherheit", fmt=fm)
                        for key, level, title, detail, icon, eid, fm in cam_alerts(get, self._cams, now, self._name))

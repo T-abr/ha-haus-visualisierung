@@ -318,7 +318,10 @@ class HvBase extends HTMLElement {
         break;
       }
       case "cover": this._call("cover", t.dataset.svc, { entity_id: eid }); break;
-      case "select-opt": this._call(dom(eid), "select_option", { entity_id: eid, option: t.dataset.opt }); break;
+      case "select-opt": // Lüfter (fan, Lüftung): Voreinstellung bzw. „aus“
+        if (dom(eid) === "fan") { if (t.dataset.opt === "aus") this._call("fan", "turn_off", { entity_id: eid }); else this._call("fan", "set_preset_mode", { entity_id: eid, preset_mode: t.dataset.opt }); }
+        else this._call(dom(eid), "select_option", { entity_id: eid, option: t.dataset.opt });
+        break;
       case "num-step": {
         const st = h.states[eid], v = num(st);
         if (v === null) break;

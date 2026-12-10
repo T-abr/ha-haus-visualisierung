@@ -10,7 +10,7 @@ const DEFAULT_LAYOUT = {
   energy: { enabled: true, battery_power: "", grid_invert: false, battery_invert: false },
   price: { sensor: "", use_sensor: true, fixed_ct: 30, feed_in_ct: 8, surcharge_ct: 0, window_h: 3 },
   water: { enabled: true, meter: "", gas: "", price_m3: 4.5, gas_ct: 11, gas_kwh_m3: 10.3, valve: "" },
-  lueftung: { enabled: true, house_mode: false },
+  lueftung: { enabled: true, house_mode: false, ents: {}, modes: {} },
   kameras: { enabled: true, house_mode: false, privacy: [] },
   luft: { enabled: true, co2_gelb: 1000, co2_rot: 1400, hinweis: true, alarm_min: 15, cw300: false },
   links: [
@@ -78,7 +78,7 @@ const withDefaults = (l) => {
     energy: { ...DEFAULT_LAYOUT.energy, ...((l && l.energy) || {}) },
     price: { ...DEFAULT_LAYOUT.price, ...((l && l.price) || {}) },
     water: { ...DEFAULT_LAYOUT.water, ...((l && l.water) || {}) },
-    lueftung: { ...DEFAULT_LAYOUT.lueftung, ...((l && l.lueftung) || {}) },
+    lueftung: { ...DEFAULT_LAYOUT.lueftung, ...((l && l.lueftung) || {}), ents: { ...((l && l.lueftung && l.lueftung.ents) || {}) }, modes: { ...((l && l.lueftung && l.lueftung.modes) || {}) } },
     kameras: { ...DEFAULT_LAYOUT.kameras, ...((l && l.kameras) || {}) },
     luft: { ...DEFAULT_LAYOUT.luft, ...((l && l.luft) || {}) },
     wallpanel: { ...DEFAULT_LAYOUT.wallpanel, ...((l && l.wallpanel) || {}) },

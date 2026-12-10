@@ -191,7 +191,7 @@ class TippenMixin:
                 return
             if key == "lueftung" and (vt := self.vent_target()):
                 try:
-                    await self.hass.services.async_call("select", "select_option", {"entity_id": vt[0], "option": vt[1]}, blocking=False)
+                    await self.hass.services.async_call(*vt, blocking=False)
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.warning("Display %s: Lüftung nicht umgestellt: %s", did, err)
             if key.startswith("entity:") and (svc := tap_service(key[7:], self.hass.states.get(key[7:]))):
