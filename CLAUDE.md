@@ -18,6 +18,8 @@ Tests, Version und ZIP: Abschnitt „Entwicklung“ in `README.md`. Hier steht n
 - Sparsam arbeiten: ein Thread pro Anforderung, danach schließen. Nach dem Öffnen eines PRs nicht auf die CI warten
   und nicht selbst mergen; gemergt wird gesammelt im Release-Thread. Keine Zwischenstände melden, nur Ergebnis oder
   Frage (Fortschritt nur in der Checkliste). Große Dateien nicht komplett lesen, sondern gezielt suchen (`grep`, Ausschnitte).
+- Handbuch: Claude-Dokument „Handbuch Haus Visualisierung“ (Link im README, Abschnitt „Entwicklung“) plus gestaltetes PDF
+  in den Projektdateien (`handbuch/`). Bei jedem Major-Release (`sprung: major`) beides an den neuen Stand anpassen.
 - Ideen und Prioritäten: `BACKLOG.md` (umgesetzte Punkte dort streichen).
 - Wanddisplay-Firmware liegt im Repo `T-abr/ha-haus-display`. Schnittstelle: `DISPLAY_PROTOKOLL.md`; wer das
   Protokoll ändert, passt beide Repos an (`PROTOCOL` in `display.py`, `hd::PROTOKOLL` in der Firmware).
