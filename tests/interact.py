@@ -1091,8 +1091,8 @@ def einstellungen_reiter():
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
     sec_of = lambda t: (stab(pg, t), secs(t))[1]
     check("ST: Energie mit Energie, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
-    check("ST: Haustechnik mit Heizung, Wasser und Gas, Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
-          sec_of("technik") == ["heizung", "wasser-und-gas", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
+    check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
+          sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
           and "muellabfuhr-und-termine" in sec_of("darstellung") and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -3984,7 +3984,9 @@ def lueftung():
 
     # Einstellungen: Abschnitt „Lüftung“ im Reiter Energie & Technik, nur mit Anlage
     pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik")
-    check("LV: ohne Anlage kein Abschnitt", pg.locator(f"{P} .snav[data-sk=lueftung]").count() == 0)
+    sek(pg, "lueftung"); sec = pg.locator(f"{P} .set[data-sec=lueftung]")
+    check("LV: ohne Anlage Abschnitt zum Zuordnen (Felder, keine Regel)", "Keine Lüftung erkannt" in sec.inner_text()
+          and sec.locator('[data-set="lueftung.ents.modus"]').count() == 1 and sec.locator('[data-set="alerts.builtin.lueftung"]').count() == 0)
     pg.goto(dense + "?lueftung&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "lueftung")
     sec = pg.locator(f"{P} .set[data-sec=lueftung]")
     check("LV: Abschnitt mit Karte, Regel (an) und Hausmodus-Kopplung (aus)", sec.count() == 1
@@ -3997,6 +3999,33 @@ def lueftung():
     mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?lueftung&view=klima"); mp.wait_for_timeout(900)
     check("LV: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .lv").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
+
+
+@gruppe("lueftung")
+def lueftung_frei():
+    # ---------- Lüftung ohne CW300: Entitäten und Modi frei zugeordnet (select bzw. fan) ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=klima"); pg.wait_for_timeout(700)
+    pg.evaluate("window.__api.set('select.fremde_kwl', 'Auto', { friendly_name: 'KWL Betriebsart', options: ['Off', 'Away', 'Auto', 'Boost'] })")
+    pg.evaluate("window.__api.set('sensor.fremde_kwl_stufe', '55', { friendly_name: 'KWL Stufe', unit_of_measurement: '%' })")
+    lay = lambda v: pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, lueftung: {{ ...p._layout.lueftung, ...{v} }} }}; p._dirty = true; p._flush(); }})()")
+    lay("{ ents: { modus: 'select.fremde_kwl', stellwert: 'sensor.fremde_kwl_stufe' } }"); pg.wait_for_timeout(400)
+    card = pg.locator(f"{P} .lv")
+    names = [x.inner_text() for x in card.locator(".wbmodes [data-act=select-opt]").all()]
+    check("LF: Karte mit fremder Lüftung, Optionen als feste Modi benannt, ohne Sprünge", card.count() == 1 and names == ["Aus", "Abwesend", "Normal", "Intensiv"]
+          and "55 %" in card.inner_text() and card.locator(".lvjump").count() == 0 and card.locator('.wbmodes .on[data-opt="Auto"]').count() == 1)
+    card.locator('.wbmodes [data-opt="Boost"]').click(); pg.wait_for_timeout(300)
+    check("LF: Modus wählen → select.select_option mit der Option der Anlage", ["select", "select_option", {"entity_id": "select.fremde_kwl", "option": "Boost"}] in pg.evaluate("window.__api.log"))
+    lay("{ modes: { normal: 'Boost', intensiv: 'Auto' } }"); pg.wait_for_timeout(300)
+    check("LF: eigene Zuordnung der Modi gilt", card.locator('.wbmodes [data-opt="Auto"]').inner_text() == "Intensiv")
+    pg.evaluate("window.__api.set('fan.fremde_kwl', 'on', { friendly_name: 'KWL', preset_modes: ['Home', 'Away', 'Boost'], preset_mode: 'Home', percentage: 40 })")
+    lay("{ ents: { modus: 'fan.fremde_kwl' }, modes: {} }"); pg.wait_for_timeout(400)
+    check("LF: Lüfter (fan): Voreinstellungen und Prozentwert", "40 %" in card.inner_text() and card.locator('.wbmodes .on[data-opt="Home"]').inner_text() == "Normal")
+    card.locator('.wbmodes [data-opt="Away"]').click(); pg.wait_for_timeout(200)
+    card.locator('.wbmodes [data-opt="aus"]').click(); pg.wait_for_timeout(200)
+    log = pg.evaluate("window.__api.log")
+    check("LF: Lüfter: Voreinstellung setzen bzw. ausschalten", ["fan", "set_preset_mode", {"entity_id": "fan.fremde_kwl", "preset_mode": "Away"}] in log
+          and ["fan", "turn_off", {"entity_id": "fan.fremde_kwl"}] in log)
 
 @gruppe("uebersicht_technik")
 def karten_heizung_lueftung():

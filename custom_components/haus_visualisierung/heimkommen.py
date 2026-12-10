@@ -26,7 +26,7 @@ from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.helpers.event import async_track_time_interval
 
-from .lueftung import vent_entities
+from .lueftung import current_option, mode_call, mode_options, vent_entities
 from .personen import person_id
 
 if TYPE_CHECKING:
@@ -248,8 +248,8 @@ class Heimkommen:
         vent = pcfg.get("vent") or ""
         sel = vent_entities(self.hass).get("modus") if vent else None
         st = self.hass.states.get(sel) if sel else None
-        if st is not None and vent in (st.attributes.get("options") or ()) and st.state != vent:
-            out.append(("select", "select_option", {"entity_id": sel, "option": vent}))
+        if st is not None and vent in mode_options(st) and current_option(st) != vent:
+            out.append(mode_call(st, vent))
         return out
 
     async def _call(self, domain: str, service: str, data: dict) -> None:

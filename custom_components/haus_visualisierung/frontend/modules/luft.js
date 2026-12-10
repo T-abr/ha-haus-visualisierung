@@ -6,7 +6,7 @@
 
 import { DEFAULT_LAYOUT, esc, icon, isOn, NF0, NF1, num, setText } from "./grundlagen.js";
 import { isIndoor, outdoorClim, ventAdvice } from "./klima.js";
-import { ventEntities } from "./lueftung.js";
+import { ventEntities, ventMode } from "./lueftung.js";
 import { TREND, trendAt } from "./verlauf.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -100,10 +100,10 @@ function airHint(h, m, a, C) {
   return null;
 }
 
-/** Knopf „Stoßlüften“ der Lüftung CW300, wenn sie einen hat und nicht schon stoßlüftet. */
+/** Knopf „Stoßlüften“ der Lüftung, wenn sie einen hat und nicht schon stoßlüftet. */
 function boostBtn(h) {
-  const E = ventEntities(h), b = E.stossluften, ms = E.modus && h.states[E.modus];
-  if (!b || !h.states[b] || (ms && ms.state === "stosslueften")) return "";
+  const E = ventEntities(h), b = E.stossluften;
+  if (!b || !h.states[b] || ventMode(h, E).cur === "stosslueften") return "";
   return `<button class="pbtn" data-act="run" data-eid="${esc(b)}" title="Lüftung: Stoßlüften">${icon("mdi:fan-plus")}<span>Stoßlüften</span></button>`;
 }
 const boostWatch = (h) => { const E = ventEntities(h); return [E.modus, E.stossluften].filter(Boolean); };
@@ -200,7 +200,7 @@ function updateAirCard(el, ctx) {
 
 /* ---------- Einstellungen → Haustechnik → Luftqualität ---------- */
 function airSettingsHTML(h, D, ruleRow) {
-  const C = airCfg(D), vent = !!ventEntities(h).modus;
+  const C = airCfg(D), vent = !!ventEntities(h, D).modus;
   const tgl = (key, label, hint, on) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><label class="tgl"><input type="checkbox" data-set="luft.${key}" data-bool="1" ${on ? "checked" : ""}><span></span></label></div>`;
   const nm = (key, label, hint, min, max, unit) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><input class="inp s" type="number" min="${min}" max="${max}" step="50" data-set="luft.${key}" data-num="1" value="${esc(String(C[key]))}"><span class="rl">${unit}</span></div>`;
   return `<div class="set glass" data-sec="luftqualitaet"><h2>${icon("mdi:molecule-co2")}Luftqualität</h2>
@@ -211,7 +211,7 @@ function airSettingsHTML(h, D, ruleRow) {
       ${tgl("hinweis", "Hinweis „Jetzt lüften“", `in der Raumkachel bei CO₂ gelb oder rot oder bei über ${HUM_HINT} % Feuchte, wenn die Außenluft spürbar trockener ist; „Fenster schließen“, wenn ein Fenster länger als ${CLOSE_MIN} Minuten offen ist und der Raum ${CLOSE_DROP}° kälter wurde`, C.hinweis !== false)}
       ${ruleRow}
       <div class="srow"><span class="lbl">Erst melden nach<small>Minuten, die CO₂ im Raum rot ist; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="luft.alarm_min" data-num="1" value="${esc(String(C.alarm_min))}"><span class="rl">min</span></div>
-      ${vent ? tgl("cw300", "Lüftung bei schlechter Luft hochschalten", "Lüftung CW300 von „Normal“ auf „Intensiv“, solange ein Raum so lange rot ist (nur Zuhause und Nacht); danach zurück auf „Normal“, wenn sie noch auf „Intensiv“ steht", !!C.cw300) : ""}</div>`;
+      ${vent ? tgl("cw300", "Lüftung bei schlechter Luft hochschalten", "Lüftung von „Normal“ auf „Intensiv“, solange ein Raum so lange rot ist (nur Zuhause und Nacht); danach zurück auf „Normal“, wenn sie noch auf „Intensiv“ steht", !!C.cw300) : ""}</div>`;
 }
 
 export { airCardHTML, airCfg, airHint, airRooms, airSettingsHTML, airSlotHTML, airWatch, AQ_COL, co2Level, heroAir, hintSlotHTML, roomAir, setDot, tileAir, updateAirCard, updateRoomAir, vocLevel };

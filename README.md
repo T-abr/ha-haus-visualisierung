@@ -111,6 +111,7 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Kühlgerät | `haus_kuehlgeraet` | Temperatur von Kühlschrank oder Gefriergerät (Warnung „zu warm“) |
 | Haus Frost | `haus_frost` | am Bereich: frostgefährdeter Raum; an Sensoren: Fühler für „Frostgefahr“ |
 | Haus Briefkasten | `haus_briefkasten` | Kontakt am Briefkasten („Post ist da“; Name mit Entnahme/Tür = Entnahmeklappe) |
+| Haus Lüftung | `haus_lueftung` | Lüftungsanlage ohne Integration „Lüftung CW300“ (Gerät oder Entitäten; Zuordnung nach Art und Name) |
 
 Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
@@ -191,6 +192,10 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Lüftung:** Ist die Integration [Lüftung CW300](https://github.com/T-abr/ha_CW300_L-ftung) installiert, zeigt die
   Klimaseite eine Karte mit Stellwert, Modus (umschaltbar), Außen- und Ablufttemperatur, Bypass und Filterlaufzeit,
   dazu Sprünge auf Übersicht und Einstellungen der Lüftungsseite. Die Anlage wird ohne Einstellungen erkannt.
+  Jede andere Lüftung lässt sich unter Einstellungen → Haustechnik → Lüftung zuordnen (Modus als Auswahl oder Lüfter
+  mit Voreinstellungen, Stellwert, Temperaturen, Störung, Filter, optional Stoßlüften und Bypass) oder über das Label
+  „Haus Lüftung“ am Gerät; dort steht auch, welche Option „Abwesend“, „Normal“ und „Intensiv“ ist (sonst nach dem Namen
+  geschätzt, z. B. Away/Auto/Boost). Hausmodus, Luftqualität, Warnungen, Wartung und Wanddisplay laufen dann genauso.
   Warnregel „Lüftung“: Störung des Abluftlüfters als Alarm (nach einer Minute), fälliger Filterwechsel als Hinweis;
   dann in der Lüftungs-Integration die eigenen Meldungen ausschalten. Auf Wunsch zieht die Lüftung mit dem Hausmodus
   mit: Abwesend und Urlaub stellen sie auf „Abwesend“, zurück zu Hause wieder auf „Normal“.
@@ -198,9 +203,9 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   darüber, einstellbar; VOC nur bei Einheit ppb oder µg/m³) in den Raumkacheln der Klimaseite, auf der Raumseite und in
   der Karte „Luftqualität“ mit dem schlechtesten Raum. Die Raumkachel zeigt „Jetzt lüften, ca. 10 min“ bei schlechter
   Luft oder bei über 60 % Feuchte, wenn die Außenluft spürbar trockener ist, und „Fenster schließen“, wenn ein Fenster
-  länger als 15 Minuten offen ist und der Raum 2° kälter wurde; mit Lüftung CW300 dazu den Knopf „Stoßlüften“.
+  länger als 15 Minuten offen ist und der Raum 2° kälter wurde; mit einer Lüftung, die eine Stoßlüften-Taste hat, dazu den Knopf „Stoßlüften“.
   Warnregel „Luftqualität“: CO₂ 15 Minuten rot als Hinweis (nur Zuhause, nicht bei offenem Fenster). Auf Wunsch
-  schaltet die Lüftung CW300 von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück.
+  schaltet die Lüftung von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück.
 
 ### Energie, Strompreis und Prognose
 

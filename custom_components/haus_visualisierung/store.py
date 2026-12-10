@@ -23,6 +23,7 @@ from .const import (
 from .display import sanitize_displays
 from .maintenance import MODES as MAINT_MODES, UNITS as MAINT_UNITS
 from .grundriss import sanitize_grundriss
+from .lueftung import KEYS as VENT_KEYS, MODES as VENT_MODES
 from .personen import PERSON_DEFAULT, TOPIC_IDS, WHERE
 from .scenes import sanitize_scenes
 
@@ -492,11 +493,15 @@ def _water(raw: dict) -> dict:
 
 
 def _lueftung(raw: dict) -> dict:
-    """Lüftung: Karte zeigen, Hausmodus koppeln."""
+    """Lüftung: Karte zeigen, Hausmodus koppeln, Entitäten und Modi frei zuordnen (leer = automatisch)."""
     out = copy.deepcopy(DEFAULT_LAYOUT["lueftung"])
-    for key in out:
+    for key in ("enabled", "house_mode"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
+    ents = raw.get("ents") if isinstance(raw.get("ents"), dict) else {}
+    out["ents"] = {k: e for k in VENT_KEYS if (e := _entity(ents.get(k)))}
+    modes = raw.get("modes") if isinstance(raw.get("modes"), dict) else {}
+    out["modes"] = {k: v.strip()[:60] for k in VENT_MODES if isinstance(v := modes.get(k), str) and v.strip()}
     return out
 
 

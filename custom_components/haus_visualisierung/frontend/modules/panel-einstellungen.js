@@ -27,7 +27,7 @@ import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
-import { lvPanel, ventEntities } from "./lueftung.js";
+import { isCw300, LV_FIELDS, LV_MODES, lvPanel, MODES as LV_MODE_KEYS, modeOptions, ventEntities, ventMode } from "./lueftung.js";
 import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
 import { autoSwitch, oneCamPerDevice, protectCams, pvPanel } from "./kameras.js";
@@ -448,16 +448,26 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div>`)}</div>`;
   }
 
-  /** Lüftung (Integration „Lüftung CW300“): nur, wenn eine Anlage erkannt ist. */
+  /** Lüftung: Integration „Lüftung CW300“ automatisch, sonst Entitäten und Modi frei zuordnen (Label „Haus Lüftung“). */
   _setVent(D) {
-    const h = this._hass, E = ventEntities(h), V = D.lueftung || {};
-    if (!E.modus) return "";
+    const h = this._hass, V = D.lueftung || {}, E = ventEntities(h, D);
+    const auto = ventEntities(h, { lueftung: { ...V, ents: {} } }), cw = isCw300(h, E.modus);
     const tgl = (key, label, hint, on) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><label class="tgl"><input type="checkbox" data-set="lueftung.${key}" data-bool="1" ${on ? "checked" : ""}><span></span></label></div>`;
+    const fld = ([k, label, hint]) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>
+      <input class="inp w" list="dl-all" data-set="lueftung.ents.${k}" value="${esc((V.ents || {})[k] || "")}" placeholder="${auto[k] ? `automatisch: ${esc(auto[k])}` : "nicht gefunden – Entität eintragen"}"></div>`;
+    const M = ventMode(h, E, D), opts = modeOptions(M.st), names = V.modes || {};
+    const auto2 = ventMode(h, E, { lueftung: { ...V, modes: {} } }).map;
+    const modeRow = (m) => `<div class="srow"><span class="lbl">${LV_MODES[m]}<small>${{ abwesend: "Hausmodus Abwesend/Urlaub", normal: "zurück zu Hause, nach schlechter Luft", intensiv: "bei schlechter Luft, Tipp am Wanddisplay", aus: "bleibt beim Hausmodus aus", stosslueften: "optional" }[m]}</small></span>
+      <select class="inp" data-set="lueftung.modes.${m}"><option value="">${auto2[m] ? `Automatisch (${esc(auto2[m])})` : "Automatisch (keine passende Option)"}</option>${opts.map((o) => `<option value="${esc(o)}" ${names[m] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+    const found = E.modus ? `Erkannt: ${cw ? "Lüftung CW300" : "Modus " + entName(h, E.modus)}${E.stellwert ? " · Stellwert" : ""}${E.storung_abluftlufter ? " · Störung" : ""}${E.filter_laufzeit || E.filter_wechseln ? " · Filter" : ""}` : "Keine Lüftung erkannt. Modus-Entität eintragen oder der Anlage das Label „Haus Lüftung“ geben.";
     return `<div class="set glass" data-sec="lueftung"><h2>${icon("mdi:hvac")}Lüftung</h2>
-        <p class="hint">Karte „Lüftung“ auf der Seite „Klima“ aus der Integration „Lüftung CW300“: Stellwert, Modus, Temperaturen, Bypass und Filter${lvPanel(h) ? ", dazu Sprünge auf die Lüftungsseite" : ""}. Meldet die Haus Visualisierung Störung und Filterwechsel, in der Lüftungs-Integration unter „Konfigurieren“ die eigenen Meldungen ausschalten, sonst kommen sie doppelt.</p>
+        <p class="hint">Karte „Lüftung“ auf der Seite „Klima“: Stellwert, Modus, Temperaturen, Bypass und Filter${lvPanel(h) ? ", dazu Sprünge auf die Lüftungsseite" : ""}. Die Integration „Lüftung CW300“ wird automatisch erkannt; jede andere Lüftung über die Felder unten oder das Label „Haus Lüftung“ an Gerät oder Entitäten. Leere Felder = automatisch.${cw ? " Meldet die Haus Visualisierung Störung und Filterwechsel, in der Lüftungs-Integration unter „Konfigurieren“ die eigenen Meldungen ausschalten, sonst kommen sie doppelt." : ""}</p>
+        <p class="hint techfound">${esc(found)}</p>
         ${tgl("enabled", "Lüftung zeigen", "Karte auf der Seite „Klima“", V.enabled !== false)}
-        ${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", D.maintenance && D.maintenance.cw300 === false ? "Störung als Alarm (nach einer Minute), Filter als Hinweis" : "Störung als Alarm (nach einer Minute); den Filter meldet die Wartung (Aufgabe „Lüftungsfilter (CW300)“)")}
-        ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}</div>`;
+        ${E.modus ? `${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", D.maintenance && D.maintenance.cw300 === false ? "Störung als Alarm (nach einer Minute), Filter als Hinweis" : "Störung als Alarm (nach einer Minute); den Filter meldet die Wartung (Aufgabe „Lüftungsfilter“)")}
+        ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}` : ""}
+        ${(cw ? advanced : (x) => x)(`<div class="fl-title">Entitäten</div>${LV_FIELDS.map(fld).join("")}
+        ${opts.length ? `<div class="fl-title">Modi</div><p class="hint">Welche Option von ${esc(E.modus)} welcher Modus ist; Hausmodus, Luftqualität und Wanddisplay schalten darüber.</p>${LV_MODE_KEYS.map(modeRow).join("")}` : ""}`)}</div>`;
   }
 
   /** Kameras: mit UniFi Protect alles automatisch (Kameras, Privatsphäre-Modus), sonst die Kameras der Seite Sicherheit
