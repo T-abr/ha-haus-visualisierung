@@ -1,4 +1,5 @@
-"""Anbindung von UniFi Protect / Protect Visualisierung: Erkennung, Warnregel „Kameras“, Hausmodus, Zeitleiste (pytest tests/backend)."""
+"""Anbindung von UniFi Protect / Protect Visualisierung und beliebiger Kameras ohne Protect: Erkennung, Warnregel „Kameras“,
+Hausmodus, Zeitleiste (pytest tests/backend)."""
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
@@ -10,7 +11,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from test_push import _setup, _tick
 
 from custom_components.haus_visualisierung.const import DOMAIN
-from custom_components.haus_visualisierung.kameras import protect_entities
+from custom_components.haus_visualisierung.kameras import cam_entities, protect_entities
 from custom_components.haus_visualisierung.store import sanitize
 from custom_components.haus_visualisierung.zeitleiste import build_events, timeline_entities
 
@@ -50,9 +51,11 @@ def _protect(hass, area_id: str | None = None):
 
 def test_einstellungen_bereinigt() -> None:
     out = sanitize({"kameras": {"house_mode": True, "privacy": ["camera.flur", "switch.x", 3]}, "alerts": {"builtin": {"kameras": False}}})
-    assert out["kameras"] == {"enabled": True, "house_mode": True, "privacy": ["camera.flur"]}
+    assert out["kameras"] == {"enabled": True, "house_mode": True, "privacy": ["camera.flur"], "switches": {}}
     assert out["alerts"]["builtin"]["kameras"] is False
-    assert sanitize({})["kameras"] == {"enabled": True, "house_mode": False, "privacy": []}
+    assert sanitize({})["kameras"] == {"enabled": True, "house_mode": False, "privacy": [], "switches": {}}
+    sw = sanitize({"kameras": {"switches": {"camera.flur": "switch.flur_privat", "camera.x": "light.y", "sensor.z": "switch.a", "camera.y": 3}}})
+    assert sw["kameras"]["switches"] == {"camera.flur": "switch.flur_privat"}
     # alter Standard-Link zeigte ins Leere: Panel der Protect Visualisierung liegt unter /protect
     links = sanitize({"links": [{"title": "Kameras", "path": "/protect-visualisierung"}, {"title": "X", "path": "/x"}]})["links"]
     assert [link["path"] for link in links] == ["/protect", "/x"]
@@ -152,3 +155,74 @@ async def test_zeitleiste_erkennung(hass: HomeAssistant) -> None:
     ev = build_events(info, hist, [], [], t0.timestamp(), t0.timestamp() + 100)
     assert len(ev) == 1
     assert ev[0]["typ"] == "kamera" and ev[0]["text"] == "Person" and ev[0]["cam"] == a["cam"] and ev[0]["n"] == 2
+
+
+def _allgemein(hass, name: str, area_id: str | None, privacy: str | None = "privacy") -> dict[str, str]:
+    """Kamera einer anderen Integration (z. B. Reolink, Frigate): Kamera, optional Schalter, Bewegungsmelder am Gerät."""
+    entry = MockConfigEntry(domain="reolink", title=name)
+    entry.add_to_hass(hass)
+    dev = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("reolink", name)}, name=name)
+    if area_id:
+        dr.async_get(hass).async_update_device(dev.id, area_id=area_id)
+    reg, slug, ids = er.async_get(hass), name.lower(), {}
+    rows = [("cam", "camera", f"{name}_main", f"{slug}", "idle", {}),
+            ("sub", "camera", f"{name}_sub", f"{slug}_sub", "idle", {}),
+            ("motion", "binary_sensor", f"{name}_motion", f"{slug}_bewegung", "off", {"device_class": "motion"}),
+            ("licht", "switch", f"{name}_ir", f"{slug}_ir_licht", "on", {})]
+    if privacy:
+        rows.append(("privacy", "switch", f"{name}_{privacy}", f"{slug}_{privacy}_mode", "on", {}))
+    for key, domain, uid, obj, state, attrs in rows:
+        e = reg.async_get_or_create(domain, "reolink", uid, suggested_object_id=obj, config_entry=entry, device_id=dev.id)
+        hass.states.async_set(e.entity_id, state, attrs)
+        ids[key] = e.entity_id
+    return ids
+
+
+async def test_allgemein_erkennung(hass: HomeAssistant) -> None:
+    area = ar.async_get(hass).async_create("Garten").id
+    a = _allgemein(hass, "Garten", area)
+    b = _allgemein(hass, "Hof", area, privacy=None)
+    _ohne_raum = _allgemein(hass, "Lose", None)
+    c = cam_entities(hass, {})
+    assert c["protect"] is False and c["cameras"] == sorted([a["cam"], b["cam"]])  # nur Kameras in Räumen, je Gerät eine
+    assert c["privacy"] == {a["cam"]: a["privacy"]}  # automatisch über den Namen, IR-Licht nicht
+    assert c["detect"] == {a["motion"]: ("Bewegung", a["cam"]), b["motion"]: ("Bewegung", b["cam"])}
+    assert c["disks"] == []
+    # Schalter frei gewählt; ausgeblendete Kamera und Raum fallen weg
+    c = cam_entities(hass, {"kameras": {"switches": {b["cam"]: b["licht"]}}, "hidden_entities": [a["cam"], a["sub"]]})
+    assert c["cameras"] == [b["cam"]] and c["privacy"] == {b["cam"]: b["licht"]}
+    assert cam_entities(hass, {"hidden_areas": [area]})["cameras"] == []
+    # mit Protect gilt nur Protect (wie bisher)
+    p, _q, _disk = _protect(hass, area)
+    c = cam_entities(hass, {})
+    assert c["protect"] is True and a["cam"] not in c["cameras"] and p["cam"] in c["cameras"]
+
+
+async def test_allgemein_offline_hausmodus_zeitleiste(hass: HomeAssistant, freezer) -> None:
+    area = ar.async_get(hass).async_create("Garten").id
+    a = _allgemein(hass, "Garten", area)
+    b = _allgemein(hass, "Hof", area, privacy=None)
+    monitor = await _setup(hass)
+    await _tick(hass)
+
+    hass.states.async_set(a["cam"], "unavailable")
+    hass.states.async_set(b["cam"], "unavailable")
+    freezer.tick(timedelta(minutes=5, seconds=1))
+    await _tick(hass, 31)
+    await _tick(hass)
+    cams = [k for k in monitor._active if k.startswith("kameras:")]
+    assert cams == ["kameras:alle"] and monitor._active["kameras:alle"].title == "Kameras nicht erreichbar"
+    hass.states.async_set(b["cam"], "idle")
+    await _tick(hass)
+    assert [k for k in monitor._active if k.startswith("kameras:")] == [f"kameras:{a['cam']}"]
+
+    off = async_mock_service(hass, "switch", "turn_off")
+    await hass.data[DOMAIN]["store"].async_patch([{"path": ["kameras"], "value": {
+        "enabled": True, "house_mode": True, "privacy": [a["cam"], b["cam"]], "switches": {b["cam"]: b["licht"]}}}])
+    await hass.async_block_till_done()
+    monitor.house.set_mode("abwesend", "Tobias")
+    await hass.async_block_till_done()
+    assert sorted(off[-1].data["entity_id"]) == sorted([a["privacy"], b["licht"]])
+
+    info = timeline_entities(hass, {})
+    assert info[a["motion"]]["kind"] == "kamera" and info[a["motion"]]["what"] == "Bewegung" and info[a["motion"]]["cam"] == a["cam"]

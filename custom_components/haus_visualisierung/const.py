@@ -79,10 +79,11 @@ DEFAULT_LAYOUT: dict = {
         "alarm_min": 15,               # Warnregel „Luftqualität“: Hinweis nach … Minuten rot
         "cw300": False,                # Lüftung CW300 auf „Intensiv“, solange ein Raum rot ist
     },
-    "kameras": {               # Kameras (UniFi Protect + Protect Visualisierung, kameras.py; Karte auf der Seite Sicherheit)
+    "kameras": {               # Kameras (UniFi Protect + Protect Visualisierung oder jede camera.*, kameras.py; Karte auf der Seite Sicherheit)
         "enabled": True,               # Karte „Kameras“ statt der einfachen Kamera-Kacheln
         "house_mode": False,           # Hausmodus koppeln: Abwesend/Urlaub → Privatsphäre-Modus aus, zurück → an
         "privacy": [],                 # Kameras (camera.*), deren Privatsphäre-Modus mitzieht (meist die Innenkameras)
+        "switches": {},                # ohne Protect: Privatsphäre-Schalter je Kamera {camera.*: switch.*}; fehlt = automatisch am Gerät
     },
     "links": [                 # Verknüpfungen zu anderen Panels
         {"title": "Solar", "icon": "mdi:solar-power-variant", "path": "/solar-visualisierung", "embed": True, "mode": "theme"},
@@ -119,7 +120,7 @@ DEFAULT_LAYOUT: dict = {
             "water_flow": True,        # Dauerfluss nachts: Wasser läuft lange am Stück (wasser.py)
             "lueftung": True,          # Lüftung CW300: Störung Abluftlüfter, Filter wechseln (lueftung.py)
             "luft": True,              # Luftqualität: CO₂ lange rot (luft.py)
-            "kameras": True,           # UniFi Protect: Kamera offline, Protect nicht erreichbar, Festplatte (kameras.py)
+            "kameras": True,           # Kamera offline, alle nicht erreichbar, Festplatte (nur Protect) (kameras.py)
             "fridge": True,            # Kühlschrank/Gefriergerät zu warm (temperaturen.py)
             "frost": True,             # Frostgefahr in Garage, Keller … (temperaturen.py)
             "heat": True,              # Hitze im Raum (temperaturen.py, Hinweis)
