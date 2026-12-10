@@ -1,0 +1,2 @@
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 13–21 ms, Raumseite 13 ms, Licht 31 ms, Klima 22 ms, Energie 25 ms, Alarme 9 ms; hass-Setter Übersicht 23–26 µs, Unterseiten 0,3–17 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 3.6.0 im Rahmen der Messschwankung gleich; die Energie-Seite baut wegen der frei zuordenbaren PV-Strings und des berechneten Hausverbrauchs etwas länger auf.
