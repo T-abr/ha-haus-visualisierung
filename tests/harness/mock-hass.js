@@ -314,7 +314,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
             { key: "abgleich", icon: "mdi:valve", title: "Heizkreise abgleichen", text: "Am Heizkreisverteiler mehr Durchfluss: Kinderzimmer (−0,9 K) gegenüber dem Hausmittel." }],
         };
       }
-      if (msg.type === "energy/get_prefs") { api.log.push(["ws", "energy_prefs"]); return { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.netz_bezug_gesamt" }], flow_to: [] }], device_consumption: [] }; }
+      if (msg.type === "energy/get_prefs") { api.log.push(["ws", "energy_prefs"]); return api.prefs || { energy_sources: [{ type: "grid", flow_from: [{ stat_energy_from: "sensor.netz_bezug_gesamt" }], flow_to: [] }], device_consumption: [] }; }
       // Standard-Dashboard: Home Assistant speichert es je Benutzer bzw. für alle (Schlüssel „core“)
       if (msg.type === "frontend/set_user_data" || msg.type === "frontend/set_system_data") {
         api.log.push(["ws", msg.type, msg]);

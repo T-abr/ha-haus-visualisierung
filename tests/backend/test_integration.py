@@ -103,7 +103,8 @@ async def test_setup_panel_and_ws(hass: HomeAssistant, hass_ws_client) -> None:
         "enabled": "ja", "battery_power": "switch.falsch", "grid_invert": True, "battery_invert": 1, "evil": 1}})})
     got = [await client.receive_json(), await client.receive_json()]
     en = next(m for m in got if m["id"] == 9 and m["type"] == "result")["result"]["layout"]["energy"]
-    assert en == {"enabled": True, "battery_power": "", "grid_invert": True, "battery_invert": False}
+    assert en == {"enabled": True, "battery_power": "", "grid_invert": True, "battery_invert": None,
+                  "grid_import": "", "grid_export": "", "battery_charge": "", "battery_discharge": "", "house_calc": False}
     await client.send_json({"id": 10, "type": f"{DOMAIN}/save", "changes": aenderungen({"energy": {"enabled": False, "battery_power": "sensor.akku_leistung"}})})
     got = [await client.receive_json(), await client.receive_json()]
     en = next(m for m in got if m["id"] == 10 and m["type"] == "result")["result"]["layout"]["energy"]

@@ -48,7 +48,13 @@ DEFAULT_LAYOUT: dict = {
         "enabled": True,
         "battery_power": "",           # positiv = Laden; leer = automatisch
         "grid_invert": False,          # Netz meldet Einspeisung positiv
-        "battery_invert": False,       # Speicher meldet Entladen positiv
+        # Speicher meldet Entladen positiv; None = automatisch (an, wenn der Speicher aus dem Energie-Dashboard kommt,
+        # dort gilt positiv = Entladen), sonst wie vom Nutzer gesetzt
+        "battery_invert": None,
+        # Getrennte Sensoren (je ≥ 0) → eigene Sensoren mit Vorzeichen (energierechner.py); leer = keiner
+        "grid_import": "", "grid_export": "",          # Netz: Bezug, Einspeisung → sensor.haus_netzleistung
+        "battery_charge": "", "battery_discharge": "",  # Speicher: Laden, Entladen → sensor.haus_speicherleistung
+        "house_calc": False,           # Hausverbrauch = PV + Netz − Speicher → sensor.haus_hausverbrauch
     },
     "price": {                 # Strompreis: Sensor (dynamisch) oder fester Preis, alles in ct/kWh
         "sensor": "",                  # leer = automatisch erkennen (Einheit …/kWh)
@@ -205,7 +211,8 @@ DEFAULT_LAYOUT: dict = {
     # Grundriss je Etage: Bild + Raumflächen, Schalter der Erweiterungen (wie grundriss.FEATURES) – siehe grundriss.py
     "grundriss": {"temp_color": True, "aussen": True, "verbrauch": True, "fluss": True, "spanne": True, "langtipp": True,
                   "alles_aus": True, "spur": True, "drei_d": True, "dach": True, "pv_dach": True,
-                  "dach_form": "sattel", "dach_dreh": False, "nord": 0, "pv_seite": ["auto", "auto"], "pv_kwp": 0,
+                  "dach_form": "sattel", "dach_dreh": False, "nord": 0, "pv_seite": ["auto"] * 4, "pv_kwp": 0,
+                  "pv_strings": [{"e": "", "kwp": 0} for _ in range(4)],
                   "floors": {}},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)

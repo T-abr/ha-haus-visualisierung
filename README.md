@@ -166,7 +166,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Türen, beim Etagenwechsel über die Treppe mit „↑ OG“/„von EG“; Werkzeug „Türen“ im Editor, bei SVG-Plänen erkannt
   und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
   Etagen am breiten Monitor (dort Standard), auf Wunsch mit skizziertem Dach (Sattel-, Walm-, Pult- oder Flachdach, Knopf „Dach“) und der PV-Anlage darauf
-  (Module je String der Solar-Visualisierung auf der passenden Dachfläche, leuchten nach aktueller Leistung).
+  (Module je String der Solar-Visualisierung auf der passenden Dachfläche, leuchten nach aktueller Leistung; ohne sie
+  bis zu vier eigene Strings mit Sensor, kWp und Dachfläche).
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.
@@ -234,6 +235,9 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   („PV heute 18,5 kWh · noch 4,3 · morgen 24,5 kWh“).
 - **Mit der Solar-Visualisierung verzahnt** (falls installiert): leere Energiefelder füllt sie automatisch, und die
   Energie-Seite springt direkt in ihre Ansichten.
+- **Ohne Solar-Visualisierung** genügen passende Entitäten: Meldet die Anlage Netz bzw. Speicher in zwei getrennten
+  Sensoren (Bezug/Einspeisung, Laden/Entladen), rechnet die Integration sie zu einem Sensor mit Vorzeichen zusammen;
+  ohne Verbrauchssensor rechnet sie den Hausverbrauch aus PV, Netz und Speicher (Einstellungen → Energie → Erweitert).
 
 ### Heizung, Wallbox und Haushaltsgeräte
 
@@ -399,6 +403,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 | Entität | `sensor.haus_alarme_aktiv` | Zahl der aktiven Alarme |
 | Entität | `sensor.haus_wetter` | Wetterwarnungen (Anzahl, Regen, Wind als Attribute) |
 | Entität | `sensor.haus_geraete` | Fertige Haushaltsgeräte, Einzelheiten im Attribut `geraete` |
+| Entität | `sensor.haus_netzleistung`, `sensor.haus_speicherleistung`, `sensor.haus_hausverbrauch` | Nur wenn eingestellt: Netz und Speicher aus getrennten Sensoren, berechneter Hausverbrauch (W) |
 | Entität | `scene.haus_…` | Szenen je Raum |
 | Entität | `sensor.haus_display_<kennung>`, Update-Entität | Inhalte und Firmware je Wanddisplay |
 | Dienst | `haus_visualisierung.display_tap` | Tipps vom Wanddisplay (Check, Hausmodus, Kacheln, Geräte quittieren) |

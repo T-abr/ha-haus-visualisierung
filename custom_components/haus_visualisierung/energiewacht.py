@@ -28,6 +28,8 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .energierechner import resolve as resolve_energy
+
 _LOGGER = logging.getLogger(__name__)
 
 BASE_FROM, BASE_TO = 0, 5          # Nachtfenster der Grundlast (Stunden, Ortszeit)
@@ -192,11 +194,11 @@ class EnergieWacht:
 
     def _sensors(self) -> dict[str, Any]:
         """Leistungssensoren aus den Einstellungen (Kopfzeile, Speicher), wie energy_cfg der Displays."""
-        L = self._layout()
-        H, E = L.get("header") or {}, L.get("energy") or {}
+        # eingestellt, sonst die Rechen-Sensoren (getrennte Sensoren, Hausverbrauch; energierechner.py)
+        r = resolve_energy(self.hass, self._layout())
         S = lambda e: e if e and self.hass.states.get(e) else ""  # noqa: E731
-        return {"pv": S(H.get("pv")), "grid": S(H.get("grid")), "house": S(H.get("power")), "bat": S(E.get("battery_power")),
-                "grid_inv": bool(E.get("grid_invert")), "bat_inv": bool(E.get("battery_invert"))}
+        return {"pv": S(r["pv"]), "grid": S(r["grid"]), "house": S(r["house"]), "bat": S(r["bat"]),
+                "grid_inv": r["grid_inv"], "bat_inv": r["bat_inv"]}
 
     async def _stats(self, ids: set[str], start: datetime, period: str, types: set[str], units: dict) -> dict:
         from homeassistant.components.recorder import get_instance  # noqa: PLC0415
@@ -282,6 +284,8 @@ class EnergieWacht:
         src_ids = set(D["imp"] + D["exp"] + D["solar"] + D["bat_out"] + D["bat_in"])
         S = self._sensors()
         src_ids |= {e for e in (S["pv"], S["grid"], S["house"], S["bat"]) if e}
+        E = self._layout().get("energy") or {}  # getrennte Sensoren der Rechen-Sensoren: deren Geräte sind auch Quellen
+        src_ids |= {e for e in (E.get("grid_import"), E.get("grid_export"), E.get("battery_charge"), E.get("battery_discharge")) if e}
         skip_dev = {ent.device_id for e in src_ids if (ent := reg.async_get(e)) and ent.device_id}
         out = []
         for st in self.hass.states.async_all("sensor"):

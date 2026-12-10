@@ -51,6 +51,9 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); ohne Protect
   jede `camera.*` im Raum (`cam_entities`, Schalter `kameras.switches`, Bewegungsmelder am Gerät); Frontend
   `modules/kameras.js` (Karte auf Sicherheit, Sprünge `/protect/<live|ereignisse>/<Kamera>`)
+- `energierechner.py` Rechen-Sensoren für Anlagen ohne Solar-Visualisierung (Netz/Speicher aus getrennten Sensoren,
+  Hausverbrauch = PV + Netz − Speicher; Entitäten in `sensor.py`, nur wenn eingestellt); `resolve()` liefert die
+  Energie-Sensoren fürs Backend (Displays, Energiewacht), im Panel `calcOwn` in `modules/solar.js`
 - `energiewacht.py` Grundlast je Nacht, Stromfresser, PV-Ertrag gegen Stundenprognose (Recorder-Statistik, Energie-Dashboard;
   Regeln „Grundlast“ und „PV-Ertrag“, Befehl `energie_wacht`, `async_pv_forecast` auch für die Displays); Frontend
   `modules/grundlast.js` (Karte auf der Energie-Seite, Zeile in der Vorhersage-Karte)

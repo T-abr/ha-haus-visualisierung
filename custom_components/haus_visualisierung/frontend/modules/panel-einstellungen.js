@@ -23,7 +23,7 @@ import { pinSettingsHTML } from "./pin.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
 import { advanced, markDirty, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
-import { headerOf } from "./solar.js";
+import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
@@ -145,6 +145,20 @@ const dragHandle = (label) => `<button class="drag" data-drag aria-label="${esc(
    und jede Schaltfläche trägt ihren Namen als aria-label. */
 const modeChips = (path, cur, title) => `<span class="mchips" title="${title}">${HOUSE_MODES.map(([k, t, i]) => `<button class="mchip${cur.includes(k) ? " on" : ""}" data-act="s-mode-chip" data-path="${path}" data-m="${k}" title="${t}" aria-label="${t}" aria-pressed="${cur.includes(k)}">${icon(i)}</button>`).join("")}</span>`;
 const modeLegend = (text) => `<div class="mlegend"><small>${text}:</small><span class="mlist">${HOUSE_MODES.map(([, t, i]) => `<span class="mleg">${icon(i)}${t}</span>`).join("")}</span></div>`;
+/** Zeilen für getrennte Sensoren und berechneten Hausverbrauch (Rechen-Sensoren des Backends, energierechner.py), unter „Erweitert“. */
+function calcSettingsHTML(h, D) {
+  const E = D.energy || {};
+  const inp = (key, label, hint) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>
+    <input class="inp w" list="dl-sensor" data-set="energy.${key}" value="${esc(E[key] || "")}" placeholder="sensor.…"></div>`;
+  const st = h && h.states && h.states[CALC_IDS.house], q = (st && st.attributes.quellen) || {};
+  const used = st ? [q.pv && `PV ${q.pv}`, q.netz && `Netz ${q.netz}`, q.speicher && `Speicher ${q.speicher}`].filter(Boolean).join(", ") : "";
+  return `<p class="hint">Getrennte Sensoren (beide Richtungen je ≥ 0, wie viele Wechselrichter und Zähler sie melden) rechnet die Integration zu einem Sensor mit Vorzeichen zusammen. Er wird genommen, solange das Feld darüber leer ist.</p>
+    ${inp("grid_import", "Netz: Bezug", `zusammen mit Einspeisung → ${CALC_IDS.grid}`)}
+    ${inp("grid_export", "Netz: Einspeisung", "Leistung ins Netz")}
+    ${inp("battery_charge", "Speicher: Laden", `zusammen mit Entladen → ${CALC_IDS.bat}`)}
+    ${inp("battery_discharge", "Speicher: Entladen", "Leistung aus dem Speicher")}
+    <div class="srow"><span class="lbl">Hausverbrauch berechnen<small>ohne eigenen Verbrauchssensor: PV + Netz − Speicher → ${CALC_IDS.house}${used ? `; genutzt: ${esc(used)}` : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.house_calc" data-bool="1" ${E.house_calc ? "checked" : ""}><span></span></label></div>`;
+}
 const floorGroup = (f) => (f.outdoor ? "outdoor" : f.level !== null && f.level < 0 ? "lower" : "upper");
 const sortIds = (list) => [...list.children].filter((c) => c.classList.contains("sitem")).map((c) => c.dataset.sortId);
 
@@ -228,6 +242,9 @@ const EinstellungenMixin = (Base) => class extends Base {
       <label class="tgl"><input type="checkbox" data-set="${key}" data-bool="1" ${D[key] ? "checked" : ""}><span></span></label></div>`;
     // Leere Felder füllt die Solar-Visualisierung (falls installiert): Vorschlag als Platzhalter zeigen
     const autoH = headerOf(this._hass, { header: {} });
+    // Speicher umkehren: eingestellt gilt, sonst automatisch wie auf der Energie-Seite (Energie-Dashboard → an)
+    const batAuto = typeof D.energy.battery_invert !== "boolean" && !!(this._model && this._model.energy && this._model.energy.batInv);
+    const batInv = typeof D.energy.battery_invert === "boolean" ? D.energy.battery_invert : batAuto;
     const ent = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span>
       <input class="inp w" list="dl-sensor" data-set="header.${key}" value="${esc(D.header[key] || "")}" placeholder="${autoH[key] ? `leer = automatisch: ${esc(autoH[key])}` : "sensor.…"}"></div>`;
     const views = [["overview", "Übersicht"], ...NAV.slice(1).filter(([k]) => k !== "automationen").map(([k, t]) => [k, t])]; // Automationen: nur Admins, keine Startseite für alle
@@ -259,12 +276,13 @@ const EinstellungenMixin = (Base) => class extends Base {
         <p class="hint">Diese Werte stehen im Dach des Hausschnitts und auf der Seite „Energie“ (Energiefluss, Bilanz heute, Verlauf 24 h; die Wallbox steht weiter unten). Ein Tipp aufs Dach öffnet die Seite „Energie“; ohne Energiedaten die erste Verknüpfung.${autoH.pv || autoH.battery || autoH.power ? " Leere Felder füllt die Solar-Visualisierung automatisch (PV, Akku, AC-Hausverbrauch); der Netz-Sensor bleibt von Hand." : ""}</p>
         ${ent("pv", "PV-Leistung", "z. B. sensor.growatt_modbus_…_pv_power")}
         ${ent("battery", "Akku-Ladestand", "in %")}
-        ${ent("power", "Hausverbrauch", "z. B. dein AC-seitig berechneter Verbrauch")}
-        ${ent("grid", "Netz", "positiv = Bezug, negativ = Einspeisung")}
+        ${ent("power", "Hausverbrauch", "z. B. dein AC-seitig berechneter Verbrauch; ohne Sensor unter „Erweitert“ berechnen lassen")}
+        ${ent("grid", "Netz", "positiv = Bezug, negativ = Einspeisung; getrennte Sensoren unter „Erweitert“")}
         ${advanced(`<div class="srow"><span class="lbl">Speicher-Leistung<small>positiv = Laden, negativ = Entladen; leer = automatisch</small></span>
-          <input class="inp w" list="dl-sensor" data-set="energy.battery_power" value="${esc(D.energy.battery_power || "")}" placeholder="sensor.…"></div>
+          <input class="inp w" list="dl-sensor" data-set="energy.battery_power" value="${esc(D.energy.battery_power || "")}" placeholder="${calcOwn(this._hass, D, "bat") ? `leer = ${CALC_IDS.bat}` : "sensor.…"}"></div>
         <div class="srow"><span class="lbl">Netz: Vorzeichen umkehren<small>wenn dein Zähler Einspeisung positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.grid_invert" data-bool="1" ${D.energy.grid_invert ? "checked" : ""}><span></span></label></div>
-        <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${D.energy.battery_invert ? "checked" : ""}><span></span></label></div>`)}
+        <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet${batAuto ? "; automatisch an, weil die Speicher-Leistung aus dem Energie-Dashboard kommt (dort ist Entladen positiv)" : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${batInv ? "checked" : ""}><span></span></label></div>
+        ${calcSettingsHTML(this._hass, D)}`)}
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
       ${this._setWacht(D)}
