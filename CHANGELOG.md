@@ -2,6 +2,48 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.0.0 – 2026-12-10
+
+### Neu
+- Heizungskarte in der Übersicht auch ohne die Integration „Solarthermie“: Status, Solarleistung und Störung lassen sich
+  in Einstellungen → Haustechnik → Heizung (Abschnitt „Solarthermie“) frei zuordnen. Der Status darf ein Text-Sensor oder
+  ein Schalter/Binärsensor (z. B. Solarpumpe läuft) sein, die Leistung in W oder kW. Leere Felder nehmen wie bisher
+  automatisch die Entitäten der Integration; eigene Einträge gehen vor.
+- Kameras ohne UniFi Protect: Karte „Kameras“, Warnregel „Kameras“ (Kamera länger als 5 Minuten offline, alle Kameras
+  nicht erreichbar), Hausmodus-Kopplung, Zeitleiste und Wanddisplay-Kachel funktionieren jetzt mit jeder Kamera
+  (`camera.*`) in einem Raum. Den Privatsphäre-Schalter je Kamera findet die Visualisierung am Gerät der Kamera
+  („privacy“/„privat“ im Namen) oder er wird in Einstellungen → Sicherheit → Kameras gewählt (an = Privatsphäre).
+  Als Erkennungen zählen Bewegungsmelder am Gerät der Kamera. Festplatten-Warnung, Person/Tier/Paket und Sprünge in
+  die Protect Visualisierung gibt es weiter nur mit UniFi Protect; mit Protect bleibt alles wie bisher.
+- Lüftung auch ohne die Integration „Lüftung CW300“: unter Einstellungen → Haustechnik → Lüftung Modus (Auswahl oder
+  Lüfter mit Voreinstellungen), Stellwert, Temperaturen, Störung, Filter, Stoßlüften und Bypass zuordnen oder das Label
+  „Haus Lüftung“ vergeben. Welche Option „Aus“, „Abwesend“, „Normal“, „Intensiv“ und „Stoßlüften“ ist, lässt sich
+  einstellen (sonst nach dem Namen geschätzt). Karte, Hausmodus-Kopplung, Luftqualität, Warnregel, Wartung, Heimkommen
+  und Wanddisplay-Kachel nutzen die zugeordnete Anlage; mit CW300 bleibt alles wie bisher.
+- Energie ohne Solar-Visualisierung: Netz und Speicher aus zwei getrennten Sensoren (Bezug/Einspeisung, Laden/Entladen) werden zu `sensor.haus_netzleistung` bzw. `sensor.haus_speicherleistung` mit Vorzeichen zusammengerechnet; ohne Verbrauchssensor rechnet die Integration den Hausverbrauch als `sensor.haus_hausverbrauch` (PV + Netz − Speicher). Einstellungen → Energie → Erweitert; Kopfzeile, Energie-Seite, Wanddisplays und Energiewacht nehmen die Sensoren automatisch, wenn nichts anderes eingestellt ist.
+- Grundriss-Dach ohne Solar-Visualisierung: bis zu vier eigene PV-Strings mit Leistungssensor, kWp und Dachfläche (Einstellungen → Haus → Grundriss).
+
+### Geändert
+- „Speicher umkehren“ steht automatisch an, wenn die Speicher-Leistung aus dem Energie-Dashboard kommt (dort ist Entladen positiv); selbst gesetzt gilt weiter die eigene Wahl. Bestehende Einstellungen bleiben, wie sie sind.
+- Mit der Solar-Visualisierung und mit Sensoren mit Vorzeichen bleibt alles wie bisher; die neuen Sensoren gibt es nur, wenn sie eingestellt sind.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 13–21 ms, Raumseite 13 ms, Licht 31 ms, Klima 22 ms, Energie 25 ms, Alarme 9 ms; hass-Setter Übersicht 23–26 µs, Unterseiten 0,3–17 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 3.6.0 im Rahmen der Messschwankung gleich; die Energie-Seite baut wegen der frei zuordenbaren PV-Strings und des berechneten Hausverbrauchs etwas länger auf.
+
+### Tests
+- `test_post_ist_da` scheiterte in der CI: Der WebSocket-Client wurde vor dem Einrichten der Integration geöffnet, danach
+  ließen sich `frontend`/`panel_custom` nicht mehr am HTTP-Router anmelden. Der Client öffnet jetzt erst nach dem Einrichten
+  und meldet sich mit einem Token aus der gestellten Uhrzeit an (das Token des Fixtures gilt vor der echten Uhrzeit nicht).
+- Bedienprüfung „uebersicht_technik“: eigene Felder ohne Integration (Lädt/Ruhe, Leistung in W, Störung) und Platzhalter
+  mit den Entitäten der Integration.
+- Backend: Kameras ohne Protect (Erkennung, Schalter automatisch und gewählt, Warnregel, Hausmodus, Zeitleiste).
+- Bedienprüfung: Einstellungen und Karte ohne Protect.
+- Backend: Label-Zuordnung, eingestellte Entitäten, Modus-Schätzung, Hausmodus mit Auswahl und Lüfter (fan), CW300 hat Vorrang.
+- Bedienprüfung `lueftung_frei`: Karte und Modusknöpfe mit fremder Auswahl bzw. Lüfter, eigene Modus-Zuordnung, Abschnitt ohne Anlage.
+- Backend: Rechen-Sensoren (Umrechnung kW, Vorzeichen, nicht verfügbar, Abwählen, Label und Energie-Dashboard als Quelle), eigene PV-Strings im Grundriss.
+- Backend: `test_post_ist_da` öffnet den Websocket-Client erst nach der Einrichtung (Token aus der eingefrorenen Zeit) (schlug in der CI je nach Reihenfolge mit „frozen router“ fehl, auch auf main).
+- Bedienprüfungen: Speicher aus dem Energie-Dashboard automatisch umgekehrt und vom Nutzer änderbar; Rechen-Sensoren auf der Energie-Seite und in den Einstellungen, eigene PV-Strings auf dem Dach.
+
 ## 3.6.1 – 2026-12-09
 
 ### Neu
