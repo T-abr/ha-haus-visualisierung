@@ -292,13 +292,17 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **PIN für heikle Aktionen:** Tür öffnen, Alarm aus, Abwesend und Urlaub nur mit PIN, an Wandpanels und
   Wanddisplays oder überall. Die PIN bleibt in Home Assistant.
 - **Klingel-Overlay** mit Kamera, Live-Bild und Türöffner (Schalter, Taste oder Schloss).
-- **Kameras (UniFi Protect):** Karte „Kameras“ auf der Seite Sicherheit mit den Kamera-Kacheln und wie viele
+- **Kameras (UniFi Protect oder beliebige):** Karte „Kameras“ auf der Seite Sicherheit mit den Kamera-Kacheln und wie viele
   Kameras erreichbar sind. Ist die Integration [Protect Visualisierung](https://github.com/T-abr/ha-kamera-protect)
   installiert, zeigt die Karte die letzten Erkennungen (Person, Fahrzeug, Tier, Paket) und springt auf deren Seiten
   Live und Ereignisse, je Kamera direkt; ebenso das Klingel-Fenster (auf die Klingelkamera) und die Zeitleiste. Die
   Navigation hat den Eintrag „Kameras“ wie „Solar“. Warnregel „Kameras“: Kamera länger als 5 Minuten offline, alle
   Kameras weg (eine Meldung „Protect nicht erreichbar“), Festplatte der Konsole meldet einen Fehler. Auf Wunsch
   schalten Abwesend und Urlaub den Privatsphäre-Modus gewählter Kameras aus und zurück zu Hause wieder ein.
+  **Ohne Protect** nutzt die Visualisierung jede Kamera (`camera.*`) in einem Raum: Status und Warnregel (offline =
+  „nicht verfügbar“, alle weg = „Kameras nicht erreichbar“), Hausmodus-Kopplung mit einem Privatsphäre-Schalter je
+  Kamera (am Gerät erkannt oder in den Einstellungen gewählt, an = Privatsphäre) und Bewegungsmelder am Gerät der Kamera
+  als Erkennungen in Zeitleiste und Wanddisplay. Festplatte, Person/Tier/Paket und Sprünge gibt es nur mit Protect.
 - **Zeitleiste „Was war los?“** auf der Seite Sicherheit: Türen und Schlösser, Klingeln mit Standbild, Bewegung,
   Erkennungen der Kameras, Hausmodus und Alarme der letzten 1–14 Tage, nach Tag gruppiert und filterbar. Klingel-Standbilder bleiben 7 Tage
   (`/config/haus_visualisierung/klingel`, abschaltbar unter Einstellungen → Klingel).

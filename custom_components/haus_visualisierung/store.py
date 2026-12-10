@@ -527,12 +527,15 @@ def _luft(raw: dict) -> dict:
 
 
 def _kameras(raw: dict) -> dict:
-    """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus."""
+    """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus, Schalter ohne Protect."""
     out = copy.deepcopy(DEFAULT_LAYOUT["kameras"])
     for key in ("enabled", "house_mode"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["privacy"] = [e for e in _str_list(raw.get("privacy")) if e.startswith("camera.")][:32]
+    sw = raw.get("switches") if isinstance(raw.get("switches"), dict) else {}
+    out["switches"] = {k: v for k, v in list(sw.items())[:32]
+                       if isinstance(k, str) and k.startswith("camera.") and isinstance(v, str) and v.startswith("switch.")}
     return out
 
 

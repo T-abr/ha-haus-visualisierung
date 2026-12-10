@@ -28,7 +28,7 @@ from .display import (
     POPUP_S,
     WAKE_S,
 )
-from .kameras import protect_entities
+from .kameras import cam_entities
 from .klingel import find_bell, find_bell_camera
 
 _LOGGER = logging.getLogger(__name__)
@@ -95,11 +95,11 @@ class MeldungenMixin:
                 out[k] = p
         return out
 
-    # ---------- UniFi Protect: Erkennungen (letzte für die Kachel, an der Klingel als Popup) ----------
+    # ---------- Kameras (UniFi Protect oder allgemein): Erkennungen (letzte für die Kachel, an der Klingel als Popup) ----------
     def protect(self) -> dict[str, Any]:
-        """protect_entities, höchstens jede Minute neu aus der Registrierung."""
+        """Kameras (cam_entities: Protect oder allgemein), höchstens jede Minute neu aus der Registrierung."""
         if time.time() - self._protect["at"] > 60:
-            self._protect = {"at": time.time(), "ents": protect_entities(self.hass)}
+            self._protect = {"at": time.time(), "ents": cam_entities(self.hass, self.layout)}
         return self._protect["ents"]
 
     def _cam_name(self, cam: str) -> str:

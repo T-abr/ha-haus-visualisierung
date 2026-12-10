@@ -44,7 +44,7 @@ from homeassistant.util import dt as dt_util
 from .akku import AkkuLader
 from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_URL_PATH
 from .erkennung import labelled
-from .kameras import cam_alerts, cam_watch, protect_entities
+from .kameras import cam_alerts, cam_entities, cam_watch
 from .lueftung import vent_alerts, vent_entities
 from .luft import AirWatch, air_alert_detail, air_cfg, room_co2
 from .maintenance import CW300, counter, task_due
@@ -259,7 +259,7 @@ class AlertMonitor:
         self._mold: dict[str, dict] = {}  # area_id bzw. ergänzter Fühler → {"since": Zeitpunkt über der Grenze, "on": gemeldet}
         self._outdoor: dict[str, str] = {}
         self._vent: dict[str, str] = {}  # Lüftungsanlage (lueftung.py): Schlüssel → Entität
-        self._cams: dict = {}  # UniFi Protect (kameras.py): Kameras, Festplatten …
+        self._cams: dict = {}  # Kameras (kameras.py; UniFi Protect oder allgemein): Kameras, Festplatten …
         self._last_sent: dict[str, float] = {}
         self._sent_to: dict[str, list[str]] = {}  # Meldung → Ziele, die sie bekommen haben (für Entwarnen/Entfernen)
         self._baseline_done = False
@@ -420,7 +420,7 @@ class AlertMonitor:
         rules = layout.get("alerts", {}).get("rules", [])
         self._panels = hass.states.async_entity_ids("alarm_control_panel")
         self._vent = vent_entities(hass)
-        self._cams = protect_entities(hass)
+        self._cams = cam_entities(hass, layout)
         self._detected = self._detect()
         self.post.clear_ids = self._post_clear
         self._post_ids = set(self.sensors("post")) | set(self._post_clear)

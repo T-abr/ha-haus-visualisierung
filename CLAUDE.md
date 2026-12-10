@@ -46,7 +46,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `lueftung.py` Anbindung der Integration „Lüftung CW300“ (Erkennung über Plattform + translation_key, Regel „Lüftung“,
   Hausmodus-Kopplung); Frontend `modules/lueftung.js` (Karte auf der Klimaseite, Sprünge `/lueftung-cw300/<ansicht>`)
 - `kameras.py` Anbindung von UniFi Protect und „Protect Visualisierung“ (Panel `/protect`, Erkennung über Plattform +
-  unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); Frontend
+  unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); ohne Protect
+  jede `camera.*` im Raum (`cam_entities`, Schalter `kameras.switches`, Bewegungsmelder am Gerät); Frontend
   `modules/kameras.js` (Karte auf Sicherheit, Sprünge `/protect/<live|ereignisse>/<Kamera>`)
 - `energiewacht.py` Grundlast je Nacht, Stromfresser, PV-Ertrag gegen Stundenprognose (Recorder-Statistik, Energie-Dashboard;
   Regeln „Grundlast“ und „PV-Ertrag“, Befehl `energie_wacht`, `async_pv_forecast` auch für die Displays); Frontend

@@ -29,7 +29,7 @@ import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
 import { airSettingsHTML } from "./luft.js";
-import { protectCams, pvPanel } from "./kameras.js";
+import { autoSwitch, oneCamPerDevice, protectCams, pvPanel } from "./kameras.js";
 import { planSettingsHTML } from "./grundriss.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 import { defCss, useCss } from "./stile.js";
@@ -106,7 +106,7 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
   ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"],
   ["luft", "CO₂ lange schlecht melden", "Hinweis"],
-  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"],
+  ["kameras", "Kamera offline, alle Kameras nicht erreichbar, Festplatte (nur UniFi Protect)", "Warnung"],
   ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
   ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
   ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"],
@@ -441,16 +441,29 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}</div>`;
   }
 
-  /** Kameras (UniFi Protect, Protect Visualisierung): nur, wenn Protect-Kameras erkannt sind. */
+  /** Kameras: mit UniFi Protect alles automatisch (Kameras, Privatsphäre-Modus), sonst die Kameras der Seite Sicherheit
+   *  (je Gerät eine) mit frei wählbarem Privatsphäre-Schalter (`kameras.switches`, leer = automatisch am Gerät). */
   _setKam(D) {
-    const h = this._hass, cams = protectCams(h), K = D.kameras || {}, sel = new Set(K.privacy || []);
+    const h = this._hass, pcams = protectCams(h), K = D.kameras || {}, sel = new Set(K.privacy || []);
+    const cams = pcams.length ? pcams : oneCamPerDevice(h, buildModel(h, D).visibleAreas.flatMap((a) => a.groups.camera || []));
     if (!cams.length) return "";
-    const priv = new Set(Object.values(h.entities || {}).filter((e) => e.platform === "unifiprotect" && e.translation_key === "privacy_mode").map((e) => e.device_id));
-    const withPriv = cams.filter((c) => priv.has((h.entities[c] || {}).device_id));
     const tgl = (key, label, hint, on) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><label class="tgl"><input type="checkbox" data-set="kameras.${key}" data-bool="1" ${on ? "checked" : ""}><span></span></label></div>`;
+    let withPriv, hint, rows = "";
+    if (pcams.length) {
+      const priv = new Set(Object.values(h.entities || {}).filter((e) => e.platform === "unifiprotect" && e.translation_key === "privacy_mode").map((e) => e.device_id));
+      withPriv = cams.filter((c) => priv.has((h.entities[c] || {}).device_id));
+      hint = `Karte „Kameras“ auf der Seite „Sicherheit“ mit den Kameras aus UniFi Protect und wie viele erreichbar sind${pvPanel(h) ? ", dazu die letzten Erkennungen und Sprünge in die Protect Visualisierung (Live, Ereignisse, je Kamera; auch aus Klingel und Zeitleiste)" : ""}. Warnungen (Kamera offline, Protect nicht erreichbar, Festplatte) stehen unter „Warnungen“.`;
+    } else {
+      const sw = K.switches || {};
+      withPriv = cams.filter((c) => sw[c] || autoSwitch(h, c));
+      hint = "Karte „Kameras“ auf der Seite „Sicherheit“ mit den Kameras der Räume und wie viele erreichbar sind. Als Erkennungen (Zeitleiste, Wanddisplay) zählen Bewegungsmelder am Gerät der Kamera. Festplatten-Warnung, Person/Tier/Paket und Sprünge in die Ereignisse gibt es nur mit UniFi Protect. Warnungen (Kamera offline, alle nicht erreichbar) stehen unter „Warnungen“.";
+      rows = `<div class="fl-title">Privatsphäre-Schalter je Kamera</div>
+        ${cams.map((c) => { const a = autoSwitch(h, c); return `<div class="srow"><span class="lbl">${esc(entName(h, c))}<small>Schalter an = Privatsphäre (keine Aufnahme)</small></span><input class="inp w" list="dl-all" data-kamsw="${esc(c)}" value="${esc(sw[c] || "")}" placeholder="${a ? `leer = automatisch: ${esc(a)}` : "switch.… (keiner erkannt)"}"></div>`; }).join("")}`;
+    }
     return `<div class="set glass" data-sec="kameras"><h2>${icon("mdi:cctv")}Kameras</h2>
-        <p class="hint">Karte „Kameras“ auf der Seite „Sicherheit“ mit den Kameras aus UniFi Protect und wie viele erreichbar sind${pvPanel(h) ? ", dazu die letzten Erkennungen und Sprünge in die Protect Visualisierung (Live, Ereignisse, je Kamera; auch aus Klingel und Zeitleiste)" : ""}. Warnungen (Kamera offline, Protect nicht erreichbar, Festplatte) stehen unter „Warnungen“.</p>
+        <p class="hint">${hint}</p>
         ${tgl("enabled", "Karte „Kameras“ zeigen", "aus = einfache Kamera-Kacheln wie früher", K.enabled !== false)}
+        ${rows}
         ${withPriv.length ? `${tgl("house_mode", "Privatsphäre-Modus mit dem Hausmodus koppeln", "Abwesend und Urlaub schalten den Privatsphäre-Modus der gewählten Kameras aus (sie zeichnen auf), zurück zu Hause wieder ein", !!K.house_mode)}
         <div class="fl-title">Kameras mit Privatsphäre-Modus (meist die Innenkameras)</div>
         <div class="srow"><div class="tchips">${withPriv.map((c) => `<label class="tchip${sel.has(c) ? " on" : ""}"><input type="checkbox" data-kampriv="${esc(c)}" ${sel.has(c) ? "checked" : ""}>${icon("mdi:cctv")}${esc(entName(h, c))}</label>`).join("")}</div></div>` : ""}</div>`;
@@ -1091,6 +1104,13 @@ const EinstellungenMixin = (Base) => class extends Base {
     }
     if (t.dataset && t.dataset.navm !== undefined && e.type === "change" && this._draft) {
       navSet(this, this._draft, t.dataset.navm, t.value);
+      this._dirtySettings = true;
+      this._rerenderSettings();
+      return;
+    }
+    if (t.dataset && t.dataset.kamsw && e.type === "change" && this._draft) {
+      const K = this._draft.kameras = { ...(this._draft.kameras || {}) }, S = K.switches = { ...(K.switches || {}) }, v = t.value.trim();
+      if (v) S[t.dataset.kamsw] = v; else delete S[t.dataset.kamsw];
       this._dirtySettings = true;
       this._rerenderSettings();
       return;

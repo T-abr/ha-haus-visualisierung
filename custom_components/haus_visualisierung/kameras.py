@@ -1,4 +1,5 @@
-"""Kameras: Anbindung an UniFi Protect (Kern-Integration) und die Integration „Protect Visualisierung“ (eigenes Repository).
+"""Kameras: Anbindung an UniFi Protect (Kern-Integration) und die Integration „Protect Visualisierung“ (eigenes Repository),
+ohne Protect an beliebige Kameras (`cam_entities`).
 
 - Erkennung über die Plattform `unifiprotect` und die festen Schlüssel der Entitäten (unique_id bzw. translation_key),
   also auch nach dem Umbenennen von Entitäts-IDs: je Kamera die Kamera-Entität (Kanal mit der kleinsten Nummer,
@@ -7,9 +8,15 @@
 - Warnregel „Kameras“ (ausgewertet über alerts.py): Kamera länger als OFFLINE_DELAY nicht erreichbar (Warnung);
   sind alle Kameras weg, eine einzige Meldung „Protect nicht erreichbar“; Festplatte der Konsole meldet ein Problem.
   Die Protect Visualisierung verschickt selbst keine Meldungen, es gibt also keine Doppelmeldungen.
-- Hausmodus-Kopplung (Schalter `kameras.house_mode`, Kameras in `kameras.privacy`): Abwesend/Urlaub schaltet den
+- Hausmodus-Kopplung (Schalter `kameras.house_mode`, Kameras in `kameras.privacy`, ohne Protect Schalter aus `cam_entities`): Abwesend/Urlaub schaltet den
   Privatsphäre-Modus dieser Kameras aus (sie zeichnen auf), die Rückkehr nach Zuhause/Nacht schaltet ihn wieder ein.
 - Zeitleiste (zeitleiste.py): Erkennungen als eigene Art „Kamera“, mit Sprung auf die Ereignisse der Kamera.
+- Ohne Protect (`generic_entities`): jede Kamera (camera.*) in einem sichtbaren Raum wie auf der Seite Sicherheit, je Gerät
+  eine (die kürzeste Entität);
+  offline = „nicht verfügbar“; Privatsphäre-Schalter je Kamera aus `kameras.switches`, sonst automatisch ein Schalter
+  am selben Gerät mit „privacy“/„privat“ im Namen (an = Privatsphäre); Erkennungen = Bewegungs-/Präsenzmelder am Gerät
+  der Kamera (Art „Bewegung“). Festplatten, Person/Tier/Paket und die Sprünge gibt es nur mit Protect.
+  Ist Protect da, gilt nur Protect (wie bisher).
 """
 
 from __future__ import annotations
@@ -19,6 +26,7 @@ import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,6 +39,62 @@ AWAY_MODES = ("abwesend", "urlaub")
 DETECT_KEYS = {"person_detected": "Person", "vehicle_detected": "Fahrzeug", "animal_detected": "Tier",
                "package_detected": "Paket"}
 _CHANNEL = re.compile(r"_(\d+)$")
+_PRIVACY = re.compile(r"privac|privat", re.I)
+MOTION_DC = ("motion", "occupancy", "presence", "moving")
+
+
+def cam_entities(hass: HomeAssistant, layout: dict) -> dict[str, Any]:
+    """Kameras für Warnregel, Hausmodus, Zeitleiste und Displays: mit UniFi Protect wie protect_entities, sonst
+    generic_entities. Schlüssel wie protect_entities, dazu "protect" (bool)."""
+    P = protect_entities(hass)
+    if P["cameras"]:
+        return {**P, "protect": True}
+    return generic_entities(hass, layout)
+
+
+def generic_entities(hass: HomeAssistant, layout: dict) -> dict[str, Any]:
+    """Kameras ohne Protect: camera.* in sichtbaren Räumen (ohne ausgeblendete), Schalter und Bewegungsmelder am Gerät."""
+    ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
+    hidden_areas = set(layout.get("hidden_areas") or [])
+    hide_labels = set(layout.get("hide_labels") or [])
+    hidden = set(layout.get("hidden_entities") or [])
+    cams: list[str] = []         # Kameras ohne Gerät
+    cam_of: dict[str, str] = {}  # Gerät → Kamera (die kürzeste Entität, meist der Hauptstrom vor „_sub“/„_paket“)
+    for st in hass.states.async_all("camera"):
+        e = ent_reg.async_get(st.entity_id)
+        if e is None or e.disabled_by or e.hidden_by or e.entity_category or e.entity_id in hidden:
+            continue
+        if e.labels and set(e.labels) & hide_labels:
+            continue
+        area = e.area_id
+        if not area and e.device_id and (dev := dev_reg.async_get(e.device_id)):
+            area = dev.area_id
+        if not area or area in hidden_areas:
+            continue
+        if not e.device_id:
+            cams.append(e.entity_id)
+        elif (cur := cam_of.get(e.device_id)) is None or (len(e.entity_id), e.entity_id) < (len(cur), cur):
+            cam_of[e.device_id] = e.entity_id
+    cams = sorted(cams + list(cam_of.values()))
+    privacy: dict[str, str] = {}
+    detect: dict[str, tuple[str, str]] = {}
+    for e in ent_reg.entities.values():
+        if e.disabled_by or not e.device_id or e.device_id not in cam_of:
+            continue
+        cam = cam_of[e.device_id]
+        if e.domain == "switch" and (_PRIVACY.search(e.entity_id) or _PRIVACY.search(str(e.translation_key or ""))):
+            if cam not in privacy or e.entity_id < privacy[cam]:
+                privacy[cam] = e.entity_id
+        elif e.domain == "binary_sensor":
+            st = hass.states.get(e.entity_id)
+            dc = (st.attributes.get("device_class") if st else None) or e.device_class or e.original_device_class
+            if dc in MOTION_DC:
+                detect[e.entity_id] = ("Bewegung", cam)
+    chosen = ((layout.get("kameras") or {}).get("switches") or {})
+    for cam, sw in chosen.items():
+        if cam in cams and isinstance(sw, str) and sw.startswith("switch."):
+            privacy[cam] = sw
+    return {"cameras": cams, "privacy": privacy, "detect": detect, "disks": [], "protect": False}
 
 
 def protect_entities(hass: HomeAssistant) -> dict[str, Any]:
@@ -78,8 +142,12 @@ def cam_alerts(get, ents: dict[str, Any], now: float, name) -> list[tuple]:
     if len(cams) >= 2 and len(down) == len(cams):
         if long:  # Konsole oder Netz weg: eine Meldung statt einer je Kamera
             first = min(long, key=lambda e: states[e].last_changed)
-            out.append(("kameras:alle", "warn", "Protect nicht erreichbar", "Alle Kameras offline – Konsole oder Netzwerk prüfen",
-                        "mdi:cctv-off", first, "since"))
+            if ents.get("protect", True):
+                out.append(("kameras:alle", "warn", "Protect nicht erreichbar", "Alle Kameras offline – Konsole oder Netzwerk prüfen",
+                            "mdi:cctv-off", first, "since"))
+            else:
+                out.append(("kameras:alle", "warn", "Kameras nicht erreichbar", "Alle Kameras offline – Netzwerk oder Rekorder prüfen",
+                            "mdi:cctv-off", first, "since"))
     else:
         out.extend((f"kameras:{e}", "warn", f"Kamera offline · {name(e)}", "", "mdi:cctv-off", e, "since") for e in long)
     for d in ents.get("disks") or []:
@@ -106,7 +174,7 @@ def apply_house_mode(hass: HomeAssistant, layout: dict, mode: str, old: str) -> 
         want, service = "on", "turn_on"
     else:
         return []
-    switches = protect_entities(hass)["privacy"]
+    switches = cam_entities(hass, layout)["privacy"]
     done: list[tuple[str, str]] = []
     for cam in cfg["privacy"]:
         sw = switches.get(cam)

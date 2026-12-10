@@ -4062,6 +4062,38 @@ def kameras():
     mp.close()
 
 
+@gruppe("kameras")
+def kameras_allgemein():
+    # ---------- Kameras ohne UniFi Protect: Karte zählt die Kacheln, Privatsphäre-Schalter frei wählbar ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600)
+    pg.evaluate("""(() => { const a = window.__api, h = a.hass, E = {};
+      for (const [k, e] of Object.entries(h.entities)) E[k] = e.platform === 'unifiprotect' ? { ...e, platform: 'reolink' } : e;
+      E['switch.g6_entry_privacy'] = { entity_id: 'switch.g6_entry_privacy', device_id: 'dev_entry', platform: 'reolink' };
+      h.entities = E; a.set('switch.g6_entry_privacy', 'off', { friendly_name: 'Eingang Privatsphäre' }); })()"""); pg.wait_for_timeout(200)
+    stab(pg, "raeume"); stab(pg, "alarme", "kameras")
+    sec = pg.locator(f"{P} .set[data-sec=kameras]")
+    inp = sec.locator("[data-kamsw]")
+    check("KO: Abschnitt ohne Protect mit Schalter je Kamera (je Gerät eine)", sec.count() == 1
+          and [x.get_attribute("data-kamsw") for x in inp.all()] == ["camera.g6_einfahrt", "camera.g6_entry"] and "nur mit UniFi Protect" in sec.locator(".hint").first.inner_text())
+    entry = sec.locator('[data-kamsw="camera.g6_entry"]')
+    check("KO: Schalter am Gerät automatisch erkannt", "switch.g6_entry_privacy" in (entry.get_attribute("placeholder") or "")
+          and sec.locator('[data-set="kameras.house_mode"]').count() == 1 and sec.locator("[data-kampriv]").count() == 1)
+    other = sec.locator('[data-kamsw="camera.g6_einfahrt"]')
+    other.fill("switch.einfahrt_aufnahme"); other.dispatch_event("change"); pg.wait_for_timeout(200)
+    check("KO: gewählter Schalter landet im Entwurf, Kamera dann wählbar",
+          pg.evaluate(f"{PP}._draft.kameras.switches") == {"camera.g6_einfahrt": "switch.einfahrt_aufnahme"}
+          and pg.locator(f"{P} .set[data-sec=kameras] [data-kampriv]").count() == 2)
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(500)
+    pg.evaluate("""(() => { const a = window.__api, h = a.hass, E = {};
+      for (const [k, e] of Object.entries(h.entities)) E[k] = e.platform === 'unifiprotect' ? { ...e, platform: 'reolink' } : e;
+      h.entities = E; const P = { ...h.panels }; delete P['protect']; h.panels = P; a.set('camera.g6_einfahrt', 'unavailable'); })()"""); pg.wait_for_timeout(200)
+    pg.evaluate(f"{PP}._dirty = true; {PP}._flush()"); pg.wait_for_timeout(300)
+    card = pg.locator(f"{P} .kam")
+    check("KO: Karte ohne Protect zählt die Kacheln", card.count() == 1 and "online" in card.locator(".kams").inner_text()
+          and "von" in card.locator(".kams").inner_text() and card.locator(".kamjump").count() == 0)
+
+
 @gruppe("grundriss")
 def grundriss():
     # ---------- Grundriss je Etage: Seite, Übersicht-Variante, Editor ----------
