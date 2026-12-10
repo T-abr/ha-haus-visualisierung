@@ -2,10 +2,11 @@
  * Störung). Quelle ist die Integration „Solarthermie“ (eigenes Repository, Panel /solarthermie, Menüpunkt „Heizung“),
  * erkannt über die Plattform und die festen Schlüssel (translation_key) ihrer Entitäten; die Quell-Entitäten der Anlage
  * (Speicher, Heizungsvorlauf) stehen im Attribut `anlage_entities` des Statussensors. Ohne die Integration zeigt die
- * Karte, was die Heizungskarte erkennt (Speicher, Heizkurve, Vorlauf, Kamin). Ein Klick öffnet die Heizungsseite
- * bzw. den Heizungsraum. */
+ * Karte, was die Heizungskarte erkennt (Speicher, Heizkurve, Vorlauf, Kamin). Status, Solarleistung und Störung lassen
+ * sich in den Einstellungen (heating.solar_status/solar_power/solar_fault) frei zuordnen; eigene Einträge gehen vor,
+ * leere Felder nehmen die Entitäten der Integration. Ein Klick öffnet die Heizungsseite bzw. den Heizungsraum. */
 
-import { esc, fmtState, icon, isOn, NF1, num, setText } from "./grundlagen.js";
+import { esc, fmtPower, fmtState, icon, isOn, NF1, num, setText } from "./grundlagen.js";
 
 const ST_PANEL = "solarthermie";
 const ST_PLATFORM = "solarthermie";
@@ -41,19 +42,20 @@ function heatSideCfg(h, L, tech) {
   if (H.enabled === false || !h || !h.states) return null;
   const ok = (e) => (e && h.states[e] ? e : "");
   const st = stEntities(h), hc = (tech && tech.heat) || null;
-  const status = ok(st.status);
-  const src = (status && h.states[status].attributes.anlage_entities) || {};
+  // Quell-Entitäten nur aus dem Statussensor der Integration; Status, Leistung, Störung: eigene Zuordnung vor Integration
+  const src = (ok(st.status) && h.states[st.status].attributes.anlage_entities) || {};
+  const status = ok(H.solar_status) || ok(st.status);
   let tank = [src.tank_top, src.tank_middle, src.tank_bottom].filter(ok);
   if (!tank.length && hc) tank = hc.tank.filter(ok);
   // oben und unten genügen für die Übersicht
   if (tank.length > 2) tank = [tank[0], tank[tank.length - 1]];
   const c = {
-    tank, status, power: ok(st.solar_power), fault: ok(st.problem),
+    tank, status, power: ok(H.solar_power) || ok(st.solar_power), fault: ok(H.solar_fault) || ok(st.problem),
     fire: ok(st.fireplace), stove: ok(!st.fireplace && hc && hc.stove),
     soll: ok(st.flow_target) || ok(hc && hc.curve), ist: ok(src.heating_flow_temp) || ok(hc && hc.flow),
     area: (hc && hc.area) || null, panel: stPanel(h),
   };
-  if (!c.tank.length && !c.status && !c.soll && !c.ist) return null;
+  if (!c.tank.length && !c.status && !c.power && !c.soll && !c.ist) return null;
   return c;
 }
 const heatSideWatch = (c) => (c ? [...c.tank, c.status, c.power, c.fault, c.fire, c.stove, c.soll, c.ist].filter(Boolean) : []);
@@ -81,7 +83,9 @@ function updateHeatSide(el, ctx) {
   if (el._sig === sig) return;
   el._sig = sig;
   const rows = [];
-  const ss = S(c.status), stTxt = ss ? ST_STATUS[ss.state] || fmtState(h, ss) : "";
+  // Status als Schalter/Binärsensor (z. B. Solarpumpe läuft) zeigt „Lädt“/„Ruhe“, sonst Zustandstext
+  const ss = S(c.status), bin = !!ss && /^(binary_sensor|switch|input_boolean)\./.test(ss.entity_id);
+  const stTxt = !ss || bin ? "" : ST_STATUS[ss.state] || fmtState(h, ss);
   const fault = isOn(S(c.fault));
   if (fault) rows.push(sideRow("warn", "mdi:alert-circle-outline", "Störung", esc(stTxt || "an")));
   if (c.tank.length) {
@@ -89,9 +93,12 @@ function updateHeatSide(el, ctx) {
     rows.push(c.tank.length > 1 ? sideRow("hs-tank", "mdi:storage-tank-outline", "Speicher", `${deg(v[0])} <small>/ ${deg(v[1])}</small>`, "oben/unten")
       : sideRow("hs-tank", "mdi:storage-tank-outline", "Speicher", deg(v[0])));
   }
-  if (ss) {
-    const p = num(S(c.power)), on = ss.state === "charging" || (p !== null && p > 0);
-    rows.push(sideRow(`hs-solar${on ? " on" : ""}`, "mdi:solar-panel", "Solar", on && p !== null ? `${NF1.format(p)} kW` : esc(stTxt), on && p !== null ? esc(stTxt) : ""));
+  const ps = S(c.power);
+  if (ss || ps) {
+    // „lädt“: Status der Integration, ein eingeschalteter Status (z. B. Solarpumpe) oder Leistung über 0
+    const p = num(ps), on = (ss && (ss.state === "charging" || (bin && isOn(ss)))) || (p !== null && p > 0);
+    const txt = stTxt || (on ? "Lädt" : "Ruhe");
+    rows.push(sideRow(`hs-solar${on ? " on" : ""}`, "mdi:solar-panel", "Solar", on && p !== null ? esc(fmtPower(ps)) : esc(txt), on && p !== null ? esc(txt) : ""));
   }
   if (c.soll || c.ist) {
     const soll = num(S(c.soll)), ist = num(S(c.ist));

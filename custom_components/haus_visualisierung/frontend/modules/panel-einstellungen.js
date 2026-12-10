@@ -28,6 +28,7 @@ import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
 import { lvPanel, ventEntities } from "./lueftung.js";
+import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
 import { protectCams, pvPanel } from "./kameras.js";
 import { planSettingsHTML } from "./grundriss.js";
@@ -510,7 +511,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const blankH = Object.fromEntries(Object.entries(D.heating).map(([k, v]) => [k, typeof v === "string" ? "" : k === "tank" ? [] : v]));
     const blankW = Object.fromEntries(Object.entries(D.wallbox).map(([k, v]) => [k, typeof v === "string" ? "" : v]));
     const auto = techCfg(h, { ...D, heating: { ...blankH, enabled: true }, wallbox: { ...blankW, enabled: true } }, m.areas);
-    const AH = auto.heat || {}, AW = auto.wb || {};
+    const AH = auto.heat || {}, AW = auto.wb || {}, AS = stEntities(h);
     const areaName = (id) => (id && m.areas.get(id) ? m.areas.get(id).name : "–");
     const areaSel = (path, cur, autoId) => `<select class="inp" data-set="${path}"><option value="">Automatisch (${esc(areaName(autoId))})</option>${[...m.areas.values()].sort((a, b) => a.name.localeCompare(b.name, "de")).map((a) => `<option value="${esc(a.id)}" ${cur === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>`;
     const fld = (sec, key, label, hint, autoV) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span>
@@ -558,6 +559,11 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${fld("heating", "stove", "Kamin-Temperatur", "", AH.stove)}
       ${fld("heating", "stove_pump", "Kamin-Pumpe", "Drehzahl in % oder Schalter", AH.pump)}
       ${numf("heating.stove_hot", H.stove_hot, "Kamin heizt ab", "°C", 20, 120)}
+      <div class="fl-title">Solarthermie</div>
+      <p class="hint">Zeilen „Solar“ und „Störung“ der Karte „Heizung“ in der Übersicht. Leer = Entitäten der Integration „Solarthermie“, ohne sie hier eigene eintragen.</p>
+      ${fld("heating", "solar_status", "Status", "Text-Sensor oder Schalter/Binärsensor, z. B. Solarpumpe läuft", AS.status)}
+      ${fld("heating", "solar_power", "Solarleistung", "W oder kW", AS.solar_power)}
+      ${fld("heating", "solar_fault", "Störung", "binary_sensor – an = Störung", AS.problem)}
       <div class="fl-title">Heizkurve</div>
       ${fld("heating", "curve", "Heizkurve (Soll-Vorlauf)", "Sensor der Integration mit Attributen slope, level, curve …", AH.curve)}
       ${fld("heating", "flow", "Vorlauf Ist", "", AH.flow)}
