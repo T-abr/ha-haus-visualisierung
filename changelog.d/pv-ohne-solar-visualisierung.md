@@ -8,5 +8,5 @@
 
 ### Tests
 - Backend: Rechen-Sensoren (Umrechnung kW, Vorzeichen, nicht verfügbar, Abwählen, Label und Energie-Dashboard als Quelle), eigene PV-Strings im Grundriss.
-- Backend: `test_post_ist_da` richtet die Abhängigkeiten vor dem Websocket-Client ein (schlug in der CI je nach Reihenfolge mit „frozen router“ fehl, auch auf main).
+- Backend: `test_post_ist_da` öffnet den Websocket-Client erst nach der Einrichtung (Token aus der eingefrorenen Zeit) (schlug in der CI je nach Reihenfolge mit „frozen router“ fehl, auch auf main).
 - Bedienprüfungen: Speicher aus dem Energie-Dashboard automatisch umgekehrt und vom Nutzer änderbar; Rechen-Sensoren auf der Energie-Seite und in den Einstellungen, eigene PV-Strings auf dem Dach.
