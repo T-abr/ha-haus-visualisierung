@@ -433,7 +433,7 @@ weiterhin offen bleibt.
 
 ## Entwicklung
 
-- Handbuch: Projekt-Dokument „Haus Visualisierung – Benutzerhandbuch“; Änderungen: `CHANGELOG.md`;
+- Handbuch: [Handbuch Haus Visualisierung](https://claude.ai/artifact/Y8YKJpYyLXGMfZcZ6wB1Wo) (Claude-Dokument); Änderungen: `CHANGELOG.md`;
   Performance: `PERFORMANCE.md`.
 - CHANGELOG: Jeder Pull Request legt seinen Eintrag als Datei in `changelog.d/` ab (Aufbau: `changelog.d/README.md`),
   so gibt es beim Mergen keine Konflikte. Vorschau des nächsten Versionsabschnitts: `python3 scripts/changelog.py`.
