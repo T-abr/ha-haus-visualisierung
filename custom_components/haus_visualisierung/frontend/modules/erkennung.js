@@ -32,6 +32,7 @@ const ROLLEN = {
   haus_kuehlgeraet: ["Haus Kühlgerät", "Temperatur von Kühlschrank oder Gefriergerät (Warnung „zu warm“)"],
   haus_frost: ["Haus Frost", "frostgefährdeter Raum (Bereich) bzw. Fühler (Entität), Warnung „Frostgefahr“"],
   haus_briefkasten: ["Haus Briefkasten", "Kontakt am Briefkasten („Post ist da“)"],
+  haus_lueftung: ["Haus Lüftung", "Lüftungsanlage ohne Lüftung CW300 (Gerät oder Entitäten)"],
 };
 
 /* Integrationen (Plattform der Entität), an denen sich Geräte ohne passenden Namen erkennen lassen */
@@ -148,7 +149,10 @@ function energieAuto(h) {
   if (P) {
     set("pv", (P.rate.solar && isPower(S(P.rate.solar)) && P.rate.solar) || devicePower(h, P.solar, /(pv|solar|input|eingang|gesamt|total)/i), "Energie-Dashboard");
     set("grid", (P.rate.grid && isPower(S(P.rate.grid)) && P.rate.grid) || devicePower(h, P.grid, /(grid|netz|meter|zähler|total|gesamt)/i), "Energie-Dashboard");
-    set("battery_power", (P.rate.battery && isPower(S(P.rate.battery)) && P.rate.battery) || devicePower(h, P.battery, /(batter|akku|speicher)/i), "Energie-Dashboard");
+    const rateBat = P.rate.battery && isPower(S(P.rate.battery)) ? P.rate.battery : "";
+    set("battery_power", rateBat || devicePower(h, P.battery, /(batter|akku|speicher)/i), "Energie-Dashboard");
+    // Leistung des Speichers laut Energie-Dashboard: dort gilt positiv = Entladen (energie.js kehrt dann automatisch um)
+    if (rateBat && v.battery_power === rateBat) v.batRate = true;
     const soc = [...new Set(P.battery.flatMap((m) => sameDevice(h, m)))].find((e) => e.startsWith("sensor.") && dc(S(e)) === "battery" && unit(S(e)) === "%");
     set("battery", soc, "Energie-Dashboard");
   }

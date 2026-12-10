@@ -45,7 +45,7 @@ function tempDetect(h, m) {
 
 /** Automatisch erkannte Sensoren je Regel (ohne Auswahl); L für den eingestellten Wasserzähler */
 function detectedSensors(h, m, L) {
-  const areas = m.visibleAreas, of = (k) => areas.flatMap((a) => a.groups[k] || []), vent = new Set(Object.values(ventEntities(h)));
+  const areas = m.visibleAreas, of = (k) => areas.flatMap((a) => a.groups[k] || []), vent = new Set(Object.values(ventEntities(h, L)));
   return {
     contacts: m.agg.contacts, window_heating: m.agg.contacts,
     // Störung und Filter der Lüftung (Geräteklasse „problem“) meldet die eigene Regel „Lüftung“ (wie _detect in alerts.py)

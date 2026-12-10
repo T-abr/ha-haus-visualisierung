@@ -43,7 +43,7 @@ from .display import (
     stell_info,
     tap_service,
 )
-from .lueftung import vent_entities
+from .lueftung import VENT_INTENSIVE, VENT_NORMAL, mode_call, vent_entities, vent_mode
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -271,14 +271,17 @@ class InhalteMixin:
         get = self.hass.states.get
         V = vent_entities(self.hass)
         base.update(n="Lüftung", i="fan", f=C_COOL)
-        ms = get(V["modus"]) if V.get("modus") else None
+        ms, cur, _mp = vent_mode(self.hass, V)
         if ms is None:
             return
         pct_v = num(get(V["stellwert"])) if V.get("stellwert") else None
-        name = LV_MODES.get(ms.state, ms.state)
+        if pct_v is None and ms.entity_id.startswith("fan.") and ms.state == "on":
+            pct = ms.attributes.get("percentage")
+            pct_v = float(pct) if isinstance(pct, (int, float)) else None
+        name = LV_MODES.get(cur, cur) if ms.state not in UNAV else ms.state
         base["v"] = name + (f" {round(pct_v)} %" if pct_v is not None else "")
         base["vr"] = name + ("  " + rc(f"{round(pct_v)} %", C_DIM) if pct_v is not None else "")
-        base["f"] = C_DIM if ms.state == "aus" else C_COOL
+        base["f"] = C_DIM if cur == "aus" else C_COOL
         out = num(get(V["temperatur_aussenluft"])) if V.get("temperatur_aussenluft") else None
         if out is not None:
             base["s"] = f"Außenluft {de(out, 1)}°"
@@ -293,13 +296,13 @@ class InhalteMixin:
         if ms.state not in UNAV:
             base["a"] = True
 
-    def vent_target(self) -> tuple[str, str] | None:
-        """Tipp auf die Lüftungskachel: (Auswahl-Entität, neuer Modus)."""
-        V = vent_entities(self.hass)
-        st = self.hass.states.get(V["modus"]) if V.get("modus") else None
+    def vent_target(self) -> tuple[str, str, dict] | None:
+        """Tipp auf die Lüftungskachel: Dienstaufruf (Domäne, Dienst, Daten) für Normal ↔ Intensiv."""
+        st, cur, mp = vent_mode(self.hass)
         if st is None or st.state in UNAV:
             return None
-        return V["modus"], "intensiv" if st.state == "normal" else "normal"
+        opt = mp.get(VENT_INTENSIVE if cur == VENT_NORMAL else VENT_NORMAL)
+        return mode_call(st, opt) if opt else None
 
     def _tile_water(self, base: dict) -> None:
         """Verbrauch seit Mitternacht, Dauerfluss-Warnung, Hauptventil."""

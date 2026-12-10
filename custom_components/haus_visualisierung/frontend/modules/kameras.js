@@ -2,8 +2,10 @@
  * Karte „Kameras“ auf der Seite Sicherheit: die Kamera-Kacheln wie bisher, dazu Status (wie viele Kameras erreichbar)
  * und – mit der Protect Visualisierung – die letzten Erkennungen sowie Sprünge auf deren Seiten
  * (/protect/live, /protect/ereignisse, je Kamera /protect/live/<Kamera> bzw. /protect/ereignisse/<Kamera>).
- * Erkennung der Kameras über die Plattform `unifiprotect` wie kameras.py im Backend. Warnungen (Kamera offline,
- * Protect nicht erreichbar, Festplatte) und die Kopplung des Privatsphäre-Modus an den Hausmodus macht nur das Backend. */
+ * Erkennung der Kameras über die Plattform `unifiprotect` wie kameras.py im Backend. Ohne Protect zählen die Kamera-Kacheln
+ * der Seite, der Privatsphäre-Schalter ist frei wählbar (`kameras.switches`, sonst automatisch über `autoSwitch`).
+ * Warnungen (Kamera offline, alle nicht erreichbar, Festplatte) und die Kopplung des Privatsphäre-Modus an den Hausmodus
+ * macht nur das Backend. */
 
 import { DEFAULT_LAYOUT, esc, icon, setHtml, setText } from "./grundlagen.js";
 import { tileHTML } from "./bausteine.js";
@@ -58,6 +60,25 @@ function protectCams(h) {
   }
   _cams = [...best.values()].sort();
   return _cams;
+}
+
+/* Ohne Protect: Schalter am Gerät der Kamera mit „privacy“/„privat“ in Entität oder Schlüssel (wie generic_entities) */
+const PRIV_RE = /privac|privat/i;
+function autoSwitch(h, cam) {
+  const ents = (h && h.entities) || {}, dev = (ents[cam] || {}).device_id;
+  if (!dev) return "";
+  return Object.values(ents).filter((e) => e.device_id === dev && e.entity_id.startsWith("switch.") && (PRIV_RE.test(e.entity_id) || PRIV_RE.test(e.translation_key || "")))
+    .map((e) => e.entity_id).sort()[0] || "";
+}
+
+/** Ohne Protect: je Gerät eine Kamera (die kürzeste Entität, wie generic_entities), sortiert. */
+function oneCamPerDevice(h, list) {
+  const best = new Map();
+  for (const c of list) {
+    const k = ((h.entities || {})[c] || {}).device_id || c, cur = best.get(k);
+    if (!cur || c.length < cur.length || (c.length === cur.length && c < cur)) best.set(k, c);
+  }
+  return [...best.values()].sort();
 }
 
 /** Einstellungen der Karte; null = ausgeschaltet (dann die einfachen Kacheln wie früher). */
@@ -137,4 +158,4 @@ function updateKam(el, ctx) {
   if (el._ev !== EV.at) { el._ev = EV.at; setHtml(box, evRowsHTML(h, EV.data)); }
 }
 
-export { camCardHTML, camCfg, camWatch, protectCams, pvPanel, pvPath, updateKam };
+export { autoSwitch, oneCamPerDevice, camCardHTML, camCfg, camWatch, protectCams, pvPanel, pvPath, updateKam };

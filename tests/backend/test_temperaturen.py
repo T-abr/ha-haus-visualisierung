@@ -5,6 +5,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import CLIENT_ID
 from test_push import _ent, _setup, _tick
 
 from custom_components.haus_visualisierung.actions import matches
@@ -95,14 +96,17 @@ def test_briefkasten_erkennung(hass: HomeAssistant) -> None:
     assert post_sensors(hass.states.async_all("binary_sensor"), {"binary_sensor.haustuer"})[0] == ["binary_sensor.briefkasten_klappe"]
 
 
-async def test_post_ist_da(hass: HomeAssistant, hass_ws_client, freezer) -> None:
-    ws = await hass_ws_client(hass)
+async def test_post_ist_da(hass: HomeAssistant, hass_ws_client, hass_admin_user, freezer) -> None:
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to(datetime(2026, 12, 9, 10, 42, tzinfo=TZ))
     reg = er.async_get(hass)
     ein = _ent(hass, reg, None, "binary_sensor", "briefkasten_klappe", "off", {"device_class": "opening", "friendly_name": "Briefkasten Klappe"})
     ent = _ent(hass, reg, None, "binary_sensor", "briefkasten_entnahme", "off", {"device_class": "door", "friendly_name": "Briefkasten Entnahme"})
     monitor = await _setup(hass)
+    # Websocket-Client erst nach der Einrichtung (sonst je nach Testreihenfolge „Cannot register a resource into frozen
+    # router“), mit einem Token aus der eingefrorenen Zeit (ein früher ausgestelltes gälte erst in der Zukunft)
+    refresh = await hass.auth.async_create_refresh_token(hass_admin_user, CLIENT_ID)
+    ws = await hass_ws_client(hass, hass.auth.async_create_access_token(refresh))
     await _tick(hass)
     assert monitor.sensors("post") == [ein]
     assert "post" not in monitor._active

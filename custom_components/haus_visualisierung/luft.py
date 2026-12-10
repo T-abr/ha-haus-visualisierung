@@ -6,7 +6,7 @@
 - Je Raum zählt der erste CO₂-Fühler nach Namen (wie im Panel), nur Innenräume.
 - Warnregel „Luftqualität“ (`alerts.builtin.luft`, Standard nur im Hausmodus Zuhause): CO₂ mindestens
   `luft.alarm_min` Minuten rot → Hinweis, nicht bei offenem Fenster im Raum; Entwarnung erst unter Rot − 50 ppm.
-- Kopplung an die Lüftung CW300 (Schalter `luft.cw300`, lueftung.py findet die Anlage): ist ein Raum so lange rot,
+- Kopplung an die Lüftung (CW300 oder frei zugeordnet; Schalter `luft.cw300`, lueftung.py findet die Anlage): ist ein Raum so lange rot,
   stellt sie von „Normal“ auf „Intensiv“ (nur in Zuhause und Nacht). Ist kein Raum mehr rot, zurück auf „Normal“, aber
   nur, wenn sie noch auf „Intensiv“ steht und von hier umgestellt wurde. Andere Modi (Aus, Abwesend, Stoßlüften,
   Manuell) bleiben unberührt.
@@ -20,12 +20,12 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .const import DEFAULT_LAYOUT
+from .lueftung import VENT_INTENSIVE, VENT_NORMAL, set_mode, vent_mode
 
 _LOGGER = logging.getLogger(__name__)
 
 CO2_HYST = 50  # ppm unter Rot, bis ein roter Raum wieder als gut gilt
 VOC_LIMITS = {"ppb": (300, 1000), "µg/m³": (1000, 3000), "μg/m³": (1000, 3000), "ug/m3": (1000, 3000)}
-VENT_NORMAL, VENT_INTENSIVE = "normal", "intensiv"
 BOOST_MODES = ("zuhause", "nacht")
 
 
@@ -82,23 +82,22 @@ class AirWatch:
         prev = self._red.get(area_id)
         return prev["since"] if prev else 0
 
-    def couple(self, hass: HomeAssistant, cfg: dict, sel: str | None, any_red: bool, mode: str) -> str | None:
+    def couple(self, hass: HomeAssistant, cfg: dict, ents: dict[str, str], any_red: bool, mode: str) -> str | None:
         """Lüftung nachziehen. Gibt den gesetzten Modus zurück (für Tests)."""
-        st = hass.states.get(sel) if sel else None
+        st, cur, mp = vent_mode(hass, ents)
         if st is None:
             self.boosted = False
             return None
-        if self.boosted and st.state != VENT_INTENSIVE:
+        if self.boosted and cur != VENT_INTENSIVE:
             self.boosted = False  # von Hand oder vom Hausmodus umgestellt: nicht mehr zurückstellen
         target = None
-        if cfg.get("cw300") and any_red and mode in BOOST_MODES and st.state == VENT_NORMAL:
+        if cfg.get("cw300") and any_red and mode in BOOST_MODES and cur == VENT_NORMAL:
             target, self.boosted = VENT_INTENSIVE, True
         elif self.boosted and (not any_red or not cfg.get("cw300")):
             target, self.boosted = VENT_NORMAL, False
-        if target is None or target not in (st.attributes.get("options") or ()):
+        if target is None or not set_mode(hass, st, target, mp):
             return None
         _LOGGER.debug("Luftqualität → Lüftung %s", target)
-        hass.async_create_task(hass.services.async_call("select", "select_option", {"entity_id": sel, "option": target}))
         return target
 
 

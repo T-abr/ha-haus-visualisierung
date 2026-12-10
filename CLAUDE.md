@@ -18,6 +18,8 @@ Tests, Version und ZIP: Abschnitt „Entwicklung“ in `README.md`. Hier steht n
 - Sparsam arbeiten: ein Thread pro Anforderung, danach schließen. Nach dem Öffnen eines PRs nicht auf die CI warten
   und nicht selbst mergen; gemergt wird gesammelt im Release-Thread. Keine Zwischenstände melden, nur Ergebnis oder
   Frage (Fortschritt nur in der Checkliste). Große Dateien nicht komplett lesen, sondern gezielt suchen (`grep`, Ausschnitte).
+- Handbuch: Claude-Dokument „Handbuch Haus Visualisierung“ (Link im README, Abschnitt „Entwicklung“) plus gestaltetes PDF
+  in den Projektdateien (`handbuch/`). Bei jedem Major-Release (`sprung: major`) beides an den neuen Stand anpassen.
 - Ideen und Prioritäten: `BACKLOG.md` (umgesetzte Punkte dort streichen).
 - Wanddisplay-Firmware liegt im Repo `T-abr/ha-haus-display`. Schnittstelle: `DISPLAY_PROTOKOLL.md`; wer das
   Protokoll ändert, passt beide Repos an (`PROTOCOL` in `display.py`, `hd::PROTOKOLL` in der Firmware).
@@ -43,11 +45,16 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `akku.py` Akku-Schonladen je Gerät (`cfg.akku`: Sensor, Steckdose, Schwellen; Warnung „lädt nicht“ über alerts.py)
 - `automations.py` Seite „Automationen“ (Liste, an/aus; nur Admins); anlegen per HA-Konfigurations-API im Frontend
 - `scenes.py` Szenen je Raum (Bereinigen, Schalten) + `scene.py` Entitäten `scene.haus_<id>`
-- `lueftung.py` Anbindung der Integration „Lüftung CW300“ (Erkennung über Plattform + translation_key, Regel „Lüftung“,
-  Hausmodus-Kopplung); Frontend `modules/lueftung.js` (Karte auf der Klimaseite, Sprünge `/lueftung-cw300/<ansicht>`)
+- `lueftung.py` Lüftung: CW300 (Plattform + translation_key) oder frei zugeordnet (`lueftung.ents`, Label `haus_lueftung`),
+  Modi über `vent_mode`/`set_mode` (select oder fan, Zuordnung `lueftung.modes`), Regel „Lüftung“, Hausmodus-Kopplung;
+  Frontend `modules/lueftung.js` (gleiche Erkennung, Karte auf der Klimaseite, Sprünge `/lueftung-cw300/<ansicht>`)
 - `kameras.py` Anbindung von UniFi Protect und „Protect Visualisierung“ (Panel `/protect`, Erkennung über Plattform +
-  unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); Frontend
+  unique_id/translation_key, Regel „Kameras“, Privatsphäre-Modus am Hausmodus, Erkennungen für die Zeitleiste); ohne Protect
+  jede `camera.*` im Raum (`cam_entities`, Schalter `kameras.switches`, Bewegungsmelder am Gerät); Frontend
   `modules/kameras.js` (Karte auf Sicherheit, Sprünge `/protect/<live|ereignisse>/<Kamera>`)
+- `energierechner.py` Rechen-Sensoren für Anlagen ohne Solar-Visualisierung (Netz/Speicher aus getrennten Sensoren,
+  Hausverbrauch = PV + Netz − Speicher; Entitäten in `sensor.py`, nur wenn eingestellt); `resolve()` liefert die
+  Energie-Sensoren fürs Backend (Displays, Energiewacht), im Panel `calcOwn` in `modules/solar.js`
 - `energiewacht.py` Grundlast je Nacht, Stromfresser, PV-Ertrag gegen Stundenprognose (Recorder-Statistik, Energie-Dashboard;
   Regeln „Grundlast“ und „PV-Ertrag“, Befehl `energie_wacht`, `async_pv_forecast` auch für die Displays); Frontend
   `modules/grundlast.js` (Karte auf der Energie-Seite, Zeile in der Vorhersage-Karte)

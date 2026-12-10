@@ -12,7 +12,8 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 - Aufräumen: Dateien, die das Layout nicht mehr nennt, werden nach einem Tag gelöscht (frisch hochgeladene, noch nicht
   gespeicherte bleiben so erhalten).
 
-Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_dreh, nord (NORTH), pv_seite (PV_SIDES je String), pv_kwp, floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
+Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_dreh, nord (NORTH), pv_seite (PV_SIDES je String), pv_kwp (String 1 bzw. ganze Anlage ohne Solar-Visualisierung),
+pv_strings ([{e, kwp}] je String ohne Solar-Visualisierung: Leistungssensor, kWp; String 1 nutzt pv_kwp), floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
 items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
 Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen bzw. mit ``k: "treppe"`` Treppen
@@ -72,13 +73,14 @@ FEATURES = ("aussen", "verbrauch", "fluss", "spanne", "langtipp", "alles_aus", "
 ROOFS = ("sattel", "walm", "pult", "flach")  # Dachformen der 3D-Ansicht, erste = Standard
 NORTH = (0, 90, 180, 270)  # Richtung Norden im Plan (Grad im Uhrzeigersinn, 0 = oben)
 PV_SIDES = ("auto", "s", "w", "n", "o")  # Dachfläche je PV-String: automatisch oder Himmelsrichtung
-PV_STRINGS = 2  # Strings der Solar-Visualisierung
+PV_STRINGS = 4  # Strings auf dem Dach (Solar-Visualisierung: 2, ohne sie bis zu 4 eigene)
 
 
 def default_grundriss() -> dict:
     """Leeres Layout „grundriss“ mit allen Schaltern an."""
     return {"temp_color": True, **{k: True for k in FEATURES}, "dach_form": ROOFS[0], "dach_dreh": False,
-            "nord": 0, "pv_seite": ["auto"] * PV_STRINGS, "pv_kwp": 0, "floors": {}}
+            "nord": 0, "pv_seite": ["auto"] * PV_STRINGS, "pv_kwp": 0,
+            "pv_strings": [{"e": "", "kwp": 0} for _ in range(PV_STRINGS)], "floors": {}}
 
 
 def sanitize_grundriss(raw: Any) -> dict:
@@ -94,6 +96,15 @@ def sanitize_grundriss(raw: Any) -> dict:
     if isinstance(sides, list):
         out["pv_seite"] = [(v if v in PV_SIDES else "auto") for v in (sides + ["auto"] * PV_STRINGS)[:PV_STRINGS]]
     out["pv_kwp"] = round(_num(raw.get("pv_kwp"), 0, 100, 0), 1)
+    strs = raw.get("pv_strings")
+    if isinstance(strs, dict):  # vom Formular, wenn die Liste fehlte: {"1": {...}}
+        strs = [strs.get(str(i)) for i in range(PV_STRINGS)]
+    if isinstance(strs, list):
+        for i, st in enumerate(strs[:PV_STRINGS]):
+            if isinstance(st, dict):
+                e = st.get("e")
+                out["pv_strings"][i] = {"e": e.strip() if isinstance(e, str) and re.fullmatch(r"sensor\.[a-z0-9_]+", e.strip()) else "",
+                                        "kwp": round(_num(st.get("kwp"), 0, 100, 0), 1)}
     for k in ("temp_color", "dach_dreh", *FEATURES):
         if isinstance(raw.get(k), bool):
             out[k] = raw[k]

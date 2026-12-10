@@ -111,6 +111,7 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Kühlgerät | `haus_kuehlgeraet` | Temperatur von Kühlschrank oder Gefriergerät (Warnung „zu warm“) |
 | Haus Frost | `haus_frost` | am Bereich: frostgefährdeter Raum; an Sensoren: Fühler für „Frostgefahr“ |
 | Haus Briefkasten | `haus_briefkasten` | Kontakt am Briefkasten („Post ist da“; Name mit Entnahme/Tür = Entnahmeklappe) |
+| Haus Lüftung | `haus_lueftung` | Lüftungsanlage ohne Integration „Lüftung CW300“ (Gerät oder Entitäten; Zuordnung nach Art und Name) |
 
 Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
@@ -121,7 +122,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Übersicht** in fünf Varianten: Hausschnitt, Cockpit, Etagen-Spalten, Aktiv-Fokus und Grundriss. Ohne Wahl erscheint am
   Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl.
   Im Cockpit stehen rechts unter „Energie“ kurze Karten für **Heizung** (Speicher oben/unten, Solar mit Leistung,
-  Vorlauf Ist/Soll, Kamin, Störung; aus der Integration Solarthermie oder der Heizungskarte) und **Lüftung** (Modus,
+  Vorlauf Ist/Soll, Kamin, Störung; aus der Integration Solarthermie oder der Heizungskarte, Status/Solarleistung/Störung
+  ohne Integration frei zuordenbar) und **Lüftung** (Modus,
   Stellwert, Außenluft, Filter-Rest, Störung; Lüftung CW300), jeweils nur, wenn erkannt. Ein Klick öffnet deren Seite.
 - **Kopfzeile** mit Status als Symbol und Zahl (Licht an, offene Fenster, heizende Räume, schwache Batterien,
   nicht erreichbare Geräte …), Wetter, Müllabfuhr und Terminen; ein Tipp öffnet die passende Seite.
@@ -165,7 +167,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Türen, beim Etagenwechsel über die Treppe mit „↑ OG“/„von EG“; Werkzeug „Türen“ im Editor, bei SVG-Plänen erkannt
   und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
   Etagen am breiten Monitor (dort Standard), auf Wunsch mit skizziertem Dach (Sattel-, Walm-, Pult- oder Flachdach, Knopf „Dach“) und der PV-Anlage darauf
-  (Module je String der Solar-Visualisierung auf der passenden Dachfläche, leuchten nach aktueller Leistung).
+  (Module je String der Solar-Visualisierung auf der passenden Dachfläche, leuchten nach aktueller Leistung; ohne sie
+  bis zu vier eigene Strings mit Sensor, kWp und Dachfläche).
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.
@@ -189,6 +192,10 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Lüftung:** Ist die Integration [Lüftung CW300](https://github.com/T-abr/ha_CW300_L-ftung) installiert, zeigt die
   Klimaseite eine Karte mit Stellwert, Modus (umschaltbar), Außen- und Ablufttemperatur, Bypass und Filterlaufzeit,
   dazu Sprünge auf Übersicht und Einstellungen der Lüftungsseite. Die Anlage wird ohne Einstellungen erkannt.
+  Jede andere Lüftung lässt sich unter Einstellungen → Haustechnik → Lüftung zuordnen (Modus als Auswahl oder Lüfter
+  mit Voreinstellungen, Stellwert, Temperaturen, Störung, Filter, optional Stoßlüften und Bypass) oder über das Label
+  „Haus Lüftung“ am Gerät; dort steht auch, welche Option „Abwesend“, „Normal“ und „Intensiv“ ist (sonst nach dem Namen
+  geschätzt, z. B. Away/Auto/Boost). Hausmodus, Luftqualität, Warnungen, Wartung und Wanddisplay laufen dann genauso.
   Warnregel „Lüftung“: Störung des Abluftlüfters als Alarm (nach einer Minute), fälliger Filterwechsel als Hinweis;
   dann in der Lüftungs-Integration die eigenen Meldungen ausschalten. Auf Wunsch zieht die Lüftung mit dem Hausmodus
   mit: Abwesend und Urlaub stellen sie auf „Abwesend“, zurück zu Hause wieder auf „Normal“.
@@ -196,9 +203,9 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   darüber, einstellbar; VOC nur bei Einheit ppb oder µg/m³) in den Raumkacheln der Klimaseite, auf der Raumseite und in
   der Karte „Luftqualität“ mit dem schlechtesten Raum. Die Raumkachel zeigt „Jetzt lüften, ca. 10 min“ bei schlechter
   Luft oder bei über 60 % Feuchte, wenn die Außenluft spürbar trockener ist, und „Fenster schließen“, wenn ein Fenster
-  länger als 15 Minuten offen ist und der Raum 2° kälter wurde; mit Lüftung CW300 dazu den Knopf „Stoßlüften“.
+  länger als 15 Minuten offen ist und der Raum 2° kälter wurde; mit einer Lüftung, die eine Stoßlüften-Taste hat, dazu den Knopf „Stoßlüften“.
   Warnregel „Luftqualität“: CO₂ 15 Minuten rot als Hinweis (nur Zuhause, nicht bei offenem Fenster). Auf Wunsch
-  schaltet die Lüftung CW300 von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück.
+  schaltet die Lüftung von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück.
 
 ### Energie, Strompreis und Prognose
 
@@ -233,6 +240,9 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   („PV heute 18,5 kWh · noch 4,3 · morgen 24,5 kWh“).
 - **Mit der Solar-Visualisierung verzahnt** (falls installiert): leere Energiefelder füllt sie automatisch, und die
   Energie-Seite springt direkt in ihre Ansichten.
+- **Ohne Solar-Visualisierung** genügen passende Entitäten: Meldet die Anlage Netz bzw. Speicher in zwei getrennten
+  Sensoren (Bezug/Einspeisung, Laden/Entladen), rechnet die Integration sie zu einem Sensor mit Vorzeichen zusammen;
+  ohne Verbrauchssensor rechnet sie den Hausverbrauch aus PV, Netz und Speicher (Einstellungen → Energie → Erweitert).
 
 ### Heizung, Wallbox und Haushaltsgeräte
 
@@ -292,13 +302,17 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **PIN für heikle Aktionen:** Tür öffnen, Alarm aus, Abwesend und Urlaub nur mit PIN, an Wandpanels und
   Wanddisplays oder überall. Die PIN bleibt in Home Assistant.
 - **Klingel-Overlay** mit Kamera, Live-Bild und Türöffner (Schalter, Taste oder Schloss).
-- **Kameras (UniFi Protect):** Karte „Kameras“ auf der Seite Sicherheit mit den Kamera-Kacheln und wie viele
+- **Kameras (UniFi Protect oder beliebige):** Karte „Kameras“ auf der Seite Sicherheit mit den Kamera-Kacheln und wie viele
   Kameras erreichbar sind. Ist die Integration [Protect Visualisierung](https://github.com/T-abr/ha-kamera-protect)
   installiert, zeigt die Karte die letzten Erkennungen (Person, Fahrzeug, Tier, Paket) und springt auf deren Seiten
   Live und Ereignisse, je Kamera direkt; ebenso das Klingel-Fenster (auf die Klingelkamera) und die Zeitleiste. Die
   Navigation hat den Eintrag „Kameras“ wie „Solar“. Warnregel „Kameras“: Kamera länger als 5 Minuten offline, alle
   Kameras weg (eine Meldung „Protect nicht erreichbar“), Festplatte der Konsole meldet einen Fehler. Auf Wunsch
   schalten Abwesend und Urlaub den Privatsphäre-Modus gewählter Kameras aus und zurück zu Hause wieder ein.
+  **Ohne Protect** nutzt die Visualisierung jede Kamera (`camera.*`) in einem Raum: Status und Warnregel (offline =
+  „nicht verfügbar“, alle weg = „Kameras nicht erreichbar“), Hausmodus-Kopplung mit einem Privatsphäre-Schalter je
+  Kamera (am Gerät erkannt oder in den Einstellungen gewählt, an = Privatsphäre) und Bewegungsmelder am Gerät der Kamera
+  als Erkennungen in Zeitleiste und Wanddisplay. Festplatte, Person/Tier/Paket und Sprünge gibt es nur mit Protect.
 - **Zeitleiste „Was war los?“** auf der Seite Sicherheit: Türen und Schlösser, Klingeln mit Standbild, Bewegung,
   Erkennungen der Kameras, Hausmodus und Alarme der letzten 1–14 Tage, nach Tag gruppiert und filterbar. Klingel-Standbilder bleiben 7 Tage
   (`/config/haus_visualisierung/klingel`, abschaltbar unter Einstellungen → Klingel).
@@ -394,6 +408,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 | Entität | `sensor.haus_alarme_aktiv` | Zahl der aktiven Alarme |
 | Entität | `sensor.haus_wetter` | Wetterwarnungen (Anzahl, Regen, Wind als Attribute) |
 | Entität | `sensor.haus_geraete` | Fertige Haushaltsgeräte, Einzelheiten im Attribut `geraete` |
+| Entität | `sensor.haus_netzleistung`, `sensor.haus_speicherleistung`, `sensor.haus_hausverbrauch` | Nur wenn eingestellt: Netz und Speicher aus getrennten Sensoren, berechneter Hausverbrauch (W) |
 | Entität | `scene.haus_…` | Szenen je Raum |
 | Entität | `sensor.haus_display_<kennung>`, Update-Entität | Inhalte und Firmware je Wanddisplay |
 | Dienst | `haus_visualisierung.display_tap` | Tipps vom Wanddisplay (Check, Hausmodus, Kacheln, Geräte quittieren) |
@@ -479,7 +494,7 @@ weiterhin offen bleibt.
 
 ## Entwicklung
 
-- Handbuch: Projekt-Dokument „Haus Visualisierung – Benutzerhandbuch“; Änderungen: `CHANGELOG.md`;
+- Handbuch: [Handbuch Haus Visualisierung](https://claude.ai/artifact/Y8YKJpYyLXGMfZcZ6wB1Wo) (Claude-Dokument); Änderungen: `CHANGELOG.md`;
   Performance: `PERFORMANCE.md`.
 - CHANGELOG: Jeder Pull Request legt seinen Eintrag als Datei in `changelog.d/` ab (Aufbau: `changelog.d/README.md`),
   so gibt es beim Mergen keine Konflikte. Vorschau des nächsten Versionsabschnitts: `python3 scripts/changelog.py`.

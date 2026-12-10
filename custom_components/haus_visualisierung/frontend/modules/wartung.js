@@ -9,7 +9,7 @@
 
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon, isOn, NF0, num } from "./grundlagen.js";
-import { ventEntities } from "./lueftung.js";
+import { isCw300, ventEntities } from "./lueftung.js";
 import { langCls } from "./bausteine.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -72,9 +72,9 @@ const maintEnabled = (L) => !L.maintenance || L.maintenance.enabled !== false;
 /** Feste Aufgabe „Lüftungsfilter (CW300)“, wenn die Lüftung erkannt ist und der Schalter an ist */
 function cwTask(h, L) {
   if (!h || !h.states || !maintEnabled(L) || (L.maintenance && L.maintenance.cw300 === false)) return null;
-  const E = ventEntities(h);
+  const E = ventEntities(h, L);
   if (!E.filter_laufzeit || !h.states[E.filter_laufzeit]) return null;
-  return { id: CW300, title: "Lüftungsfilter (CW300)", icon: "mdi:air-filter", mode: "stunden", cw: E, note: "Filterlaufzeit zählt die Lüftung" };
+  return { id: CW300, title: isCw300(h, E.filter_laufzeit) ? "Lüftungsfilter (CW300)" : "Lüftungsfilter", icon: "mdi:air-filter", mode: "stunden", cw: E, note: "Filterlaufzeit zählt die Lüftung" };
 }
 /** Alle Aufgaben: aus den Einstellungen plus die feste CW300-Aufgabe */
 const allTasks = (L, h) => (maintEnabled(L) ? [...((L.maintenance && L.maintenance.tasks) || []), ...[cwTask(h, L)].filter(Boolean)] : []);
@@ -272,7 +272,7 @@ function hoursRowHTML(t, p, h) {
 function cwRowHTML(M, h) {
   const E = h ? ventEntities(h) : {};
   if (!E.filter_laufzeit) return "";
-  return `<div class="srow"><span class="lbl">Lüftungsfilter (CW300)<small>Feste Aufgabe mit Filterlaufzeit und Wechselintervall der Lüftung; „Erledigt“ setzt die Laufzeit an der Lüftung zurück. Die Meldung „Filter wechseln“ kommt dann aus der Wartung.</small></span><label class="tgl"><input type="checkbox" data-set="maintenance.cw300" data-bool="1" ${M.cw300 !== false ? "checked" : ""}><span></span></label></div>`;
+  return `<div class="srow"><span class="lbl">Lüftungsfilter${isCw300(h, E.filter_laufzeit) ? " (CW300)" : ""}<small>Feste Aufgabe mit Filterlaufzeit und Wechselintervall der Lüftung; „Erledigt“ setzt die Laufzeit an der Lüftung zurück${E.filter_zurucksetzen ? "" : " (dazu unter Haustechnik → Lüftung „Filter zurücksetzen“ zuordnen)"}. Die Meldung „Filter wechseln“ kommt dann aus der Wartung.</small></span><label class="tgl"><input type="checkbox" data-set="maintenance.cw300" data-bool="1" ${M.cw300 !== false ? "checked" : ""}><span></span></label></div>`;
 }
 function newTask(tpl) {
   const T = TEMPLATES.find(([k]) => k === tpl);

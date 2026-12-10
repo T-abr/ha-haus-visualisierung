@@ -23,6 +23,7 @@ from .const import (
 from .display import sanitize_displays
 from .maintenance import MODES as MAINT_MODES, UNITS as MAINT_UNITS
 from .grundriss import sanitize_grundriss
+from .lueftung import KEYS as VENT_KEYS, MODES as VENT_MODES
 from .personen import PERSON_DEFAULT, TOPIC_IDS, WHERE
 from .scenes import sanitize_scenes
 
@@ -292,7 +293,7 @@ def _heating(raw: dict) -> dict:
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["area"] = str(raw.get("area", ""))[:60] if isinstance(raw.get("area"), str) else ""
-    for key in ("stove", "stove_pump", "curve", "mixer", "flow", "outdoor"):
+    for key in ("stove", "stove_pump", "curve", "mixer", "flow", "outdoor", "solar_status", "solar_power", "solar_fault"):
         out[key] = _entity(raw.get(key))
     out["tank"] = [e for e in (_entity(x) for x in raw.get("tank", []) if isinstance(raw.get("tank"), list)) if e][:8]
     out["tank_min"] = _int(raw.get("tank_min"), 0, 90, out["tank_min"])
@@ -325,13 +326,14 @@ def _wallbox(raw: dict) -> dict:
 
 
 def _energy(raw: dict) -> dict:
-    """Seite „Energie“: Schalter, Speicher-Leistung (Sensor) und Vorzeichen."""
+    """Seite „Energie“: Schalter, Speicher-Leistung (Sensor), Vorzeichen und getrennte Sensoren (energierechner.py)."""
     out = copy.deepcopy(DEFAULT_LAYOUT["energy"])
-    for key in ("enabled", "grid_invert", "battery_invert"):
+    for key in ("enabled", "grid_invert", "battery_invert", "house_calc"):  # battery_invert: nur bool, sonst None = automatisch
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
-    bp = _entity(raw.get("battery_power"))
-    out["battery_power"] = bp if bp.startswith("sensor.") else ""
+    for key in ("battery_power", "grid_import", "grid_export", "battery_charge", "battery_discharge"):
+        val = _entity(raw.get(key))
+        out[key] = val if val.startswith("sensor.") and not val.startswith(("sensor.haus_netzleistung", "sensor.haus_speicherleistung", "sensor.haus_hausverbrauch")) else ""
     return out
 
 
@@ -491,11 +493,15 @@ def _water(raw: dict) -> dict:
 
 
 def _lueftung(raw: dict) -> dict:
-    """Lüftung: Karte zeigen, Hausmodus koppeln."""
+    """Lüftung: Karte zeigen, Hausmodus koppeln, Entitäten und Modi frei zuordnen (leer = automatisch)."""
     out = copy.deepcopy(DEFAULT_LAYOUT["lueftung"])
-    for key in out:
+    for key in ("enabled", "house_mode"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
+    ents = raw.get("ents") if isinstance(raw.get("ents"), dict) else {}
+    out["ents"] = {k: e for k in VENT_KEYS if (e := _entity(ents.get(k)))}
+    modes = raw.get("modes") if isinstance(raw.get("modes"), dict) else {}
+    out["modes"] = {k: v.strip()[:60] for k in VENT_MODES if isinstance(v := modes.get(k), str) and v.strip()}
     return out
 
 
@@ -527,12 +533,15 @@ def _luft(raw: dict) -> dict:
 
 
 def _kameras(raw: dict) -> dict:
-    """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus."""
+    """Kameras: Karte zeigen, Hausmodus koppeln, Kameras für den Privatsphäre-Modus, Schalter ohne Protect."""
     out = copy.deepcopy(DEFAULT_LAYOUT["kameras"])
     for key in ("enabled", "house_mode"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["privacy"] = [e for e in _str_list(raw.get("privacy")) if e.startswith("camera.")][:32]
+    sw = raw.get("switches") if isinstance(raw.get("switches"), dict) else {}
+    out["switches"] = {k: v for k, v in list(sw.items())[:32]
+                       if isinstance(k, str) and k.startswith("camera.") and isinstance(v, str) and v.startswith("switch.")}
     return out
 
 

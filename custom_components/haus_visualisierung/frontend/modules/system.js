@@ -24,7 +24,7 @@ function layoutRefs(L) {
   add((L.wallpanel || {}).weather, "Wandpanel · Wetter", "displays");
   add((L.wallpanel || {}).wake_entity, "Wandpanel · Aufwecken", "displays");
   const HE = L.heating || {};
-  ["stove", "stove_pump", "curve", "mixer", "flow", "outdoor"].forEach((k) => add(HE[k], `Heizung · ${k}`, "technik"));
+  ["stove", "stove_pump", "curve", "mixer", "flow", "outdoor", "solar_status", "solar_power", "solar_fault"].forEach((k) => add(HE[k], `Heizung · ${k}`, "technik"));
   (HE.tank || []).forEach((e) => add(e, "Heizung · Speicher", "technik"));
   const WB = L.wallbox || {};
   ["power", "mode", "soc", "limit", "energy", "connected", "charging", "range"].forEach((k) => add(WB[k], `Wallbox · ${k}`, "energie"));

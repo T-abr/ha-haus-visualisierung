@@ -1091,8 +1091,8 @@ def einstellungen_reiter():
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
     sec_of = lambda t: (stab(pg, t), secs(t))[1]
     check("ST: Energie mit Energie, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
-    check("ST: Haustechnik mit Heizung, Wasser und Gas, Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
-          sec_of("technik") == ["heizung", "wasser-und-gas", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
+    check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
+          sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
           and "muellabfuhr-und-termine" in sec_of("darstellung") and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -2596,6 +2596,62 @@ def solar_verzahnt():
 
 
 @gruppe("energie")
+def rechen_sensoren():
+    # ---------- Ohne Solar-Visualisierung: Netz/Speicher aus getrennten Sensoren, berechneter Hausverbrauch (energierechner.py) ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(600)
+    pg.evaluate("""(() => {
+      const a = window.__api, W = { device_class: 'power', unit_of_measurement: 'W' };
+      a.set('sensor.haus_netzleistung', -1000, { ...W, friendly_name: 'Haus Netzleistung' });
+      a.set('sensor.haus_speicherleistung', 800, { ...W, friendly_name: 'Haus Speicherleistung' });
+      a.set('sensor.haus_hausverbrauch', 1234, { ...W, friendly_name: 'Haus Hausverbrauch', quellen: { pv: 'sensor.pv_leistung', netz: 'sensor.haus_netzleistung', speicher: '' } });
+      const L = structuredClone(document.querySelector('haus-visualisierung-panel')._layout);
+      L.header = { pv: '', battery: '', power: '', grid: '' };
+      L.energy = { ...L.energy, battery_power: '', grid_invert: true, battery_invert: true, grid_import: 'sensor.bezug', grid_export: 'sensor.einspeisung',
+        battery_charge: 'sensor.laden', battery_discharge: 'sensor.entladen', house_calc: true };
+      a.layoutCb({ layout: L });
+    })()"""); pg.wait_for_timeout(500)
+    en = pg.evaluate(f"(() => {{ const e = {PP}._model.energy || {{}}; return [e.grid, e.bat, e.house, e.gridInv, e.batInv]; }})()")
+    check("RS: Rechen-Sensoren werden genommen, Umkehr gilt nicht für sie",
+          en == ["sensor.haus_netzleistung", "sensor.haus_speicherleistung", "sensor.haus_hausverbrauch", False, False])
+    check("RS: berechneter Hausverbrauch auf der Energie-Seite", "1,2 kW" in pg.locator(f"{P} .enode.hub").inner_text().replace("\n", " "))
+    # abgewählt: Rechen-Sensoren nicht mehr genutzt, auch wenn die Entitäten noch da sind
+    pg.evaluate("""(() => { const a = window.__api, L = structuredClone(document.querySelector('haus-visualisierung-panel')._layout);
+      L.energy = { ...L.energy, grid_import: '', battery_charge: '', house_calc: false }; a.layoutCb({ layout: L }); })()"""); pg.wait_for_timeout(500)
+    en = pg.evaluate(f"(() => {{ const e = {PP}._model.energy || {{}}; return [e.bat, e.house, e.batInv]; }})()")
+    check("RS: abgewählt – Speicher und Hausverbrauch nicht aus den Rechen-Sensoren", en[0] != "sensor.haus_speicherleistung" and en[1] != "sensor.haus_hausverbrauch")
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'energie', 'energie')
+    check("RS: Einstellungen – getrennte Sensoren und Hausverbrauch unter „Erweitert“",
+          all(pg.locator(f'{P} [data-set="energy.{k}"]').count() == 1 for k in ("grid_import", "grid_export", "battery_charge", "battery_discharge", "house_calc")))
+    inp = pg.locator(f'{P} input[data-set="energy.grid_export"]'); inp.fill("sensor.einspeisung2"); inp.dispatch_event("change"); pg.wait_for_timeout(100)
+    check("RS: Eingabe landet im Entwurf", pg.evaluate(f"{PP}._draft.energy.grid_export") == "sensor.einspeisung2")
+
+
+@gruppe("energie")
+def speicher_aus_energie_dashboard():
+    # ---------- Speicher-Leistung aus dem Energie-Dashboard (dort positiv = Entladen): „Speicher umkehren“ automatisch an ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(600)
+    lay = lambda e: pg.evaluate("""(e) => { const a = window.__api, L = structuredClone(document.querySelector('haus-visualisierung-panel')._layout);
+      L.energy = { ...L.energy, battery_power: '', ...e }; a.layoutCb({ layout: L }); }""", e) or pg.wait_for_timeout(400)
+    pg.evaluate("""(async () => { const a = window.__api;
+      a.set('sensor.dashboard_speicher', 500, { device_class: 'power', unit_of_measurement: 'W', friendly_name: 'Speicher' });
+      a.prefs = { energy_sources: [{ type: 'battery', stat_energy_from: 'sensor.speicher_entladen_gesamt', stat_energy_to: 'sensor.speicher_laden_gesamt', stat_rate: 'sensor.dashboard_speicher' }], device_consumption: [] };
+      const m = await import('/modules/erkennung.js'); m.energyPrefsReset(); m.energyPrefs(a.hass); })()"""); pg.wait_for_timeout(300)
+    lay({"battery_invert": None})
+    en = lambda: pg.evaluate(f"(() => {{ const e = {PP}._model.energy || {{}}; return [e.bat, e.batInv]; }})()")
+    check("ED: Speicher aus dem Energie-Dashboard automatisch umgekehrt", en() == ["sensor.dashboard_speicher", True])
+    lay({"battery_invert": False})
+    check("ED: vom Nutzer ausgeschaltet bleibt aus", en() == ["sensor.dashboard_speicher", False])
+    lay({"battery_invert": None})
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'energie', 'energie')
+    tg = pg.locator(f'{P} input[data-set="energy.battery_invert"]')
+    check("ED: Schalter in den Einstellungen steht automatisch an, mit Hinweis", tg.is_checked() and "Energie-Dashboard" in pg.locator(f'{P} .srow:has(input[data-set="energy.battery_invert"])').text_content())
+    pg.locator(f'{P} [data-set="energy.battery_invert"] + span').click(); pg.wait_for_timeout(100)
+    check("ED: Nutzer kann ihn ausschalten (landet im Entwurf)", pg.evaluate(f"{PP}._draft.energy.battery_invert") is False)
+
+
+@gruppe("energie")
 def strompreis():
     # ---------- Strompreis und Kosten (Energie-Seite, Wallbox) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
@@ -3928,7 +3984,9 @@ def lueftung():
 
     # Einstellungen: Abschnitt „Lüftung“ im Reiter Energie & Technik, nur mit Anlage
     pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik")
-    check("LV: ohne Anlage kein Abschnitt", pg.locator(f"{P} .snav[data-sk=lueftung]").count() == 0)
+    sek(pg, "lueftung"); sec = pg.locator(f"{P} .set[data-sec=lueftung]")
+    check("LV: ohne Anlage Abschnitt zum Zuordnen (Felder, keine Regel)", "Keine Lüftung erkannt" in sec.inner_text()
+          and sec.locator('[data-set="lueftung.ents.modus"]').count() == 1 and sec.locator('[data-set="alerts.builtin.lueftung"]').count() == 0)
     pg.goto(dense + "?lueftung&view=einstellungen"); pg.wait_for_timeout(600); stab(pg, "technik", "lueftung")
     sec = pg.locator(f"{P} .set[data-sec=lueftung]")
     check("LV: Abschnitt mit Karte, Regel (an) und Hausmodus-Kopplung (aus)", sec.count() == 1
@@ -3941,6 +3999,33 @@ def lueftung():
     mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?lueftung&view=klima"); mp.wait_for_timeout(900)
     check("LV: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .lv").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
+
+
+@gruppe("lueftung")
+def lueftung_frei():
+    # ---------- Lüftung ohne CW300: Entitäten und Modi frei zugeordnet (select bzw. fan) ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=klima"); pg.wait_for_timeout(700)
+    pg.evaluate("window.__api.set('select.fremde_kwl', 'Auto', { friendly_name: 'KWL Betriebsart', options: ['Off', 'Away', 'Auto', 'Boost'] })")
+    pg.evaluate("window.__api.set('sensor.fremde_kwl_stufe', '55', { friendly_name: 'KWL Stufe', unit_of_measurement: '%' })")
+    lay = lambda v: pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, lueftung: {{ ...p._layout.lueftung, ...{v} }} }}; p._dirty = true; p._flush(); }})()")
+    lay("{ ents: { modus: 'select.fremde_kwl', stellwert: 'sensor.fremde_kwl_stufe' } }"); pg.wait_for_timeout(400)
+    card = pg.locator(f"{P} .lv")
+    names = [x.inner_text() for x in card.locator(".wbmodes [data-act=select-opt]").all()]
+    check("LF: Karte mit fremder Lüftung, Optionen als feste Modi benannt, ohne Sprünge", card.count() == 1 and names == ["Aus", "Abwesend", "Normal", "Intensiv"]
+          and "55 %" in card.inner_text() and card.locator(".lvjump").count() == 0 and card.locator('.wbmodes .on[data-opt="Auto"]').count() == 1)
+    card.locator('.wbmodes [data-opt="Boost"]').click(); pg.wait_for_timeout(300)
+    check("LF: Modus wählen → select.select_option mit der Option der Anlage", ["select", "select_option", {"entity_id": "select.fremde_kwl", "option": "Boost"}] in pg.evaluate("window.__api.log"))
+    lay("{ modes: { normal: 'Boost', intensiv: 'Auto' } }"); pg.wait_for_timeout(300)
+    check("LF: eigene Zuordnung der Modi gilt", card.locator('.wbmodes [data-opt="Auto"]').inner_text() == "Intensiv")
+    pg.evaluate("window.__api.set('fan.fremde_kwl', 'on', { friendly_name: 'KWL', preset_modes: ['Home', 'Away', 'Boost'], preset_mode: 'Home', percentage: 40 })")
+    lay("{ ents: { modus: 'fan.fremde_kwl' }, modes: {} }"); pg.wait_for_timeout(400)
+    check("LF: Lüfter (fan): Voreinstellungen und Prozentwert", "40 %" in card.inner_text() and card.locator('.wbmodes .on[data-opt="Home"]').inner_text() == "Normal")
+    card.locator('.wbmodes [data-opt="Away"]').click(); pg.wait_for_timeout(200)
+    card.locator('.wbmodes [data-opt="aus"]').click(); pg.wait_for_timeout(200)
+    log = pg.evaluate("window.__api.log")
+    check("LF: Lüfter: Voreinstellung setzen bzw. ausschalten", ["fan", "set_preset_mode", {"entity_id": "fan.fremde_kwl", "preset_mode": "Away"}] in log
+          and ["fan", "turn_off", {"entity_id": "fan.fremde_kwl"}] in log)
 
 @gruppe("uebersicht_technik")
 def karten_heizung_lueftung():
@@ -3955,6 +4040,17 @@ def karten_heizung_lueftung():
     check("HL: ohne Solarthermie Werte der Heizungskarte (Speicher oben/unten, Vorlauf Ist mit Soll)",
           all(x in t for x in ("Speicher", "61,3°", "34,2°", "Vorlauf", "31,5°", "Soll 27,6°", "Kamin", "68,5°")) and "Solar" not in t)
     check("HL: ohne Heizungsseite Klick auf den Heizungsraum", heat.get_attribute("data-act") == "go" and heat.get_attribute("data-to") == "raum/heizungsraum")
+    # ohne Solarthermie: Status, Solarleistung und Störung frei zugeordnet (Solarpumpe als Binärsensor, Leistung in W)
+    pg.evaluate("window.__api.set('binary_sensor.solarpumpe', 'on', { friendly_name: 'Solarpumpe' })")
+    pg.evaluate("window.__api.set('sensor.solar_waerme', 1850, { friendly_name: 'Solarwärme', device_class: 'power', unit_of_measurement: 'W' })")
+    pg.evaluate("window.__api.set('binary_sensor.solar_fehler', 'off', { friendly_name: 'Solar Fehler', device_class: 'problem' })")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, heating: {{ ...p._layout.heating, solar_status: 'binary_sensor.solarpumpe', solar_power: 'sensor.solar_waerme', solar_fault: 'binary_sensor.solar_fehler' }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    t = heat.inner_text()
+    check("HL: ohne Solarthermie eigene Felder: Solar mit Leistung und „Lädt“", all(x in t for x in ("Solar", "1,9 kW", "Lädt", "61,3°")) and "Störung" not in t)
+    pg.evaluate("window.__api.set('binary_sensor.solarpumpe', 'off')"); pg.evaluate("window.__api.set('sensor.solar_waerme', 0)"); pg.wait_for_timeout(300)
+    check("HL: eigene Felder: Pumpe aus → „Ruhe“", "Ruhe" in heat.inner_text())
+    pg.evaluate("window.__api.set('binary_sensor.solar_fehler', 'on')"); pg.wait_for_timeout(300)
+    check("HL: eigene Störung rot in Kopf und Zeile", "fault" in (heat.get_attribute("class") or "") and heat.locator(".erow.warn").count() == 1)
 
     pg.goto(dense + "?ov=cockpit&lueftung"); pg.wait_for_timeout(800)
     t = heat.inner_text()
@@ -3962,6 +4058,11 @@ def karten_heizung_lueftung():
           all(x in t for x in ("Solar", "2,4 kW", "Lädt", "61,3°", "34,2°", "31,5°", "Soll 32,4°")))
     check("HL: Klick öffnet die Heizungsseite", heat.get_attribute("data-act") == "link" and heat.get_attribute("data-path") == "/solarthermie")
     check("HL: Kamin erst, wenn er heizt", "Kamin" not in t)
+    pg.goto(dense + "?view=einstellungen/technik&lueftung"); pg.wait_for_timeout(700); auf(pg)
+    ph = lambda k: pg.locator(f'{P} input[data-set="heating.{k}"]').get_attribute("placeholder") or ""
+    check("HL: Einstellungen nennen die Felder der Solarthermie als automatisch", "sensor.solarthermie_status" in ph("solar_status")
+          and "sensor.solarthermie_solarleistung" in ph("solar_power") and "binary_sensor.solarthermie_storung" in ph("solar_fault"))
+    pg.goto(dense + "?ov=cockpit&lueftung"); pg.wait_for_timeout(800)
     pg.evaluate("window.__api.set('binary_sensor.solarthermie_kamin', 'on')"); pg.wait_for_timeout(300)
     check("HL: Kamin heizt", "Kamin" in heat.inner_text())
     pg.evaluate("window.__api.set('binary_sensor.solarthermie_storung', 'on')"); pg.wait_for_timeout(300)
@@ -4060,6 +4161,38 @@ def kameras():
     mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=sicherheit"); mp.wait_for_timeout(900)
     check("KA: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .kam").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
+
+
+@gruppe("kameras")
+def kameras_allgemein():
+    # ---------- Kameras ohne UniFi Protect: Karte zählt die Kacheln, Privatsphäre-Schalter frei wählbar ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(600)
+    pg.evaluate("""(() => { const a = window.__api, h = a.hass, E = {};
+      for (const [k, e] of Object.entries(h.entities)) E[k] = e.platform === 'unifiprotect' ? { ...e, platform: 'reolink' } : e;
+      E['switch.g6_entry_privacy'] = { entity_id: 'switch.g6_entry_privacy', device_id: 'dev_entry', platform: 'reolink' };
+      h.entities = E; a.set('switch.g6_entry_privacy', 'off', { friendly_name: 'Eingang Privatsphäre' }); })()"""); pg.wait_for_timeout(200)
+    stab(pg, "raeume"); stab(pg, "alarme", "kameras")
+    sec = pg.locator(f"{P} .set[data-sec=kameras]")
+    inp = sec.locator("[data-kamsw]")
+    check("KO: Abschnitt ohne Protect mit Schalter je Kamera (je Gerät eine)", sec.count() == 1
+          and [x.get_attribute("data-kamsw") for x in inp.all()] == ["camera.g6_einfahrt", "camera.g6_entry"] and "nur mit UniFi Protect" in sec.locator(".hint").first.inner_text())
+    entry = sec.locator('[data-kamsw="camera.g6_entry"]')
+    check("KO: Schalter am Gerät automatisch erkannt", "switch.g6_entry_privacy" in (entry.get_attribute("placeholder") or "")
+          and sec.locator('[data-set="kameras.house_mode"]').count() == 1 and sec.locator("[data-kampriv]").count() == 1)
+    other = sec.locator('[data-kamsw="camera.g6_einfahrt"]')
+    other.fill("switch.einfahrt_aufnahme"); other.dispatch_event("change"); pg.wait_for_timeout(200)
+    check("KO: gewählter Schalter landet im Entwurf, Kamera dann wählbar",
+          pg.evaluate(f"{PP}._draft.kameras.switches") == {"camera.g6_einfahrt": "switch.einfahrt_aufnahme"}
+          and pg.locator(f"{P} .set[data-sec=kameras] [data-kampriv]").count() == 2)
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(500)
+    pg.evaluate("""(() => { const a = window.__api, h = a.hass, E = {};
+      for (const [k, e] of Object.entries(h.entities)) E[k] = e.platform === 'unifiprotect' ? { ...e, platform: 'reolink' } : e;
+      h.entities = E; const P = { ...h.panels }; delete P['protect']; h.panels = P; a.set('camera.g6_einfahrt', 'unavailable'); })()"""); pg.wait_for_timeout(200)
+    pg.evaluate(f"{PP}._dirty = true; {PP}._flush()"); pg.wait_for_timeout(300)
+    card = pg.locator(f"{P} .kam")
+    check("KO: Karte ohne Protect zählt die Kacheln", card.count() == 1 and "online" in card.locator(".kams").inner_text()
+          and "von" in card.locator(".kams").inner_text() and card.locator(".kamjump").count() == 0)
 
 
 @gruppe("grundriss")
@@ -4563,6 +4696,11 @@ def grundriss_erweiterungen():
     d3("{ pv_dach: false }")
     check("GR-Ext: PV auf dem Dach abschaltbar", pg.locator(f"{P} .gp3r").count() == 1 and pg.locator(f"{P} .gppv").count() == 0)
     pg.evaluate("delete window.__api.hass.panels['solar-visualisierung'].config.strings")
+    # ohne Solar-Strings eigene Strings: String 1 anteilig aus der Gesamt-PV (nach kWp), String 2 mit eigenem Sensor
+    pg.evaluate("window.__api.set('sensor.pv_ost', 700, { device_class: 'power', unit_of_measurement: 'W' })")
+    d3('{ pv_kwp: 4, pv_seite: ["s", "n"], pv_strings: [{ e: "", kwp: 0 }, { e: "sensor.pv_ost", kwp: 2 }, { e: "", kwp: 0 }, { e: "", kwp: 0 }] }'); r = pv()
+    check("GR-Ext: eigene PV-Strings ohne Solar-Visualisierung – Fläche, Module, Leistung je String",
+          [x[:4] for x in r] == [[0, "0", 9, True], [1, "1", 5, True]] and r[0][4].endswith(" kW") and r[1][4] == "700 W")
     d3('{ dach_form: "walm" }'); r = roof()
     check("GR-Ext: Walmdach mit Trapezen und Walmdreiecken", r and r[0] == "walm" and r[3] == 4)
     d3('{ dach_dreh: true }'); r = roof()
@@ -4603,7 +4741,7 @@ def grundriss_erweiterungen():
     # Schalter in den Einstellungen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
     n = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
-    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“ und kWp der PV)", n == 13)
+    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“, Sensor und kWp je PV-String)", n == 20)
     check("GR-Ext: Norden im Plan und Dachfläche der PV wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.nord\"] option')].map(o => o.value).join()") == "0,90,180,270"
           and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")

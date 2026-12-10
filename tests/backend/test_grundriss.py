@@ -60,11 +60,11 @@ def test_sanitize() -> None:
     assert (d["dach_form"], d["dach_dreh"]) == ("walm", True)
     assert sanitize_grundriss({"dach_form": "kuppel", "dach_dreh": 1})["dach_form"] == "sattel"
     # PV auf dem Dach: Norden nur in 90°-Schritten, Fläche je String aus der Liste (aufgefüllt), kWp begrenzt
-    assert (sw["nord"], sw["pv_seite"], sw["pv_kwp"]) == (0, ["auto", "auto"], 0)
+    assert (sw["nord"], sw["pv_seite"], sw["pv_kwp"]) == (0, ["auto"] * 4, 0)
     pv = sanitize_grundriss({"nord": 90, "pv_seite": ["w", "dach", "s"], "pv_kwp": 9.84})
-    assert (pv["nord"], pv["pv_seite"], pv["pv_kwp"]) == (90, ["w", "auto"], 9.8)
+    assert (pv["nord"], pv["pv_seite"], pv["pv_kwp"]) == (90, ["w", "auto", "s", "auto"], 9.8)
     pv = sanitize_grundriss({"nord": 45, "pv_seite": ["o"], "pv_kwp": 500})
-    assert (pv["nord"], pv["pv_seite"], pv["pv_kwp"]) == (0, ["o", "auto"], 100)
+    assert (pv["nord"], pv["pv_seite"], pv["pv_kwp"]) == (0, ["o", "auto", "auto", "auto"], 100)
     assert sanitize_grundriss({"nord": True, "pv_kwp": "9"})["nord"] == 0
     assert sanitize({"grundriss": {"floors": {"eg": eg}}})["grundriss"]["floors"]["eg"] == eg
     assert sanitize({"overview_style": "grundriss"})["overview_style"] == "grundriss"

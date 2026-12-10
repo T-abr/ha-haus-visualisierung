@@ -23,13 +23,14 @@ import { pinSettingsHTML } from "./pin.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
 import { advanced, markDirty, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
-import { headerOf } from "./solar.js";
+import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navSet, navSettingsHTML } from "./navigation.js";
-import { lvPanel, ventEntities } from "./lueftung.js";
+import { isCw300, LV_FIELDS, LV_MODES, lvPanel, MODES as LV_MODE_KEYS, modeOptions, ventEntities, ventMode } from "./lueftung.js";
+import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
-import { protectCams, pvPanel } from "./kameras.js";
+import { autoSwitch, oneCamPerDevice, protectCams, pvPanel } from "./kameras.js";
 import { planSettingsHTML } from "./grundriss.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 import { defCss, useCss } from "./stile.js";
@@ -106,7 +107,7 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["mold", "Schimmelrisiko – jetzt lüften (Raumfeuchte zu hoch)", "Warnung"], ["appliances", "Fertig melden", "Hinweis"], ["maintenance", "Fällige Wartung melden", "Hinweis"],
   ["weather", "Gilt in diesen Hausmodi", "Warnung"], ["water_flow", "Dauerfluss nachts melden", "Warnung"], ["lueftung", "Störung und Filterwechsel melden", "Alarm · Hinweis"],
   ["luft", "CO₂ lange schlecht melden", "Hinweis"],
-  ["kameras", "Kamera offline, Protect nicht erreichbar, Festplatte (UniFi Protect)", "Warnung"],
+  ["kameras", "Kamera offline, alle Kameras nicht erreichbar, Festplatte (nur UniFi Protect)", "Warnung"],
   ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
   ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
   ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"],
@@ -144,6 +145,20 @@ const dragHandle = (label) => `<button class="drag" data-drag aria-label="${esc(
    und jede Schaltfläche trägt ihren Namen als aria-label. */
 const modeChips = (path, cur, title) => `<span class="mchips" title="${title}">${HOUSE_MODES.map(([k, t, i]) => `<button class="mchip${cur.includes(k) ? " on" : ""}" data-act="s-mode-chip" data-path="${path}" data-m="${k}" title="${t}" aria-label="${t}" aria-pressed="${cur.includes(k)}">${icon(i)}</button>`).join("")}</span>`;
 const modeLegend = (text) => `<div class="mlegend"><small>${text}:</small><span class="mlist">${HOUSE_MODES.map(([, t, i]) => `<span class="mleg">${icon(i)}${t}</span>`).join("")}</span></div>`;
+/** Zeilen für getrennte Sensoren und berechneten Hausverbrauch (Rechen-Sensoren des Backends, energierechner.py), unter „Erweitert“. */
+function calcSettingsHTML(h, D) {
+  const E = D.energy || {};
+  const inp = (key, label, hint) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>
+    <input class="inp w" list="dl-sensor" data-set="energy.${key}" value="${esc(E[key] || "")}" placeholder="sensor.…"></div>`;
+  const st = h && h.states && h.states[CALC_IDS.house], q = (st && st.attributes.quellen) || {};
+  const used = st ? [q.pv && `PV ${q.pv}`, q.netz && `Netz ${q.netz}`, q.speicher && `Speicher ${q.speicher}`].filter(Boolean).join(", ") : "";
+  return `<p class="hint">Getrennte Sensoren (beide Richtungen je ≥ 0, wie viele Wechselrichter und Zähler sie melden) rechnet die Integration zu einem Sensor mit Vorzeichen zusammen. Er wird genommen, solange das Feld darüber leer ist.</p>
+    ${inp("grid_import", "Netz: Bezug", `zusammen mit Einspeisung → ${CALC_IDS.grid}`)}
+    ${inp("grid_export", "Netz: Einspeisung", "Leistung ins Netz")}
+    ${inp("battery_charge", "Speicher: Laden", `zusammen mit Entladen → ${CALC_IDS.bat}`)}
+    ${inp("battery_discharge", "Speicher: Entladen", "Leistung aus dem Speicher")}
+    <div class="srow"><span class="lbl">Hausverbrauch berechnen<small>ohne eigenen Verbrauchssensor: PV + Netz − Speicher → ${CALC_IDS.house}${used ? `; genutzt: ${esc(used)}` : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.house_calc" data-bool="1" ${E.house_calc ? "checked" : ""}><span></span></label></div>`;
+}
 const floorGroup = (f) => (f.outdoor ? "outdoor" : f.level !== null && f.level < 0 ? "lower" : "upper");
 const sortIds = (list) => [...list.children].filter((c) => c.classList.contains("sitem")).map((c) => c.dataset.sortId);
 
@@ -227,6 +242,9 @@ const EinstellungenMixin = (Base) => class extends Base {
       <label class="tgl"><input type="checkbox" data-set="${key}" data-bool="1" ${D[key] ? "checked" : ""}><span></span></label></div>`;
     // Leere Felder füllt die Solar-Visualisierung (falls installiert): Vorschlag als Platzhalter zeigen
     const autoH = headerOf(this._hass, { header: {} });
+    // Speicher umkehren: eingestellt gilt, sonst automatisch wie auf der Energie-Seite (Energie-Dashboard → an)
+    const batAuto = typeof D.energy.battery_invert !== "boolean" && !!(this._model && this._model.energy && this._model.energy.batInv);
+    const batInv = typeof D.energy.battery_invert === "boolean" ? D.energy.battery_invert : batAuto;
     const ent = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span>
       <input class="inp w" list="dl-sensor" data-set="header.${key}" value="${esc(D.header[key] || "")}" placeholder="${autoH[key] ? `leer = automatisch: ${esc(autoH[key])}` : "sensor.…"}"></div>`;
     const views = [["overview", "Übersicht"], ...NAV.slice(1).filter(([k]) => k !== "automationen").map(([k, t]) => [k, t])]; // Automationen: nur Admins, keine Startseite für alle
@@ -258,12 +276,13 @@ const EinstellungenMixin = (Base) => class extends Base {
         <p class="hint">Diese Werte stehen im Dach des Hausschnitts und auf der Seite „Energie“ (Energiefluss, Bilanz heute, Verlauf 24 h; die Wallbox steht weiter unten). Ein Tipp aufs Dach öffnet die Seite „Energie“; ohne Energiedaten die erste Verknüpfung.${autoH.pv || autoH.battery || autoH.power ? " Leere Felder füllt die Solar-Visualisierung automatisch (PV, Akku, AC-Hausverbrauch); der Netz-Sensor bleibt von Hand." : ""}</p>
         ${ent("pv", "PV-Leistung", "z. B. sensor.growatt_modbus_…_pv_power")}
         ${ent("battery", "Akku-Ladestand", "in %")}
-        ${ent("power", "Hausverbrauch", "z. B. dein AC-seitig berechneter Verbrauch")}
-        ${ent("grid", "Netz", "positiv = Bezug, negativ = Einspeisung")}
+        ${ent("power", "Hausverbrauch", "z. B. dein AC-seitig berechneter Verbrauch; ohne Sensor unter „Erweitert“ berechnen lassen")}
+        ${ent("grid", "Netz", "positiv = Bezug, negativ = Einspeisung; getrennte Sensoren unter „Erweitert“")}
         ${advanced(`<div class="srow"><span class="lbl">Speicher-Leistung<small>positiv = Laden, negativ = Entladen; leer = automatisch</small></span>
-          <input class="inp w" list="dl-sensor" data-set="energy.battery_power" value="${esc(D.energy.battery_power || "")}" placeholder="sensor.…"></div>
+          <input class="inp w" list="dl-sensor" data-set="energy.battery_power" value="${esc(D.energy.battery_power || "")}" placeholder="${calcOwn(this._hass, D, "bat") ? `leer = ${CALC_IDS.bat}` : "sensor.…"}"></div>
         <div class="srow"><span class="lbl">Netz: Vorzeichen umkehren<small>wenn dein Zähler Einspeisung positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.grid_invert" data-bool="1" ${D.energy.grid_invert ? "checked" : ""}><span></span></label></div>
-        <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${D.energy.battery_invert ? "checked" : ""}><span></span></label></div>`)}
+        <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet${batAuto ? "; automatisch an, weil die Speicher-Leistung aus dem Energie-Dashboard kommt (dort ist Entladen positiv)" : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${batInv ? "checked" : ""}><span></span></label></div>
+        ${calcSettingsHTML(this._hass, D)}`)}
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
       ${this._setWacht(D)}
@@ -429,28 +448,51 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div>`)}</div>`;
   }
 
-  /** Lüftung (Integration „Lüftung CW300“): nur, wenn eine Anlage erkannt ist. */
+  /** Lüftung: Integration „Lüftung CW300“ automatisch, sonst Entitäten und Modi frei zuordnen (Label „Haus Lüftung“). */
   _setVent(D) {
-    const h = this._hass, E = ventEntities(h), V = D.lueftung || {};
-    if (!E.modus) return "";
+    const h = this._hass, V = D.lueftung || {}, E = ventEntities(h, D);
+    const auto = ventEntities(h, { lueftung: { ...V, ents: {} } }), cw = isCw300(h, E.modus);
     const tgl = (key, label, hint, on) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><label class="tgl"><input type="checkbox" data-set="lueftung.${key}" data-bool="1" ${on ? "checked" : ""}><span></span></label></div>`;
+    const fld = ([k, label, hint]) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>
+      <input class="inp w" list="dl-all" data-set="lueftung.ents.${k}" value="${esc((V.ents || {})[k] || "")}" placeholder="${auto[k] ? `automatisch: ${esc(auto[k])}` : "nicht gefunden – Entität eintragen"}"></div>`;
+    const M = ventMode(h, E, D), opts = modeOptions(M.st), names = V.modes || {};
+    const auto2 = ventMode(h, E, { lueftung: { ...V, modes: {} } }).map;
+    const modeRow = (m) => `<div class="srow"><span class="lbl">${LV_MODES[m]}<small>${{ abwesend: "Hausmodus Abwesend/Urlaub", normal: "zurück zu Hause, nach schlechter Luft", intensiv: "bei schlechter Luft, Tipp am Wanddisplay", aus: "bleibt beim Hausmodus aus", stosslueften: "optional" }[m]}</small></span>
+      <select class="inp" data-set="lueftung.modes.${m}"><option value="">${auto2[m] ? `Automatisch (${esc(auto2[m])})` : "Automatisch (keine passende Option)"}</option>${opts.map((o) => `<option value="${esc(o)}" ${names[m] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+    const found = E.modus ? `Erkannt: ${cw ? "Lüftung CW300" : "Modus " + entName(h, E.modus)}${E.stellwert ? " · Stellwert" : ""}${E.storung_abluftlufter ? " · Störung" : ""}${E.filter_laufzeit || E.filter_wechseln ? " · Filter" : ""}` : "Keine Lüftung erkannt. Modus-Entität eintragen oder der Anlage das Label „Haus Lüftung“ geben.";
     return `<div class="set glass" data-sec="lueftung"><h2>${icon("mdi:hvac")}Lüftung</h2>
-        <p class="hint">Karte „Lüftung“ auf der Seite „Klima“ aus der Integration „Lüftung CW300“: Stellwert, Modus, Temperaturen, Bypass und Filter${lvPanel(h) ? ", dazu Sprünge auf die Lüftungsseite" : ""}. Meldet die Haus Visualisierung Störung und Filterwechsel, in der Lüftungs-Integration unter „Konfigurieren“ die eigenen Meldungen ausschalten, sonst kommen sie doppelt.</p>
+        <p class="hint">Karte „Lüftung“ auf der Seite „Klima“: Stellwert, Modus, Temperaturen, Bypass und Filter${lvPanel(h) ? ", dazu Sprünge auf die Lüftungsseite" : ""}. Die Integration „Lüftung CW300“ wird automatisch erkannt; jede andere Lüftung über die Felder unten oder das Label „Haus Lüftung“ an Gerät oder Entitäten. Leere Felder = automatisch.${cw ? " Meldet die Haus Visualisierung Störung und Filterwechsel, in der Lüftungs-Integration unter „Konfigurieren“ die eigenen Meldungen ausschalten, sonst kommen sie doppelt." : ""}</p>
+        <p class="hint techfound">${esc(found)}</p>
         ${tgl("enabled", "Lüftung zeigen", "Karte auf der Seite „Klima“", V.enabled !== false)}
-        ${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", D.maintenance && D.maintenance.cw300 === false ? "Störung als Alarm (nach einer Minute), Filter als Hinweis" : "Störung als Alarm (nach einer Minute); den Filter meldet die Wartung (Aufgabe „Lüftungsfilter (CW300)“)")}
-        ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}</div>`;
+        ${E.modus ? `${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", D.maintenance && D.maintenance.cw300 === false ? "Störung als Alarm (nach einer Minute), Filter als Hinweis" : "Störung als Alarm (nach einer Minute); den Filter meldet die Wartung (Aufgabe „Lüftungsfilter“)")}
+        ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}` : ""}
+        ${(cw ? advanced : (x) => x)(`<div class="fl-title">Entitäten</div>${LV_FIELDS.map(fld).join("")}
+        ${opts.length ? `<div class="fl-title">Modi</div><p class="hint">Welche Option von ${esc(E.modus)} welcher Modus ist; Hausmodus, Luftqualität und Wanddisplay schalten darüber.</p>${LV_MODE_KEYS.map(modeRow).join("")}` : ""}`)}</div>`;
   }
 
-  /** Kameras (UniFi Protect, Protect Visualisierung): nur, wenn Protect-Kameras erkannt sind. */
+  /** Kameras: mit UniFi Protect alles automatisch (Kameras, Privatsphäre-Modus), sonst die Kameras der Seite Sicherheit
+   *  (je Gerät eine) mit frei wählbarem Privatsphäre-Schalter (`kameras.switches`, leer = automatisch am Gerät). */
   _setKam(D) {
-    const h = this._hass, cams = protectCams(h), K = D.kameras || {}, sel = new Set(K.privacy || []);
+    const h = this._hass, pcams = protectCams(h), K = D.kameras || {}, sel = new Set(K.privacy || []);
+    const cams = pcams.length ? pcams : oneCamPerDevice(h, buildModel(h, D).visibleAreas.flatMap((a) => a.groups.camera || []));
     if (!cams.length) return "";
-    const priv = new Set(Object.values(h.entities || {}).filter((e) => e.platform === "unifiprotect" && e.translation_key === "privacy_mode").map((e) => e.device_id));
-    const withPriv = cams.filter((c) => priv.has((h.entities[c] || {}).device_id));
     const tgl = (key, label, hint, on) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><label class="tgl"><input type="checkbox" data-set="kameras.${key}" data-bool="1" ${on ? "checked" : ""}><span></span></label></div>`;
+    let withPriv, hint, rows = "";
+    if (pcams.length) {
+      const priv = new Set(Object.values(h.entities || {}).filter((e) => e.platform === "unifiprotect" && e.translation_key === "privacy_mode").map((e) => e.device_id));
+      withPriv = cams.filter((c) => priv.has((h.entities[c] || {}).device_id));
+      hint = `Karte „Kameras“ auf der Seite „Sicherheit“ mit den Kameras aus UniFi Protect und wie viele erreichbar sind${pvPanel(h) ? ", dazu die letzten Erkennungen und Sprünge in die Protect Visualisierung (Live, Ereignisse, je Kamera; auch aus Klingel und Zeitleiste)" : ""}. Warnungen (Kamera offline, Protect nicht erreichbar, Festplatte) stehen unter „Warnungen“.`;
+    } else {
+      const sw = K.switches || {};
+      withPriv = cams.filter((c) => sw[c] || autoSwitch(h, c));
+      hint = "Karte „Kameras“ auf der Seite „Sicherheit“ mit den Kameras der Räume und wie viele erreichbar sind. Als Erkennungen (Zeitleiste, Wanddisplay) zählen Bewegungsmelder am Gerät der Kamera. Festplatten-Warnung, Person/Tier/Paket und Sprünge in die Ereignisse gibt es nur mit UniFi Protect. Warnungen (Kamera offline, alle nicht erreichbar) stehen unter „Warnungen“.";
+      rows = `<div class="fl-title">Privatsphäre-Schalter je Kamera</div>
+        ${cams.map((c) => { const a = autoSwitch(h, c); return `<div class="srow"><span class="lbl">${esc(entName(h, c))}<small>Schalter an = Privatsphäre (keine Aufnahme)</small></span><input class="inp w" list="dl-all" data-kamsw="${esc(c)}" value="${esc(sw[c] || "")}" placeholder="${a ? `leer = automatisch: ${esc(a)}` : "switch.… (keiner erkannt)"}"></div>`; }).join("")}`;
+    }
     return `<div class="set glass" data-sec="kameras"><h2>${icon("mdi:cctv")}Kameras</h2>
-        <p class="hint">Karte „Kameras“ auf der Seite „Sicherheit“ mit den Kameras aus UniFi Protect und wie viele erreichbar sind${pvPanel(h) ? ", dazu die letzten Erkennungen und Sprünge in die Protect Visualisierung (Live, Ereignisse, je Kamera; auch aus Klingel und Zeitleiste)" : ""}. Warnungen (Kamera offline, Protect nicht erreichbar, Festplatte) stehen unter „Warnungen“.</p>
+        <p class="hint">${hint}</p>
         ${tgl("enabled", "Karte „Kameras“ zeigen", "aus = einfache Kamera-Kacheln wie früher", K.enabled !== false)}
+        ${rows}
         ${withPriv.length ? `${tgl("house_mode", "Privatsphäre-Modus mit dem Hausmodus koppeln", "Abwesend und Urlaub schalten den Privatsphäre-Modus der gewählten Kameras aus (sie zeichnen auf), zurück zu Hause wieder ein", !!K.house_mode)}
         <div class="fl-title">Kameras mit Privatsphäre-Modus (meist die Innenkameras)</div>
         <div class="srow"><div class="tchips">${withPriv.map((c) => `<label class="tchip${sel.has(c) ? " on" : ""}"><input type="checkbox" data-kampriv="${esc(c)}" ${sel.has(c) ? "checked" : ""}>${icon("mdi:cctv")}${esc(entName(h, c))}</label>`).join("")}</div></div>` : ""}</div>`;
@@ -510,7 +552,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const blankH = Object.fromEntries(Object.entries(D.heating).map(([k, v]) => [k, typeof v === "string" ? "" : k === "tank" ? [] : v]));
     const blankW = Object.fromEntries(Object.entries(D.wallbox).map(([k, v]) => [k, typeof v === "string" ? "" : v]));
     const auto = techCfg(h, { ...D, heating: { ...blankH, enabled: true }, wallbox: { ...blankW, enabled: true } }, m.areas);
-    const AH = auto.heat || {}, AW = auto.wb || {};
+    const AH = auto.heat || {}, AW = auto.wb || {}, AS = stEntities(h);
     const areaName = (id) => (id && m.areas.get(id) ? m.areas.get(id).name : "–");
     const areaSel = (path, cur, autoId) => `<select class="inp" data-set="${path}"><option value="">Automatisch (${esc(areaName(autoId))})</option>${[...m.areas.values()].sort((a, b) => a.name.localeCompare(b.name, "de")).map((a) => `<option value="${esc(a.id)}" ${cur === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>`;
     const fld = (sec, key, label, hint, autoV) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span>
@@ -558,6 +600,11 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${fld("heating", "stove", "Kamin-Temperatur", "", AH.stove)}
       ${fld("heating", "stove_pump", "Kamin-Pumpe", "Drehzahl in % oder Schalter", AH.pump)}
       ${numf("heating.stove_hot", H.stove_hot, "Kamin heizt ab", "°C", 20, 120)}
+      <div class="fl-title">Solarthermie</div>
+      <p class="hint">Zeilen „Solar“ und „Störung“ der Karte „Heizung“ in der Übersicht. Leer = Entitäten der Integration „Solarthermie“, ohne sie hier eigene eintragen.</p>
+      ${fld("heating", "solar_status", "Status", "Text-Sensor oder Schalter/Binärsensor, z. B. Solarpumpe läuft", AS.status)}
+      ${fld("heating", "solar_power", "Solarleistung", "W oder kW", AS.solar_power)}
+      ${fld("heating", "solar_fault", "Störung", "binary_sensor – an = Störung", AS.problem)}
       <div class="fl-title">Heizkurve</div>
       ${fld("heating", "curve", "Heizkurve (Soll-Vorlauf)", "Sensor der Integration mit Attributen slope, level, curve …", AH.curve)}
       ${fld("heating", "flow", "Vorlauf Ist", "", AH.flow)}
@@ -1091,6 +1138,13 @@ const EinstellungenMixin = (Base) => class extends Base {
     }
     if (t.dataset && t.dataset.navm !== undefined && e.type === "change" && this._draft) {
       navSet(this, this._draft, t.dataset.navm, t.value);
+      this._dirtySettings = true;
+      this._rerenderSettings();
+      return;
+    }
+    if (t.dataset && t.dataset.kamsw && e.type === "change" && this._draft) {
+      const K = this._draft.kameras = { ...(this._draft.kameras || {}) }, S = K.switches = { ...(K.switches || {}) }, v = t.value.trim();
+      if (v) S[t.dataset.kamsw] = v; else delete S[t.dataset.kamsw];
       this._dirtySettings = true;
       this._rerenderSettings();
       return;

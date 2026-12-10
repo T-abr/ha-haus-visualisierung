@@ -123,8 +123,8 @@ function multi(p, path, label, kind, auto, hint) {
       ${cur.length ? `<button class="pbtn sm" data-act="as-auto" data-path="${path}">${icon("mdi:auto-fix")}Automatisch</button>` : ""}</div>`;
 }
 
-const toggle = (p, path, label, hint) => {
-  const on = !!get(p._as.draft, path);
+const toggle = (p, path, label, hint, auto = false) => {
+  const v = get(p._as.draft, path), on = typeof v === "boolean" ? v : !!(v ?? auto);
   return `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><label class="tgl"><input type="checkbox" data-as="${path}" data-as-bool="1" ${on ? "checked" : ""}><span></span></label></div>`;
 };
 const found = (items) => `<div class="asfound">${items.map(([ok, txt]) => `<span class="${ok ? "" : "no"}">${icon(ok ? "mdi:check" : "mdi:minus")}${esc(txt)}</span>`).join("")}</div>`;
@@ -166,7 +166,8 @@ function stepEnergie(p) {
     ${pick(p, "header.power", "Hausverbrauch", "power", HA.v.power, HA.src.power, "ohne Sensor aus PV, Netz und Speicher berechnet")}
     ${pick(p, "header.battery", "Akku-Ladestand", "soc", HA.v.battery, HA.src.battery)}
     ${pick(p, "energy.battery_power", "Speicher-Leistung", "power", A.battery_power, A.src.battery_power, "Laden positiv, Entladen negativ")}
-    ${toggle(p, "energy.battery_invert", "Speicher umkehren", "falls der Sensor Entladen positiv meldet")}
+    ${toggle(p, "energy.battery_invert", "Speicher umkehren", `falls der Sensor Entladen positiv meldet${A.batRate && !get(p._as.draft, "energy.battery_power") ? "; automatisch an (Energie-Dashboard)" : ""}`,
+      !!(A.batRate && !get(p._as.draft, "energy.battery_power")))}
     ${pick(p, "price.sensor", "Strompreis", "price", pc.auto ? pc.sensor : "", pc.auto ? "Einheit" : "", "Sensor mit Einheit …/kWh (Tibber, Nordpool, EPEX …); ohne Sensor gilt der feste Preis in den Einstellungen")}`;
 }
 
