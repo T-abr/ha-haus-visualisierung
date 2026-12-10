@@ -241,6 +241,9 @@ const EinstellungenMixin = (Base) => class extends Base {
       <label class="tgl"><input type="checkbox" data-set="${key}" data-bool="1" ${D[key] ? "checked" : ""}><span></span></label></div>`;
     // Leere Felder füllt die Solar-Visualisierung (falls installiert): Vorschlag als Platzhalter zeigen
     const autoH = headerOf(this._hass, { header: {} });
+    // Speicher umkehren: eingestellt gilt, sonst automatisch wie auf der Energie-Seite (Energie-Dashboard → an)
+    const batAuto = typeof D.energy.battery_invert !== "boolean" && !!(this._model && this._model.energy && this._model.energy.batInv);
+    const batInv = typeof D.energy.battery_invert === "boolean" ? D.energy.battery_invert : batAuto;
     const ent = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span>
       <input class="inp w" list="dl-sensor" data-set="header.${key}" value="${esc(D.header[key] || "")}" placeholder="${autoH[key] ? `leer = automatisch: ${esc(autoH[key])}` : "sensor.…"}"></div>`;
     const views = [["overview", "Übersicht"], ...NAV.slice(1).filter(([k]) => k !== "automationen").map(([k, t]) => [k, t])]; // Automationen: nur Admins, keine Startseite für alle
@@ -277,7 +280,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${advanced(`<div class="srow"><span class="lbl">Speicher-Leistung<small>positiv = Laden, negativ = Entladen; leer = automatisch</small></span>
           <input class="inp w" list="dl-sensor" data-set="energy.battery_power" value="${esc(D.energy.battery_power || "")}" placeholder="${calcOwn(this._hass, D, "bat") ? `leer = ${CALC_IDS.bat}` : "sensor.…"}"></div>
         <div class="srow"><span class="lbl">Netz: Vorzeichen umkehren<small>wenn dein Zähler Einspeisung positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.grid_invert" data-bool="1" ${D.energy.grid_invert ? "checked" : ""}><span></span></label></div>
-        <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${D.energy.battery_invert ? "checked" : ""}><span></span></label></div>
+        <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet${batAuto ? "; automatisch an, weil die Speicher-Leistung aus dem Energie-Dashboard kommt (dort ist Entladen positiv)" : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${batInv ? "checked" : ""}><span></span></label></div>
         ${calcSettingsHTML(this._hass, D)}`)}
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}

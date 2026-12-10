@@ -104,6 +104,15 @@ async def test_hausverbrauch_aus_label_und_energie_dashboard(hass: HomeAssistant
     assert (val, src) == (2500, {"pv": ent.entity_id, "netz": "sensor.netz", "speicher": ""})
     # ohne Netz kein Hausverbrauch
     assert calc.compute(hass, layout, "house", {})[0] is None
+    # Speicher aus dem Energie-Dashboard (positiv = Entladen): automatisch umgekehrt, solange nichts eingestellt ist
+    hass.states.async_set("sensor.speicher", "300", W)
+    dash["energy_sources"].append({"type": "battery", "stat_rate": "sensor.speicher"})
+    r = calc.resolve(hass, layout, dash)
+    assert (r["bat"], r["bat_inv"]) == ("sensor.speicher", True)
+    assert calc.compute(hass, layout, "house", dash)[0] == 2800  # 2000 + 500 − (−300)
+    for setting in (False, True):
+        lay = {**layout, "energy": {**layout["energy"], "battery_invert": setting}}
+        assert calc.resolve(hass, lay, dash)["bat_inv"] is setting
 
 
 def test_grundriss_eigene_strings() -> None:

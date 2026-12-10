@@ -48,7 +48,9 @@ DEFAULT_LAYOUT: dict = {
         "enabled": True,
         "battery_power": "",           # positiv = Laden; leer = automatisch
         "grid_invert": False,          # Netz meldet Einspeisung positiv
-        "battery_invert": False,       # Speicher meldet Entladen positiv
+        # Speicher meldet Entladen positiv; None = automatisch (an, wenn der Speicher aus dem Energie-Dashboard kommt,
+        # dort gilt positiv = Entladen), sonst wie vom Nutzer gesetzt
+        "battery_invert": None,
         # Getrennte Sensoren (je ≥ 0) → eigene Sensoren mit Vorzeichen (energierechner.py); leer = keiner
         "grid_import": "", "grid_export": "",          # Netz: Bezug, Einspeisung → sensor.haus_netzleistung
         "battery_charge": "", "battery_discharge": "",  # Speicher: Laden, Entladen → sensor.haus_speicherleistung

@@ -2628,6 +2628,30 @@ def rechen_sensoren():
 
 
 @gruppe("energie")
+def speicher_aus_energie_dashboard():
+    # ---------- Speicher-Leistung aus dem Energie-Dashboard (dort positiv = Entladen): „Speicher umkehren“ automatisch an ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(600)
+    lay = lambda e: pg.evaluate("""(e) => { const a = window.__api, L = structuredClone(document.querySelector('haus-visualisierung-panel')._layout);
+      L.energy = { ...L.energy, battery_power: '', ...e }; a.layoutCb({ layout: L }); }""", e) or pg.wait_for_timeout(400)
+    pg.evaluate("""(async () => { const a = window.__api;
+      a.set('sensor.dashboard_speicher', 500, { device_class: 'power', unit_of_measurement: 'W', friendly_name: 'Speicher' });
+      a.prefs = { energy_sources: [{ type: 'battery', stat_energy_from: 'sensor.speicher_entladen_gesamt', stat_energy_to: 'sensor.speicher_laden_gesamt', stat_rate: 'sensor.dashboard_speicher' }], device_consumption: [] };
+      const m = await import('/modules/erkennung.js'); m.energyPrefsReset(); m.energyPrefs(a.hass); })()"""); pg.wait_for_timeout(300)
+    lay({"battery_invert": None})
+    en = lambda: pg.evaluate(f"(() => {{ const e = {PP}._model.energy || {{}}; return [e.bat, e.batInv]; }})()")
+    check("ED: Speicher aus dem Energie-Dashboard automatisch umgekehrt", en() == ["sensor.dashboard_speicher", True])
+    lay({"battery_invert": False})
+    check("ED: vom Nutzer ausgeschaltet bleibt aus", en() == ["sensor.dashboard_speicher", False])
+    lay({"battery_invert": None})
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'energie', 'energie')
+    tg = pg.locator(f'{P} input[data-set="energy.battery_invert"]')
+    check("ED: Schalter in den Einstellungen steht automatisch an, mit Hinweis", tg.is_checked() and "Energie-Dashboard" in pg.locator(f'{P} .srow:has(input[data-set="energy.battery_invert"])').text_content())
+    pg.locator(f'{P} [data-set="energy.battery_invert"] + span').click(); pg.wait_for_timeout(100)
+    check("ED: Nutzer kann ihn ausschalten (landet im Entwurf)", pg.evaluate(f"{PP}._draft.energy.battery_invert") is False)
+
+
+@gruppe("energie")
 def strompreis():
     # ---------- Strompreis und Kosten (Energie-Seite, Wallbox) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})

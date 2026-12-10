@@ -7,7 +7,7 @@ const DEFAULT_LAYOUT = {
   area_order: [], hidden_areas: [], floor_order: [], outdoor_floors: [],
   pins: {}, favorites: [], hidden_entities: [], hide_labels: ["no_dboard", "no-dboard"],
   header: { power: "", pv: "", battery: "", grid: "" },
-  energy: { enabled: true, battery_power: "", grid_invert: false, battery_invert: false,
+  energy: { enabled: true, battery_power: "", grid_invert: false, battery_invert: null,
     grid_import: "", grid_export: "", battery_charge: "", battery_discharge: "", house_calc: false },
   price: { sensor: "", use_sensor: true, fixed_ct: 30, feed_in_ct: 8, surcharge_ct: 0, window_h: 3 },
   water: { enabled: true, meter: "", gas: "", price_m3: 4.5, gas_ct: 11, gas_kwh_m3: 10.3, valve: "" },

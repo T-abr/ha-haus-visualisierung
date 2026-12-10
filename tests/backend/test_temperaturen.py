@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -96,6 +97,10 @@ def test_briefkasten_erkennung(hass: HomeAssistant) -> None:
 
 
 async def test_post_ist_da(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    # Abhängigkeiten der Integration vor dem Websocket-Client einrichten: Danach ist der Router eingefroren
+    # („Cannot register a resource into frozen router“, je nach Testreihenfolge)
+    for dep in ("http", "frontend", "panel_custom"):
+        assert await async_setup_component(hass, dep, {})
     ws = await hass_ws_client(hass)
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to(datetime(2026, 12, 9, 10, 42, tzinfo=TZ))

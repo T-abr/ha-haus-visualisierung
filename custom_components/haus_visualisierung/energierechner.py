@@ -7,7 +7,8 @@
 - ``sensor.haus_hausverbrauch``: PV + Netz − Speicher (Schalter ``energy.house_calc``), für Anlagen ohne eigenen
   Verbrauchssensor. Quellen je Wert: Einstellung, dann die beiden Sensoren oben, dann Label (``haus_pv``, ``haus_netz``,
   ``haus_akku_leistung``), zuletzt die Leistung aus dem Energie-Dashboard; Vorzeichen wie auf der Seite „Energie“
-  (``energy.grid_invert``/``battery_invert`` gelten nicht für die eigenen Sensoren oben). Die genutzten Sensoren stehen
+  (``energy.grid_invert``/``battery_invert`` gelten nicht für die eigenen Sensoren oben; ``battery_invert`` = None heißt
+  automatisch: an für die Speicherleistung aus dem Energie-Dashboard, dort ist Entladen positiv). Die genutzten Sensoren stehen
   im Attribut ``quellen``.
 
 Einen Sensor gibt es nur, solange er eingestellt ist; ohne Einstellung wird er entfernt. Bestehende Einrichtungen
@@ -68,7 +69,7 @@ def resolve(hass: HomeAssistant, layout: dict, dash: dict | None = None) -> dict
     grid_own = not grid and own(hass, layout, "grid")
     bat_own = not bat and own(hass, layout, "bat")
     out = {"pv": _ok(hass, H.get("pv")), "grid": grid or grid_own, "house": _ok(hass, H.get("power")), "bat": bat or bat_own,
-           "grid_inv": bool(E.get("grid_invert")) and not grid_own, "bat_inv": bool(E.get("battery_invert")) and not bat_own}
+           "grid_inv": bool(E.get("grid_invert")) and not grid_own, "bat_inv": E.get("battery_invert") is True and not bat_own}
     if not out["house"]:
         out["house"] = own(hass, layout, "house")
     if dash is not None:
@@ -76,7 +77,11 @@ def resolve(hass: HomeAssistant, layout: dict, dash: dict | None = None) -> dict
         lab = lambda lid: next((e for e in labelled(hass, lid, ("sensor",)) if _is_power(hass.states.get(e))), "")  # noqa: E731
         out["pv"] = out["pv"] or lab("haus_pv") or rate.get("solar", "")
         out["grid"] = out["grid"] or lab("haus_netz") or rate.get("grid", "")
-        out["bat"] = out["bat"] or lab("haus_akku_leistung") or rate.get("battery", "")
+        if not out["bat"]:
+            out["bat"] = lab("haus_akku_leistung") or rate.get("battery", "")
+            # Energie-Dashboard: positiv = Entladen → umkehren, solange der Nutzer nichts anderes eingestellt hat
+            if out["bat"] and out["bat"] == rate.get("battery") and not isinstance(E.get("battery_invert"), bool):
+                out["bat_inv"] = True
     return out
 
 

@@ -89,7 +89,7 @@ class DatenMixin:
         if not (pv or grid or house or bat):
             return None
         return {"pv": pv, "grid": grid, "house": house, "soc": soc, "bat": bat,
-                "grid_inv": r["grid_inv"], "bat_inv": bool(E.get("battery_invert")) and bat != BAT_ID}
+                "grid_inv": r["grid_inv"], "bat_inv": E.get("battery_invert") is True and bat != BAT_ID}
 
     def energy_now(self) -> dict | None:
         c = self.energy_cfg()

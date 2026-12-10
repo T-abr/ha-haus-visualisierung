@@ -79,6 +79,10 @@ const BAT_RE = /(akku|batter|battery|hausspeicher|stromspeicher)/i;
 const BAT_NOT = /(pv|solar|grid|netz|soc|wallbox|evcc|lade|charg)/i;
 const EN_POS = { pv: [50, 14], grid: [12, 50], bat: [88, 50], wb: [50, 86] };
 
+/** Speicher umkehren? Eingestellt (true/false) gilt; sonst (null = automatisch) an, wenn der Speicher die Leistung aus dem
+ *  Energie-Dashboard ist, denn dort gilt positiv = Entladen. */
+const batInvOf = (E, A, bat) => (typeof E.battery_invert === "boolean" ? E.battery_invert : !!(bat && A && A.batRate && bat === A.battery_power));
+
 /** Welche Sensoren die Energie-Seite nutzt; null = keine Energiedaten. */
 function energyCfg(h, L, tech, price) {
   const E = L.energy || {};
@@ -94,7 +98,7 @@ function energyCfg(h, L, tech, price) {
   const bat = S(E.battery_power) || calcBat || autoBat || Object.keys(h.states).find((e) => e.startsWith("sensor.") && dc(h.states[e]) === "power" && ![pv, grid, house, wb].includes(e)
     && BAT_RE.test(lbl(e)) && !BAT_NOT.test(lbl(e))) || "";
   if (!pv && !grid && !house && !bat) return null;
-  return { pv, grid, house, soc, bat, wb, wbOn: (tech && tech.wb && tech.wb.charging) || "", gridInv: !!E.grid_invert && !(grid && grid === calcGrid), batInv: !!E.battery_invert && !(bat && bat === calcBat), price: (price && price.sensor) || "" };
+  return { pv, grid, house, soc, bat, wb, wbOn: (tech && tech.wb && tech.wb.charging) || "", gridInv: !!E.grid_invert && !(grid && grid === calcGrid), batInv: batInvOf(E, A, bat) && !(bat && bat === calcBat), price: (price && price.sensor) || "" };
 }
 const energyWatch = (c) => (c ? [c.pv, c.grid, c.house, c.soc, c.bat, c.wb, c.wbOn].filter(Boolean) : []);
 const energyIds = (c) => (c ? [c.pv, c.grid, c.house, c.bat, c.price].filter(Boolean) : []);

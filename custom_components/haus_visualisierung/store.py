@@ -327,7 +327,7 @@ def _wallbox(raw: dict) -> dict:
 def _energy(raw: dict) -> dict:
     """Seite „Energie“: Schalter, Speicher-Leistung (Sensor), Vorzeichen und getrennte Sensoren (energierechner.py)."""
     out = copy.deepcopy(DEFAULT_LAYOUT["energy"])
-    for key in ("enabled", "grid_invert", "battery_invert", "house_calc"):
+    for key in ("enabled", "grid_invert", "battery_invert", "house_calc"):  # battery_invert: nur bool, sonst None = automatisch
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     for key in ("battery_power", "grid_import", "grid_export", "battery_charge", "battery_discharge"):
