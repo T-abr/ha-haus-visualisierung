@@ -2596,6 +2596,38 @@ def solar_verzahnt():
 
 
 @gruppe("energie")
+def rechen_sensoren():
+    # ---------- Ohne Solar-Visualisierung: Netz/Speicher aus getrennten Sensoren, berechneter Hausverbrauch (energierechner.py) ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(600)
+    pg.evaluate("""(() => {
+      const a = window.__api, W = { device_class: 'power', unit_of_measurement: 'W' };
+      a.set('sensor.haus_netzleistung', -1000, { ...W, friendly_name: 'Haus Netzleistung' });
+      a.set('sensor.haus_speicherleistung', 800, { ...W, friendly_name: 'Haus Speicherleistung' });
+      a.set('sensor.haus_hausverbrauch', 1234, { ...W, friendly_name: 'Haus Hausverbrauch', quellen: { pv: 'sensor.pv_leistung', netz: 'sensor.haus_netzleistung', speicher: '' } });
+      const L = structuredClone(document.querySelector('haus-visualisierung-panel')._layout);
+      L.header = { pv: '', battery: '', power: '', grid: '' };
+      L.energy = { ...L.energy, battery_power: '', grid_invert: true, battery_invert: true, grid_import: 'sensor.bezug', grid_export: 'sensor.einspeisung',
+        battery_charge: 'sensor.laden', battery_discharge: 'sensor.entladen', house_calc: true };
+      a.layoutCb({ layout: L });
+    })()"""); pg.wait_for_timeout(500)
+    en = pg.evaluate(f"(() => {{ const e = {PP}._model.energy || {{}}; return [e.grid, e.bat, e.house, e.gridInv, e.batInv]; }})()")
+    check("RS: Rechen-Sensoren werden genommen, Umkehr gilt nicht für sie",
+          en == ["sensor.haus_netzleistung", "sensor.haus_speicherleistung", "sensor.haus_hausverbrauch", False, False])
+    check("RS: berechneter Hausverbrauch auf der Energie-Seite", "1,2 kW" in pg.locator(f"{P} .enode.hub").inner_text().replace("\n", " "))
+    # abgewählt: Rechen-Sensoren nicht mehr genutzt, auch wenn die Entitäten noch da sind
+    pg.evaluate("""(() => { const a = window.__api, L = structuredClone(document.querySelector('haus-visualisierung-panel')._layout);
+      L.energy = { ...L.energy, grid_import: '', battery_charge: '', house_calc: false }; a.layoutCb({ layout: L }); })()"""); pg.wait_for_timeout(500)
+    en = pg.evaluate(f"(() => {{ const e = {PP}._model.energy || {{}}; return [e.bat, e.house, e.batInv]; }})()")
+    check("RS: abgewählt – Speicher und Hausverbrauch nicht aus den Rechen-Sensoren", en[0] != "sensor.haus_speicherleistung" and en[1] != "sensor.haus_hausverbrauch")
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'energie', 'energie')
+    check("RS: Einstellungen – getrennte Sensoren und Hausverbrauch unter „Erweitert“",
+          all(pg.locator(f'{P} [data-set="energy.{k}"]').count() == 1 for k in ("grid_import", "grid_export", "battery_charge", "battery_discharge", "house_calc")))
+    inp = pg.locator(f'{P} input[data-set="energy.grid_export"]'); inp.fill("sensor.einspeisung2"); inp.dispatch_event("change"); pg.wait_for_timeout(100)
+    check("RS: Eingabe landet im Entwurf", pg.evaluate(f"{PP}._draft.energy.grid_export") == "sensor.einspeisung2")
+
+
+@gruppe("energie")
 def strompreis():
     # ---------- Strompreis und Kosten (Energie-Seite, Wallbox) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
@@ -4563,6 +4595,11 @@ def grundriss_erweiterungen():
     d3("{ pv_dach: false }")
     check("GR-Ext: PV auf dem Dach abschaltbar", pg.locator(f"{P} .gp3r").count() == 1 and pg.locator(f"{P} .gppv").count() == 0)
     pg.evaluate("delete window.__api.hass.panels['solar-visualisierung'].config.strings")
+    # ohne Solar-Strings eigene Strings: String 1 anteilig aus der Gesamt-PV (nach kWp), String 2 mit eigenem Sensor
+    pg.evaluate("window.__api.set('sensor.pv_ost', 700, { device_class: 'power', unit_of_measurement: 'W' })")
+    d3('{ pv_kwp: 4, pv_seite: ["s", "n"], pv_strings: [{ e: "", kwp: 0 }, { e: "sensor.pv_ost", kwp: 2 }, { e: "", kwp: 0 }, { e: "", kwp: 0 }] }'); r = pv()
+    check("GR-Ext: eigene PV-Strings ohne Solar-Visualisierung – Fläche, Module, Leistung je String",
+          [x[:4] for x in r] == [[0, "0", 9, True], [1, "1", 5, True]] and r[0][4].endswith(" kW") and r[1][4] == "700 W")
     d3('{ dach_form: "walm" }'); r = roof()
     check("GR-Ext: Walmdach mit Trapezen und Walmdreiecken", r and r[0] == "walm" and r[3] == 4)
     d3('{ dach_dreh: true }'); r = roof()
@@ -4603,7 +4640,7 @@ def grundriss_erweiterungen():
     # Schalter in den Einstellungen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
     n = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
-    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“ und kWp der PV)", n == 13)
+    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“, Sensor und kWp je PV-String)", n == 20)
     check("GR-Ext: Norden im Plan und Dachfläche der PV wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.nord\"] option')].map(o => o.value).join()") == "0,90,180,270"
           and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")

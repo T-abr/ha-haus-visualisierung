@@ -46,6 +46,8 @@ from .display import (
     kw,
     power_w,
 )
+from .energierechner import BAT_ID
+from .energierechner import resolve as resolve_energy
 from .energiewacht import async_pv_forecast
 from .erkennung import WASTE_PLATFORMS, labelled, platform_of
 from .wasser import is_flow, water_meters
@@ -74,8 +76,9 @@ class DatenMixin:
         if E.get("enabled") is False:
             return None
         S = lambda e: e if e and get(e) else ""
-        pv, grid, house, soc = S(H.get("pv")), S(H.get("grid")), S(H.get("power")), S(H.get("battery"))
-        bat = S(E.get("battery_power"))
+        # eingestellt, sonst die Rechen-Sensoren (getrennte Sensoren, Hausverbrauch; energierechner.py)
+        r = resolve_energy(self.hass, L)
+        pv, grid, house, soc, bat = S(r["pv"]), S(r["grid"]), S(r["house"]), S(H.get("battery")), S(r["bat"])
         if not bat:
             for st in self.hass.states.async_all("sensor"):
                 lbl = f"{st.entity_id} {st.attributes.get('friendly_name') or ''}"
@@ -86,7 +89,7 @@ class DatenMixin:
         if not (pv or grid or house or bat):
             return None
         return {"pv": pv, "grid": grid, "house": house, "soc": soc, "bat": bat,
-                "grid_inv": bool(E.get("grid_invert")), "bat_inv": bool(E.get("battery_invert"))}
+                "grid_inv": r["grid_inv"], "bat_inv": bool(E.get("battery_invert")) and bat != BAT_ID}
 
     def energy_now(self) -> dict | None:
         c = self.energy_cfg()

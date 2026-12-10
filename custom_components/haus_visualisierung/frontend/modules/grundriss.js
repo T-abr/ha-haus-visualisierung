@@ -449,7 +449,8 @@ const PV_REF_KWP = 10;     // Bezug für die Helligkeit ohne bekannte kWp
 const PV_ON = 20;          // ab 20 W leuchten die Module
 const azTxt = (az) => { const d = ((Math.round(az) % 360) + 540) % 360 - 180; return Math.abs(d) <= 22 ? "Süd" : Math.abs(d) >= 158 ? "Nord" : `${d < 0 ? "Ost" : "West"}${Math.abs(d) < 68 ? " (Süd)" : Math.abs(d) > 112 ? " (Nord)" : ""}`; };
 
-/** PV-Strings: aus der Solar-Visualisierung (kWp, Ausrichtung, Leistung je String), sonst ein Feld mit der PV-Leistung der Erkennung.
+/** PV-Strings: aus der Solar-Visualisierung (kWp, Ausrichtung, Leistung je String), sonst die eigenen Strings
+ *  (`grundriss.pv_strings`: Sensor und kWp je String, String 1 mit `pv_kwp`), sonst ein Feld mit der PV-Leistung der Erkennung.
  *  [{ i, kwp, az, e, name }]; e leer = Leistung anteilig aus der Gesamt-PV (fehlender String-Sensor) */
 function pvStrings(h, m, L) {
   const G = gpCfg(L), sv = svPanel(h), cfg = (sv && sv.config) || {}, pre = cfg.prefix || "growatt_modbus", side = G.pv_seite || [];
@@ -460,8 +461,17 @@ function pvStrings(h, m, L) {
     if (kwp > 0) out.push({ i, kwp, az: az(i, st.azimuth), e: h.states[e] ? e : "", name: `String ${i + 1}` });
   });
   if (out.length) return out;
-  const E = (m && m.energy) || {};
-  return E.pv ? [{ i: 0, kwp: G.pv_kwp > 0 ? G.pv_kwp : 0, az: az(0, null), e: E.pv, name: "PV-Anlage" }] : [];
+  const E = (m && m.energy) || {}, kwp0 = G.pv_kwp > 0 ? G.pv_kwp : 0;
+  const own = (G.pv_strings || []).map((st, i) => {
+    const e = st && st.e && h.states[st.e] ? st.e : "", kwp = i === 0 ? kwp0 : Number(st && st.kwp) > 0 ? Number(st.kwp) : 0;
+    return { i, e, kwp, set: !!(st && (st.e || kwp > 0)) };
+  });
+  // mehrere eigene Strings: String 1 immer (ohne Sensor anteilig aus der Gesamt-PV), die übrigen, sobald Sensor oder kWp gesetzt ist
+  if (own.slice(1).some((s) => s.set)) {
+    return own.filter((s) => (s.i === 0 ? s.e || E.pv : s.set)).map((s) => ({ i: s.i, kwp: s.kwp, az: az(s.i, null), e: s.e, name: `String ${s.i + 1}` }));
+  }
+  const e0 = (own[0] && own[0].e) || E.pv;
+  return e0 ? [{ i: 0, kwp: kwp0, az: az(0, null), e: e0, name: "PV-Anlage" }] : [];
 }
 /** Sensoren, die das Dach braucht (Bindung, Zeitreise) */
 function pvEids(h, m, L) {
@@ -1639,14 +1649,26 @@ function planSettingsHTML(p, D) {
     ${GP_CSS_TAG}<style>${ED_CSS}</style></div>`;
 }
 
-/** Einstellungen der PV auf dem Dach: Norden im Plan, Dachfläche je String, ohne Solar-Visualisierung die kWp */
+/** Einstellungen der PV auf dem Dach: Norden im Plan, Dachfläche je String; ohne Solar-Visualisierung bis zu vier eigene
+ *  Strings (Sensor, kWp, Dachfläche), String 1 ohne Sensor = PV-Leistung gesamt */
 function pvSettingsHTML(p, G) {
-  const h = p._hass, strs = pvStrings(h, p._model, { ...p._layout, grundriss: { ...G, pv_seite: [] } }), sv = svPanel(h) && strs.length && strs[0].name !== "PV-Anlage";
+  const h = p._hass, sv = svPanel(h), svCfg = (sv && sv.config) || {};
+  const svStrs = sv && (svCfg.strings || []).some((st) => Number(st && st.kwp) > 0) ? pvStrings(h, p._model, { ...p._layout, grundriss: { ...G, pv_seite: [] } }) : [];
   const side = G.pv_seite || [];
-  const sel = (i, hint) => `<div class="srow"><span class="lbl">Dachfläche ${sv ? `String ${i + 1}` : "der PV"}<small>${esc(hint)}</small></span><select class="inp" data-set="grundriss.pv_seite.${i}">${PV_SIDES.map(([k, t]) => `<option value="${k}" ${(side[i] || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
-  const rows = sv ? strs.map((st) => sel(st.i, `${NF1.format(st.kwp)} kWp, Ausrichtung laut Solar-Visualisierung: ${azTxt(st.az)}; automatisch = Dachfläche, die am besten dazu passt`)).join("")
-    : `${sel(0, "Automatisch = nach Süden zeigende Dachfläche")}<div class="srow"><span class="lbl">Anlagenleistung (kWp)<small>Für die Zahl der Module und die Helligkeit; leer = Dachfläche voll, Bezug 10 kWp. Mit der Solar-Visualisierung kommt das je String von dort.</small></span><input class="inp" type="number" min="0" max="100" step="0.1" style="width:90px" data-set="grundriss.pv_kwp" data-num="1" value="${G.pv_kwp > 0 ? G.pv_kwp : ""}"></div>`;
-  return `<div class="srow"><span class="lbl">Norden im Plan<small>Für die Ausrichtung der PV-Module auf dem Dach</small></span><select class="inp" data-set="grundriss.nord" data-num="1">${NORTHS.map(([k, t]) => `<option value="${k}" ${(Number(G.nord) || 0) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>${strs.length ? rows : '<div class="srow"><span class="lbl">PV-Anlage<small>Keine PV-Leistung erkannt (Einstellungen → Energie oder Solar-Visualisierung)</small></span></div>'}`;
+  const opts = (i) => PV_SIDES.map(([k, t]) => `<option value="${k}" ${(side[i] || "auto") === k ? "selected" : ""}>${t}</option>`).join("");
+  const sel = (i, hint) => `<div class="srow"><span class="lbl">Dachfläche String ${i + 1}<small>${esc(hint)}</small></span><select class="inp" data-set="grundriss.pv_seite.${i}">${opts(i)}</select></div>`;
+  const E = (p._model && p._model.energy) || {};
+  const own = () => [0, 1, 2, 3].map((i) => {
+    const st = (G.pv_strings || [])[i] || {}, kwp = i === 0 ? G.pv_kwp : st.kwp;
+    const hint = i === 0 ? `Sensor leer = PV-Leistung gesamt (${E.pv || "keine erkannt"}); kWp für die Zahl der Module und die Helligkeit, leer = Dachfläche voll; Dachfläche automatisch = nach Süden`
+      : "Weitere Dachfläche: Leistungssensor des Strings und kWp; leer = kein weiterer String";
+    return `<div class="srow"><span class="lbl">String ${i + 1}<small>${esc(hint)}</small></span><span class="gp-pvs" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">
+      <input class="inp" list="dl-all" style="width:220px" data-set="grundriss.pv_strings.${i}.e" value="${esc(st.e || "")}" placeholder="sensor.…" aria-label="Leistungssensor String ${i + 1}">
+      <input class="inp" type="number" min="0" max="100" step="0.1" style="width:80px" placeholder="kWp" aria-label="kWp String ${i + 1}" data-set="${i === 0 ? "grundriss.pv_kwp" : `grundriss.pv_strings.${i}.kwp`}" data-num="1" value="${kwp > 0 ? kwp : ""}">
+      <select class="inp" data-set="grundriss.pv_seite.${i}" aria-label="Dachfläche String ${i + 1}">${opts(i)}</select></span></div>`;
+  }).join("");
+  const rows = svStrs.length ? svStrs.map((st) => sel(st.i, `${NF1.format(st.kwp)} kWp, Ausrichtung laut Solar-Visualisierung: ${azTxt(st.az)}; automatisch = Dachfläche, die am besten dazu passt`)).join("") : own();
+  return `<div class="srow"><span class="lbl">Norden im Plan<small>Für die Ausrichtung der PV-Module auf dem Dach</small></span><select class="inp" data-set="grundriss.nord" data-num="1">${NORTHS.map(([k, t]) => `<option value="${k}" ${(Number(G.nord) || 0) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>${rows}`;
 }
 
 function edDirty(p) {

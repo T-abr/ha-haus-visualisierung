@@ -4,7 +4,7 @@ import { batteryIcon, dc, esc, icon, isOn, NF0, NF1, num, powerW, setHidden, set
 import { axisCut, axisKey, DAY_MS, finite, longEnsure, longSeries, rangeChips, rangeGet, RANGES, TREND_BUCKET, TREND_GAP, TREND_MS, trendAt, trendPath } from "./verlauf.js";
 import { trendEnsure, trendSeries } from "./klima.js";
 import { enPriceHTML, priceInfo, unitFactor, updateEnPrice } from "./strompreis.js";
-import { headerOf } from "./solar.js";
+import { calcOwn, headerOf } from "./solar.js";
 import { energieAuto } from "./erkennung.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -89,10 +89,12 @@ function energyCfg(h, L, tech, price) {
   const wb = (tech && tech.wb && tech.wb.power) || "";
   const lbl = (e) => `${e} ${h.states[e].attributes.friendly_name || ""}`;
   const A = energieAuto(h), autoBat = A.battery_power && ![pv, grid, house, wb].includes(A.battery_power) ? A.battery_power : "";
-  const bat = S(E.battery_power) || autoBat || Object.keys(h.states).find((e) => e.startsWith("sensor.") && dc(h.states[e]) === "power" && ![pv, grid, house, wb].includes(e)
+  // Speicher aus getrennten Sensoren (Rechen-Sensor) vor der Erkennung; er hat schon das richtige Vorzeichen, ebenso das berechnete Netz
+  const calcBat = calcOwn(h, L, "bat"), calcGrid = calcOwn(h, L, "grid");
+  const bat = S(E.battery_power) || calcBat || autoBat || Object.keys(h.states).find((e) => e.startsWith("sensor.") && dc(h.states[e]) === "power" && ![pv, grid, house, wb].includes(e)
     && BAT_RE.test(lbl(e)) && !BAT_NOT.test(lbl(e))) || "";
   if (!pv && !grid && !house && !bat) return null;
-  return { pv, grid, house, soc, bat, wb, wbOn: (tech && tech.wb && tech.wb.charging) || "", gridInv: !!E.grid_invert, batInv: !!E.battery_invert, price: (price && price.sensor) || "" };
+  return { pv, grid, house, soc, bat, wb, wbOn: (tech && tech.wb && tech.wb.charging) || "", gridInv: !!E.grid_invert && !(grid && grid === calcGrid), batInv: !!E.battery_invert && !(bat && bat === calcBat), price: (price && price.sensor) || "" };
 }
 const energyWatch = (c) => (c ? [c.pv, c.grid, c.house, c.soc, c.bat, c.wb, c.wbOn].filter(Boolean) : []);
 const energyIds = (c) => (c ? [c.pv, c.grid, c.house, c.bat, c.price].filter(Boolean) : []);

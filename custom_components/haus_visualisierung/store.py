@@ -325,13 +325,14 @@ def _wallbox(raw: dict) -> dict:
 
 
 def _energy(raw: dict) -> dict:
-    """Seite „Energie“: Schalter, Speicher-Leistung (Sensor) und Vorzeichen."""
+    """Seite „Energie“: Schalter, Speicher-Leistung (Sensor), Vorzeichen und getrennte Sensoren (energierechner.py)."""
     out = copy.deepcopy(DEFAULT_LAYOUT["energy"])
-    for key in ("enabled", "grid_invert", "battery_invert"):
+    for key in ("enabled", "grid_invert", "battery_invert", "house_calc"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
-    bp = _entity(raw.get("battery_power"))
-    out["battery_power"] = bp if bp.startswith("sensor.") else ""
+    for key in ("battery_power", "grid_import", "grid_export", "battery_charge", "battery_discharge"):
+        val = _entity(raw.get(key))
+        out[key] = val if val.startswith("sensor.") and not val.startswith(("sensor.haus_netzleistung", "sensor.haus_speicherleistung", "sensor.haus_hausverbrauch")) else ""
     return out
 
 

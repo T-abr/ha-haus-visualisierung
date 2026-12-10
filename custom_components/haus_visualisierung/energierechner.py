@@ -1,0 +1,140 @@
+"""Energie-Rechner: Leistungssensoren, die eine Anlage nicht fertig liefert (für Systeme ohne Solar-Visualisierung).
+
+- ``sensor.haus_netzleistung``: Netz mit Vorzeichen (Bezug positiv, Einspeisung negativ) aus zwei getrennten Sensoren
+  (``energy.grid_import`` − ``energy.grid_export``), wie viele Wechselrichter und Zähler sie melden.
+- ``sensor.haus_speicherleistung``: Speicher mit Vorzeichen (Laden positiv) aus ``energy.battery_charge`` −
+  ``energy.battery_discharge``.
+- ``sensor.haus_hausverbrauch``: PV + Netz − Speicher (Schalter ``energy.house_calc``), für Anlagen ohne eigenen
+  Verbrauchssensor. Quellen je Wert: Einstellung, dann die beiden Sensoren oben, dann Label (``haus_pv``, ``haus_netz``,
+  ``haus_akku_leistung``), zuletzt die Leistung aus dem Energie-Dashboard; Vorzeichen wie auf der Seite „Energie“
+  (``energy.grid_invert``/``battery_invert`` gelten nicht für die eigenen Sensoren oben). Die genutzten Sensoren stehen
+  im Attribut ``quellen``.
+
+Einen Sensor gibt es nur, solange er eingestellt ist; ohne Einstellung wird er entfernt. Bestehende Einrichtungen
+(Solar-Visualisierung, Sensoren mit Vorzeichen) bleiben so unverändert. Das Panel (solar.js, energie.js), die
+Wanddisplays (display_daten.py) und die Energiewacht nehmen die Sensoren automatisch, wenn nichts anderes eingestellt
+ist. Alle Werte in W; fehlt ein Eingang, ist der Sensor „nicht verfügbar“.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.core import HomeAssistant, State
+
+from .erkennung import labelled
+
+GRID_ID = "sensor.haus_netzleistung"
+BAT_ID = "sensor.haus_speicherleistung"
+HOUSE_ID = "sensor.haus_hausverbrauch"
+# Schlüssel → (Entitäts-ID, Name, Symbol)
+KINDS = {
+    "grid": (GRID_ID, "Haus Netzleistung", "mdi:transmission-tower"),
+    "bat": (BAT_ID, "Haus Speicherleistung", "mdi:home-battery-outline"),
+    "house": (HOUSE_ID, "Haus Hausverbrauch", "mdi:home-lightning-bolt-outline"),
+}
+
+
+def _ok(hass: HomeAssistant, e: Any) -> str:
+    return e if isinstance(e, str) and e.startswith("sensor.") and hass.states.get(e) else ""
+
+
+def wanted(layout: dict) -> set[str]:
+    """Welche Sensoren eingestellt sind (grid, bat, house)."""
+    E = layout.get("energy") or {}
+    out = set()
+    if E.get("grid_import") and E.get("grid_export"):
+        out.add("grid")
+    if E.get("battery_charge") and E.get("battery_discharge"):
+        out.add("bat")
+    if E.get("house_calc"):
+        out.add("house")
+    return out
+
+
+def own(hass: HomeAssistant, layout: dict, kind: str) -> str:
+    """Eigener Sensor, falls eingestellt (für die automatische Auswahl), sonst leer."""
+    return KINDS[kind][0] if kind in wanted(layout) else ""
+
+
+def resolve(hass: HomeAssistant, layout: dict, dash: dict | None = None) -> dict:
+    """Leistungssensoren der Seite „Energie“ im Backend: eingestellt, sonst die eigenen Sensoren.
+
+    Ergebnis {pv, grid, house, bat, grid_inv, bat_inv}; die Umkehr gilt nicht für die eigenen Sensoren (schon richtig).
+    Mit ``dash`` (Energie-Dashboard) und für den Hausverbrauch kommen Label und Energie-Dashboard dazu.
+    """
+    H, E = layout.get("header") or {}, layout.get("energy") or {}
+    grid, bat = _ok(hass, H.get("grid")), _ok(hass, E.get("battery_power"))
+    grid_own = not grid and own(hass, layout, "grid")
+    bat_own = not bat and own(hass, layout, "bat")
+    out = {"pv": _ok(hass, H.get("pv")), "grid": grid or grid_own, "house": _ok(hass, H.get("power")), "bat": bat or bat_own,
+           "grid_inv": bool(E.get("grid_invert")) and not grid_own, "bat_inv": bool(E.get("battery_invert")) and not bat_own}
+    if not out["house"]:
+        out["house"] = own(hass, layout, "house")
+    if dash is not None:
+        rate = _dash_rates(hass, dash)
+        lab = lambda lid: next((e for e in labelled(hass, lid, ("sensor",)) if _is_power(hass.states.get(e))), "")  # noqa: E731
+        out["pv"] = out["pv"] or lab("haus_pv") or rate.get("solar", "")
+        out["grid"] = out["grid"] or lab("haus_netz") or rate.get("grid", "")
+        out["bat"] = out["bat"] or lab("haus_akku_leistung") or rate.get("battery", "")
+    return out
+
+
+def power_w(st: State | None) -> float | None:
+    """Leistung in W (Einheit W, kW oder MW); None = unbekannt. Wie display.power_w (hier eigen, sonst Importkreis)."""
+    if st is None:
+        return None
+    try:
+        v = float(st.state)
+    except (TypeError, ValueError):
+        return None
+    unit = st.attributes.get("unit_of_measurement") or "W"
+    return v * 1000 if unit == "kW" else v * 1_000_000 if unit == "MW" else v
+
+
+def _is_power(st: State | None) -> bool:
+    return bool(st) and st.attributes.get("unit_of_measurement") in ("W", "kW", "MW")
+
+
+def _dash_rates(hass: HomeAssistant, dash: dict) -> dict[str, str]:
+    """Leistung je Quelle aus dem Energie-Dashboard (stat_rate; bei zwei Sensoren legt HA selbst einen an)."""
+    out: dict[str, str] = {}
+    for src in dash.get("energy_sources") or []:
+        typ = src.get("type")
+        rates = [src.get("stat_rate")] + [p.get("stat_rate") for p in (src.get("power") or []) if isinstance(p, dict)]
+        rate = next((r for r in rates if isinstance(r, str) and _is_power(hass.states.get(r))), "")
+        if typ in ("solar", "grid", "battery") and rate and typ not in out:
+            out[typ] = rate
+    return out
+
+
+def compute(hass: HomeAssistant, layout: dict, kind: str, dash: dict | None) -> tuple[float | None, dict]:
+    """Wert in W und genutzte Quellen."""
+    E = layout.get("energy") or {}
+    W = lambda e: power_w(hass.states.get(e)) if e else None  # noqa: E731
+    if kind in ("grid", "bat"):
+        a, b = (E.get("grid_import"), E.get("grid_export")) if kind == "grid" else (E.get("battery_charge"), E.get("battery_discharge"))
+        va, vb = W(a), W(b)
+        src = {"plus": a, "minus": b}
+        return (None if va is None or vb is None else round(abs(va) - abs(vb), 1)), src
+    r = resolve(hass, {**layout, "energy": {**E, "house_calc": False}}, dash)
+    pv, grid, bat = W(r["pv"]), W(r["grid"]), W(r["bat"])
+    src = {"pv": r["pv"], "netz": r["grid"], "speicher": r["bat"]}
+    if grid is None:
+        return None, src
+    if r["grid_inv"]:
+        grid = -grid
+    if bat is not None and r["bat_inv"]:
+        bat = -bat
+    return round(max(0.0, max(0.0, pv or 0.0) + grid - (bat or 0.0)), 1), src
+
+
+def inputs(hass: HomeAssistant, layout: dict, dash: dict | None) -> set[str]:
+    """Alle Eingänge der eingestellten Sensoren (für das Abo auf Zustandsänderungen)."""
+    E = layout.get("energy") or {}
+    out = {e for e in (E.get("grid_import"), E.get("grid_export"), E.get("battery_charge"), E.get("battery_discharge")) if e}
+    if E.get("house_calc"):
+        r = resolve(hass, {**layout, "energy": {**E, "house_calc": False}}, dash)
+        out |= {r["pv"], r["grid"], r["bat"]} - {""}
+    return out
+
