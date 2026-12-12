@@ -254,7 +254,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Energie-Seite springt direkt in ihre Ansichten.
 - **Ohne Solar-Visualisierung** genügen passende Entitäten: Meldet die Anlage Netz bzw. Speicher in zwei getrennten
   Sensoren (Bezug/Einspeisung, Laden/Entladen), rechnet die Integration sie zu einem Sensor mit Vorzeichen zusammen;
-  ohne Verbrauchssensor rechnet sie den Hausverbrauch aus PV, Netz und Speicher (Einstellungen → Energie → Erweitert).
+  ohne Verbrauchssensor rechnet sie den Hausverbrauch aus PV, Netz und Speicher (Einstellungen → Energie).
 
 ### Heizung, Wallbox und Haushaltsgeräte
 
@@ -289,7 +289,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   an, immer mit Rückfrage und nie automatisch.
 - **Temperatur-Warnungen:** Kühlschrank über 8 °C bzw. Gefriergerät über −12 °C (Fühler nach Namen oder Label „Haus
   Kühlgerät“), Frostgefahr unter 3 °C in Garage, Keller, Gartenhaus und Ähnlichem (oder Label „Haus Frost“) und Hitze
-  über 28 °C in Innenräumen (Hinweis, nur Zuhause), jeweils erst nach 30 Minuten; Grenzen unter „Erweitert“.
+  über 28 °C in Innenräumen (Hinweis, nur Zuhause), jeweils erst nach 30 Minuten; Grenzen in den Einstellungen unter „Warnungen“.
 - **Briefkasten „Post ist da“:** Öffnet der Kontakt am Briefkasten (Name oder Label „Haus Briefkasten“), zeigen
   Kopfzeile und Bildschirmschoner „Post ist da · 10:42“, dazu ein Hinweis (Push, Popup am Display). Weg ist er nach
   Tippen auf den Knopf in der Kopfzeile, beim Öffnen einer Entnahmeklappe (Name mit Entnahme oder Tür) oder am

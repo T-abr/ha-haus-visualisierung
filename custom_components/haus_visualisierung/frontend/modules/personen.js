@@ -3,7 +3,6 @@
  * Empfänger. Die Personen (erkannte Handys, Ruhezeit jetzt) kommen über `push_info`. */
 
 import { esc, icon } from "./grundlagen.js";
-import { advanced } from "./einstellungen.js";
 import { defCss, useCss } from "./stile.js";
 
 const STIL = defCss("personen", `
@@ -63,9 +62,9 @@ function pushPersonsHTML(p, D, info, services) {
       <div class="srow"><span class="lbl">Ruhezeit<small>Warnungen und Hinweise kommen dann lautlos, Alarme weiter laut</small></span>
         <input class="inp s" type="time" data-set="${base}.quiet_from" value="${esc(P.quiet_from)}"><span class="rl">bis</span><input class="inp s" type="time" data-set="${base}.quiet_to" value="${esc(P.quiet_to)}">${tg(`${base}.quiet`, P.quiet)}</div>
       <div class="srow"><span class="lbl">Ruhezeit, solange der Hausmodus „Nacht“ ist</span>${tg(`${base}.quiet_night`, P.quiet_night)}</div>
-      ${advanced(`<div class="srow"><span class="lbl">Themen<small>abgewählte Themen kommen nicht (Alarme immer)</small></span><span class="lvchips">${topics}</span></div>
+      <div class="srow"><span class="lbl">Themen<small>abgewählte Themen kommen nicht (Alarme immer)</small></span><span class="lvchips">${topics}</span></div>
       <div class="srow"><span class="lbl">Handys<small>keine Auswahl = automatisch über die Companion-App${x.auto.length ? `: ${x.auto.map(esc).join(", ")}` : ""}</small></span></div>
-      <div class="srow"><div class="tchips">${tchips || '<span class="lbl"><small>Keine Handys mit der Companion-App gefunden.</small></span>'}</div></div>`)}
+      <div class="srow"><div class="tchips">${tchips || '<span class="lbl"><small>Keine Handys mit der Companion-App gefunden.</small></span>'}</div></div>
     </div>`;
   };
   const others = services.filter((sv) => !owned.has(sv));
