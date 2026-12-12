@@ -43,7 +43,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       return `<button class="person" data-u="person" data-eid="${esc(e)}" data-act="more">${pic ? `<img src="${esc(pic)}" alt="">` : esc(initials)}</button>`;
     }).join("");
     return `<div class="top">
-      <button class="menu" data-act="menu">${icon("mdi:menu")}</button>
+      <button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>
       <div><div class="greet"></div><div class="clock"></div><div class="date"></div></div>
       <span class="sp"></span>
       ${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
@@ -67,7 +67,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     const right = `<div class="hright">${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<span class="wt"></span><span class="wf"></span></button>` : ""}
       ${pers ? `<div class="persons stack">${pers}</div>` : ""}</div>`;
-    const menu = `<button class="menu" data-act="menu">${icon("mdi:menu")}</button>`;
+    const menu = `<button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>`;
     const clock = `<div class="clockbox"><div class="clock"></div><div class="date"></div></div>`;
     const spec = [["alerts", "alarme"], ["lights", "licht"], ["contacts", "sicherheit"], ["covers", "beschattung"], ["temp", "klima"], ["heat", "klima"], ["batt", "batterien"], ["unav", ""]];
     switch (this._layout.header_style || "kompakt") {
@@ -144,10 +144,10 @@ const AnsichtenMixin = (Base) => class extends Base {
 
     return `<div class="hero glass" data-u="hero" data-area="${esc(a.id)}">${pic}
       <div class="hero-top">
-        <button class="iconbtn" data-act="go" data-to="" title="Übersicht">${icon("mdi:arrow-left")}</button>
+        <button class="iconbtn" data-act="go" data-to="" aria-label="Übersicht" title="Übersicht">${icon("mdi:arrow-left")}</button>
         <span class="crumb">${esc(floor ? floor.name : "")}</span><span class="sp"></span>
-        ${prev ? `<button class="iconbtn" data-act="go" data-to="raum/${esc(prev.id)}" title="${esc(prev.name)}">${icon("mdi:chevron-left")}</button>` : ""}
-        ${next ? `<button class="iconbtn" data-act="go" data-to="raum/${esc(next.id)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
+        ${prev ? `<button class="iconbtn" data-act="go" data-to="raum/${esc(prev.id)}" aria-label="${esc(prev.name)}" title="${esc(prev.name)}">${icon("mdi:chevron-left")}</button>` : ""}
+        ${next ? `<button class="iconbtn" data-act="go" data-to="raum/${esc(next.id)}" aria-label="${esc(next.name)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
       </div>
       <div class="hero-main">
         <div><h1>${icon(a.icon)}${esc(a.name)}</h1>
@@ -317,7 +317,7 @@ const AnsichtenMixin = (Base) => class extends Base {
   }
   _ebar(fav) {
     const pills = energyPills(this._layout, this._hass);
-    return `<div class="ebar glass"><span class="ebar-e" data-u="roof" data-act="roof"><span class="sun">${icon("mdi:white-balance-sunny")}</span>${pills}</span>
+    return `<div class="ebar glass"><span class="ebar-e" data-u="roof" tabindex="0" role="button" data-act="roof"><span class="sun">${icon("mdi:white-balance-sunny")}</span>${pills}</span>
       <span class="sp"></span>${this._sceneChips(fav)}${this._quickBtns("pbtn sm")}</div>`;
   }
 
@@ -333,7 +333,7 @@ const AnsichtenMixin = (Base) => class extends Base {
         <div class="cmain">${m.floors.map((f) => `<section class="cfloor glass${f.outdoor ? " out" : ""}" data-u="floor" data-floor="${esc(f.id)}">${this._floorHead(f)}<div class="fbody">${this._floorBody(f)}</div></section>`).join("")}</div>
         <aside class="cside">
           ${alertsCardHTML()}
-          ${rows ? `<div class="glass ecard" data-u="roof" data-act="roof"><div class="qhead"><span class="sun">${icon("mdi:white-balance-sunny")}</span>Energie<span class="sp"></span>${icon("mdi:chevron-right")}</div>${rows}</div>` : ""}
+          ${rows ? `<div class="glass ecard" data-u="roof" tabindex="0" role="button" data-act="roof"><div class="qhead"><span class="sun">${icon("mdi:white-balance-sunny")}</span>Energie<span class="sp"></span>${icon("mdi:chevron-right")}</div>${rows}</div>` : ""}
           ${heatSideHTML(m.heizung)}
           ${ventSideHTML(m.lueftung, h)}
           ${fcastCardHTML(h, L, "side")}

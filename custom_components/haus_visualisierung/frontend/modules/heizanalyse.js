@@ -23,7 +23,7 @@ const STIL = defCss("heizanalyse", `
 .habk span{padding:3px 9px;border-radius:999px;background:var(--hv-surface-2)}
 .habk b{font-weight:500;font-variant-numeric:tabular-nums}
 .hatab{width:100%;border-collapse:collapse;font-size:12.5px}
-.hatab th{font-weight:400;color:var(--hv-faint);text-align:right;padding:3px 6px;font-size:11.5px}
+.hatab th{font-weight:400;color:var(--hv-faint);text-align:right;padding:3px 6px;font-size:12px}
 .hatab td{text-align:right;padding:4px 6px;border-top:1px solid var(--hv-line);font-variant-numeric:tabular-nums}
 .hatab th:first-child,.hatab td:first-child{text-align:left}
 .hatab .kalt{color:#6ab7ff}.hatab .warm{color:var(--hv-warm)}

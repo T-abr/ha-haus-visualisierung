@@ -82,7 +82,7 @@ const CSS = `
 .szicons{display:flex;flex-wrap:wrap;gap:6px}
 .szic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--hv-surface);border:1px solid var(--hv-line);color:var(--hv-dim);cursor:pointer;padding:0}
 .szic.on{background:rgba(199,155,255,.18);border-color:rgba(199,155,255,.55);color:#dcc8ff}
-.szsec{display:flex;align-items:center;gap:8px;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--hv-faint);margin:8px 2px 0}
+.szsec{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--hv-faint);margin:8px 2px 0}
 .szsec .sp{flex:1}.szsec .pbtn{text-transform:none;letter-spacing:0;padding:6px 10px;font-size:12px}
 .szrow{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:var(--hv-surface)}
 .szrow.off{opacity:.55}
@@ -207,7 +207,7 @@ const SzenenMixin = (Base) => class extends Base {
     box.innerHTML = `<span class="mic">${icon(S.icon)}</span><div class="mt">${S.sid ? "Szene bearbeiten" : "Neue Szene"} · ${esc(a.name)}</div>
       <div class="szbody">
         <div class="szfield"><input class="inp" data-sz="name" maxlength="40" placeholder="Name, z. B. Kino, Essen, Putzen" value="${esc(S.name)}"></div>
-        <div class="szicons">${SZ_ICONS.map((i) => `<button class="szic${i === S.icon ? " on" : ""}" data-act="sz-icon" data-icon="${i}" title="Symbol">${icon(i)}</button>`).join("")}</div>
+        <div class="szicons">${SZ_ICONS.map((i) => `<button class="szic${i === S.icon ? " on" : ""}" data-act="sz-icon" data-icon="${i}" aria-label="Symbol" title="Symbol">${icon(i)}</button>`).join("")}</div>
         <div class="srow"><span class="lbl">Im Schnellzugriff<small>als Knopf auf der Übersicht (Favorit)</small></span><label class="tgl"><input type="checkbox" data-sz="fav" ${S.fav ? "checked" : ""}><span></span></label></div>
         <div class="szsec">${n} von ${all.length} Geräten<span class="sp"></span><button class="pbtn" data-act="sz-capture" title="Ist-Zustand aller Geräte des Raums übernehmen">${icon("mdi:camera-iris")}Aktuellen Zustand übernehmen</button></div>
         ${body || `<div class="szempty">Im Raum gibt es keine Lichter, Rollos oder Schalter.</div>`}

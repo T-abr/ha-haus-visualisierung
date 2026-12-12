@@ -20,7 +20,7 @@ const STIL = defCss("technik", `
 .hpanel{background:var(--hv-surface);border:1px solid var(--hv-line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .hpt{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
 .hpt ha-icon{--mdc-icon-size:17px;color:var(--hv-dim)}
-.hpt .chip{margin-left:auto;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--hv-surface-2);color:var(--hv-dim)}
+.hpt .chip{margin-left:auto;font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--hv-surface-2);color:var(--hv-dim)}
 .hpt .chip.on{background:rgba(255,138,61,.2);color:#ffb27a}
 .hpf{font-size:12px;color:var(--hv-dim);font-variant-numeric:tabular-nums}
 .hpf b{color:var(--hv-text);font-weight:500}
@@ -30,7 +30,7 @@ const STIL = defCss("technik", `
 .tkls{position:relative;flex:1}
 .tkl{position:absolute;left:0;transform:translateY(-50%);display:flex;align-items:baseline;gap:6px;text-align:left;white-space:nowrap}
 .tkl b{font-size:17px;font-weight:400;font-variant-numeric:tabular-nums}
-.tkl small{font-size:11.5px;color:var(--hv-dim)}
+.tkl small{font-size:12px;color:var(--hv-dim)}
 .stv{display:flex;align-items:center;gap:10px;text-align:left}
 .stv .flame{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-faint)}
 .stv .flame ha-icon{--mdc-icon-size:28px}
@@ -42,7 +42,7 @@ const STIL = defCss("technik", `
 .flowto ha-icon{--mdc-icon-size:18px}
 .hkv{display:flex;gap:6px 16px;flex-wrap:wrap}
 .hkv>*{display:flex;flex-direction:column;text-align:left}
-.hkv small{font-size:11px;color:var(--hv-dim)}
+.hkv small{font-size:12px;color:var(--hv-dim)}
 .hkv b{font-size:18px;font-weight:400;font-variant-numeric:tabular-nums}
 .hkv .dev.ok b{color:var(--hv-ok)}
 .hkv .dev.mid b{color:var(--hv-warm)}
@@ -55,10 +55,10 @@ const STIL = defCss("technik", `
 .hcpt{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none}
 .hcpt.soll{background:var(--hv-heat);box-shadow:0 0 0 3px rgba(255,138,61,.25)}
 .hcpt.ist{border:2px solid #fff;width:16px;height:16px;margin:-8px 0 0 -8px}
-.hcy{position:absolute;right:calc(100% + 6px);font-size:10.5px;color:var(--hv-faint);font-variant-numeric:tabular-nums}
+.hcy{position:absolute;right:calc(100% + 6px);font-size:12px;color:var(--hv-faint);font-variant-numeric:tabular-nums}
 .hcy.hi{top:0}
 .hcy.lo{bottom:0}
-.hcx{position:absolute;top:calc(100% + 3px);font-size:10.5px;color:var(--hv-faint);transform:translateX(-50%)}
+.hcx{position:absolute;top:calc(100% + 3px);font-size:12px;color:var(--hv-faint);transform:translateX(-50%)}
 .hcx[style*="left:0"]{transform:none}
 .hcx[style*="right:0"]{transform:none}
 .hctip{position:absolute;top:-4px;transform:translate(-50%,-100%);display:none;padding:4px 9px;border-radius:9px;background:rgba(10,14,23,.92);border:1px solid var(--hv-line);font-size:12px;white-space:nowrap;pointer-events:none;z-index:2}
@@ -78,7 +78,7 @@ const STIL = defCss("technik", `
 .wbct b{font-size:20px;font-weight:400;font-variant-numeric:tabular-nums}
 .wbct small{font-size:12px;color:var(--hv-dim)}
 .wbses{display:flex;flex-direction:column;justify-content:center}
-.wbses small{font-size:11.5px;color:var(--hv-dim)}
+.wbses small{font-size:12px;color:var(--hv-dim)}
 .wbses b{font-size:18px;font-weight:400;font-variant-numeric:tabular-nums}
 .wblim{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:13px}
 .wblim small{color:var(--hv-dim)}
@@ -369,7 +369,7 @@ function updateWallbox(el, ctx) {
       ${en ? `<button class="wbses" data-act="more" data-eid="${esc(cfg.energy)}"><small>Geladen</small><b>${enV === null ? "–" : `${NF1.format(enV)} ${esc(enU)}`}</b></button>` : ""}
     </div>
     ${opts.length ? `<div class="wbmodes" role="group" aria-label="Lademodus">${opts.map((o) => `<button class="altab sm${ms.state === o ? " on" : ""}" data-act="select-opt" data-eid="${esc(cfg.mode)}" data-opt="${esc(o)}"><span>${esc(wbModeName(W, o))}</span></button>`).join("")}
-      ${limSt && /^(number|input_number)\./.test(cfg.limit) ? `<span class="wblim"><small>Ziel</small><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${-limStep}" title="Ziel senken">${icon("mdi:minus")}</button><b>${lim === null ? "–" : `${NF0.format(lim)} %`}</b><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${limStep}" title="Ziel erhöhen">${icon("mdi:plus")}</button></span>` : ""}</div>` : ""}`;
+      ${limSt && /^(number|input_number)\./.test(cfg.limit) ? `<span class="wblim"><small>Ziel</small><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${-limStep}" aria-label="Ziel senken" title="Ziel senken">${icon("mdi:minus")}</button><b>${lim === null ? "–" : `${NF0.format(lim)} %`}</b><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${limStep}" aria-label="Ziel erhöhen" title="Ziel erhöhen">${icon("mdi:plus")}</button></span>` : ""}</div>` : ""}`;
   setText(el, ".techs", charging ? `${NF1.format(kw ?? 0)} kW` : connected ? "angesteckt" : "");
 }
 

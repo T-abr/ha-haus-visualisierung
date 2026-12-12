@@ -4748,6 +4748,40 @@ def grundriss_erweiterungen():
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
 
 
+@gruppe("barrierearm")
+def barrierearm():
+    # ---------- Lesbarkeit und Barrierefreiheit: Mindestschrift, Fokus, Tastatur, Beschriftungen, Bewegung, Große Schrift ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense); pg.wait_for_timeout(600)
+    klein = pg.evaluate(f"""(() => {{ const out = []; const walk = (r) => r.querySelectorAll('*').forEach((e) => {{
+        if (e.closest('svg') || !e.offsetParent) return;
+        const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (own && parseFloat(getComputedStyle(e).fontSize) < 11.9) out.push(e.className || e.tagName); }});
+      walk({PP}.shadowRoot); return out.slice(0, 5); }})()""")
+    check(f"BF: keine Schrift unter 12 px auf der Übersicht {klein}", klein == [])
+    stumm = pg.evaluate(f"[...{PP}.shadowRoot.querySelectorAll('button')].filter((b) => b.offsetParent && !b.textContent.trim() && !b.getAttribute('aria-label')).map((b) => b.className || b.dataset.act).slice(0, 20)")
+    check(f"BF: Symbolknöpfe haben eine Beschriftung {stumm}", stumm == [])
+    room = pg.locator(f"{P} .room").first
+    check("BF: Raumkachel per Tastatur erreichbar", room.get_attribute("tabindex") == "0" and room.get_attribute("role") == "button")
+    room.focus(); pg.keyboard.press("Shift")
+    check("BF: Fokusrahmen sichtbar", pg.evaluate(f"getComputedStyle({PP}.shadowRoot.activeElement).outlineStyle") == "solid")
+    pg.keyboard.press("Enter"); pg.wait_for_timeout(400)
+    check("BF: Enter öffnet den Raum", pg.locator(f"{P} .iconbtn[data-to='']").count() >= 1)
+    pg.emulate_media(reduced_motion="reduce")
+    dur = pg.evaluate(f"getComputedStyle({PP}.shadowRoot.querySelector('.nav')).transitionDuration")
+    check(f"BF: Bewegung reduzieren schaltet Übergänge ab ({dur})", all(x.strip().endswith("s") and float(x.strip()[:-1]) < 0.01 for x in dur.split(",")))
+    pg.emulate_media(reduced_motion="no-preference")
+    pg.goto(dense + "?wandpanel=1"); pg.wait_for_timeout(500)
+    check("BF: Große Schrift aus = normal", pg.locator(f"{P} .app.big").count() == 0)
+    w0 = pg.evaluate(f"{PP}.shadowRoot.querySelector('.wrap').getBoundingClientRect().width")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, wallpanel: {{ ...p._wallCfg(), big_font: true }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    big = pg.evaluate(f"""(() => {{ const r = {PP}.shadowRoot, w = r.querySelector('.wrap'), m = r.querySelector('.main');
+      return {{ app: !!r.querySelector('.app.big'), zoom: getComputedStyle(w).zoom, quer: m.scrollWidth - m.clientWidth, breit: w.getBoundingClientRect().width }}; }})()""")
+    check(f"BF: Große Schrift vergrößert die Seiten ohne Querscrollen {big}", big["app"] and big["zoom"] == "1.15" and big["quer"] <= 1 and abs(big["breit"] - w0) < 2)
+    pg.evaluate(f"{PP}._wallSet(false)"); pg.wait_for_timeout(300)
+    check("BF: Große Schrift nur am Wandpanel", pg.locator(f"{P} .app.big").count() == 0)
+
+
 def auswahl(args):
     """Abschnitte zu den Namen (Gruppe oder Abschnitt) auf der Kommandozeile; ohne Namen alle."""
     if not args:

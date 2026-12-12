@@ -42,7 +42,7 @@ const KompaktMixin = (Base) => class extends Base {
     if (a.batteries.length) sec.push(rowsSectionHTML(h, a, "batt", a.batteries, "Batterien", "mdi:battery-heart-variant", { collapsed: true }));
     return `<div class="hero slim glass" data-u="hero" data-area="${esc(a.id)}">${pic}
       <div class="hrow">
-        <button class="iconbtn" data-act="go" data-to="" title="Übersicht">${icon("mdi:arrow-left")}</button>
+        <button class="iconbtn" data-act="go" data-to="" aria-label="Übersicht" title="Übersicht">${icon("mdi:arrow-left")}</button>
         <h1>${icon(a.icon)}${esc(a.name)}</h1>
         <span class="hero-clim"><span class="ht"></span><span class="hh"></span>${a.co2Id || a.vocId ? '<span class="haq" hidden><i></i><span></span></span>' : ""}</span>
         <span class="crumb">${esc(floor ? floor.short || floor.name : "")}</span>
@@ -51,9 +51,9 @@ const KompaktMixin = (Base) => class extends Base {
         ${scenes.map((e) => `<button class="schip" data-act="run" data-eid="${esc(e)}">${icon(dom(e) === "script" ? "mdi:script-text-play" : ((h.states[e] && h.states[e].attributes.icon) || "mdi:palette"))}${esc(entName(h, e, a))}</button>`).join("")}
         ${this._szEditChip ? this._szEditChip(a) : ""}
         ${a.lights.length ? `<button class="pbtn hl" data-act="area-lights" data-area="${esc(a.id)}">${icon("mdi:lightbulb-group")}<span>Licht</span></button>` : ""}
-        ${a.covers.length ? `<button class="pbtn" data-act="area-covers" data-svc="open_cover" data-area="${esc(a.id)}" title="Rollos auf">${icon("mdi:arrow-up")}</button><button class="pbtn" data-act="area-covers" data-svc="close_cover" data-area="${esc(a.id)}" title="Rollos zu">${icon("mdi:arrow-down")}</button>` : ""}
-        ${prev ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(prev.id)}" title="${esc(prev.name)}">${icon("mdi:chevron-left")}</button>` : ""}
-        ${next ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(next.id)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
+        ${a.covers.length ? `<button class="pbtn" data-act="area-covers" data-svc="open_cover" data-area="${esc(a.id)}" aria-label="Rollos auf" title="Rollos auf">${icon("mdi:arrow-up")}</button><button class="pbtn" data-act="area-covers" data-svc="close_cover" data-area="${esc(a.id)}" aria-label="Rollos zu" title="Rollos zu">${icon("mdi:arrow-down")}</button>` : ""}
+        ${prev ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(prev.id)}" aria-label="${esc(prev.name)}" title="${esc(prev.name)}">${icon("mdi:chevron-left")}</button>` : ""}
+        ${next ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(next.id)}" aria-label="${esc(next.name)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
       </div></div>
       ${values.length ? `<div class="vstrip">${values.map((e) => vchipHTML(h, e, a)).join("")}</div>` : ""}
       ${this._techCards(a)}
@@ -72,8 +72,8 @@ const KompaktMixin = (Base) => class extends Base {
         <div class="glass rlist">${rooms.map(([a, e]) => {
           const list = esc(e.join(","));
           const acts = kind === "light" ? `<button class="gbtn" data-act="list-lights" data-eids="${list}">${icon("mdi:lightbulb-group")}<span></span></button>`
-            : kind === "cover" ? `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${list}">${icon("mdi:arrow-up")}</button><button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${list}">${icon("mdi:arrow-down")}</button>` : "";
-          return `<div class="rgroup${e.length > 4 ? " big" : ""}"><div class="rsub" data-u="gcount" data-kind="${kind}" data-eids="${list}">${icon(a.icon)}<span class="st" data-act="go" data-to="raum/${esc(a.id)}">${esc(a.name)}</span><span class="gc"></span><span class="sp"></span>${acts}</div>
+            : kind === "cover" ? `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${list}" title="Alle öffnen" aria-label="Alle öffnen">${icon("mdi:arrow-up")}</button><button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${list}" title="Alle schließen" aria-label="Alle schließen">${icon("mdi:arrow-down")}</button>` : "";
+          return `<div class="rgroup${e.length > 4 ? " big" : ""}"><div class="rsub" data-u="gcount" data-kind="${kind}" data-eids="${list}">${icon(a.icon)}<span class="st" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${esc(a.name)}</span><span class="gc"></span><span class="sp"></span>${acts}</div>
             <div class="rows">${e.map((x) => rowHTML(h, x, a)).join("")}</div></div>`;
         }).join("")}</div>`;
     }
@@ -115,10 +115,10 @@ const KompaktMixin = (Base) => class extends Base {
         <div class="khead"><span>Raum</span><span>Ist</span><span>Feuchte</span>${tr ? `<span>24 h${k === "h" ? " Feuchte" : ""}</span>` : ""}<span>Thermostat</span></div>
         ${list.map((a) => {
           const cl = a.climates[0];
-          const cell = cl ? `<div class="tile row climate kcell" data-u="tile" data-eid="${esc(cl)}" data-act="more" data-long="1"><span class="tic">${icon("mdi:thermostat")}</span>
-              <span class="rbtns"><button class="btn" data-act="clim" data-step="-1" data-eid="${esc(cl)}" title="Kälter">${icon("mdi:minus")}</button><span class="ttarget"></span><button class="btn" data-act="clim" data-step="1" data-eid="${esc(cl)}" title="Wärmer">${icon("mdi:plus")}</button></span>
+          const cell = cl ? `<div class="tile row climate kcell" data-u="tile" data-eid="${esc(cl)}" tabindex="0" role="button" data-act="more" data-long="1"><span class="tic">${icon("mdi:thermostat")}</span>
+              <span class="rbtns"><button class="btn" data-act="clim" data-step="-1" data-eid="${esc(cl)}" aria-label="Kälter" title="Kälter">${icon("mdi:minus")}</button><span class="ttarget"></span><button class="btn" data-act="clim" data-step="1" data-eid="${esc(cl)}" aria-label="Wärmer" title="Wärmer">${icon("mdi:plus")}</button></span>
               <span class="tstate"></span></div>` : `<span class="kna">–</span>`;
-          return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${airSlotHTML(a)}${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
+          return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${airSlotHTML(a)}${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
         }).join("")}</div>`;
     }
     return out + haCardHTML();  // Heizungs-Analyse unter den Räumen

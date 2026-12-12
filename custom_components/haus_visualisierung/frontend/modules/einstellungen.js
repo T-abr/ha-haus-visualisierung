@@ -10,7 +10,7 @@ import { defCss, useCss } from "./stile.js";
 const STIL = defCss("einstellungen", `
 /* Einstellungen: Seitenleiste mit Bereichen und Abschnitten, rechts ein Abschnitt; am Handy Liste → Abschnitt */
 .sgrp{display:grid;gap:1px}
-.stab{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-dim)}
+.stab{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-dim)}
 .stab ha-icon{--mdc-icon-size:16px}
 .stab:hover,.stab.on{color:var(--hv-text)}
 .stab:focus-visible,.snav:focus-visible{outline:2px solid var(--hv-accent)}

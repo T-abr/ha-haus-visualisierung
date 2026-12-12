@@ -18,7 +18,7 @@ const STIL = defCss("strompreis", `
 .enpb i.teuer{background-color:var(--hv-alert)}
 .enpb i.best{opacity:1}
 .enpb i.now{opacity:1;box-shadow:0 0 0 1px var(--hv-text)}
-.enpx{position:absolute;left:0;right:0;bottom:0;height:16px;font-size:11px;color:var(--hv-faint)}
+.enpx{position:absolute;left:0;right:0;bottom:0;height:16px;font-size:12px;color:var(--hv-faint)}
 .enpx span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .enpx span:first-child{transform:none}
 .wbp{display:inline-flex;align-items:center;gap:5px;min-width:0}

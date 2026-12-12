@@ -184,8 +184,8 @@ function battSub(eid) {
 /** Knopf in der Batterie-Kachel: „Gewechselt“ (nur bei schwach/kritisch) bzw. heute quittiert → Rückgängig */
 function battBtnHTML(eid, low) {
   const s = battOf(eid), e = esc(eid);
-  if (s && s.last === today()) return `<button class="btn sm bchg" data-act="batt-undo" data-eid="${e}" title="Batteriewechsel von heute zurücknehmen">${icon("mdi:undo")}</button>`;
-  return low ? `<button class="btn sm bchg" data-act="batt-done" data-eid="${e}" title="Batterie gewechselt – in der Wartung festhalten">${icon("mdi:battery-sync-outline")}</button>` : "";
+  if (s && s.last === today()) return `<button class="btn sm bchg" data-act="batt-undo" data-eid="${e}" aria-label="Batteriewechsel von heute zurücknehmen" title="Batteriewechsel von heute zurücknehmen">${icon("mdi:undo")}</button>`;
+  return low ? `<button class="btn sm bchg" data-act="batt-done" data-eid="${e}" aria-label="Batterie gewechselt – in der Wartung festhalten" title="Batterie gewechselt – in der Wartung festhalten">${icon("mdi:battery-sync-outline")}</button>` : "";
 }
 /** Batterie-Kachel: Unterzeile mit letztem Wechsel, Knopf „Gewechselt“ bei schwach/kritisch (Wartung) */
 function battOpts(b, room, L) {
@@ -292,7 +292,7 @@ function maintSettingsHTML(D, ruleRow = "", h = null) {
       ${(t.mode || "zeit") !== "stunden" ? `<span class="rl">alle</span><input class="inp s" type="number" min="1" max="120" data-set="${p}.interval" data-num="1" value="${Number(t.interval) || 12}">
       <select class="inp" data-set="${p}.unit">${UNITS.map(([k, , many]) => `<option value="${k}" ${(t.unit || "monate") === k ? "selected" : ""}>${many}</option>`).join("")}</select>` : ""}
       <span class="rl">zuletzt</span><input class="inp" type="date" data-set="${p}.since" value="${esc(t.since || "")}" title="Zuletzt erledigt (vor dem Wartungsplaner); ab hier zählt das Intervall">${done}
-      <button class="sbtn danger" data-act="s-wt-del" data-i="${i}" title="Löschen">${icon("mdi:delete-outline")}</button>
+      <button class="sbtn danger" data-act="s-wt-del" data-i="${i}" aria-label="Löschen" title="Löschen">${icon("mdi:delete-outline")}</button>
       ${(t.mode || "zeit") !== "zeit" ? hoursRowHTML(t, p, h) : ""}
       <input class="inp" style="flex:1 1 160px" data-set="${p}.icon" value="${esc(t.icon || "")}" placeholder="mdi:wrench-clock" title="Symbol">
       <input class="inp" style="flex:3 1 240px" data-set="${p}.note" value="${esc(t.note || "")}" placeholder="Notiz, z. B. Filter F7, 2 Stück, Firma Müller"></div>`;

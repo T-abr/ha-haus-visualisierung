@@ -30,6 +30,14 @@ class HvBase extends HTMLElement {
     // hängt Karten ab und wieder an), anonyme Funktionen kämen bei jedem connectedCallback doppelt dazu.
     this._onMove = this._onMove.bind(this);
     this._onMenu = (e) => { const t = e.target.closest("[data-long]"); if (t) { e.preventDefault(); this._longPress(t, e); } };
+    // Tastatur: Enter/Leertaste auf fokussierten Kacheln und Zeilen (div/span mit data-act) wirkt wie Antippen
+    this._onKey = (e) => {
+      if ((e.key !== "Enter" && e.key !== " ") || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target;
+      if (!t || !t.matches || !t.matches('[data-act][tabindex]:not(button,a,input,select,textarea,label)')) return;
+      e.preventDefault();
+      t.click();
+    };
     this._onVis = () => { if (!document.hidden) { this._schedule(); this._camTick(true); } };
   }
 
@@ -42,6 +50,7 @@ class HvBase extends HTMLElement {
     r.addEventListener("pointercancel", this._onUp);
     r.addEventListener("pointermove", this._onMove);
     r.addEventListener("contextmenu", this._onMenu);
+    r.addEventListener("keydown", this._onKey);
     r.addEventListener("change", this._onChange);
     r.addEventListener("input", this._onChange);
     document.addEventListener("visibilitychange", this._onVis);

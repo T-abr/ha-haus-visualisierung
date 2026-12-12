@@ -10,7 +10,7 @@ import { airSlotHTML, hintSlotHTML } from "./luft.js";
 /* ------------------------------------------------------------------------ */
 function roomTileHTML(a, nav = true, opts = {}) {
   const pic = a.picture ? `<div class="pic" style="background-image:url('${esc(a.picture)}')"></div>` : "";
-  return `<div class="room${a.picture ? " has-pic" : ""}" data-u="room" data-area="${esc(a.id)}" data-act="nav" data-to="raum/${esc(a.id)}"${nav ? "" : ' data-ext="1"'}>
+  return `<div class="room${a.picture ? " has-pic" : ""}" data-u="room" data-area="${esc(a.id)}" tabindex="0" role="button" data-act="nav" data-to="raum/${esc(a.id)}"${nav ? "" : ' data-ext="1"'}>
     ${pic}
     <div class="room-head">${icon(a.icon, "ri")}<span class="rname">${esc(a.name)}</span>
       <span class="room-alerts">
@@ -23,7 +23,7 @@ function roomTileHTML(a, nav = true, opts = {}) {
     ${opts.spark ? sparkHTML(a, opts.kind) : ""}
     ${opts.act ? '<div class="ract"></div>' : ""}
     <div class="room-foot">
-      ${a.lights.length ? `<button class="mini ml" data-act="area-lights" data-area="${esc(a.id)}" title="Licht schalten">${icon("mdi:lightbulb-group")}<span></span></button>` : ""}
+      ${a.lights.length ? `<button class="mini ml" data-act="area-lights" data-area="${esc(a.id)}" aria-label="Licht im Raum schalten" title="Licht schalten">${icon("mdi:lightbulb-group")}<span></span></button>` : ""}
       ${a.covers.length ? `<span class="mini mc">${icon("mdi:window-shutter")}<span></span></span>` : ""}
     </div>
   </div>`;
@@ -35,7 +35,7 @@ function tileHTML(h, eid, area, opts = {}) {
   const name = esc(opts.name || entName(h, eid, area));
   const sub = opts.sub ? `<span class="tsub">${esc(opts.sub)}</span>` : "";
   const base = (cls, inner, act = "more") =>
-    `<div class="tile ${cls}" data-u="tile" data-eid="${esc(eid)}" data-act="${act}" data-long="1">${inner}</div>`;
+    `<div class="tile ${cls}" data-u="tile" data-eid="${esc(eid)}" tabindex="0" role="button" data-act="${act}" data-long="1">${inner}</div>`;
   const head = (extra = "") => `<div class="trow"><span class="tic">${icon("mdi:circle-medium")}</span>${extra}</div>`;
 
   switch (d) {
@@ -49,20 +49,20 @@ function tileHTML(h, eid, area, opts = {}) {
     case "cover":
       return base("cover", `<span class="fill cfill"></span>${head()}<span class="tname">${name}</span>${sub}<span class="tstate"></span>
         <div class="ctrls">
-          <button class="btn" data-act="cover" data-svc="open_cover" data-eid="${esc(eid)}" title="Öffnen">${icon("mdi:arrow-up")}</button>
-          <button class="btn" data-act="cover" data-svc="stop_cover" data-eid="${esc(eid)}" title="Stopp">${icon("mdi:stop")}</button>
-          <button class="btn" data-act="cover" data-svc="close_cover" data-eid="${esc(eid)}" title="Schließen">${icon("mdi:arrow-down")}</button>
+          <button class="btn" data-act="cover" data-svc="open_cover" data-eid="${esc(eid)}" aria-label="Öffnen" title="Öffnen">${icon("mdi:arrow-up")}</button>
+          <button class="btn" data-act="cover" data-svc="stop_cover" data-eid="${esc(eid)}" aria-label="Stopp" title="Stopp">${icon("mdi:stop")}</button>
+          <button class="btn" data-act="cover" data-svc="close_cover" data-eid="${esc(eid)}" aria-label="Schließen" title="Schließen">${icon("mdi:arrow-down")}</button>
         </div>`);
     case "climate": case "water_heater":
       return base("climate wide", `${head(`<span class="tbig tval"></span>`)}<span class="tname">${name}</span>${sub}
         <div class="crow"><span class="tstate"></span><span class="sp"></span>
-          <button class="btn sm" data-act="clim" data-step="-1" data-eid="${esc(eid)}" title="Kälter">${icon("mdi:minus")}</button>
+          <button class="btn sm" data-act="clim" data-step="-1" data-eid="${esc(eid)}" aria-label="Kälter" title="Kälter">${icon("mdi:minus")}</button>
           <span class="ttarget"></span>
-          <button class="btn sm" data-act="clim" data-step="1" data-eid="${esc(eid)}" title="Wärmer">${icon("mdi:plus")}</button></div>`);
+          <button class="btn sm" data-act="clim" data-step="1" data-eid="${esc(eid)}" aria-label="Wärmer" title="Wärmer">${icon("mdi:plus")}</button></div>`);
     case "media_player":
       return base("media wide", `${head(`<span class="sp"></span>
-          <button class="btn sm" data-act="media" data-svc="media_play_pause" data-eid="${esc(eid)}">${icon("mdi:play-pause")}</button>
-          <button class="btn sm" data-act="media" data-svc="media_next_track" data-eid="${esc(eid)}">${icon("mdi:skip-next")}</button>`)}
+          <button class="btn sm" data-act="media" data-svc="media_play_pause" data-eid="${esc(eid)}" title="Wiedergabe oder Pause" aria-label="Wiedergabe oder Pause">${icon("mdi:play-pause")}</button>
+          <button class="btn sm" data-act="media" data-svc="media_next_track" data-eid="${esc(eid)}" title="Nächster Titel" aria-label="Nächster Titel">${icon("mdi:skip-next")}</button>`)}
         <span class="tname">${name}</span>${sub}<span class="tmeta"></span><span class="tstate"></span>`);
     case "lock":
       return base("lock", `${head()}<span class="tname">${name}</span>${sub}<span class="tstate"></span>
@@ -97,8 +97,8 @@ function rowHTML(h, eid, area, opts = {}) {
   const nm = `<span class="tn"><span class="tname">${name}</span>${sub}</span>`;
   const e = esc(eid);
   const row = (cls, inner, act = "more", extra = "") =>
-    `<div class="tile row ${cls}" data-u="tile" data-eid="${e}" data-act="${act}" data-long="1"${extra}>${inner}</div>`;
-  const b = (act, attrs, ic2, title) => `<button class="btn" data-act="${act}" ${attrs} data-eid="${e}" title="${title}">${icon(ic2)}</button>`;
+    `<div class="tile row ${cls}" data-u="tile" data-eid="${e}" tabindex="0" role="button" data-act="${act}" data-long="1"${extra}>${inner}</div>`;
+  const b = (act, attrs, ic2, title) => `<button class="btn" data-act="${act}" ${attrs} data-eid="${e}" aria-label="${title}" title="${title}">${icon(ic2)}</button>`;
   switch (d) {
     case "light": {
       const dim = st && (st.attributes.supported_color_modes || []).some((m) => m !== "onoff");
@@ -137,16 +137,16 @@ function vchipHTML(h, eid, area) {
 }
 
 function roomChipHTML(a) {
-  return `<div class="rchip" data-u="room" data-area="${esc(a.id)}" data-act="nav" data-to="raum/${esc(a.id)}">${icon(a.icon, "ri")}<span class="rname">${esc(a.name)}</span><span class="rt"></span>
+  return `<div class="rchip" data-u="room" data-area="${esc(a.id)}" tabindex="0" role="button" data-act="nav" data-to="raum/${esc(a.id)}">${icon(a.icon, "ri")}<span class="rname">${esc(a.name)}</span><span class="rt"></span>
     <span class="room-alerts"><span class="al al-win" hidden>${icon("mdi:window-open-variant")}<b></b></span><span class="al al-heat" hidden>${icon("mdi:fire")}</span><span class="al al-pres" hidden><i class="pulse"></i></span></span>
-    ${a.lights.length ? `<button class="mini ml" data-act="area-lights" data-area="${esc(a.id)}" title="Licht schalten">${icon("mdi:lightbulb-outline")}<span></span></button>` : ""}</div>`;
+    ${a.lights.length ? `<button class="mini ml" data-act="area-lights" data-area="${esc(a.id)}" aria-label="Licht im Raum schalten" title="Licht schalten">${icon("mdi:lightbulb-outline")}<span></span></button>` : ""}</div>`;
 }
 function roomRowHTML(a) {
-  return `<div class="rrow" data-u="room" data-area="${esc(a.id)}" data-act="nav" data-to="raum/${esc(a.id)}"><span class="tdot"></span>${icon(a.icon, "ri")}<span class="rname">${esc(a.name)}</span>
+  return `<div class="rrow" data-u="room" data-area="${esc(a.id)}" tabindex="0" role="button" data-act="nav" data-to="raum/${esc(a.id)}"><span class="tdot"></span>${icon(a.icon, "ri")}<span class="rname">${esc(a.name)}</span>
     <span class="room-alerts"><span class="al al-win" hidden>${icon("mdi:window-open-variant")}<b></b></span><span class="al al-heat" hidden>${icon("mdi:fire")}</span><span class="al al-pres" hidden><i class="pulse"></i></span></span>
     <span class="sp"></span><span class="rt"></span>
     ${a.covers.length ? `<span class="mini mc">${icon("mdi:window-shutter")}<span></span></span>` : ""}
-    ${a.lights.length ? `<button class="mini ml" data-act="area-lights" data-area="${esc(a.id)}" title="Licht schalten">${icon("mdi:lightbulb-outline")}<span></span></button>` : '<span class="mlph"></span>'}</div>`;
+    ${a.lights.length ? `<button class="mini ml" data-act="area-lights" data-area="${esc(a.id)}" aria-label="Licht im Raum schalten" title="Licht schalten">${icon("mdi:lightbulb-outline")}<span></span></button>` : '<span class="mlph"></span>'}</div>`;
 }
 function roomActive(h, a) {
   return a.lights.some((e) => isOn(h.states[e])) || a.contacts.some((e) => isOn(h.states[e])) || a.presence.some((e) => isOn(h.states[e]))
@@ -165,7 +165,7 @@ function rowsSectionHTML(h, a, kind, eids, title, ic, opts = {}) {
   const list = esc(eids.join(","));
   let actions = "";
   if (kind === "light") actions = `<button class="gbtn" data-act="list-lights" data-eids="${list}">${icon("mdi:lightbulb-group")}<span></span></button>`;
-  if (kind === "cover") actions = `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${list}">${icon("mdi:arrow-up")}</button><button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${list}">${icon("mdi:arrow-down")}</button>`;
+  if (kind === "cover") actions = `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${list}" title="Alle öffnen" aria-label="Alle öffnen">${icon("mdi:arrow-up")}</button><button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${list}" title="Alle schließen" aria-label="Alle schließen">${icon("mdi:arrow-down")}</button>`;
   const cnt = counted ? ` data-u="gcount" data-kind="${kind}" data-eids="${list}"` : "";
   // auf großen Monitoren immer offen, ohne Aufklapp-Knopf
   const zu = opts.collapsed && !weit();

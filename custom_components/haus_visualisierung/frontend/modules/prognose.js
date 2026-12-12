@@ -20,7 +20,7 @@ const STIL = defCss("prognose", `
 .fcpv:empty{display:none}
 .fcpv b{color:var(--hv-text);font-weight:600}
 .fcpv ha-icon{--mdc-icon-size:18px;color:var(--hv-warm)}
-.fpv{display:flex;align-items:center;gap:2px;font-style:normal;font-size:11px;color:var(--hv-dim);white-space:nowrap}
+.fpv{display:flex;align-items:center;gap:2px;font-style:normal;font-size:12px;color:var(--hv-dim);white-space:nowrap}
 .fpv ha-icon{--mdc-icon-size:12px!important;color:var(--hv-faint)!important}
 .fpv.hi,.fpv.hi ha-icon{color:var(--hv-warm)!important}
 .fcast.side .fch{margin-bottom:6px}

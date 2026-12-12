@@ -36,7 +36,7 @@ function simSettingsHTML(p, D) {
   const S = D.presence_sim, h = p._hass, ids = Object.keys(h.states);
   const opt = (e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`;
   const tg = (path, on) => `<label class="tgl"><input type="checkbox" data-set="${path}" data-bool="1" ${on ? "checked" : ""}><span></span></label>`;
-  const chips = S.entities.map((e) => `<span class="pin">${esc(h.states[e] ? entName(h, e) : e)}<button data-act="s-sim-del" data-eid="${esc(e)}" title="Entfernen">${icon("mdi:close")}</button></span>`).join("");
+  const chips = S.entities.map((e) => `<span class="pin">${esc(h.states[e] ? entName(h, e) : e)}<button data-act="s-sim-del" data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`).join("");
   const mchips = `<span class="mchips wrap">${HOUSE_MODES.map(([k, t, i]) => `<button class="mchip lbl${S.modes.includes(k) ? " on" : ""}" data-act="s-mode-chip" data-path="presence_sim.modes" data-m="${k}" aria-pressed="${S.modes.includes(k)}">${icon(i)}${t}</button>`).join("")}</span>`;
   return `<div class="set glass" data-sec="presence_sim"><h2>${icon("mdi:home-lightbulb-outline")}Anwesenheits-Simulation</h2>
     <p class="hint">Im Urlaub schaltet Home Assistant die ausgewählten Lichter und Rollos wie an einem echten Tag der letzten Wochen (aus dem Verlauf, bevorzugt derselbe Wochentag), jede Schaltzeit leicht zufällig verschoben. Läuft im Hintergrund, auch ohne offenes Panel, und endet sofort, wenn der Hausmodus wechselt – z. B. bei der Rückkehr. Benötigt den Recorder (Verlauf).</p>

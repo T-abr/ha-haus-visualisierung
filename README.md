@@ -134,6 +134,9 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   beschrifteten Knöpfen (Standard: Übersicht, Licht, Klima, Sicherheit), alle übrigen Seiten, Verknüpfungen und die
   Einstellungen öffnet „Mehr“ als Kacheln; liegt „Alarme“ dort, trägt „Mehr“ den Zähler. Anzahl und Seiten je Platz:
   Einstellungen → Darstellung → „Navigation auf dem Handy“.
+- **Lesbar und barrierearm:** Schrift mindestens 12 px, kräftigerer Kontrast für Nebentexte, sichtbarer Fokusrahmen
+  bei Tastaturbedienung (Raumkacheln und Kacheln per Tab erreichbar, Enter/Leertaste schaltet), Beschriftungen für
+  Screenreader an allen Symbolknöpfen; mit „Bewegung reduzieren“ im System laufen keine Animationen.
 - **Eingebettete Panels** (z. B. Solar, Protect, eigene Dashboards) mit fester Navigation und Haus-Farben.
   Verknüpfungen auf Panels, die nicht installiert sind, blendet das Menü aus. Solar, Solarthermie (Eintrag „Heizung“), Kameras (Protect
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
@@ -345,6 +348,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   sich das Wandpanel von selbst wieder: Es fragt mit wachsendem Abstand (5 s bis 60 s) nach, ob Home Assistant wieder
   antwortet, und lädt erst dann neu, wenn es sich nicht binnen 30 s von selbst verbunden hat (so landet der Browser
   nicht auf seiner Fehlerseite). Eine neue Version der Integration lädt es ebenfalls von selbst.
+- **Große Schrift** fürs Wandpanel (Einstellungen → Wandpanel, auch je Gerät): Seiten etwa 15 % größer zum Ablesen aus
+  der Entfernung.
 - **Bildschirmschoner** mit Uhr, Wetter, Hausmodus, Meldungen, Müllabfuhr und Haushaltsgeräten (Elemente,
   Innentemperatur, Uhrgröße und Nachtzeit einstellbar, gilt auch für die Wanddisplays).
 - **Fotos im Bildschirmschoner** aus Apple Fotos: geteiltes iCloud-Album mit „Öffentliche Website“, Link unter

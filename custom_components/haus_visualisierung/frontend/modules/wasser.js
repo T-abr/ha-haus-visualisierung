@@ -26,7 +26,7 @@ const STIL = defCss("wasser", `
 .wch rect.cur{opacity:1}
 /* Kameras (Karte auf der Seite Sicherheit, kameras.js) */
 .wref{stroke:var(--hv-dim);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
-.wax{position:absolute;left:0;right:0;bottom:0;height:14px;font-size:10.5px;color:var(--hv-dim)}
+.wax{position:absolute;left:0;right:0;bottom:0;height:14px;font-size:12px;color:var(--hv-dim)}
 .wax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 `);
 

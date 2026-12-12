@@ -16,22 +16,22 @@ const STIL = defCss("klima", `
 .kspark.k-h.over .spdot{background:#ff6b5b}
 .kspark .spl{fill:none;stroke:#e26a1c;stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .kspark .spset{fill:none;stroke:var(--hv-faint);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
-.kspark .sprg{flex:none;display:flex;flex-direction:column;line-height:1.25;font-size:11px;color:var(--hv-dim);font-variant-numeric:tabular-nums;min-width:62px}
+.kspark .sprg{flex:none;display:flex;flex-direction:column;line-height:1.25;font-size:12px;color:var(--hv-dim);font-variant-numeric:tabular-nums;min-width:62px}
 .kspark .spv{font-size:12.5px;font-weight:600;color:var(--hv-text)}
 .kspark.k-h.over .spv{color:#ff8a7d}
 .kspark.empty .sprg::after{content:"–"}
-.sptip{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);display:none;padding:3px 8px;border-radius:8px;background:rgba(10,14,23,.94);border:1px solid var(--hv-line);font-size:11.5px;white-space:nowrap;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
+.sptip{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);display:none;padding:3px 8px;border-radius:8px;background:rgba(10,14,23,.94);border:1px solid var(--hv-line);font-size:12px;white-space:nowrap;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
 .sptip.on{display:block}
 .room .kspark .spv{display:none}
 .ctband{fill:rgba(79,209,139,.08)}
 .ctlim{fill:none;stroke:var(--hv-warm);stroke-width:1;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;opacity:.8}
-.ctlimt{position:absolute;right:4px;transform:translateY(-120%);font-size:10.5px;color:var(--hv-warm);opacity:.9;pointer-events:none}
+.ctlimt{position:absolute;right:4px;transform:translateY(-120%);font-size:12px;color:var(--hv-warm);opacity:.9;pointer-events:none}
 .kspark.k-h .spl{stroke:#2a9ad8}
 .kspark.k-h .spset{stroke:var(--hv-warm);opacity:.7}
 .ctp{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .ctp.in{stroke:#e26a1c}
 .ctp.out{stroke:#2a9ad8}
-.ctend{position:absolute;left:calc(100% + 6px);transform:translateY(-50%);font-size:11px;color:var(--hv-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctend{position:absolute;left:calc(100% + 6px);transform:translateY(-50%);font-size:12px;color:var(--hv-text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .trcur i.cin{background:#e26a1c}
 .trcur i.cout{background:#2a9ad8}
 /* Zeitraum der Verläufe: 24 h, Woche, Monat, Jahr */

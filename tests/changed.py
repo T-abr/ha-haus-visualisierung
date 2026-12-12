@@ -32,7 +32,7 @@ GRUPPEN_FUER = {
     "modules/strompreis.js": {"energie", "technik"},
     "modules/panel-alarmseite.js": {"alarme"},
     "modules/panel-klingel.js": {"klingel", "kameras"},
-    "modules/panel-wandpanel.js": {"wandpanel", "wetter"},
+    "modules/panel-wandpanel.js": {"wandpanel", "wetter", "barrierearm"},
     "modules/echo.js": {"wandpanel"},  # Echo-Modus (Echo Show im Browser Silk)
     "modules/wetter.js": {"wetter", "wandpanel", "kopfzeile", "prognose"},
     "modules/prognose.js": {"prognose", "grundlast"},
@@ -53,7 +53,7 @@ GRUPPEN_FUER = {
     "modules/automationen.js": {"automationen"},
     "modules/wanddisplay.js": {"displays"},
     "modules/standard.js": {"standard"},
-    "modules/verbunden.js": {"verbunden", "wandpanel", "standard"},  # Verbundene Geräte (clients.py)
+    "modules/verbunden.js": {"verbunden", "wandpanel", "standard", "barrierearm"},  # Verbundene Geräte (clients.py)
     "modules/system.js": {"system"},
     "modules/pin.js": {"pin", "klingel", "alarme"},
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},

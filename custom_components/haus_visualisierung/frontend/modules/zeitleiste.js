@@ -36,7 +36,7 @@ const CSS = `
 .zli{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--hv-surface-2)}
 .zli ha-icon{--mdc-icon-size:16px}
 .zlx{min-width:0}.zlx b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.zlx small{display:block;color:var(--hv-dim);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zlx small{display:block;color:var(--hv-dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zlr.k-tuer .zli{color:var(--hv-warm)}.zlr.k-klingel .zli{color:var(--hv-cool)}.zlr.k-bewegung .zli{color:var(--hv-dim)}
 .zlr.k-kamera .zli{color:var(--hv-cool)}.zlr[data-act]{cursor:pointer}
 .zlr.k-modus .zli{color:var(--hv-accent)}.zlr.l-alarm .zli{background:rgba(255,107,91,.2);color:var(--hv-alert)}

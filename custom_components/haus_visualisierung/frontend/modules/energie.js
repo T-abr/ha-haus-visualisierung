@@ -30,7 +30,7 @@ const STIL = defCss("energie", `
 .enic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-dim)}
 .enic ha-icon{--mdc-icon-size:22px}
 .enode b{font-size:17px;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
-.enode small{font-size:11.5px;color:var(--hv-dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.enode small{font-size:12px;color:var(--hv-dim);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .enode.pv .enic{color:#ffc457;background:rgba(255,196,87,.14)}
 .eflow.producing .enode.pv .enic{box-shadow:0 0 16px rgba(255,196,87,.35)}
 .enode.grid .enic{color:#b39cff;background:rgba(179,156,255,.14)}

@@ -91,7 +91,7 @@ function formHTML(h) {
       ${inp("msg", "Text der Benachrichtigung", 'style="flex:2 1 240px"')}`;
   } else act = inp("aEnt", F.act === "scene" ? "Szene, z. B. scene.abend" : "Entität, z. B. light.flur", `list="${F.act === "scene" ? "au-ents-scene" : "au-ents-sw"}" style="flex:2 1 240px"`);
   return `<div class="section glass auform"><div class="shead">${icon("mdi:robot-outline")}<span class="st">Einfache Automation</span><span class="sp" style="flex:1"></span>
-      <button class="sbtn" data-act="auto-form" data-open="0" title="Schließen">${icon("mdi:close")}</button></div>
+      <button class="sbtn" data-act="auto-form" data-open="0" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button></div>
     <div class="aubody">
       <div class="srow"><span class="lbl">Name</span>${inp("name", "z. B. Flurlicht bei Sonnenuntergang", 'style="flex:2 1 240px"')}</div>
       <div class="srow"><span class="lbl">Beschreibung<small>optional</small></span>${inp("desc", "wozu die Automation da ist", 'style="flex:2 1 240px"')}</div>

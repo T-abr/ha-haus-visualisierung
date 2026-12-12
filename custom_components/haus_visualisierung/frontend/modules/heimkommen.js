@@ -51,7 +51,7 @@ function heimSettingsHTML(p, D) {
   const card = (eid) => {
     const id = pid(eid), P = (H.persons && H.persons[id]) || {}, on = P.enabled !== false, base = `heim.persons.${id}`;
     const st = h.states[eid], gps = st && st.attributes.latitude !== undefined;
-    const chips = (P.ents || []).map((e) => `<span class="pin">${esc(h.states[e] ? entName(h, e) : e)}<button data-act="s-heim-del" data-p="${esc(id)}" data-eid="${esc(e)}" title="Entfernen">${icon("mdi:close")}</button></span>`).join("");
+    const chips = (P.ents || []).map((e) => `<span class="pin">${esc(h.states[e] ? entName(h, e) : e)}<button data-act="s-heim-del" data-p="${esc(id)}" data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`).join("");
     return `<div class="hmpers${on ? "" : " off"}">
       <div class="hmhead">${icon("mdi:account")}<span>${esc(entName(h, eid))}</span><span class="sp"></span>${gps ? "" : '<small class="st">kein GPS-Standort</small>'}${tg(`${base}.enabled`, on)}</div>
       <div class="srow"><span class="lbl">Fahrzeit-Sensor<small>optional, z. B. von Waze; hat Vorrang vor der Schätzung aus dem GPS</small></span>

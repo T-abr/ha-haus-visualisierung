@@ -25,7 +25,7 @@ const STIL = defCss("kameras", `
 .kamx{min-width:0}
 .kamx b{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:500}
 .kamx b ha-icon{--mdc-icon-size:15px;color:var(--hv-dim)}
-.kamx small{display:block;color:var(--hv-dim);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kamx small{display:block;color:var(--hv-dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kammsg{display:flex;align-items:center;gap:8px;color:var(--hv-dim);font-size:13px;padding:6px 2px;grid-column:1/-1}
 `);
 
