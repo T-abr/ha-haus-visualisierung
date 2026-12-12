@@ -1,2 +1,0 @@
-### Performance
-- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 17–20 ms, Raumseite 12–15 ms, Licht 33–36 ms, Klima 22–25 ms, Energie 29–41 ms, Alarme 7 ms; hass-Setter Übersicht 23–34 µs, Unterseiten 0,3–30 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 4.0.0 (im selben Container gemessen: Übersicht 13–14 ms, Licht 24 ms) bauen Übersicht und Licht etwas länger auf (zusätzliche Attribute für Tastatur und Screenreader, Glocke, Rückmeldung beim Schalten); die übrigen Seiten liegen im Rahmen der Messschwankung.

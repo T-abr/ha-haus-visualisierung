@@ -2,6 +2,61 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.1.0 – 2026-12-12
+
+### Neu
+- Wandpanel: Option „Große Schrift“ (Einstellungen → Wandpanel, je Gerät auch unter „Verbundene Geräte“). Die Seiten
+  werden etwa 15 % größer; Leiste und Bildschirmschoner bleiben, wie sie sind.
+- Tastaturbedienung: Raumkacheln, Gerätekacheln, Energiekarten und Grundriss-Räume sind per Tab erreichbar und schalten
+  mit Enter oder Leertaste; ein Fokusrahmen zeigt, wo man gerade ist.
+- Seite „Pflege“ fasst Wartung und Batterien zusammen: oben die Wartungsaufgaben, darunter alle Batterien nach Ladestand.
+  Die Zahl an der Navigation zählt fällige Aufgaben und kritische Batterien. Alte Adressen `/wartung` und `/batterien`
+  sowie gespeicherte Startseiten führen auf die neue Seite.
+- Alarme als Glocke mit Zähler oben rechts auf allen Geräten (Kopfzeile der Übersicht, Raumkopf, sonst über dem
+  Seitentitel); der Eintrag „Alarme“ fällt aus der Leiste und aus dem Blatt „Mehr“.
+- Einstellungen → Darstellung → „Navigation am Computer“: Seiten und Schnellzugriff der Leiste sortieren und
+  ausblenden, „Standard“ stellt alles zurück. Gilt für alle Geräte, das Handy behält seine eigene Einstellung.
+- Knöpfe zu Heizung und Lüftung im Kopf der Klima-Seite; der Knopf „Kameras“ steht jetzt immer im Kopf der
+  Sicherheit-Seite. Die Sprünge bleiben zusätzlich als Schnellzugriff in der Leiste.
+- Rückmeldung beim Schalten: Eine angetippte Kachel (auch Raum-, Listen- und Grundriss-Knöpfe) zeigt sofort
+  „schaltet …“, bis sich der Zustand ändert. Reagiert das Gerät nach 5 Sekunden nicht oder meldet der Dienst einen
+  Fehler, erscheint ein roter Hinweis mit dem Gerätenamen.
+- Verbindungsabbruch: Ist die Verbindung zu Home Assistant getrennt, zeigen Panel und Dashboard-Karten das Banner
+  „Verbindung getrennt, Stand hh:mm“, alle Werte sind abgegraut und Tippen schickt keine Befehle (sie würden sonst nach
+  der Wiederverbindung nachgeholt). Gedacht vor allem fürs Wandpanel.
+- Große Monitore (ab etwa 1500 px Inhaltsbreite): Seiten zweispaltig. Klima mit Räumen links und Luftqualität, Lüftung und
+  Heizungs-Analyse rechts; Sicherheit mit Meldern und Fenstern links, Kameras und „Was war los?“ rechts; Raumseite mit Verlauf
+  und Technik-Karten rechts neben den Gerätegruppen. Gilt auch in der Kompakt-Darstellung; darunter bleibt alles wie bisher.
+- Energie: Karten paarweise (Strompreis neben Grundlast, Wasser & Gas neben Rückblick), Verlauf und Wallbox über die ganze Breite.
+- Licht, Beschattung und Fenster & Türen: Etagen an großen Monitoren nebeneinander, ab etwa 2200 px drei Etagen.
+
+### Behoben
+- Raster auf Sicherheit, Licht, Batterien und Klima nutzten seit dem neuen Einstellungs-Layout dessen feste 260-px-Seitenspalte.
+
+### Geändert
+- Klima: Thermostate stehen mit Zustand und Soll − / + direkt in der Raumkachel; die eigenen Thermostat-Blöcke darunter entfallen.
+- Wartung und Automationen an großen Monitoren ohne Höchstbreite von 980 px: Aufgaben links, Batteriewechsel rechts;
+  kurze Automationen-Listen zweispaltig.
+
+### Verbessert
+- Lesbarkeit: keine Schrift mehr unter 12 px, Nebentexte (`--hv-faint`) deutlich kontrastreicher; in Dashboard-Karten
+  folgen sie der sekundären Textfarbe des Themes statt der Farbe für deaktivierten Text.
+- Screenreader: alle Knöpfe, die nur ein Symbol zeigen, haben eine Beschriftung (`aria-label`).
+- „Bewegung reduzieren“ des Systems schaltet jetzt alle Animationen und Übergänge ab, nicht nur einzelne.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py`: Aufbau Übersicht 17–20 ms, Raumseite 12–15 ms, Licht 33–36 ms, Klima 22–25 ms, Energie 29–41 ms, Alarme 7 ms; hass-Setter Übersicht 23–34 µs, Unterseiten 0,3–30 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten. Gegenüber 4.0.0 (im selben Container gemessen: Übersicht 13–14 ms, Licht 24 ms) bauen Übersicht und Licht etwas länger auf (zusätzliche Attribute für Tastatur und Screenreader, Glocke, Rückmeldung beim Schalten); die übrigen Seiten liegen im Rahmen der Messschwankung.
+
+### Tests
+- Bedienprüfung „barrierearm“: Mindestschrift, Beschriftung der Symbolknöpfe, Fokusrahmen, Enter auf der Raumkachel,
+  Bewegung reduzieren, Große Schrift nur am Wandpanel ohne Querscrollen.
+- Bedienprüfung „Navigation am Computer“ (Reihenfolge, Ausblenden, Glocke, Sprünge in den Fachseiten); Wartung,
+  Alarmmanager, Handy-Navigation und Kameras an Pflege und Glocke angepasst; Backend-Test für `nav_desktop`.
+- Bedienprüfung „rueckmeldung_und_verbindung“: „schaltet …“, Hinweis nach 5 s und bei Fehler, Banner, abgegraute
+  Werte, kein Schalten ohne Verbindung; Mock-Backend mit `svcMode` und `setConnected`.
+- Bedienprüfung „aufteilung“: zweispaltige Seiten bei 1920 px, Thermostat in der Raumkachel, Reihenfolge unter der Schwelle,
+  Umschalten beim Vergrößern des Fensters, Handy ohne seitliches Scrollen.
+
 ## 4.0.0 – 2026-12-10
 
 ### Neu
