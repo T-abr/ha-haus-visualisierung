@@ -110,6 +110,10 @@ DEFAULT_LAYOUT: dict = {
         "count": 4,                    # 4 bis 8 feste Seiten
         "pages": ["overview", "licht", "klima", "sicherheit"],  # Seiten-Schlüssel, Einstellungen oder link:<Pfad>
     },
+    "nav_desktop": {           # Leiste am Computer: Reihenfolge und ausgeblendete Einträge
+        "order": [],                   # Seiten-Schlüssel und link:<Pfad>; nicht Genannte stehen hinter ihrem Vorgänger
+        "hidden": [],
+    },
     "alerts": {                    # Warnungen (Karte, Kopfzeile)
         "builtin": {
             "contacts": True,          # Fenster/Türen offen

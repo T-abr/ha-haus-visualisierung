@@ -786,23 +786,63 @@ def handy_navigation():
     mp.mouse.click(195, 80); mp.wait_for_timeout(300)
     check("NV: Tipp daneben schließt das Blatt", "open" not in mp.locator(f"{P} .msheet").get_attribute("class"))
     mp.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); mp.wait_for_timeout(1200)
-    check("NV: Zähler offener Warnungen an „Mehr“, wenn Alarme dort liegt", "on" in (mp.locator(f"{P} .nmehr .nbadge").get_attribute("class") or ""))
-    # Einstellungen: 6 feste Seiten, Platz 1 = Alarme, Klima auf Platz 2 (tauscht mit Licht)
+    check("NV: Zähler offener Warnungen an der Glocke oben rechts", "on" in (mp.locator(f"{P} .hvbell .nbadge").get_attribute("class") or "")
+          and mp.locator(f"{P} .msheet .mtile[data-to=alarme]").count() == 0)
+    # Einstellungen: 6 feste Seiten, Platz 1 = Beschattung, Klima auf Platz 2 (tauscht mit Licht)
     mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(250)
     mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); stab(mp, "darstellung", "navigation-auf-dem-handy")
     mp.locator(f"{P} select[data-navm=count]").select_option("6"); mp.wait_for_timeout(250)
     check("NV: Einstellungen zeigen 6 Plätze", mp.locator(f"{P} select[data-navm]").count() == 7)
-    mp.locator(f'{P} select[data-navm="0"]').select_option("alarme"); mp.wait_for_timeout(250)
+    mp.locator(f'{P} select[data-navm="0"]').select_option("beschattung"); mp.wait_for_timeout(250)
     mp.locator(f'{P} select[data-navm="1"]').select_option("klima"); mp.wait_for_timeout(250)
     sel = [mp.locator(f'{P} select[data-navm="{i}"]').input_value() for i in range(6)]
-    check("NV: Platz wählen, doppelte Seite tauscht den Platz", sel[:4] == ["alarme", "klima", "licht", "sicherheit"] and len(set(sel)) == 6)
+    check("NV: Platz wählen, doppelte Seite tauscht den Platz", sel[:4] == ["beschattung", "klima", "licht", "sicherheit"] and len(set(sel)) == 6)
     mp.locator(f"{P} [data-act=s-save]").click(); mp.wait_for_timeout(400)
     v = mp.evaluate(VIS)
-    check("NV: Leiste folgt der Einstellung (6 + Mehr, nur Symbole außer aktivem)", v[:4] == ["alarme", "klima", "licht", "sicherheit"] and len(v) == 7 and v[-1] == "nav-mehr" and mp.evaluate(f"{R}.querySelector('.rail').classList.contains('many')"))
+    check("NV: Leiste folgt der Einstellung (6 + Mehr, nur Symbole außer aktivem)", v[:4] == ["beschattung", "klima", "licht", "sicherheit"] and len(v) == 7 and v[-1] == "nav-mehr" and mp.evaluate(f"{R}.querySelector('.rail').classList.contains('many')"))
     # Computer: Leiste links vollständig, ohne „Mehr“
     mp.set_viewport_size({"width": 1400, "height": 900}); mp.wait_for_timeout(500)
     check("NV: am Computer alle Einträge links, kein Mehr", not mp.locator(f"{P} .nmehr").is_visible() and mp.locator(f"{P} .rail .nav[data-to=beschattung]").is_visible() and mp.locator(f"{P} .rail .nav[data-to=einstellungen]").is_visible())
     ctx.close()
+
+@gruppe("navigation")
+def computer_navigation():
+    # ---------- Computer: Leiste sortieren und ausblenden (nav_desktop), Glocke, Schnellzugriff und Sprünge in den Fachseiten ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?lueftung"); pg.wait_for_timeout(600)
+    VIS = f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).map(n => n.dataset.to ?? n.dataset.path)"
+    v = pg.evaluate(VIS)
+    check("CN: Leiste ohne Alarme, Batterien, Wartung; mit Pflege", "alarme" not in v and "batterien" not in v and "wartung" not in v and "pflege" in v)
+    check("CN: Glocke in der Kopfzeile der Übersicht", pg.locator(f"{P} .dtop .hvbell, {P} .hbar .hvbell").count() == 1)
+    check("CN: Sprünge bleiben als Schnellzugriff in der Leiste", all(x in v for x in ("/solar-visualisierung", "/protect", "/solarthermie", "/lueftung-cw300")))
+    pg.locator(f"{P} .rail .nav[data-to=klima]").click(); pg.wait_for_timeout(400)
+    check("CN: Klima-Seite mit Knöpfen Heizung und Lüftung im Kopf", [b.get_attribute("data-path") for b in pg.locator(f"{P} .ptitle [data-act=link]").all()] == ["/solarthermie", "/lueftung-cw300"])
+    check("CN: Glocke schwebt rechts, überdeckt keinen Knopf im Kopf", pg.evaluate(f"(() => {{ const b = {R}.querySelector('.hvbell.float').getBoundingClientRect(); return [...{R}.querySelectorAll('.ptitle button')].every(x => x.getBoundingClientRect().right <= b.left); }})()"))
+    pg.locator(f"{P} .rail .nav[data-to=sicherheit]").click(); pg.wait_for_timeout(400)
+    check("CN: Sicherheit mit Knopf Kameras im Kopf", pg.locator(f'{P} .ptitle [data-act=link][data-path="/protect"]').count() == 1)
+    # Einstellungen → Darstellung → Navigation am Computer
+    pg.locator(f"{P} .rail .nav[data-to=einstellungen]").click(); pg.wait_for_timeout(300); stab(pg, "darstellung", "navigation-am-computer")
+    pg.locator(f"{P} [data-act=s-navd-move-up][data-k=klima]").click(); pg.wait_for_timeout(400)
+    pg.locator(f"{P} [data-act=s-navd-hide][data-k=beschattung]").click(); pg.wait_for_timeout(400)
+    pg.locator(f'{P} [data-act=s-navd-move-up][data-k="link:/protect"]').click(); pg.wait_for_timeout(400)
+    check("CN: Erste Seite ohne Pfeil nach oben, ausgeblendet markiert", pg.locator(f"{P} .srow.navd").first.locator("[data-act=s-navd-move-up]").is_disabled()
+          and pg.locator(f"{P} .srow.navd.off").count() == 1)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(400)
+    saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.nav_desktop)")
+    check("CN: gespeichert als Reihenfolge und Ausgeblendete", saved["hidden"] == ["beschattung"] and saved["order"].index("klima") < saved["order"].index("beschattung")
+          and saved["order"].index("link:/protect") < saved["order"].index("link:/solarthermie"))
+    v = pg.evaluate(VIS)
+    check("CN: Leiste folgt (Klima vorgezogen, Beschattung weg, Kameras vor Heizung)", "beschattung" not in v and v.index("licht") + 1 == v.index("klima")
+          and v.index("/protect") < v.index("/solarthermie") and v[0] == "")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500)
+    pg.locator(f"{P} .nmehr").click(); pg.wait_for_timeout(250)
+    check("CN: Handy unberührt – Ausgeblendetes bleibt im Blatt „Mehr“", pg.locator(f"{P} .msheet .mtile[data-to=beschattung]").count() == 1)
+    pg.set_viewport_size({"width": 1440, "height": 1000}); pg.wait_for_timeout(400)
+    pg.locator(f"{P} .rail .nav[data-to=einstellungen]").click(); pg.wait_for_timeout(300); stab(pg, "darstellung", "navigation-am-computer")
+    pg.locator(f"{P} [data-act=s-navd-reset]").click(); pg.wait_for_timeout(200)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(400)
+    check("CN: Standard stellt alles wieder her", pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.nav_desktop)") == {"order": [], "hidden": []}
+          and pg.locator(f"{P} .rail .nav[data-to=beschattung]").is_visible())
 
 @gruppe("handy")
 def seitenleiste_ausgeblendet():
@@ -852,8 +892,9 @@ def alarmmanager():
     pg.goto(dense); pg.wait_for_timeout(600)
     pg.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); pg.wait_for_timeout(300)
     A = f"{P} .acard"
-    nb = pg.locator(f"{P} .rail .nav[data-to=alarme] .nbadge")
-    check("AM: Navigation „Alarme“ mit Zähler offener Warnungen", pg.locator(f'{P} .nav[data-to="alarme"]').count() == 1 and nb.inner_text() == "2" and "on" in nb.get_attribute("class"))
+    nb = pg.locator(f"{P} .hvbell .nbadge")
+    check("AM: Alarme als Glocke oben rechts mit Zähler offener Warnungen, nicht in der Leiste", pg.locator(f'{P} .nav[data-to="alarme"]').count() == 0
+          and pg.locator(f"{P} .hvbell").count() == 1 and nb.inner_text() == "2" and "on" in nb.get_attribute("class"))
     check("AM: Kopfzeilen-Glocke führt zum Alarmmanager", pg.locator(f"{P} .kchip[data-k=alerts]").get_attribute("data-to") == "alarme")
     pg.locator(f"{A} .aitem").first.click(); pg.wait_for_timeout(400)
     check("AM: Meldung in der Warnkarte öffnet Alarmmanager mit Auswahl", pg.evaluate("location.pathname") == "/haus-visualisierung/alarme" and pg.locator(f"{P} .alrow.sel").count() == 1 and pg.locator(f"{P} .aldetail .alt").inner_text() == pg.locator(f"{P} .alrow.sel .alti").inner_text())
@@ -887,7 +928,8 @@ def alarmmanager():
     check("AM: Warnkarte ohne stumme Meldung, Hinweis „1 stumm geschaltet“", pg.locator(f"{A} .aitem").count() == 0 and "stumm" in pg.locator(f"{A}").inner_text() and pg.locator(f"{P} .kchip[data-k=alerts] .ct").inner_text() == "1")
     # Alle quittieren
     pg.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'on')"); pg.wait_for_timeout(300)
-    pg.locator(f'{P} .nav[data-to="alarme"]').click(); pg.wait_for_timeout(400)
+    pg.locator(f'{P} .hvbell').click(); pg.wait_for_timeout(400)
+    check("AM: Glocke öffnet die Alarmseite, schwebt dort über dem Titel", pg.locator(f"{P} .hvbell.float.active").count() == 1)
     check("AM: Alarm zuerst, rot, pulsiert", "alarm" in pg.locator(f"{P} .allist .alrow").first.get_attribute("class") and "alarm" in nb.get_attribute("class"))
     pg.locator(f"{P} [data-act=al-ackall]").click(); pg.wait_for_timeout(300)
     check("AM: Alle quittieren", pg.locator(f"{P} .allist .alrow.st-neu").count() == 0 and not nb.is_visible())
@@ -2964,7 +3006,13 @@ def wartung():
     # ---------- Wartungsplaner: Aufgaben anlegen, Fälligkeit, Erledigt und Rückgängig, Meldungen ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense); pg.wait_for_timeout(500)
-    check("WT: ohne Aufgaben keine Seite Wartung in der Navigation", pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
+    # Pflege-Zahl: fällige Aufgaben + kritische Batterien
+    krit = lambda: pg.evaluate(f"{PP}._battLists().crit.length")
+    zahl = lambda: int(pg.locator(f'{P} .nav[data-to="pflege"] .wbadge').inner_text()) if pg.locator(f'{P} .nav[data-to="pflege"] .wbadge').count() else 0
+    check("WT: ohne Aufgaben Seite Pflege nur wegen der Batterien, ohne Wartung", pg.locator(f'{P} .nav[data-to="pflege"]').count() == 1
+          and pg.locator(f'{P} .nav[data-to="wartung"], {P} .nav[data-to="batterien"]').count() == 0)
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
+    check("WT: Pflege ohne Aufgaben zeigt nur Batterien", pg.locator(f"{P} .wgrid").count() == 0 and pg.locator(f"{P} .secttitle#batterien").count() == 1)
     iv = pg.evaluate("[['2026-01-31', 1, 'monate'], ['2024-02-29', 1, 'jahre'], ['2026-11-23', 2, 'wochen'], ['2026-12-30', 3, 'tage'], ['2026-11-23', 6, 'monate']].map(a => window.__HAUS_VIS__.addInterval(...a))")
     check("WT: Intervalle rechnen (Monatsende, Schaltjahr, Wochen, Jahreswechsel)", iv == ["2026-02-28", "2025-02-28", "2026-12-07", "2027-01-02", "2027-05-23"])
     # Einstellungen → Haustechnik: zwei Vorlagen und eine eigene Aufgabe
@@ -2986,10 +3034,11 @@ def wartung():
     check("WT: gespeichert mit Titel, Intervall und Startdatum heute", len(tk) == 3 and tk[0]["title"] == "Lüftungsfilter wechseln" and tk[0]["interval"] == 6
           and tk[2]["title"] == "Dachrinne reinigen" and tk[2]["unit"] == "wochen" and tk[2]["interval"] == 6 and all(t["since"] == today for t in tk))
     # Navigation und Seite: alles frisch angelegt → nichts fällig
-    nav = pg.locator(f'{P} .nav[data-to="wartung"]')
-    check("WT: Seite Wartung in der Navigation", nav.count() == 1 and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').count() == 0)
+    nav = pg.locator(f'{P} .nav[data-to="pflege"]')
+    check("WT: Seite Pflege in der Navigation, Zahl nur der kritischen Batterien", nav.count() == 1 and zahl() == krit())
     nav.click(); pg.wait_for_timeout(300)
-    check("WT: Seite zeigt alle Aufgaben, nichts fällig", pg.locator(f"{P} .wrow").count() == 3 and pg.locator(f"{P} .wrow.due").count() == 0 and "nichts fällig" in pg.locator(f"{P} .ptitle .psub").inner_text())
+    check("WT: Seite zeigt alle Aufgaben, nichts fällig", pg.locator(f"{P} .wrow").count() == 3 and pg.locator(f"{P} .wrow.due").count() == 0 and "3 Aufgaben" in pg.locator(f"{P} .ptitle .psub").inner_text() and "fällig" not in pg.locator(f"{P} .ptitle .psub").inner_text())
+    check("WT: Pflege – Wartung oben, Batterien darunter", pg.evaluate(f"(() => {{ const w = {R}.querySelector('.wgrid'), b = {R}.querySelector('.secttitle#batterien'); return !!(w && b && (w.compareDocumentPosition(b) & 4)); }})()"))
     check("WT: Dachrinne zuerst (früheste Fälligkeit), Intervall im Text", "Dachrinne" in pg.locator(f"{P} .wrow").first.inner_text() and "alle 6 Wochen" in pg.locator(f"{P} .wrow").first.inner_text())
     # Filter vor 7 Monaten zuletzt gewechselt, Rauchmelder in 10 Tagen fällig → Fällig und Demnächst
     pg.evaluate("""(() => { const p = document.querySelector('haus-visualisierung-panel'), add = window.__HAUS_VIS__.addInterval;
@@ -3001,7 +3050,7 @@ def wartung():
     due = pg.locator(f"{P} .wsec.due .wrow")
     check("WT: überfällige Aufgabe unter „Fällig“", due.count() == 1 and "Lüftungsfilter" in due.inner_text() and "fällig" in due.locator(".wdue").inner_text() and "seit" in due.locator(".wdue").inner_text())
     check("WT: bald fällige unter „Demnächst“", pg.locator(f"{P} .wsec.soon .wrow").count() == 1 and "Rauchmelder" in pg.locator(f"{P} .wsec.soon").inner_text())
-    check("WT: Zahl der fälligen an der Navigation", pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').inner_text() == "1")
+    check("WT: Zahl der fälligen (plus kritische Batterien) an der Navigation", zahl() == 1 + krit())
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('maint:')).map(a => [a.level, a.title, a.to]); }})()")
     check("WT: fällige Aufgabe als Hinweis in den Meldungen", al == [["info", "Wartung fällig · Lüftungsfilter wechseln", "wartung"]])
     # Erledigt → nächstes Datum, Rückgängig
@@ -3014,7 +3063,7 @@ def wartung():
     check("WT: Hinweis mit nächstem Datum", "nächstes Mal" in pg.locator(f"{P} .toast").inner_text() if pg.locator(f"{P} .toast").count() else False)
     check("WT: Fälligkeit in sechs Monaten", ".".join(reversed(nxt.split("-"))) in row.locator(".wdue").inner_text())
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('maint:')).length; }})()")
-    check("WT: Meldung verschwindet", al == 0 and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').count() == 0)
+    check("WT: Meldung verschwindet", al == 0 and zahl() == krit())
     row.locator("[data-act=wt-undo]").click(); pg.wait_for_timeout(300)
     check("WT: Rückgängig – wieder fällig", pg.locator(f"{P} .wsec.due .wrow").count() == 1 and pg.locator(f"{P} [data-act=wt-undo]").count() == 0)
     # Handy: nichts ragt heraus, Knöpfe erreichbar
@@ -3025,12 +3074,14 @@ def wartung():
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, alerts: {{ ...p._layout.alerts, builtin: {{ ...p._layout.alerts.builtin, maintenance: false }} }} }}; p._dirty = true; p._schedule(); }})()"); pg.wait_for_timeout(300)
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('maint:')).length; }})()")
     check("WT: Regel aus – keine Meldung, Seite zeigt weiter fällig", al == 0 and pg.locator(f"{P} .wsec.due .wrow").count() == 1)
-    # Aufgabe löschen; ohne Aufgaben verschwindet die Seite aus der Navigation
+    # Aufgabe löschen; ohne Aufgaben verschwindet der Teil Wartung von der Seite Pflege
     pg.locator(f'{P} .nav[data-to="einstellungen"]').click(); pg.wait_for_timeout(300); stab(pg, "technik", "wartungsplaner")
     for _ in range(3):
         pg.locator(f"{P} [data-act=s-wt-del]").first.click(); pg.wait_for_timeout(120)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
-    check("WT: alle Aufgaben gelöscht – keine Seite Wartung mehr", pg.locator(f"{P} .wtask").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
+    check("WT: alle Aufgaben gelöscht", pg.locator(f"{P} .wtask").count() == 0)
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
+    check("WT: ohne Aufgaben kein Teil Wartung mehr", pg.locator(f"{P} .wgrid").count() == 0)
     # Batteriewechsel auf der Batterieseite quittieren → Abschnitt „Batteriewechsel“ in der Wartung
     eid = "sensor.schlafzimmer_fenster_batterie"
     pg.goto(base + "&view=batterien"); pg.wait_for_timeout(500)
@@ -3043,15 +3094,15 @@ def wartung():
     check("WT: Wechsel geht als batt:<entity_id> ans Backend", calls and calls[-1]["task"] == f"batt:{eid}" and not calls[-1].get("undo"))
     tile = pg.locator(f'{P} .tile[data-eid="{eid}"]')
     check("WT: Kachel zeigt Wechsel und Rückgängig", "gewechselt" in tile.inner_text() and tile.locator("[data-act=batt-undo]").count() == 1)
-    check("WT: Seite Wartung auch ohne Aufgaben in der Navigation", pg.locator(f'{P} .nav[data-to="wartung"]').count() == 1)
-    pg.locator(f'{P} .nav[data-to="wartung"]').click(); pg.wait_for_timeout(300)
+    check("WT: alte Adresse /batterien zeigt die Seite Pflege", "Pflege" in pg.locator(f"{P} .ptitle h1").inner_text() and "active" in pg.locator(f'{P} .nav[data-to="pflege"]').get_attribute("class"))
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
     row = pg.locator(f"{P} .brow")
     check("WT: Abschnitt Batteriewechsel mit Gerät, Datum und Person", row.count() == 1 and "Fenster" in row.inner_text() and "heute" in row.inner_text() and "Tobias" in row.inner_text())
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
     check("WT: Handy – Batteriewechsel ragt nicht heraus", not pg.evaluate(WIDE))
     pg.set_viewport_size({"width": 1440, "height": 1000})
     row.locator("[data-act=batt-undo]").click(); pg.wait_for_timeout(300)
-    check("WT: Rückgängig – Abschnitt und Seite verschwinden", pg.locator(f"{P} .brow").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
+    check("WT: Rückgängig – Abschnitt und Teil Wartung verschwinden", pg.locator(f"{P} .brow").count() == 0 and pg.locator(f"{P} .wgrid").count() == 0)
 
 
 @gruppe("wartung")
@@ -3060,12 +3111,12 @@ def wartung_stunden():
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense + "?lueftung&view=wartung"); pg.wait_for_timeout(600)
     cw = pg.locator(f'{P} .wrow[data-task="cw300"]')
-    check("WS: Lüftungsfilter der CW300 als feste Aufgabe, Seite in der Navigation", cw.count() == 1 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 1)
+    check("WS: Lüftungsfilter der CW300 als feste Aufgabe, Seite in der Navigation", cw.count() == 1 and pg.locator(f'{P} .nav[data-to="pflege"]').count() == 1)
     check("WS: Stand der Lüftung (Rest, Laufzeit von Intervall), demnächst", "noch 160 h" in cw.inner_text() and "1.840 von 2.000 h" in cw.inner_text() and "soon" in cw.get_attribute("class"))
     # Fällig → Erledigt mit Rückfrage; setzt die Laufzeit an der Lüftung zurück
     pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(300)
-    check("WS: Filter fällig, Zahl an der Navigation", pg.locator(f'{P} .wsec.due .wrow[data-task="cw300"]').count() == 1
-          and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').inner_text() == "1")
+    check("WS: Filter fällig, Zahl an der Navigation (plus kritische Batterien)", pg.locator(f'{P} .wsec.due .wrow[data-task="cw300"]').count() == 1
+          and pg.locator(f'{P} .nav[data-to="pflege"] .wbadge').inner_text() == str(1 + pg.evaluate(f"{PP}._battLists().crit.length")))
     pg.evaluate(f"{PP}._layout.confirm_quick = false")
     pg.locator(f'{P} .wrow[data-task="cw300"] [data-act=wt-done]').click(); pg.wait_for_timeout(200)
     check("WS: Erledigt nur mit Rückfrage", pg.locator(f"{P} .modal").count() == 1 and "Lüftungsfilter gewechselt?" in pg.locator(f"{P} .modal").inner_text()
@@ -3101,7 +3152,7 @@ def wartung_stunden():
           and tk[0]["hours"] == 500 and tk[0]["since_hours"] == 1200)
     tid = tk[0]["id"]
     pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1650, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
-    pg.locator(f'{P} .nav[data-to="wartung"]').click(); pg.wait_for_timeout(300)
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
     row = pg.locator(f'{P} .wrow[data-task="{tid}"]')
     check("WS: 450 von 500 h → demnächst, Intervall „alle 500 h“", "soon" in row.get_attribute("class") and "noch 50 h" in row.inner_text() and "alle 500 h" in row.inner_text())
     pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1720, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })"); pg.wait_for_timeout(300)
@@ -4128,8 +4179,8 @@ def kameras():
     card = pg.locator(f"{P} .kam")
     check("KA: Kacheln wie bisher, Status „online“", card.locator(".tiles > .tile.camera").count() >= 2 and "online" in card.locator(".kams").inner_text())
     jumps = [x.get_attribute("data-path") for x in card.locator(".kamjump .pbtn").all()]
-    check("KA: Sprünge auf Live und Ereignisse, kein doppelter Knopf oben", jumps == ["/protect/live", "/protect/ereignisse"]
-          and pg.locator(f"{P} .ptitle [data-act=link]").count() == 0)
+    check("KA: Sprünge auf Live und Ereignisse, Knopf Kameras im Kopf der Seite", jumps == ["/protect/live", "/protect/ereignisse"]
+          and pg.locator(f'{P} .ptitle [data-act=link][data-path="/protect"]').count() == 1)
     rows = card.locator(".kamevl .kamr")
     check("KA: letzte Erkennungen ohne Bewegung, mit Kamera", rows.count() == 2 and "Person" in rows.nth(0).inner_text() and "G6 Entry" in rows.nth(0).inner_text()
           and [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "protect_events" and x[2].get("include_motion") is False])

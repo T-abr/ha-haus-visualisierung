@@ -20,7 +20,7 @@ const DEFAULT_LAYOUT = {
   ],
   show_energy_sensors: false, show_other: true, camera_interval: 10, glass: true,
   start_view: "overview", battery_critical: 15, battery_low: 35, density: "kompakt",
-  nav_mobile: { count: 4, pages: ["overview", "licht", "klima", "sicherheit"] }, header_style: "kompakt", overview_style: "auto",
+  nav_mobile: { count: 4, pages: ["overview", "licht", "klima", "sicherheit"] }, nav_desktop: { order: [], hidden: [] }, header_style: "kompakt", overview_style: "auto",
   confirm_quick: true, show_trends: true, scenes: {}, grundriss: { temp_color: true, aussen: true, verbrauch: true, fluss: true, spanne: true, langtipp: true, alles_aus: true, spur: true, drei_d: true, dach: true, pv_dach: true, dach_form: "sattel", dach_dreh: false, nord: 0, pv_seite: ["auto", "auto", "auto", "auto"], pv_kwp: 0, pv_strings: [{ e: "", kwp: 0 }, { e: "", kwp: 0 }, { e: "", kwp: 0 }, { e: "", kwp: 0 }], floors: {} },
   heating: { enabled: true, area: "", tank: [], tank_min: 30, tank_max: 65, stove: "", stove_pump: "", stove_hot: 50, curve: "", mixer: "", flow: "", outdoor: "", solar_status: "", solar_power: "", solar_fault: "", pause_from: 22, pause_to: 5,
     manual_curve: false, manual: { slope: 0.3, level: 0, room: 20, min: 22, max: 40, limit: 16 }, parts: { tank: true, stove: true, curve: true }, extra: [] },
@@ -72,6 +72,7 @@ const withDefaults = (l) => {
     heim: { ...structuredClone(DEFAULT_LAYOUT.heim), ...((l && l.heim) || {}) },
     doorbell: { ...DEFAULT_LAYOUT.doorbell, ...((l && l.doorbell) || {}) },
     nav_mobile: { ...structuredClone(DEFAULT_LAYOUT.nav_mobile), ...((l && l.nav_mobile) || {}) },
+    nav_desktop: { ...structuredClone(DEFAULT_LAYOUT.nav_desktop), ...((l && l.nav_desktop) || {}) },
     heating: { ...structuredClone(DEFAULT_LAYOUT.heating), ...((l && l.heating) || {}), manual: { ...DEFAULT_LAYOUT.heating.manual, ...((l && l.heating && l.heating.manual) || {}) },
       parts: { ...DEFAULT_LAYOUT.heating.parts, ...((l && l.heating && l.heating.parts) || {}) } },
     setup: { ...DEFAULT_LAYOUT.setup, ...((l && l.setup) || {}) },
@@ -404,11 +405,10 @@ const NAV = [
   ["klima", "Klima", "mdi:thermometer"],
   ["energie", "Energie", "mdi:lightning-bolt-circle"],
   ["sicherheit", "Sicherheit", "mdi:shield-home"],
-  ["alarme", "Alarme", "mdi:bell-ring-outline"],
-  ["batterien", "Batterien", "mdi:battery-heart-variant"],
+  ["alarme", "Alarme", "mdi:bell-ring-outline"], // nicht in der Leiste: Glocke oben rechts (navigation.js)
+  ["pflege", "Pflege", "mdi:toolbox-outline"], // Wartung + Batterien, nur mit Aufgaben oder Batterien
   ["kalender", "Kalender", "mdi:calendar-month"], // nur mit Kalendern (kalender.js)
   ["listen", "Listen", "mdi:format-list-checks"], // nur mit To-do-Listen (listen.js)
-  ["wartung", "Wartung", "mdi:wrench-clock"],
   ["automationen", "Automationen", "mdi:robot"], // nur Administratoren
 ];
 

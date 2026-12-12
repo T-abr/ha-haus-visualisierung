@@ -44,7 +44,8 @@ SAVE_DELAY = 30
 MAX_CLIENTS = 100
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 ROLES = ("normal", "wall", "echo")
-VIEWS = ("overview", "licht", "beschattung", "klima", "energie", "sicherheit", "alarme", "batterien", "kalender", "listen", "wartung", "grundriss")
+# „batterien“ und „wartung“ sind seit der Seite „Pflege“ nur noch Weiterleitungen (bleiben gültig für Gespeichertes)
+VIEWS = ("overview", "licht", "beschattung", "klima", "energie", "sicherheit", "alarme", "pflege", "batterien", "kalender", "listen", "wartung", "grundriss")
 # Abweichungen vom Wandpanel je Gerät (fehlt = wie für alle Wandpanels eingestellt)
 WALL_NUM = {"saver_min": 240, "black_min": 600, "return_min": 240}
 WALL_BOOL = ("night_dim", "big_font")
