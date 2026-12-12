@@ -812,7 +812,7 @@ details[open]>summary.shead{padding-bottom:2px}
 /* Zeitraum der Verläufe: 24 h, Woche, Monat, Jahr */
 .rng{display:inline-flex;gap:4px;flex-wrap:wrap}.rng .altab.sm{padding:3px 10px;font-size:12px}
 .narrow .rng{order:9;flex-basis:100%}
-.entrend.long .enc{margin-left:40px}
+.entrend.long .enc{margin-left:48px}
 .entrend.long .trc{cursor:default}.entrend.long .trcur{background:rgba(255,255,255,.18)}
 .enprice{padding:12px 16px 14px;margin-bottom:16px;min-width:0}
 .dense .enprice{padding:9px 12px 12px;margin-bottom:12px;border-radius:16px}
