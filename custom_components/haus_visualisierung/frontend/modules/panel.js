@@ -33,6 +33,8 @@ import { energyPrefs } from "./erkennung.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
+/** Ab dieser Breite des Inhaltsbereichs (px) werden Seiten zweispaltig */
+const W2_AB = 1550;
 const ENTRY_URL = new URL("../haus-visualisierung.js", import.meta.url);
 
 class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(AktionenMixin(EinstellungenMixin(KompaktMixin(AnsichtenMixin(
@@ -244,6 +246,17 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const w = weit();
     if (this._isWide !== undefined && w !== this._isWide && this._view !== "extern") { this._dirty = true; this._schedule(); }
     this._isWide = w;
+    this._updateW2();
+  }
+
+  /** Großer Monitor (Seiten zweispaltig, CSS `.w2` in stile.js): Breite des Inhaltsbereichs samt Rand ab 1550 px,
+   *  also etwa 1500 px nutzbar. Gemessen mit Bildlaufleiste, damit das Umschalten nicht hin und her springt. */
+  _updateW2() {
+    const app = this.shadowRoot && this.shadowRoot.querySelector(".app"), main = app && app.querySelector(".main");
+    if (!main) return;
+    const w2 = !this._isNarrow && main.offsetWidth >= W2_AB;
+    this._isW2 = w2;
+    if (app.classList.contains("w2") !== w2) app.classList.toggle("w2", w2);
   }
 
   _subscribe() {
@@ -356,13 +369,14 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       ? `<div class="notice">Version ${esc(this._serverVersion)} ist installiert, angezeigt wird noch ${VERSION}. <button class="pbtn sm" data-act="neu-laden">${icon("mdi:refresh")}Neu laden</button></div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLES}</style>${pageCss()}
-      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}">
+      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}${this._isW2 ? " w2" : ""}">
         <div class="bg"></div>
         ${nav.rail}
         <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap">${view === "extern" ? "" : verNote}${body}</div></main>
         ${nav.sheet}
       </div>`;
     setCssRoot(this.shadowRoot);
+    this._updateW2();
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;
     this._saverMount();

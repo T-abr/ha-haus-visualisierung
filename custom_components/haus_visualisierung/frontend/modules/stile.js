@@ -149,6 +149,23 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .sgrid>*{min-width:0}
 .sgrid .section{margin-bottom:0}
 .narrow .sgrid{grid-template-columns:minmax(0,1fr)}
+/* Große Monitore (Klasse w2 am Rahmen, ab 1500 px Inhaltsbreite, gesetzt in panel.js): Seiten zweispaltig.
+   .p2 = Hauptspalte .p2l und Seitenspalte .p2r; .p2x reicht über beide Zeilen. Darunter untereinander in Quelltext-Reihenfolge. */
+.p2{display:flex;flex-direction:column;gap:16px}
+.p2>*{min-width:0}.p2>*>:first-child{margin-top:0}.p2>*>:last-child{margin-bottom:0}.p2>*>.section{display:block}
+.p2r{display:flex;flex-direction:column;gap:16px}.p2r>*{margin-top:0!important;margin-bottom:0!important}
+.dense .p2,.dense .p2r{gap:12px}.dense .pcards{gap:12px;margin-bottom:12px}
+.w2 .p2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+.w2 .p2.breit{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.w2 .p2>.p2l{grid-column:1}.w2 .p2>.p2r{grid-column:2}.w2 .p2>.p2x{grid-row:1/span 2}
+/* Karten paarweise (Energie): breite Karten .voll über alle Spalten; sehr breite Monitore bekommen eine dritte Spalte */
+.pcards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+.pcards>*,.pcards>.voll>*{margin:0!important}
+.w2 .pcards{grid-template-columns:repeat(auto-fill,minmax(min(100%,720px),1fr));grid-auto-flow:row dense}
+.w2 .pcards>.voll{grid-column:1/-1}
+/* Etagen nebeneinander (Licht, Beschattung, Kontakte), ab ca. 2200 px drei */
+.w2 .etagen.multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,720px),1fr));gap:0 16px;align-items:start}
+.w2 .etagen.multi>.etage{min-width:0}
 .section{break-inside:avoid;margin-bottom:16px;display:inline-block;width:100%}
 .shead{display:flex;align-items:center;gap:10px;padding:13px 16px 4px}
 .shead ha-icon{color:var(--hv-dim);--mdc-icon-size:19px}
@@ -229,7 +246,8 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .pin button{width:22px;height:22px;border-radius:50%;display:grid;place-items:center}.pin button:hover{background:rgba(255,107,91,.35)}
 .pin ha-icon{--mdc-icon-size:14px}
 /* Einstellungen: Seitenleiste mit Bereichen und Abschnitten, rechts ein Abschnitt; am Handy Liste → Abschnitt */
-.sgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+/* nur die Einstellungen (slist/sdetail): sonst galt die Seitenleiste mit 260 px für jedes Raster .sgrid (Sicherheit, Licht, Batterien) */
+.sgrid.slist,.sgrid.sdetail{grid-template-columns:260px minmax(0,1fr);gap:18px}
 .stab .tprob{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--hv-warm);color:#1a1205;font-size:11px;line-height:18px;text-align:center;letter-spacing:0}
 .narrow .sgrid{grid-template-columns:minmax(0,1fr)}
 .sadv{border-top:1px solid var(--hv-line)}
@@ -807,6 +825,13 @@ details[open]>summary.shead{padding-bottom:2px}
 /* Wartungsplaner */
 .wgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:980px}
 .wgrid .section{margin-bottom:0}
+/* Große Monitore: Wartung ohne Höchstbreite, Aufgaben links, Batteriewechsel rechts; Automationen zweispaltig */
+.w2 .wgrid.wpflege{max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,720px),1fr))}
+.w2 .wgrid.wpflege.wzwei{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr}
+.w2 .wzwei>.wsec{grid-column:1}.w2 .wzwei>.wsec.batt{grid-column:2;grid-row:1/-1}
+.w2 .wgrid.wauto{max-width:none}.w2 .wauto>.ausearch{max-width:480px}
+.w2 .wauto>.section:not(.lang)>.wlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+.w2 .wauto>.section:not(.lang)>.wlist>.wrow:nth-child(2){border-top:0}
 .wlist{padding:4px 8px 10px}
 .wrow{display:flex;align-items:center;gap:12px;padding:10px 8px;border-top:1px solid var(--hv-line)}
 .wrow:first-child{border-top:0}

@@ -24,7 +24,7 @@ ALLE = "*"
 # Nicht aufgeführte Dateien im Frontend lösen alle Gruppen aus.
 GRUPPEN_FUER = {
     # handy: prüft auf Raum- und Klimaseiten, dass nichts überlappt (Raum-Verläufe, Verlauf 24 h)
-    "modules/klima.js": {"klima", "energie", "warnungen", "handy"},
+    "modules/klima.js": {"klima", "energie", "warnungen", "handy", "aufteilung"},
     "modules/verlauf.js": {"verlauf", "klima", "energie", "handy"},
     "modules/energie.js": {"energie", "panels"},
     "modules/solar.js": {"energie", "panels", "karten"},  # Anbindung an die Solar-Visualisierung
@@ -49,8 +49,8 @@ GRUPPEN_FUER = {
     "modules/rueckblick.js": {"rueckblick"},
     "modules/zeitleiste.js": {"zeitleiste", "kameras"},
     "modules/geraete.js": {"geraete"},
-    "modules/wartung.js": {"wartung"},
-    "modules/automationen.js": {"automationen"},
+    "modules/wartung.js": {"wartung", "aufteilung"},
+    "modules/automationen.js": {"automationen", "aufteilung"},
     "modules/wanddisplay.js": {"displays"},
     "modules/standard.js": {"standard"},
     "modules/verbunden.js": {"verbunden", "wandpanel", "standard"},  # Verbundene Geräte (clients.py)
