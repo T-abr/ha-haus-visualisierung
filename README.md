@@ -47,7 +47,7 @@ im Backend weiter, auch wenn gerade kein Panel offen ist.
 
 ### Über HACS
 
-1. HACS → ⋮ (oben rechts) → **Benutzerdefinierte Repositories** → `https://github.com/T-abr/ha-haus-visualisierung`,
+1. HACS → ⋮ (oben rechts) → **Benutzerdefinierte Repositories** → `https://github.com/T-abr/ha-haus-visualisierung.git`,
    Typ **Integration** → Hinzufügen.
 2. „Haus Visualisierung“ suchen, **Herunterladen**, Home Assistant neu starten.
 3. Einstellungen → Geräte & Dienste → Integration hinzufügen → „Haus Visualisierung“.
