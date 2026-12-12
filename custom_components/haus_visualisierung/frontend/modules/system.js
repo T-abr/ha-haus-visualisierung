@@ -154,9 +154,9 @@ function backupHTML(p) {
   const sum = (s) => [s.raeume && `${s.raeume} Räume`, s.regeln && `${s.regeln} Regeln`, s.aktionen && `${s.aktionen} Aktionen`, s.displays && `${s.displays} Displays`, s.wartung && `${s.wartung} Wartungsaufgaben`, s.geraete && `${s.geraete} Geräte`].filter(Boolean).join(" · ");
   const rows = !B ? '<p class="hint">Lade …</p>' : items.length ? items.map((i) => `<div class="srow bk">${icon(i.reason === "manuell" ? "mdi:content-save-outline" : i.reason === "update" ? "mdi:update" : "mdi:history")}
       <span class="lbl">${esc(dt(i.ts))}<small class="st">${esc(REASON[i.reason] || i.reason)}${i.note ? ` (${esc(i.note)})` : ""} · Version ${esc(i.version)}${sum(i.summary || {}) ? ` · ${esc(sum(i.summary || {}))}` : ""}</small></span>
-      <button class="sbtn" data-act="s-bk-dl" data-id="${esc(i.id)}" title="Herunterladen">${icon("mdi:download")}</button>
+      <button class="sbtn" data-act="s-bk-dl" data-id="${esc(i.id)}" aria-label="Herunterladen" title="Herunterladen">${icon("mdi:download")}</button>
       <button class="pbtn sm" data-act="s-bk-restore" data-id="${esc(i.id)}">${icon("mdi:backup-restore")}Wiederherstellen</button>
-      <button class="sbtn danger" data-act="s-bk-del" data-id="${esc(i.id)}" title="Löschen">${icon("mdi:delete-outline")}</button></div>`).join("")
+      <button class="sbtn danger" data-act="s-bk-del" data-id="${esc(i.id)}" aria-label="Löschen" title="Löschen">${icon("mdi:delete-outline")}</button></div>`).join("")
     : '<p class="hint">Noch keine Sicherung. Die erste entsteht beim nächsten Update, vor dem ersten Speichern eines Tages oder mit „Jetzt sichern“.</p>';
   const ask = p._bkAsk;
   return `<div class="set glass" data-sec="backup"><h2>${icon("mdi:backup-restore")}Sicherungen</h2>

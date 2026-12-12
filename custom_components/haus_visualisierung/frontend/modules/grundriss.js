@@ -342,7 +342,7 @@ function planHTML(p, f, c, zm = false) {
     // Rauch-/Wassermelder ohne eigenes Symbol erscheinen nur bei Alarm in der Reihe
     const safe = free(devList(a, h).filter((d) => d.kind === "smoke" || d.kind === "water").map((d) => d.e));
     // Symbolreihe nur für Geräte, die nicht frei auf dem Plan sitzen
-    return `<div class="gpl${out.has(a.id) ? " out" : ""}" data-area="${esc(a.id)}" data-act="go" data-to="raum/${esc(a.id)}"${long} data-c="${esc(free(a.contacts).join())}" data-m="${esc(free(a.presence).join())}" data-l="${esc(lights.join())}" data-s="${esc(safe.join())}" style="left:${px(x)}%;top:${py(y)}%">
+    return `<div class="gpl${out.has(a.id) ? " out" : ""}" data-area="${esc(a.id)}" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}"${long} data-c="${esc(free(a.contacts).join())}" data-m="${esc(free(a.presence).join())}" data-l="${esc(lights.join())}" data-s="${esc(safe.join())}" style="left:${px(x)}%;top:${py(y)}%">
       <span class="gpn">${esc(a.name)}</span><span class="gpt"></span><span class="gpdv"></span>${feat(L, "verbrauch") ? `<span class="gppw" hidden>${icon("mdi:flash")}<b></b></span>` : ""}
       <span class="gpi">${safe.length ? `<span class="gpb gpalm" hidden title="Alarm">${icon("mdi:alarm-light")}</span>` : ""}${a.climates.length ? `<span class="gpb gpheat" hidden title="Heizt">${icon("mdi:fire")}</span>` : ""}${lights.length ? `<button class="gpb gpli" data-act="gp-light" data-area="${esc(a.id)}" data-eids="${esc(lights.join())}" title="Licht im Raum an/aus" aria-label="Licht ${esc(a.name)}">${icon("mdi:lightbulb-outline")}</button>` : ""}<span class="gpb gpwin" hidden title="Fenster offen">${icon("mdi:window-open-variant")}<b></b></span><span class="gpb gpmot" hidden title="Bewegung">${icon("mdi:motion-sensor")}</span>${cam ? `<button class="gpb gpcam" ${cam} title="Kamera: Livebild" aria-label="Kamera ${esc(a.name)}">${icon("mdi:cctv")}</button>` : ""}</span></div>`;
   }).join("");
@@ -651,7 +651,7 @@ function gpAction(p, act, t, ev) {
   }
   if (act === "gp-dev") {
     const e = t.dataset.eid, on = isOn(p._hass.states[e]);
-    p._call(e.split(".")[0] === "switch" ? "switch" : "light", on ? "turn_off" : "turn_on", { entity_id: e });
+    p._call(e.split(".")[0] === "switch" ? "switch" : "light", on ? "turn_off" : "turn_on", { entity_id: e }, t);
     t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap");
     p._toast(`${entName(p._hass, e)}: ${on ? "aus" : "an"}`);
     return;
@@ -662,7 +662,7 @@ function gpAction(p, act, t, ev) {
     const ids = t.dataset.eids ? t.dataset.eids.split(",") : a ? a.lights : [];
     if (!a || !ids.length) return;
     const anyOn = ids.some((e) => isOn(p._hass.states[e]));
-    p._call("light", anyOn ? "turn_off" : "turn_on", { entity_id: ids });
+    p._call("light", anyOn ? "turn_off" : "turn_on", { entity_id: ids }, t);
     t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap");
     p._toast(`${a.name}: Licht ${anyOn ? "aus" : "an"}`);
   }

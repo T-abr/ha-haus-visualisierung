@@ -5,6 +5,28 @@ import { buildModel } from "./modell.js";
 import { updateTile } from "./aktualisierer.js";
 import "./bindungen.js"; // füllt UPD
 import { pinOk } from "./pin.js";
+import { defCss, useCss } from "./stile.js";
+
+/* Rückmeldung beim Schalten und bei getrennter Verbindung (Kacheln, Knöpfe, Banner) */
+const BUSY_MS = 5000;  // so lange darf ein Gerät brauchen, bevor ein Hinweis kommt
+const HHMM = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
+const STIL = defCss("rueckmeldung", `
+.busy{cursor:progress}
+.tile.busy{border-color:rgba(90,160,255,.45);animation:hvbusy 1s ease-in-out infinite alternate}
+.tile.busy .tstate{color:var(--hv-accent)}
+.gbtn.busy,.mini.busy,.btn.busy{opacity:.55}
+@keyframes hvbusy{from{border-color:rgba(90,160,255,.15)}to{border-color:rgba(90,160,255,.6)}}
+.toast.warn{border-color:rgba(255,107,91,.55);color:#ffd2cc}
+.offbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;
+  background:rgba(60,22,20,.94);border:1px solid rgba(255,107,91,.55);color:#ffd2cc;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap}
+.offbar ha-icon{--mdc-icon-size:18px;color:var(--hv-alert)}
+.offbar.inl{position:static;transform:none;margin:0 0 8px;justify-content:center;box-shadow:none}
+:host([data-offline]) [data-u]{filter:grayscale(1);opacity:.5;transition:opacity .3s,filter .3s}
+@media (prefers-reduced-motion:reduce){.tile.busy{animation:none}}
+`);
+
+/** Ändert der Rollo-Befehl sichtbar etwas? (Stopp oder „öffnen“ bei offenem Rollo nicht – sonst käme „reagiert nicht“.) */
+const coverMoves = (st, svc) => !!st && (svc === "open_cover" ? st.state !== "open" : svc === "close_cover" ? st.state !== "closed" : false);
 
 /* ------------------------------------------------------------------------ */
 /*  Basisklasse: Bindungen, sparsame Aktualisierung, Aktionen                */
@@ -30,6 +52,14 @@ class HvBase extends HTMLElement {
     // hängt Karten ab und wieder an), anonyme Funktionen kämen bei jedem connectedCallback doppelt dazu.
     this._onMove = this._onMove.bind(this);
     this._onMenu = (e) => { const t = e.target.closest("[data-long]"); if (t) { e.preventDefault(); this._longPress(t, e); } };
+    // Tastatur: Enter/Leertaste auf fokussierten Kacheln und Zeilen (div/span mit data-act) wirkt wie Antippen
+    this._onKey = (e) => {
+      if ((e.key !== "Enter" && e.key !== " ") || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target;
+      if (!t || !t.matches || !t.matches('[data-act][tabindex]:not(button,a,input,select,textarea,label)')) return;
+      e.preventDefault();
+      t.click();
+    };
     this._onVis = () => { if (!document.hidden) { this._schedule(); this._camTick(true); } };
   }
 
@@ -42,6 +72,7 @@ class HvBase extends HTMLElement {
     r.addEventListener("pointercancel", this._onUp);
     r.addEventListener("pointermove", this._onMove);
     r.addEventListener("contextmenu", this._onMenu);
+    r.addEventListener("keydown", this._onKey);
     r.addEventListener("change", this._onChange);
     r.addEventListener("input", this._onChange);
     document.addEventListener("visibilitychange", this._onVis);
@@ -82,6 +113,10 @@ class HvBase extends HTMLElement {
     const old = this._hass;
     this._hass = h;
     if (!this._connected || !h) return;
+    // HA meldet die getrennte Websocket-Verbindung über hass.connected (neues hass-Objekt bei Abbruch und Wiederkehr)
+    const off = h.connected === false;
+    if (off !== !!this._offline) this._setOffline(off);
+    if (this._busy && this._busy.size && (!old || h.states !== old.states)) this._busyCheck(h.states);
     if (!old || h.entities !== old.entities || h.areas !== old.areas || h.devices !== old.devices || h.floors !== old.floors) {
       this._dirty = true;
       this._schedule();
@@ -131,6 +166,66 @@ class HvBase extends HTMLElement {
     });
     this._watchList = [...this._binds.keys()];
     this._observeCams(root);
+    if (this._offline) this._offBar();
+  }
+
+  /* ---------- Verbindung zu Home Assistant getrennt: Banner, Werte abgegraut, nichts schalten ---------- */
+  _setOffline(off) {
+    this._offline = off;
+    if (off) this._offSince = this._offSince || new Date();
+    else this._offSince = null;
+    this.toggleAttribute("data-offline", off);
+    if (off) { this._offBar(); return; }
+    const b = this.shadowRoot.querySelector(".offbar");
+    if (b) b.remove();
+  }
+
+  _offBar() {
+    useCss(STIL);
+    const r = this.shadowRoot;
+    let b = r.querySelector(".offbar");
+    if (!b) {
+      b = document.createElement("div");
+      b.setAttribute("role", "status");
+      // Panel: oben über allem (auch über dem Bildschirmschoner); Dashboard-Karte: Zeile in der Karte
+      const card = r.querySelector(".app") ? null : r.querySelector("ha-card");
+      b.className = card ? "offbar inl" : "offbar";
+      if (card) card.prepend(b); else r.appendChild(b);
+    }
+    const txt = `Verbindung getrennt, Stand ${HHMM.format(this._offSince || new Date())}`;
+    if (b.dataset.txt !== txt) { b.dataset.txt = txt; b.innerHTML = `${icon("mdi:lan-disconnect")}<span>${esc(txt)}</span>`; }
+  }
+
+  /* ---------- Schalten: Kachel zeigt „schaltet …“, bis sich der Zustand ändert; nach BUSY_MS oder bei Fehler ein Hinweis ---------- */
+  _busyOn(el, eids, txt) {
+    useCss(STIL);
+    if (!this._busy) this._busy = new Map();
+    const prev = this._busy.get(el);
+    if (prev) clearTimeout(prev.timer);
+    const S = this._hass.states;
+    this._busy.set(el, { eids, snap: eids.map((e) => S[e]), timer: setTimeout(() => this._busyOff(el, "slow"), BUSY_MS) });
+    el.classList.add("busy");
+    setText(el, ".tstate", txt || "schaltet …");
+  }
+
+  _busyCheck(S) {
+    for (const [el, b] of this._busy) if (b.eids.some((e, i) => S[e] !== b.snap[i])) this._busyOff(el);
+  }
+
+  /** Markierung entfernen; why: "slow" (keine Reaktion) oder Fehlertext → Hinweis. */
+  _busyOff(el, why) {
+    const b = this._busy && this._busy.get(el);
+    if (!b) return;
+    clearTimeout(b.timer);
+    this._busy.delete(el);
+    el.classList.remove("busy");
+    // Anzeige wiederherstellen (bei Zustandsänderung erledigt das die normale Aktualisierung gleich danach)
+    if (why && el.isConnected && el.dataset.u && UPD[el.dataset.u]) UPD[el.dataset.u].run(el, this);
+    if (!why) return;
+    const h = this._hass, n = b.eids.length;
+    const wer = n === 1 ? `„${entName(h, b.eids[0])}“` : `${n} Geräte`;
+    if (why === "slow") this._toast(`${wer} ${n === 1 ? "reagiert" : "reagieren"} nicht – bitte Gerät prüfen`, true);
+    else this._toast(`${wer}: Schalten fehlgeschlagen – ${why}`, true);
   }
 
   /* ---------- Kamera-Standbilder: nur sichtbare, nur bei sichtbarem Tab ---------- */
@@ -278,55 +373,75 @@ class HvBase extends HTMLElement {
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   }
 
-  async _call(domain, service, data) {
-    try { await this._hass.callService(domain, service, data); } catch (err) { this._toast(`Fehler: ${err && err.message ? err.message : err}`); }
+  /**
+   * Dienst aufrufen. Mit el (Kachel oder Knopf) zeigt es „schaltet …“, bis sich ein Zustand von data.entity_id ändert;
+   * txt ersetzt den Text. Ohne Verbindung wird nichts geschickt (HA würde es sonst nach der Wiederkehr nachholen).
+   */
+  async _call(domain, service, data, el, txt) {
+    if (this._offline) { this._toast("Keine Verbindung zu Home Assistant – nichts geschaltet", true); return false; }
+    const eids = el ? [].concat((data && data.entity_id) || []) : [];
+    if (eids.length) this._busyOn(el, eids, txt);
+    try { await this._hass.callService(domain, service, data); return true; }
+    catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      if (eids.length && this._busy && this._busy.has(el)) this._busyOff(el, msg);
+      else this._toast(`Fehler: ${msg}`, true);
+      return false;
+    }
   }
 
-  _toast(msg) {
+  _toast(msg, warn) {
     const r = this.shadowRoot;
     let t = r.querySelector(".toast");
     if (!t) { t = document.createElement("div"); t.className = "toast"; r.appendChild(t); }
+    if (warn) useCss(STIL);
+    t.classList.toggle("warn", !!warn);
+    t.setAttribute("role", warn ? "alert" : "status");
     t.textContent = msg;
     clearTimeout(this._toastT);
     this._toastT = setTimeout(() => t.remove(), 3500);
   }
 
-  _toggleList(eids) {
+  _toggleList(eids, el) {
     const h = this._hass;
     const anyOn = eids.some((e) => isOn(h.states[e]));
     const byDomain = {};
     for (const e of eids) (byDomain[dom(e)] = byDomain[dom(e)] || []).push(e);
-    for (const [d, list] of Object.entries(byDomain)) this._call(d === "light" ? "light" : "homeassistant", anyOn ? "turn_off" : "turn_on", { entity_id: list });
+    const groups = Object.entries(byDomain);
+    // Knopf nur an einem Aufruf markieren (alle Geräte der Liste), sonst überschreibt der zweite den ersten
+    if (el && groups.length > 1 && !this._offline) this._busyOn(el, eids);
+    for (const [d, list] of groups) this._call(d === "light" ? "light" : "homeassistant", anyOn ? "turn_off" : "turn_on", { entity_id: list }, groups.length === 1 ? el : null);
   }
 
   _action(act, t) {
     const h = this._hass;
     const eid = t.dataset.eid;
+    const tile = t.closest(".tile, .vchip") || t;  // zeigt „schaltet …“
     switch (act) {
       case "more": this._more(eid); break;
       case "toggle": {
         const d = dom(eid);
-        this._call(["light", "switch", "fan", "input_boolean", "siren"].includes(d) ? d : "homeassistant", "toggle", { entity_id: eid });
+        this._call(["light", "switch", "fan", "input_boolean", "siren"].includes(d) ? d : "homeassistant", "toggle", { entity_id: eid }, tile);
         break;
       }
       case "run": {
         const d = dom(eid);
         const svc = d === "button" || d === "input_button" ? "press" : "turn_on";
-        this._call(d, svc, { entity_id: eid });
+        this._call(d, svc, { entity_id: eid }, tile, "startet …");
         t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
         setTimeout(() => t.classList.remove("flash"), 800);
         break;
       }
-      case "cover": this._call("cover", t.dataset.svc, { entity_id: eid }); break;
+      case "cover": this._call("cover", t.dataset.svc, { entity_id: eid }, coverMoves(h.states[eid], t.dataset.svc) ? tile : null); break;
       case "select-opt": // Lüfter (fan, Lüftung): Voreinstellung bzw. „aus“
-        if (dom(eid) === "fan") { if (t.dataset.opt === "aus") this._call("fan", "turn_off", { entity_id: eid }); else this._call("fan", "set_preset_mode", { entity_id: eid, preset_mode: t.dataset.opt }); }
-        else this._call(dom(eid), "select_option", { entity_id: eid, option: t.dataset.opt });
+        if (dom(eid) === "fan") { if (t.dataset.opt === "aus") this._call("fan", "turn_off", { entity_id: eid }, isOn(h.states[eid]) ? t : null); else this._call("fan", "set_preset_mode", { entity_id: eid, preset_mode: t.dataset.opt }, (h.states[eid] || {}).attributes?.preset_mode !== t.dataset.opt || !isOn(h.states[eid]) ? t : null); }
+        else this._call(dom(eid), "select_option", { entity_id: eid, option: t.dataset.opt }, (h.states[eid] || {}).state !== t.dataset.opt ? t : null);
         break;
       case "num-step": {
         const st = h.states[eid], v = num(st);
         if (v === null) break;
         const a = st.attributes, nv = Math.min(a.max ?? 100, Math.max(a.min ?? 0, v + Number(t.dataset.step)));
-        this._call(dom(eid), "set_value", { entity_id: eid, value: nv });
+        this._call(dom(eid), "set_value", { entity_id: eid, value: nv }, nv !== v ? tile : null);
         break;
       }
       case "clim": {
@@ -337,17 +452,17 @@ class HvBase extends HTMLElement {
         if (cur == null) { this._more(eid); return; }
         const v = Math.round((cur + Number(t.dataset.step) * stepSize) * 10) / 10;
         const min = st.attributes.min_temp ?? -100, max = st.attributes.max_temp ?? 100;
-        this._call(dom(eid), "set_temperature", { entity_id: eid, temperature: Math.min(max, Math.max(min, v)) });
+        const nv = Math.min(max, Math.max(min, v));
+        this._call(dom(eid), "set_temperature", { entity_id: eid, temperature: nv }, nv !== cur ? tile : null);
         break;
       }
       case "media": this._call("media_player", t.dataset.svc, { entity_id: eid }); break;
       case "lock": {
-        const tile = t.closest(".tile");
         const st = h.states[eid];
-        if (isOn(st)) { this._call("lock", "lock", { entity_id: eid }); break; }
+        if (isOn(st)) { this._call("lock", "lock", { entity_id: eid }, tile, "verriegelt …"); break; }
         if (tile.dataset.confirm === "1") {
           tile.dataset.confirm = "";
-          pinOk(this, "door", `${entName(h, eid)} entriegeln`).then((ok) => { if (ok) this._call("lock", "unlock", { entity_id: eid }); });
+          pinOk(this, "door", `${entName(h, eid)} entriegeln`).then((ok) => { if (ok) this._call("lock", "unlock", { entity_id: eid }, tile, "entriegelt …"); });
         } else {
           tile.dataset.confirm = "1";
           updateTile(tile, this);
@@ -357,23 +472,23 @@ class HvBase extends HTMLElement {
       }
       case "area-lights": {
         const a = this._model.areas.get(t.dataset.area);
-        if (a && a.lights.length) this._toggleList(a.lights);
+        if (a && a.lights.length) this._toggleList(a.lights, t);
         break;
       }
       case "area-covers": {
         const a = this._model.areas.get(t.dataset.area);
-        if (a && a.covers.length) this._call("cover", t.dataset.svc, { entity_id: a.covers });
+        if (a && a.covers.length) this._call("cover", t.dataset.svc, { entity_id: a.covers }, a.covers.some((e) => coverMoves(h.states[e], t.dataset.svc)) ? t : null);
         break;
       }
-      case "list-lights": this._toggleList((t.dataset.eids || "").split(",").filter(Boolean)); break;
+      case "list-lights": this._toggleList((t.dataset.eids || "").split(",").filter(Boolean), t); break;
       case "lights-off": {
         const list = (t.dataset.eids || "").split(",").filter((e) => e && isOn(h.states[e]));
-        if (list.length) this._call("light", "turn_off", { entity_id: list });
+        if (list.length) this._call("light", "turn_off", { entity_id: list }, t);
         break;
       }
       case "list-covers": {
         const list = (t.dataset.eids || "").split(",").filter(Boolean);
-        if (list.length) this._call("cover", t.dataset.svc, { entity_id: list });
+        if (list.length) this._call("cover", t.dataset.svc, { entity_id: list }, list.some((e) => coverMoves(h.states[e], t.dataset.svc)) ? t : null);
         break;
       }
       default: this._actionExtra && this._actionExtra(act, t);

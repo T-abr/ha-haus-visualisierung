@@ -91,7 +91,7 @@ function formHTML(h) {
       ${inp("msg", "Text der Benachrichtigung", 'style="flex:2 1 240px"')}`;
   } else act = inp("aEnt", F.act === "scene" ? "Szene, z. B. scene.abend" : "Entität, z. B. light.flur", `list="${F.act === "scene" ? "au-ents-scene" : "au-ents-sw"}" style="flex:2 1 240px"`);
   return `<div class="section glass auform"><div class="shead">${icon("mdi:robot-outline")}<span class="st">Einfache Automation</span><span class="sp" style="flex:1"></span>
-      <button class="sbtn" data-act="auto-form" data-open="0" title="Schließen">${icon("mdi:close")}</button></div>
+      <button class="sbtn" data-act="auto-form" data-open="0" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button></div>
     <div class="aubody">
       <div class="srow"><span class="lbl">Name</span>${inp("name", "z. B. Flurlicht bei Sonnenuntergang", 'style="flex:2 1 240px"')}</div>
       <div class="srow"><span class="lbl">Beschreibung<small>optional</small></span>${inp("desc", "wozu die Automation da ist", 'style="flex:2 1 240px"')}</div>
@@ -188,7 +188,7 @@ function autoPageHTML(p) {
     <div class="glass empty">${icon("mdi:robot-outline")}Noch keine Automationen.<br><small>„Neue Automation“ legt eine einfache an, „Im HA-Editor“ öffnet den Editor von Home Assistant.</small></div></div>`;
   const nOn = items.filter((a) => (h.states[a.entity_id] || a).state === "on").length;
   return `<div class="ptitle"><h1>Automationen</h1><span class="psub" data-u="autosum">${items.length} ${items.length === 1 ? "Automation" : "Automationen"} · ${nOn} aktiv</span><span class="sp"></span>${add}</div>
-    <div class="wgrid">${form}
+    <div class="wgrid wauto">${form}
       <input class="inp ausearch" type="search" placeholder="Suchen (Name, Bereich, Beschreibung)" value="${esc(QUERY)}" data-auto="search" aria-label="Automationen durchsuchen">
       <div class="section glass${langCls(items)}"><div class="wlist">${items.map((a) => rowHTML(a, h)).join("")}</div>
       <p class="hint auempty"${items.some((a) => matches(a, QUERY)) ? " hidden" : ""}>Keine Automation passt zur Suche.</p></div></div>`;

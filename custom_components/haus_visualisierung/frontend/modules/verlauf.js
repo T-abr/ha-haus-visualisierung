@@ -12,7 +12,7 @@ const STIL = defCss("verlauf", `
 .trl.t i{background:var(--hv-heat)}
 .trl.h i{background:var(--hv-cool)}
 .trl b{color:var(--hv-text);font-weight:500;font-size:15px}
-.trl small{font-size:11.5px;color:var(--hv-faint)}
+.trl small{font-size:12px;color:var(--hv-faint)}
 .trp{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .trp.t{stroke:var(--hv-heat)}
 .trp.h{stroke:var(--hv-cool);stroke-width:1.6;opacity:.9}

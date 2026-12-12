@@ -237,7 +237,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     config: { latitude: 50.1, longitude: 8.7, time_zone: "Europe/Berlin", unit_system: { temperature: "°C" } },
     user: { is_admin: true, name: "Tobias" }, userData: {}, systemData: {}, language: "de", themes: { darkMode: true, themes: {} },
     formatEntityState: fmt,
-    callService: async (d, svc, data) => { api.log.push([d, svc, data]); api.applyService(d, svc, data); },
+    // svcMode (Tests): "fail" = Dienst meldet Fehler, "ignore" = Gerät reagiert nicht (Zustand bleibt)
+    callService: async (d, svc, data) => {
+      api.log.push([d, svc, data]);
+      if (api.svcMode === "fail") throw new Error("Gerät nicht erreichbar");
+      if (api.svcMode !== "ignore") api.applyService(d, svc, data);
+    },
+    connected: true,
     // Grundriss (wie grundriss.py): Hochladen gibt Namen und Größe zurück, Abruf liefert das Bild
     fetchWithAuth: async (url, opts = {}) => {
       const method = opts.method || "GET";
@@ -661,6 +667,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       api.hass = hass; listeners.forEach((l) => l({ ...hass }));
       api.alarmSync();
     },
+    /** Websocket getrennt bzw. wieder da: HA reicht ein neues hass-Objekt mit connected weiter. */
+    setConnected(v) { hass.connected = !!v; api.hass = hass; listeners.forEach((l) => l({ ...hass })); },
     onChange(l) { listeners.push(l); },
     /** Tagesverlauf für Testdaten: endet beim aktuellen Wert. */
     curve(eid, base, t) {

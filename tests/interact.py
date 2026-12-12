@@ -145,6 +145,44 @@ def grundbedienung():
     check("Reihenfolge geändert", order.index("wohnzimmer") < order.index("kuche"))
 
 @gruppe("basis")
+def rueckmeldung_und_verbindung():
+    """Schalten mit Rückmeldung („schaltet …“, Hinweis nach 5 s oder bei Fehler) und Banner bei getrennter Verbindung."""
+    pg.goto(base); pg.wait_for_timeout(600)
+    pg.locator(f"{P} .room[data-area=wohnzimmer] .rname").click(); pg.wait_for_timeout(200)
+    tile = pg.locator(f'{P} .tile[data-eid="light.wohnzimmer_decke"]')
+    toast = pg.locator(f"{P} .toast")
+    # Gerät reagiert nicht: Kachel zeigt „schaltet …“, nach 5 s ein Hinweis
+    pg.evaluate("window.__api.svcMode = 'ignore'")
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Kachel zeigt „schaltet …“", "busy" in tile.get_attribute("class") and tile.locator(".tstate").inner_text() == "schaltet …")
+    check("Noch kein Hinweis", toast.count() == 0)
+    pg.wait_for_timeout(5100)
+    check("Hinweis nach 5 s", toast.count() == 1 and "reagiert nicht" in toast.inner_text() and "warn" in toast.get_attribute("class"))
+    check("Kachel wieder normal", "busy" not in tile.get_attribute("class") and tile.locator(".tstate").inner_text() != "schaltet …")
+    # Gerät reagiert: Markierung verschwindet sofort
+    pg.evaluate("window.__api.svcMode = null")
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Reaktion beendet „schaltet …“", "busy" not in tile.get_attribute("class") and tile.locator(".tstate").inner_text() != "schaltet …")
+    # Dienst meldet Fehler
+    pg.evaluate("window.__api.svcMode = 'fail'")
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Fehler als Hinweis", "Schalten fehlgeschlagen" in toast.inner_text() and "busy" not in tile.get_attribute("class"))
+    pg.evaluate("window.__api.svcMode = null")
+    # Verbindung getrennt: Banner mit Uhrzeit, Werte abgegraut, nichts geschaltet
+    pg.evaluate("window.__api.setConnected(false)"); pg.wait_for_timeout(150)
+    bar = pg.locator(f"{P} .offbar")
+    check("Banner „Verbindung getrennt“", bar.count() == 1 and re.search(r"Verbindung getrennt, Stand \d\d:\d\d", bar.inner_text()) is not None)
+    check("Werte abgegraut", "grayscale" in tile.evaluate("e => getComputedStyle(e).filter"))
+    n = len(log())
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Ohne Verbindung nichts geschaltet", len(log()) == n and "Keine Verbindung" in toast.inner_text())
+    pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(250)
+    check("Banner bleibt nach Seitenwechsel", bar.count() == 1)
+    pg.evaluate("window.__api.setConnected(true)"); pg.wait_for_timeout(150)
+    check("Banner weg bei Wiederverbindung", bar.count() == 0 and "grayscale" not in pg.locator(f"{P} .room[data-area=wohnzimmer]").evaluate("e => getComputedStyle(e).filter"))
+
+
+@gruppe("basis")
 def kompakt():
     # ---------- Kompakt-Modus ----------
     pg.goto(dense); pg.wait_for_timeout(600)
@@ -195,7 +233,9 @@ def breite_monitore():
     pg.set_viewport_size({"width": 2560, "height": 1300})
     pg.goto(dense + "?view=licht"); pg.wait_for_timeout(500)
     xs = pg.evaluate(f"[...{R}.querySelector('.rlist').children].map(g => Math.round(g.getBoundingClientRect().x))")
-    check("BM: Räume nebeneinander", len(xs) >= 3 and len(set(xs)) == len(xs))
+    # Seit der Zweispalten-Regel stehen die Etagen nebeneinander; je Etage bleiben die Räume im Raster
+    check("BM: Räume nebeneinander", len(xs) >= 3 and len(set(xs)) >= 2
+          and len({round((e.bounding_box() or {}).get("x", 0)) for e in pg.locator(f"{P} .etagen.multi > .etage").all()}) >= 2)
     big = pg.evaluate(f"""(() => {{ const l = {R}.querySelector('.rlist'), g = l.firstElementChild.cloneNode(true); g.classList.add('big'); l.prepend(g);
       const w = g.getBoundingClientRect().width, n = l.children[1].getBoundingClientRect().width, c = getComputedStyle(g.querySelector('.rows')).gridTemplateColumns.split(' ').length;
       g.remove(); return [w / n, c]; }})()""")
@@ -746,23 +786,63 @@ def handy_navigation():
     mp.mouse.click(195, 80); mp.wait_for_timeout(300)
     check("NV: Tipp daneben schließt das Blatt", "open" not in mp.locator(f"{P} .msheet").get_attribute("class"))
     mp.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); mp.wait_for_timeout(1200)
-    check("NV: Zähler offener Warnungen an „Mehr“, wenn Alarme dort liegt", "on" in (mp.locator(f"{P} .nmehr .nbadge").get_attribute("class") or ""))
-    # Einstellungen: 6 feste Seiten, Platz 1 = Alarme, Klima auf Platz 2 (tauscht mit Licht)
+    check("NV: Zähler offener Warnungen an der Glocke oben rechts", "on" in (mp.locator(f"{P} .hvbell .nbadge").get_attribute("class") or "")
+          and mp.locator(f"{P} .msheet .mtile[data-to=alarme]").count() == 0)
+    # Einstellungen: 6 feste Seiten, Platz 1 = Beschattung, Klima auf Platz 2 (tauscht mit Licht)
     mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(250)
     mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); stab(mp, "darstellung", "navigation-auf-dem-handy")
     mp.locator(f"{P} select[data-navm=count]").select_option("6"); mp.wait_for_timeout(250)
     check("NV: Einstellungen zeigen 6 Plätze", mp.locator(f"{P} select[data-navm]").count() == 7)
-    mp.locator(f'{P} select[data-navm="0"]').select_option("alarme"); mp.wait_for_timeout(250)
+    mp.locator(f'{P} select[data-navm="0"]').select_option("beschattung"); mp.wait_for_timeout(250)
     mp.locator(f'{P} select[data-navm="1"]').select_option("klima"); mp.wait_for_timeout(250)
     sel = [mp.locator(f'{P} select[data-navm="{i}"]').input_value() for i in range(6)]
-    check("NV: Platz wählen, doppelte Seite tauscht den Platz", sel[:4] == ["alarme", "klima", "licht", "sicherheit"] and len(set(sel)) == 6)
+    check("NV: Platz wählen, doppelte Seite tauscht den Platz", sel[:4] == ["beschattung", "klima", "licht", "sicherheit"] and len(set(sel)) == 6)
     mp.locator(f"{P} [data-act=s-save]").click(); mp.wait_for_timeout(400)
     v = mp.evaluate(VIS)
-    check("NV: Leiste folgt der Einstellung (6 + Mehr, nur Symbole außer aktivem)", v[:4] == ["alarme", "klima", "licht", "sicherheit"] and len(v) == 7 and v[-1] == "nav-mehr" and mp.evaluate(f"{R}.querySelector('.rail').classList.contains('many')"))
+    check("NV: Leiste folgt der Einstellung (6 + Mehr, nur Symbole außer aktivem)", v[:4] == ["beschattung", "klima", "licht", "sicherheit"] and len(v) == 7 and v[-1] == "nav-mehr" and mp.evaluate(f"{R}.querySelector('.rail').classList.contains('many')"))
     # Computer: Leiste links vollständig, ohne „Mehr“
     mp.set_viewport_size({"width": 1400, "height": 900}); mp.wait_for_timeout(500)
     check("NV: am Computer alle Einträge links, kein Mehr", not mp.locator(f"{P} .nmehr").is_visible() and mp.locator(f"{P} .rail .nav[data-to=beschattung]").is_visible() and mp.locator(f"{P} .rail .nav[data-to=einstellungen]").is_visible())
     ctx.close()
+
+@gruppe("navigation")
+def computer_navigation():
+    # ---------- Computer: Leiste sortieren und ausblenden (nav_desktop), Glocke, Schnellzugriff und Sprünge in den Fachseiten ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?lueftung"); pg.wait_for_timeout(600)
+    VIS = f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).map(n => n.dataset.to ?? n.dataset.path)"
+    v = pg.evaluate(VIS)
+    check("CN: Leiste ohne Alarme, Batterien, Wartung; mit Pflege", "alarme" not in v and "batterien" not in v and "wartung" not in v and "pflege" in v)
+    check("CN: Glocke in der Kopfzeile der Übersicht", pg.locator(f"{P} .dtop .hvbell, {P} .hbar .hvbell").count() == 1)
+    check("CN: Sprünge bleiben als Schnellzugriff in der Leiste", all(x in v for x in ("/solar-visualisierung", "/protect", "/solarthermie", "/lueftung-cw300")))
+    pg.locator(f"{P} .rail .nav[data-to=klima]").click(); pg.wait_for_timeout(400)
+    check("CN: Klima-Seite mit Knöpfen Heizung und Lüftung im Kopf", [b.get_attribute("data-path") for b in pg.locator(f"{P} .ptitle [data-act=link]").all()] == ["/solarthermie", "/lueftung-cw300"])
+    check("CN: Glocke schwebt rechts, überdeckt keinen Knopf im Kopf", pg.evaluate(f"(() => {{ const b = {R}.querySelector('.hvbell.float').getBoundingClientRect(); return [...{R}.querySelectorAll('.ptitle button')].every(x => x.getBoundingClientRect().right <= b.left); }})()"))
+    pg.locator(f"{P} .rail .nav[data-to=sicherheit]").click(); pg.wait_for_timeout(400)
+    check("CN: Sicherheit mit Knopf Kameras im Kopf", pg.locator(f'{P} .ptitle [data-act=link][data-path="/protect"]').count() == 1)
+    # Einstellungen → Darstellung → Navigation am Computer
+    pg.locator(f"{P} .rail .nav[data-to=einstellungen]").click(); pg.wait_for_timeout(300); stab(pg, "darstellung", "navigation-am-computer")
+    pg.locator(f"{P} [data-act=s-navd-move-up][data-k=klima]").click(); pg.wait_for_timeout(400)
+    pg.locator(f"{P} [data-act=s-navd-hide][data-k=beschattung]").click(); pg.wait_for_timeout(400)
+    pg.locator(f'{P} [data-act=s-navd-move-up][data-k="link:/protect"]').click(); pg.wait_for_timeout(400)
+    check("CN: Erste Seite ohne Pfeil nach oben, ausgeblendet markiert", pg.locator(f"{P} .srow.navd").first.locator("[data-act=s-navd-move-up]").is_disabled()
+          and pg.locator(f"{P} .srow.navd.off").count() == 1)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(400)
+    saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.nav_desktop)")
+    check("CN: gespeichert als Reihenfolge und Ausgeblendete", saved["hidden"] == ["beschattung"] and saved["order"].index("klima") < saved["order"].index("beschattung")
+          and saved["order"].index("link:/protect") < saved["order"].index("link:/solarthermie"))
+    v = pg.evaluate(VIS)
+    check("CN: Leiste folgt (Klima vorgezogen, Beschattung weg, Kameras vor Heizung)", "beschattung" not in v and v.index("licht") + 1 == v.index("klima")
+          and v.index("/protect") < v.index("/solarthermie") and v[0] == "")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500)
+    pg.locator(f"{P} .nmehr").click(); pg.wait_for_timeout(250)
+    check("CN: Handy unberührt – Ausgeblendetes bleibt im Blatt „Mehr“", pg.locator(f"{P} .msheet .mtile[data-to=beschattung]").count() == 1)
+    pg.set_viewport_size({"width": 1440, "height": 1000}); pg.wait_for_timeout(400)
+    pg.locator(f"{P} .rail .nav[data-to=einstellungen]").click(); pg.wait_for_timeout(300); stab(pg, "darstellung", "navigation-am-computer")
+    pg.locator(f"{P} [data-act=s-navd-reset]").click(); pg.wait_for_timeout(200)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(400)
+    check("CN: Standard stellt alles wieder her", pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.nav_desktop)") == {"order": [], "hidden": []}
+          and pg.locator(f"{P} .rail .nav[data-to=beschattung]").is_visible())
 
 @gruppe("handy")
 def seitenleiste_ausgeblendet():
@@ -812,8 +892,9 @@ def alarmmanager():
     pg.goto(dense); pg.wait_for_timeout(600)
     pg.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); pg.wait_for_timeout(300)
     A = f"{P} .acard"
-    nb = pg.locator(f"{P} .rail .nav[data-to=alarme] .nbadge")
-    check("AM: Navigation „Alarme“ mit Zähler offener Warnungen", pg.locator(f'{P} .nav[data-to="alarme"]').count() == 1 and nb.inner_text() == "2" and "on" in nb.get_attribute("class"))
+    nb = pg.locator(f"{P} .hvbell .nbadge")
+    check("AM: Alarme als Glocke oben rechts mit Zähler offener Warnungen, nicht in der Leiste", pg.locator(f'{P} .nav[data-to="alarme"]').count() == 0
+          and pg.locator(f"{P} .hvbell").count() == 1 and nb.inner_text() == "2" and "on" in nb.get_attribute("class"))
     check("AM: Kopfzeilen-Glocke führt zum Alarmmanager", pg.locator(f"{P} .kchip[data-k=alerts]").get_attribute("data-to") == "alarme")
     pg.locator(f"{A} .aitem").first.click(); pg.wait_for_timeout(400)
     check("AM: Meldung in der Warnkarte öffnet Alarmmanager mit Auswahl", pg.evaluate("location.pathname") == "/haus-visualisierung/alarme" and pg.locator(f"{P} .alrow.sel").count() == 1 and pg.locator(f"{P} .aldetail .alt").inner_text() == pg.locator(f"{P} .alrow.sel .alti").inner_text())
@@ -847,7 +928,8 @@ def alarmmanager():
     check("AM: Warnkarte ohne stumme Meldung, Hinweis „1 stumm geschaltet“", pg.locator(f"{A} .aitem").count() == 0 and "stumm" in pg.locator(f"{A}").inner_text() and pg.locator(f"{P} .kchip[data-k=alerts] .ct").inner_text() == "1")
     # Alle quittieren
     pg.evaluate("window.__api.set('binary_sensor.wohnzimmer_rauchmelder', 'on')"); pg.wait_for_timeout(300)
-    pg.locator(f'{P} .nav[data-to="alarme"]').click(); pg.wait_for_timeout(400)
+    pg.locator(f'{P} .hvbell').click(); pg.wait_for_timeout(400)
+    check("AM: Glocke öffnet die Alarmseite, schwebt dort über dem Titel", pg.locator(f"{P} .hvbell.float.active").count() == 1)
     check("AM: Alarm zuerst, rot, pulsiert", "alarm" in pg.locator(f"{P} .allist .alrow").first.get_attribute("class") and "alarm" in nb.get_attribute("class"))
     pg.locator(f"{P} [data-act=al-ackall]").click(); pg.wait_for_timeout(300)
     check("AM: Alle quittieren", pg.locator(f"{P} .allist .alrow.st-neu").count() == 0 and not nb.is_visible())
@@ -2924,7 +3006,13 @@ def wartung():
     # ---------- Wartungsplaner: Aufgaben anlegen, Fälligkeit, Erledigt und Rückgängig, Meldungen ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense); pg.wait_for_timeout(500)
-    check("WT: ohne Aufgaben keine Seite Wartung in der Navigation", pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
+    # Pflege-Zahl: fällige Aufgaben + kritische Batterien
+    krit = lambda: pg.evaluate(f"{PP}._battLists().crit.length")
+    zahl = lambda: int(pg.locator(f'{P} .nav[data-to="pflege"] .wbadge').inner_text()) if pg.locator(f'{P} .nav[data-to="pflege"] .wbadge').count() else 0
+    check("WT: ohne Aufgaben Seite Pflege nur wegen der Batterien, ohne Wartung", pg.locator(f'{P} .nav[data-to="pflege"]').count() == 1
+          and pg.locator(f'{P} .nav[data-to="wartung"], {P} .nav[data-to="batterien"]').count() == 0)
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
+    check("WT: Pflege ohne Aufgaben zeigt nur Batterien", pg.locator(f"{P} .wgrid").count() == 0 and pg.locator(f"{P} .secttitle#batterien").count() == 1)
     iv = pg.evaluate("[['2026-01-31', 1, 'monate'], ['2024-02-29', 1, 'jahre'], ['2026-11-23', 2, 'wochen'], ['2026-12-30', 3, 'tage'], ['2026-11-23', 6, 'monate']].map(a => window.__HAUS_VIS__.addInterval(...a))")
     check("WT: Intervalle rechnen (Monatsende, Schaltjahr, Wochen, Jahreswechsel)", iv == ["2026-02-28", "2025-02-28", "2026-12-07", "2027-01-02", "2027-05-23"])
     # Einstellungen → Haustechnik: zwei Vorlagen und eine eigene Aufgabe
@@ -2946,10 +3034,11 @@ def wartung():
     check("WT: gespeichert mit Titel, Intervall und Startdatum heute", len(tk) == 3 and tk[0]["title"] == "Lüftungsfilter wechseln" and tk[0]["interval"] == 6
           and tk[2]["title"] == "Dachrinne reinigen" and tk[2]["unit"] == "wochen" and tk[2]["interval"] == 6 and all(t["since"] == today for t in tk))
     # Navigation und Seite: alles frisch angelegt → nichts fällig
-    nav = pg.locator(f'{P} .nav[data-to="wartung"]')
-    check("WT: Seite Wartung in der Navigation", nav.count() == 1 and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').count() == 0)
+    nav = pg.locator(f'{P} .nav[data-to="pflege"]')
+    check("WT: Seite Pflege in der Navigation, Zahl nur der kritischen Batterien", nav.count() == 1 and zahl() == krit())
     nav.click(); pg.wait_for_timeout(300)
-    check("WT: Seite zeigt alle Aufgaben, nichts fällig", pg.locator(f"{P} .wrow").count() == 3 and pg.locator(f"{P} .wrow.due").count() == 0 and "nichts fällig" in pg.locator(f"{P} .ptitle .psub").inner_text())
+    check("WT: Seite zeigt alle Aufgaben, nichts fällig", pg.locator(f"{P} .wrow").count() == 3 and pg.locator(f"{P} .wrow.due").count() == 0 and "3 Aufgaben" in pg.locator(f"{P} .ptitle .psub").inner_text() and "fällig" not in pg.locator(f"{P} .ptitle .psub").inner_text())
+    check("WT: Pflege – Wartung oben, Batterien darunter", pg.evaluate(f"(() => {{ const w = {R}.querySelector('.wgrid'), b = {R}.querySelector('.secttitle#batterien'); return !!(w && b && (w.compareDocumentPosition(b) & 4)); }})()"))
     check("WT: Dachrinne zuerst (früheste Fälligkeit), Intervall im Text", "Dachrinne" in pg.locator(f"{P} .wrow").first.inner_text() and "alle 6 Wochen" in pg.locator(f"{P} .wrow").first.inner_text())
     # Filter vor 7 Monaten zuletzt gewechselt, Rauchmelder in 10 Tagen fällig → Fällig und Demnächst
     pg.evaluate("""(() => { const p = document.querySelector('haus-visualisierung-panel'), add = window.__HAUS_VIS__.addInterval;
@@ -2961,7 +3050,7 @@ def wartung():
     due = pg.locator(f"{P} .wsec.due .wrow")
     check("WT: überfällige Aufgabe unter „Fällig“", due.count() == 1 and "Lüftungsfilter" in due.inner_text() and "fällig" in due.locator(".wdue").inner_text() and "seit" in due.locator(".wdue").inner_text())
     check("WT: bald fällige unter „Demnächst“", pg.locator(f"{P} .wsec.soon .wrow").count() == 1 and "Rauchmelder" in pg.locator(f"{P} .wsec.soon").inner_text())
-    check("WT: Zahl der fälligen an der Navigation", pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').inner_text() == "1")
+    check("WT: Zahl der fälligen (plus kritische Batterien) an der Navigation", zahl() == 1 + krit())
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('maint:')).map(a => [a.level, a.title, a.to]); }})()")
     check("WT: fällige Aufgabe als Hinweis in den Meldungen", al == [["info", "Wartung fällig · Lüftungsfilter wechseln", "wartung"]])
     # Erledigt → nächstes Datum, Rückgängig
@@ -2974,7 +3063,7 @@ def wartung():
     check("WT: Hinweis mit nächstem Datum", "nächstes Mal" in pg.locator(f"{P} .toast").inner_text() if pg.locator(f"{P} .toast").count() else False)
     check("WT: Fälligkeit in sechs Monaten", ".".join(reversed(nxt.split("-"))) in row.locator(".wdue").inner_text())
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('maint:')).length; }})()")
-    check("WT: Meldung verschwindet", al == 0 and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').count() == 0)
+    check("WT: Meldung verschwindet", al == 0 and zahl() == krit())
     row.locator("[data-act=wt-undo]").click(); pg.wait_for_timeout(300)
     check("WT: Rückgängig – wieder fällig", pg.locator(f"{P} .wsec.due .wrow").count() == 1 and pg.locator(f"{P} [data-act=wt-undo]").count() == 0)
     # Handy: nichts ragt heraus, Knöpfe erreichbar
@@ -2985,12 +3074,14 @@ def wartung():
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, alerts: {{ ...p._layout.alerts, builtin: {{ ...p._layout.alerts.builtin, maintenance: false }} }} }}; p._dirty = true; p._schedule(); }})()"); pg.wait_for_timeout(300)
     al = pg.evaluate(f"(() => {{ const p = {PP}; return window.__HAUS_VIS__.evalAlertsAll(p._hass, p._model, p._layout).filter(a => a.key.startsWith('maint:')).length; }})()")
     check("WT: Regel aus – keine Meldung, Seite zeigt weiter fällig", al == 0 and pg.locator(f"{P} .wsec.due .wrow").count() == 1)
-    # Aufgabe löschen; ohne Aufgaben verschwindet die Seite aus der Navigation
+    # Aufgabe löschen; ohne Aufgaben verschwindet der Teil Wartung von der Seite Pflege
     pg.locator(f'{P} .nav[data-to="einstellungen"]').click(); pg.wait_for_timeout(300); stab(pg, "technik", "wartungsplaner")
     for _ in range(3):
         pg.locator(f"{P} [data-act=s-wt-del]").first.click(); pg.wait_for_timeout(120)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
-    check("WT: alle Aufgaben gelöscht – keine Seite Wartung mehr", pg.locator(f"{P} .wtask").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
+    check("WT: alle Aufgaben gelöscht", pg.locator(f"{P} .wtask").count() == 0)
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
+    check("WT: ohne Aufgaben kein Teil Wartung mehr", pg.locator(f"{P} .wgrid").count() == 0)
     # Batteriewechsel auf der Batterieseite quittieren → Abschnitt „Batteriewechsel“ in der Wartung
     eid = "sensor.schlafzimmer_fenster_batterie"
     pg.goto(base + "&view=batterien"); pg.wait_for_timeout(500)
@@ -3003,15 +3094,15 @@ def wartung():
     check("WT: Wechsel geht als batt:<entity_id> ans Backend", calls and calls[-1]["task"] == f"batt:{eid}" and not calls[-1].get("undo"))
     tile = pg.locator(f'{P} .tile[data-eid="{eid}"]')
     check("WT: Kachel zeigt Wechsel und Rückgängig", "gewechselt" in tile.inner_text() and tile.locator("[data-act=batt-undo]").count() == 1)
-    check("WT: Seite Wartung auch ohne Aufgaben in der Navigation", pg.locator(f'{P} .nav[data-to="wartung"]').count() == 1)
-    pg.locator(f'{P} .nav[data-to="wartung"]').click(); pg.wait_for_timeout(300)
+    check("WT: alte Adresse /batterien zeigt die Seite Pflege", "Pflege" in pg.locator(f"{P} .ptitle h1").inner_text() and "active" in pg.locator(f'{P} .nav[data-to="pflege"]').get_attribute("class"))
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
     row = pg.locator(f"{P} .brow")
     check("WT: Abschnitt Batteriewechsel mit Gerät, Datum und Person", row.count() == 1 and "Fenster" in row.inner_text() and "heute" in row.inner_text() and "Tobias" in row.inner_text())
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
     check("WT: Handy – Batteriewechsel ragt nicht heraus", not pg.evaluate(WIDE))
     pg.set_viewport_size({"width": 1440, "height": 1000})
     row.locator("[data-act=batt-undo]").click(); pg.wait_for_timeout(300)
-    check("WT: Rückgängig – Abschnitt und Seite verschwinden", pg.locator(f"{P} .brow").count() == 0 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 0)
+    check("WT: Rückgängig – Abschnitt und Teil Wartung verschwinden", pg.locator(f"{P} .brow").count() == 0 and pg.locator(f"{P} .wgrid").count() == 0)
 
 
 @gruppe("wartung")
@@ -3020,12 +3111,12 @@ def wartung_stunden():
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense + "?lueftung&view=wartung"); pg.wait_for_timeout(600)
     cw = pg.locator(f'{P} .wrow[data-task="cw300"]')
-    check("WS: Lüftungsfilter der CW300 als feste Aufgabe, Seite in der Navigation", cw.count() == 1 and pg.locator(f'{P} .nav[data-to="wartung"]').count() == 1)
+    check("WS: Lüftungsfilter der CW300 als feste Aufgabe, Seite in der Navigation", cw.count() == 1 and pg.locator(f'{P} .nav[data-to="pflege"]').count() == 1)
     check("WS: Stand der Lüftung (Rest, Laufzeit von Intervall), demnächst", "noch 160 h" in cw.inner_text() and "1.840 von 2.000 h" in cw.inner_text() and "soon" in cw.get_attribute("class"))
     # Fällig → Erledigt mit Rückfrage; setzt die Laufzeit an der Lüftung zurück
     pg.evaluate("window.__api.set('binary_sensor.kwl_filter_wechseln', 'on')"); pg.wait_for_timeout(300)
-    check("WS: Filter fällig, Zahl an der Navigation", pg.locator(f'{P} .wsec.due .wrow[data-task="cw300"]').count() == 1
-          and pg.locator(f'{P} .nav[data-to="wartung"] .wbadge').inner_text() == "1")
+    check("WS: Filter fällig, Zahl an der Navigation (plus kritische Batterien)", pg.locator(f'{P} .wsec.due .wrow[data-task="cw300"]').count() == 1
+          and pg.locator(f'{P} .nav[data-to="pflege"] .wbadge').inner_text() == str(1 + pg.evaluate(f"{PP}._battLists().crit.length")))
     pg.evaluate(f"{PP}._layout.confirm_quick = false")
     pg.locator(f'{P} .wrow[data-task="cw300"] [data-act=wt-done]').click(); pg.wait_for_timeout(200)
     check("WS: Erledigt nur mit Rückfrage", pg.locator(f"{P} .modal").count() == 1 and "Lüftungsfilter gewechselt?" in pg.locator(f"{P} .modal").inner_text()
@@ -3061,7 +3152,7 @@ def wartung_stunden():
           and tk[0]["hours"] == 500 and tk[0]["since_hours"] == 1200)
     tid = tk[0]["id"]
     pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1650, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })")
-    pg.locator(f'{P} .nav[data-to="wartung"]').click(); pg.wait_for_timeout(300)
+    pg.locator(f'{P} .nav[data-to="pflege"]').click(); pg.wait_for_timeout(300)
     row = pg.locator(f'{P} .wrow[data-task="{tid}"]')
     check("WS: 450 von 500 h → demnächst, Intervall „alle 500 h“", "soon" in row.get_attribute("class") and "noch 50 h" in row.inner_text() and "alle 500 h" in row.inner_text())
     pg.evaluate("window.__api.set('sensor.pumpe_betriebsstunden', 1720, { friendly_name: 'Pumpe Betriebsstunden', unit_of_measurement: 'h' })"); pg.wait_for_timeout(300)
@@ -4088,8 +4179,8 @@ def kameras():
     card = pg.locator(f"{P} .kam")
     check("KA: Kacheln wie bisher, Status „online“", card.locator(".tiles > .tile.camera").count() >= 2 and "online" in card.locator(".kams").inner_text())
     jumps = [x.get_attribute("data-path") for x in card.locator(".kamjump .pbtn").all()]
-    check("KA: Sprünge auf Live und Ereignisse, kein doppelter Knopf oben", jumps == ["/protect/live", "/protect/ereignisse"]
-          and pg.locator(f"{P} .ptitle [data-act=link]").count() == 0)
+    check("KA: Sprünge auf Live und Ereignisse, Knopf Kameras im Kopf der Seite", jumps == ["/protect/live", "/protect/ereignisse"]
+          and pg.locator(f'{P} .ptitle [data-act=link][data-path="/protect"]').count() == 1)
     rows = card.locator(".kamevl .kamr")
     check("KA: letzte Erkennungen ohne Bewegung, mit Kamera", rows.count() == 2 and "Person" in rows.nth(0).inner_text() and "G6 Entry" in rows.nth(0).inner_text()
           and [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "protect_events" and x[2].get("include_motion") is False])
@@ -4746,6 +4837,96 @@ def grundriss_erweiterungen():
           and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
+
+
+@gruppe("barrierearm")
+def barrierearm():
+    # ---------- Lesbarkeit und Barrierefreiheit: Mindestschrift, Fokus, Tastatur, Beschriftungen, Bewegung, Große Schrift ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense); pg.wait_for_timeout(600)
+    klein = pg.evaluate(f"""(() => {{ const out = []; const walk = (r) => r.querySelectorAll('*').forEach((e) => {{
+        if (e.closest('svg') || !e.offsetParent) return;
+        const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (own && parseFloat(getComputedStyle(e).fontSize) < 11.9) out.push(e.className || e.tagName); }});
+      walk({PP}.shadowRoot); return out.slice(0, 5); }})()""")
+    check(f"BF: keine Schrift unter 12 px auf der Übersicht {klein}", klein == [])
+    stumm = pg.evaluate(f"[...{PP}.shadowRoot.querySelectorAll('button')].filter((b) => b.offsetParent && !b.textContent.trim() && !b.getAttribute('aria-label')).map((b) => b.className || b.dataset.act).slice(0, 20)")
+    check(f"BF: Symbolknöpfe haben eine Beschriftung {stumm}", stumm == [])
+    room = pg.locator(f"{P} .room").first
+    check("BF: Raumkachel per Tastatur erreichbar", room.get_attribute("tabindex") == "0" and room.get_attribute("role") == "button")
+    room.focus(); pg.keyboard.press("Shift")
+    check("BF: Fokusrahmen sichtbar", pg.evaluate(f"getComputedStyle({PP}.shadowRoot.activeElement).outlineStyle") == "solid")
+    pg.keyboard.press("Enter"); pg.wait_for_timeout(400)
+    check("BF: Enter öffnet den Raum", pg.locator(f"{P} .iconbtn[data-to='']").count() >= 1)
+    pg.emulate_media(reduced_motion="reduce")
+    dur = pg.evaluate(f"getComputedStyle({PP}.shadowRoot.querySelector('.nav')).transitionDuration")
+    check(f"BF: Bewegung reduzieren schaltet Übergänge ab ({dur})", all(x.strip().endswith("s") and float(x.strip()[:-1]) < 0.01 for x in dur.split(",")))
+    pg.emulate_media(reduced_motion="no-preference")
+    pg.goto(dense + "?wandpanel=1"); pg.wait_for_timeout(500)
+    check("BF: Große Schrift aus = normal", pg.locator(f"{P} .app.big").count() == 0)
+    w0 = pg.evaluate(f"{PP}.shadowRoot.querySelector('.wrap').getBoundingClientRect().width")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, wallpanel: {{ ...p._wallCfg(), big_font: true }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    big = pg.evaluate(f"""(() => {{ const r = {PP}.shadowRoot, w = r.querySelector('.wrap'), m = r.querySelector('.main');
+      return {{ app: !!r.querySelector('.app.big'), zoom: getComputedStyle(w).zoom, quer: m.scrollWidth - m.clientWidth, breit: w.getBoundingClientRect().width }}; }})()""")
+    check(f"BF: Große Schrift vergrößert die Seiten ohne Querscrollen {big}", big["app"] and big["zoom"] == "1.15" and big["quer"] <= 1 and abs(big["breit"] - w0) < 2)
+    pg.evaluate(f"{PP}._wallSet(false)"); pg.wait_for_timeout(300)
+    check("BF: Große Schrift nur am Wandpanel", pg.locator(f"{P} .app.big").count() == 0)
+
+
+@gruppe("aufteilung")
+def aufteilung():
+    # ---------- Große Monitore: Seiten zweispaltig ab 1500 px Inhaltsbreite, Thermostat in der Raumkachel ----------
+    box = lambda sel: pg.locator(f"{P} {sel}").first.bounding_box() or {}
+    cols = lambda sel: pg.evaluate(f"(() => {{ const e = {PP}.shadowRoot.querySelector('{sel}'); return e ? getComputedStyle(e).gridTemplateColumns : ''; }})()")
+    pg.set_viewport_size({"width": 1920, "height": 1100})
+    pg.goto(base + "&view=klima"); pg.wait_for_timeout(600)
+    check("AU: 1920 px – Rahmen mit Klasse w2", pg.locator(f"{P} .app.w2").count() == 1)
+    check("AU: Klima zweispaltig, Räume links, Luftqualität und Heizungs-Analyse rechts",
+          len(cols(".p2").split()) == 2 and box(".p2r .aq").get("x", 0) > box(".p2l .rooms").get("x", 9999) + 500
+          and box(".p2r .hacard").get("x", 0) > box(".p2l .rooms").get("x", 9999) + 500)
+    n = pg.evaluate(f"{PP}._model.visibleAreas.filter(a => a.tempId || a.climates.length).reduce((s, a) => s + a.climates.length, 0)")
+    check("AU: Thermostate in der Raumkachel, keine eigenen Thermostat-Blöcke mehr", n > 0 and pg.locator(f"{P} .room .rcl").count() == n
+          and pg.locator(f"{P} .sgrid .tile.climate").count() == 0)
+    rc = pg.locator(f"{P} .room .rcl").first
+    eid = rc.get_attribute("data-eid")
+    tgt = pg.evaluate(f"(() => {{ const a = window.__api.hass.states['{eid}'].attributes; return a.temperature ?? a.target_temp_low; }})()")
+    rc.locator('[data-act=clim][data-step="1"]').click(); pg.wait_for_timeout(700)
+    last = [x for x in pg.evaluate("window.__api.log") if x[1] == "set_temperature"]
+    check("AU: Soll + in der Raumkachel stellt das Thermostat, bleibt auf der Klimaseite",
+          last and abs(last[-1][2]["temperature"] - (tgt + 0.5)) < 0.01 and pg.locator(f"{P} .ptitle h1").inner_text() == "Klima")
+    pg.goto(base + "&view=sicherheit"); pg.wait_for_timeout(600)
+    check("AU: Sicherheit zweispaltig, Kameras und Zeitleiste rechts, Kontakte links",
+          box(".p2r .zl").get("x", 0) > box(".p2l .fhead").get("x", 9999) + 500 and box(".p2r .kam").get("x", 0) > 600)
+    check("AU: Raster auf Sicherheit ohne 260-px-Spalte der Einstellungen", not cols(".p2l .sgrid").startswith("260px"))
+    pg.goto(base + "&view=energie"); pg.wait_for_timeout(800)
+    pr, ew, tr = box(".pcards .enprice"), box(".pcards .ewcard"), box(".pcards .entrend")
+    check("AU: Energie – Strompreis neben Grundlast, Verlauf über die ganze Breite",
+          abs(pr.get("y", 0) - ew.get("y", 1e4)) < 2 and ew.get("x", 0) > pr.get("x", 0) + 500 and tr.get("width", 0) > 1600)
+    pg.goto(base + "&view=licht"); pg.wait_for_timeout(600)
+    et = pg.locator(f"{P} .etagen.multi > .etage")
+    check("AU: Licht – Etagen nebeneinander", et.count() >= 2 and (et.nth(1).bounding_box() or {}).get("x", 0) > (et.nth(0).bounding_box() or {}).get("x", 0) + 500)
+    pg.goto(base + "&view=raum/wohnzimmer"); pg.wait_for_timeout(600)
+    check("AU: Raumseite – Verlauf rechts neben den Gerätegruppen", box(".p2r .trend").get("x", 0) > box(".p2l .sections").get("x", 9999) + 500)
+    pg.goto(dense + "?lueftung&view=wartung"); pg.wait_for_timeout(600)
+    check("AU: Wartung ohne Höchstbreite 980 px", pg.locator(f"{P} .wgrid.wpflege").count() == 1 and box(".wgrid").get("width", 0) > 1200)
+    pg.goto(dense + "?view=klima"); pg.wait_for_timeout(600)
+    check("AU: Kompakt – Klima-Tabelle links, Heizungs-Analyse rechts", box(".p2r .hacard").get("x", 0) > box(".p2l .ktable").get("x", 9999) + 500)
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(600)
+    check("AU: Kompakt – Sicherheit mit Zeitleiste rechts", box(".p2r .zl").get("x", 0) > box(".p2l .sgrid").get("x", 9999) + 500)
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500)
+    check("AU: Einstellungen behalten die Seitenleiste mit 260 px", cols(".sgrid").startswith("260px"))
+    # Unter der Schwelle: untereinander wie bisher (Luftqualität über den Räumen, Heizungs-Analyse darunter)
+    pg.set_viewport_size({"width": 1280, "height": 1000})
+    pg.goto(base + "&view=klima"); pg.wait_for_timeout(600)
+    aq, rooms, ha = box(".aq"), box(".rooms"), box(".hacard")
+    check("AU: 1280 px – ohne w2, Reihenfolge Luftqualität, Räume, Heizungs-Analyse",
+          pg.locator(f"{P} .app.w2").count() == 0 and aq.get("y", 1e4) < rooms.get("y", 0) < ha.get("y", 0))
+    pg.set_viewport_size({"width": 1920, "height": 1100}); pg.wait_for_timeout(400)
+    check("AU: Fenster breiter gezogen – zweispaltig ohne Neuaufbau", pg.locator(f"{P} .app.w2").count() == 1 and len(cols(".p2").split()) == 2)
+    pg.set_viewport_size({"width": 390, "height": 844})
+    for v in ("klima", "sicherheit", "energie", "licht"):
+        pg.goto(base + f"&view={v}"); pg.wait_for_timeout(500)
+        check(f"AU: Handy 390 px – {v} ohne seitliches Scrollen", not pg.evaluate(WIDE))
 
 
 def auswahl(args):

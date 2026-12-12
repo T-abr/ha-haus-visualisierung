@@ -237,7 +237,7 @@ function lsCardHTML(h, L, variant = "") {
   if (!l) return "";
   useCss(STIL);
   return `<div class="glass lsov${variant ? ` ${variant}` : ""}" data-u="lscard" data-eid="${esc(l.eid)}" hidden>
-    <div class="lshd" data-act="go" data-to="listen" role="link" title="Zur Seite Listen">${icon("mdi:cart-outline")}<b>${esc(l.name)}</b><span class="sp"></span><small class="lsn"></small>${icon("mdi:chevron-right")}</div>
+    <div class="lshd" data-act="go" data-to="listen" role="link" tabindex="0" title="Zur Seite Listen">${icon("mdi:cart-outline")}<b>${esc(l.name)}</b><span class="sp"></span><small class="lsn"></small>${icon("mdi:chevron-right")}</div>
     <div class="lsbody"></div></div>`;
 }
 function updateCard(el, ctx) {

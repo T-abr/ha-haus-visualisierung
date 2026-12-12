@@ -82,7 +82,7 @@ const CSS = `
 .gnmodal{width:min(460px,100%);max-height:calc(100% - 20px);display:flex;flex-direction:column;text-align:left}
 .gnmodal .mic,.gnmodal .mt,.gnmodal .mx{text-align:center}
 .gnlist{margin-top:14px;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
-.gnsec{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--hv-faint);margin:8px 2px 2px}
+.gnsec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--hv-faint);margin:8px 2px 2px}
 .gnrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--hv-surface)}
 .gnrow>ha-icon{color:var(--hv-warm);flex:none}
 .gnrow .gnt{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:none;border:0;color:inherit;text-align:left;padding:0;font:inherit;cursor:pointer}
@@ -227,7 +227,7 @@ const GuteNachtMixin = (Base) => class extends Base {
   /* Einstellungen → Alarme, unter „Hausmodus“ */
   _setCheck(D) {
     const H = D.house_mode, h = this._hass, list = H.check_devices || [];
-    const chip = (e) => `<span class="pin">${esc(h.states[e] ? entName(h, e) : e)}<button data-act="s-chk-del" data-eid="${esc(e)}" title="Entfernen">${icon("mdi:close")}</button></span>`;
+    const chip = (e) => `<span class="pin">${esc(h.states[e] ? entName(h, e) : e)}<button data-act="s-chk-del" data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`;
     return `<div class="set glass"><h2>${icon("mdi:weather-night")}Gute-Nacht- und Verlassen-Check</h2>
       <p class="hint">Vor „Nacht“ und „Abwesend“ zeigt ein Fenster, was noch offen ist: Fenster und Türen, Licht, nicht verriegelte Schlösser, Garage und Geräte wie Herd oder Bügeleisen (Schalter mit passendem Namen). Jeder Punkt lässt sich dort schließen oder ausschalten, umgeschaltet wird erst nach Bestätigung. Knöpfe „Gute Nacht“ und „Ich gehe“ im Schnellzugriff der Übersicht.</p>
       <div class="srow"><span class="lbl">Check vor Nacht und Abwesend<small>aus = Hausmodus wie bisher direkt umschalten</small></span><label class="tgl"><input type="checkbox" data-set="house_mode.check" data-bool="1" ${H.check !== false ? "checked" : ""}><span></span></label></div>

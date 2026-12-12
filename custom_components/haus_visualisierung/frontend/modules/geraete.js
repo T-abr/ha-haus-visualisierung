@@ -150,7 +150,7 @@ function updateAppl(el, ctx) {
   el.classList.toggle("done", done > 0);
   setHtml(el.querySelector(".apls"), list.map((a) => {
     const t = rowText(h, a);
-    return `<div class="apl ${esc(a.state)}" data-id="${esc(a.id)}"><button class="aplic" data-act="more" data-eid="${esc(a.power || a.status || GERAETE)}" title="${esc(a.name)}">${icon(a.icon || "mdi:power-plug-outline")}</button>
+    return `<div class="apl ${esc(a.state)}" data-id="${esc(a.id)}"><button class="aplic" data-act="more" data-eid="${esc(a.power || a.status || GERAETE)}" aria-label="${esc(a.name)}" title="${esc(a.name)}">${icon(a.icon || "mdi:power-plug-outline")}</button>
       <span class="apln"><b>${esc(a.name)}</b><small><span class="aplst">${esc(t.main)}</span>${t.sub ? ` · ${esc(t.sub)}` : ""}</small></span>
       ${a.state === "fertig" ? `<button class="pbtn sm aplack" data-act="appl-ack" data-id="${esc(a.id)}" title="Quittieren (oder Tür öffnen)">${icon("mdi:check")}Erledigt</button>` : ""}</div>`;
   }).join(""));

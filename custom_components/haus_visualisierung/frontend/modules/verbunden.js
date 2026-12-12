@@ -14,6 +14,8 @@ const ID_KEY = "hv-client-id";
 const ROLE_TXT = { normal: "Normal", wall: "Wandpanel", echo: "Echo Show" };
 const ROLE_ICON = { normal: "mdi:monitor-cellphone", wall: "mdi:tablet-dashboard", echo: "mdi:amazon-alexa" };
 const VIEWS = [["overview", "Übersicht"], ...NAV.slice(1).filter(([k]) => k !== "automationen")];
+/** Frühere Startseiten, die jetzt „Pflege“ sind (wie OLD_VIEWS in navigation.js) */
+const OLD_START = { batterien: "pflege", wartung: "pflege" };
 
 /** Geräte-ID dieses Browsers (einmal erzeugt, danach gemerkt). Ohne Speicher (privater Modus): je Sitzung neu. */
 function clientId() {
@@ -125,11 +127,12 @@ function clientEditor(h, c) {
   const num = (k, label, hint) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span><input class="inp s" type="number" min="0" data-clf="w.${k}" value="${W[k] ?? ""}" placeholder="wie alle"></div>`;
   const std = C.std === true ? "1" : C.std === false ? "0" : "";
   const nd = W.night_dim === true ? "1" : W.night_dim === false ? "0" : "";
+  const bf = W.big_font === true ? "1" : W.big_font === false ? "0" : "";
   return `<div class="cledit" data-cl-edit="${esc(c.id)}">
     <div class="srow"><span class="lbl">Name</span><input class="inp w" data-clf="name" maxlength="60" value="${esc(c.name || "")}"></div>
     <div class="srow"><span class="lbl">Rolle<small>Vorgabe gewinnt gegen die Wahl am Gerät und <code>?wandpanel=</code> / <code>?echo=</code></small></span><select class="inp" data-clf="role">
       ${opt("", `Am Gerät gewählt (${local})`, c.role || "")}${Object.entries(ROLE_TXT).map(([k, t]) => opt(k, t, c.role || "")).join("")}</select></div>
-    <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-clf="start">${opt("", "Wie für alle", C.start || "")}${VIEWS.map(([k, t]) => opt(k, t, C.start || "")).join("")}</select></div>
+    <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-clf="start">${opt("", "Wie für alle", C.start || "")}${VIEWS.map(([k, t]) => opt(k, t, OLD_START[C.start] || C.start || "")).join("")}</select></div>
     <div class="srow"><span class="lbl">Beim Öffnen von Home Assistant<small>Standard-Dashboard dieses Browsers; Profil und Vorgabe für alle gehen vor</small></span><select class="inp" data-clf="std">
       ${opt("", "Nicht festlegen", std)}${opt("1", "Haus Visualisierung", std)}${opt("0", "Übersicht", std)}</select></div>
     <div class="fl-title">Als Wandpanel (leer = wie für alle Wandpanels)</div>
@@ -137,6 +140,7 @@ function clientEditor(h, c) {
     ${num("black_min", "Danach schwarz nach", "Minuten; 0 = nie")}
     ${num("return_min", "Zurück zur Startseite nach", "Minuten; 0 = nie")}
     <div class="srow"><span class="lbl">Nachts dunkler</span><select class="inp" data-clf="w.night_dim">${opt("", "Wie für alle", nd)}${opt("1", "An", nd)}${opt("0", "Aus", nd)}</select></div>
+    <div class="srow"><span class="lbl">Große Schrift</span><select class="inp" data-clf="w.big_font">${opt("", "Wie für alle", bf)}${opt("1", "An", bf)}${opt("0", "Aus", bf)}</select></div>
     <div class="srow"><span class="lbl">Bewegungsmelder am Gerät<small>leer = wie für alle</small></span><input class="inp w" list="dl-motion" data-clf="w.wake_entity" value="${esc(W.wake_entity || "")}" placeholder="binary_sensor.…"></div>
     <div class="fl-title">Akku-Schonladen (Gerät mit Akku, z. B. iPad)</div>
     <p class="hint">Lädt nur zwischen den Schwellen statt dauernd: unter „Laden ab“ schaltet die Steckdose ein, ab „Laden bis“ aus. Ist der Akku-Sensor nicht erreichbar oder der Akku unter 10 %, wird immer geladen. Den Akkustand liefert die Home-Assistant-App auf dem Gerät (Safari kennt ihn nicht). Leer = aus.</p>
@@ -220,6 +224,7 @@ function readEditor(root, id) {
   const wall = {};
   for (const k of ["saver_min", "black_min", "return_min"]) { const v = val(`w.${k}`); if (v !== "" && Number.isFinite(Number(v))) wall[k] = Math.max(0, Math.round(Number(v))); }
   if (val("w.night_dim")) wall.night_dim = val("w.night_dim") === "1";
+  if (val("w.big_font")) wall.big_font = val("w.big_font") === "1";
   if (val("w.wake_entity")) wall.wake_entity = val("w.wake_entity");
   const akku = {};
   if (val("a.sensor") && val("a.switch")) {

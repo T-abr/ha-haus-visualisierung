@@ -86,7 +86,7 @@ async function haErreichbar() {
 }
 
 /* ---------- Diagnose ---------- */
-const VIEW_TXT = { "": "Übersicht", ...Object.fromEntries(NAV) };
+const VIEW_TXT = { "": "Übersicht", ...Object.fromEntries(NAV), batterien: "Pflege", wartung: "Pflege" };
 const hhmm = (ts) => new Date(ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const dur = (ms) => (ms < 90e3 ? `${Math.round(ms / 1000)} s` : ms < 5400e3 ? `${Math.round(ms / 60e3)} min` : `${(ms / 3600e3).toFixed(1).replace(".", ",")} h`);
 const heapMB = () => { const m = performance && performance.memory; return m && m.usedJSHeapSize ? Math.round(m.usedJSHeapSize / 1048576) : null; };

@@ -16,22 +16,31 @@ const STIL = defCss("klima", `
 .kspark.k-h.over .spdot{background:#ff6b5b}
 .kspark .spl{fill:none;stroke:#e26a1c;stroke-width:1.8;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .kspark .spset{fill:none;stroke:var(--hv-faint);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
-.kspark .sprg{flex:none;display:flex;flex-direction:column;line-height:1.25;font-size:11px;color:var(--hv-dim);font-variant-numeric:tabular-nums;min-width:62px}
+.kspark .sprg{flex:none;display:flex;flex-direction:column;line-height:1.25;font-size:12px;color:var(--hv-dim);font-variant-numeric:tabular-nums;min-width:62px}
 .kspark .spv{font-size:12.5px;font-weight:600;color:var(--hv-text)}
 .kspark.k-h.over .spv{color:#ff8a7d}
 .kspark.empty .sprg::after{content:"–"}
-.sptip{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);display:none;padding:3px 8px;border-radius:8px;background:rgba(10,14,23,.94);border:1px solid var(--hv-line);font-size:11.5px;white-space:nowrap;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
+.sptip{position:absolute;bottom:calc(100% + 2px);transform:translateX(-50%);display:none;padding:3px 8px;border-radius:8px;background:rgba(10,14,23,.94);border:1px solid var(--hv-line);font-size:12px;white-space:nowrap;pointer-events:none;z-index:3;font-variant-numeric:tabular-nums}
 .sptip.on{display:block}
 .room .kspark .spv{display:none}
 .ctband{fill:rgba(79,209,139,.08)}
 .ctlim{fill:none;stroke:var(--hv-warm);stroke-width:1;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;opacity:.8}
-.ctlimt{position:absolute;right:4px;transform:translateY(-120%);font-size:10.5px;color:var(--hv-warm);opacity:.9;pointer-events:none}
+.ctlimt{position:absolute;right:4px;transform:translateY(-120%);font-size:12px;color:var(--hv-warm);opacity:.9;pointer-events:none}
 .kspark.k-h .spl{stroke:#2a9ad8}
 .kspark.k-h .spset{stroke:var(--hv-warm);opacity:.7}
+/* Thermostat in der Raumkachel (Klimaseite) statt eigener Thermostat-Blöcke */
+.rcls{position:relative;z-index:1;display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.room .tile.row.rcl{min-height:0;gap:6px;padding:3px 3px 3px 10px;border-radius:11px;background:rgba(0,0,0,.2);border:1px solid transparent}
+.room .tile.row.rcl.heating{border-color:rgba(255,138,61,.35)}.room .rcl.heating .tstate{color:var(--hv-heat)}
+.rcl .rcn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.rcl .rcn b{font-size:11.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room .rcl .tstate{flex:none;font-size:11.5px;color:var(--hv-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.room .rcl .rbtns .btn{width:28px;height:28px}
+.room .rcl .rbtns .ttarget{min-width:40px;font-size:13.5px}
 .ctp{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
 .ctp.in{stroke:#e26a1c}
 .ctp.out{stroke:#2a9ad8}
-.ctend{position:absolute;left:calc(100% + 6px);transform:translateY(-50%);font-size:11px;color:var(--hv-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctend{position:absolute;left:calc(100% + 6px);transform:translateY(-50%);font-size:12px;color:var(--hv-text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .trcur i.cin{background:#e26a1c}
 .trcur i.cout{background:#2a9ad8}
 /* Zeitraum der Verläufe: 24 h, Woche, Monat, Jahr */
@@ -447,4 +456,18 @@ function sparkHover(el, frac) {
   tip.classList.add("on");
 }
 
-export { absHum, climHover, isIndoor, climRooms, climTrendHTML, COMFORT, dewPoint, humRooms, MOLD_HYST, outdoorClim, outdoorHumId, outdoorTemp, outdoorTempId, roomTarget, sparkHover, sparkHTML, trendEnsure, tempDev, trendSeries, updateClimTrend, updateSpark, ventAdvice, weatherId };
+/** Thermostate eines Raums als Zeilen in seiner Kachel: Zustand, Soll mit − / +; Tipp öffnet die Details.
+ *  Mehrere Thermostate im Raum tragen ihren Namen. */
+function climRowsHTML(a, h) {
+  if (!a.climates.length) return "";
+  useCss(STIL);
+  const many = a.climates.length > 1;
+  return `<div class="rcls">${a.climates.map((e) => {
+    const st = h && h.states[e], nm = many ? esc((st && st.attributes.friendly_name) || e) : "";
+    return `<div class="tile row climate rcl" data-u="tile" data-eid="${esc(e)}" data-act="more" data-long="1">
+      <span class="rcn">${nm ? `<b>${nm}</b>` : ""}<span class="tstate"></span></span>
+      <span class="rbtns"><button class="btn" data-act="clim" data-step="-1" data-eid="${esc(e)}" title="Kälter">${icon("mdi:minus")}</button><span class="ttarget"></span><button class="btn" data-act="clim" data-step="1" data-eid="${esc(e)}" title="Wärmer">${icon("mdi:plus")}</button></span></div>`;
+  }).join("")}</div>`;
+}
+
+export { absHum, climRowsHTML, climHover, isIndoor, climRooms, climTrendHTML, COMFORT, dewPoint, humRooms, MOLD_HYST, outdoorClim, outdoorHumId, outdoorTemp, outdoorTempId, roomTarget, sparkHover, sparkHTML, trendEnsure, tempDev, trendSeries, updateClimTrend, updateSpark, ventAdvice, weatherId };

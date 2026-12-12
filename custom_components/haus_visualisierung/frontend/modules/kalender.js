@@ -34,13 +34,13 @@ const CSS = `
 .kcell.sel{background:var(--hv-surface-2);box-shadow:inset 0 0 0 2px var(--hv-accent)}
 .kcell .kn{font-size:13px;line-height:16px}
 .kcell.today .kn{color:var(--hv-accent);font-weight:600}
-.kev{display:block;padding:2px 6px;margin:0 4px;border-radius:6px;font-size:11.5px;line-height:1.35;background:color-mix(in srgb,var(--hv-surface-2) 70%,transparent);border-left:2px solid var(--kc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;pointer-events:none}
+.kev{display:block;padding:2px 6px;margin:0 4px;border-radius:6px;font-size:12px;line-height:1.35;background:color-mix(in srgb,var(--hv-surface-2) 70%,transparent);border-left:2px solid var(--kc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;pointer-events:none}
 .kev.ad{background:color-mix(in srgb,var(--kc) 30%,transparent);border-left-color:transparent}
 .kev.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
 .kev.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
 .kev .kt{color:var(--hv-dim);font-variant-numeric:tabular-nums;margin-right:5px}
 .kev ha-icon{--mdc-icon-size:13px;margin-right:4px;color:var(--kc);vertical-align:-2px}
-.kmore{font-size:11px;color:var(--hv-dim);padding:0 6px;pointer-events:none}
+.kmore{font-size:12px;color:var(--hv-dim);padding:0 6px;pointer-events:none}
 .kdots{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
 .kdots i{width:7px;height:7px;border-radius:50%;background:var(--kc)}
 .kmini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}

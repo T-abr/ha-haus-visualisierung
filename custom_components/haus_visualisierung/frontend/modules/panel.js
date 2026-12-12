@@ -14,8 +14,8 @@ import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
 import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
 import { planPageHTML } from "./grundriss.js";
-import { MAINT, maintDueCount, maintPageHTML, setMaint } from "./wartung.js";
-import { navHTML } from "./navigation.js";
+import { MAINT, maintDueCount, setMaint } from "./wartung.js";
+import { bellHTML, navHTML, OLD_VIEWS } from "./navigation.js";
 import { LOGO, pageCss, setCssRoot, STYLES } from "./stile.js";
 import { HvBase } from "./basis.js";
 import { KlingelMixin } from "./panel-klingel.js";
@@ -33,6 +33,8 @@ import { energyPrefs } from "./erkennung.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
+/** Ab dieser Breite des Inhaltsbereichs (px) werden Seiten zweispaltig */
+const W2_AB = 1550;
 const ENTRY_URL = new URL("../haus-visualisierung.js", import.meta.url);
 
 class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(AktionenMixin(EinstellungenMixin(KompaktMixin(AnsichtenMixin(
@@ -244,6 +246,17 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const w = weit();
     if (this._isWide !== undefined && w !== this._isWide && this._view !== "extern") { this._dirty = true; this._schedule(); }
     this._isWide = w;
+    this._updateW2();
+  }
+
+  /** Großer Monitor (Seiten zweispaltig, CSS `.w2` in stile.js): Breite des Inhaltsbereichs samt Rand ab 1550 px,
+   *  also etwa 1500 px nutzbar. Gemessen mit Bildlaufleiste, damit das Umschalten nicht hin und her springt. */
+  _updateW2() {
+    const app = this.shadowRoot && this.shadowRoot.querySelector(".app"), main = app && app.querySelector(".main");
+    if (!main) return;
+    const w2 = !this._isNarrow && main.offsetWidth >= W2_AB;
+    this._isW2 = w2;
+    if (app.classList.contains("w2") !== w2) app.classList.toggle("w2", w2);
   }
 
   _subscribe() {
@@ -325,6 +338,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     this._isWide = weit();
     const L = this._layout;
     let view = this._view || startView(this);
+    if (OLD_VIEWS[view]) view = OLD_VIEWS[view];  // /batterien und /wartung sind jetzt die Seite „Pflege“
     const isAdmin = !!(h.user && h.user.is_admin);
     // Erste Einrichtung: Assistent statt Startseite (nur Admins, nicht am Wandpanel)
     if (!this._view && asFirstRun(L, isAdmin) && !this._wallIsOn()) view = "einrichtung";
@@ -332,9 +346,10 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (view !== "einrichtung") this._as = null;
     const active = view === "raum" ? "overview" : view;
 
-    // Leiste: Energie nur mit Energiedaten, Wartung nur mit Aufgaben (Zahl = fällige); Handy: feste Seiten + „Mehr“ (navigation.js)
-    const nDue = maintDueCount(L, h);
-    const badge = (k) => (k === "alarme" ? `<i class="nbadge" data-u="navbadge"></i>` : k === "wartung" && nDue ? `<i class="nbadge on wbadge">${nDue}</i>` : "");
+    // Leiste: Energie nur mit Energiedaten, Pflege nur mit Aufgaben oder Batterien (Zahl = fällige Aufgaben + kritische
+    // Batterien); Alarme stehen als Glocke oben rechts; Handy: feste Seiten + „Mehr“ (navigation.js)
+    const nCare = maintDueCount(L, h) + this._battLists().crit.length;
+    const badge = (k) => (k === "pflege" && nCare ? `<i class="nbadge on wbadge">${nCare}</i>` : "");
     const nav = navHTML(h, L, this._model, isAdmin, {
       active, badge, wall: this._wallIsOn(), logo: `${LOGO}<small>v${VERSION}</small>`,
       isLink: (path) => view === "extern" && panelPathOf(path) === this._arg,
@@ -352,17 +367,20 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const keepScroll = old && this._lastView === `${view}/${this._arg}` ? old.scrollTop : 0;
     this._lastView = `${view}/${this._arg}`;
 
+    // Glocke: auf der Übersicht in der Kopfzeile, auf Raumseiten im Raumkopf (panel-ansichten.js), sonst schwebend oben rechts
+    const bell = ["overview", "raum", "extern", "einrichtung"].includes(view) ? "" : bellHTML(view === "alarme", "float");
     const verNote = this._serverVersion && this._serverVersion !== VERSION
       ? `<div class="notice">Version ${esc(this._serverVersion)} ist installiert, angezeigt wird noch ${VERSION}. <button class="pbtn sm" data-act="neu-laden">${icon("mdi:refresh")}Neu laden</button></div>` : "";
 
     this.shadowRoot.innerHTML = `<style>${STYLES}</style>${pageCss()}
-      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}">
+      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}${this._wallIsOn() && this._wallCfg().big_font ? " big" : ""}${this._isW2 ? " w2" : ""}">
         <div class="bg"></div>
         ${nav.rail}
-        <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap">${view === "extern" ? "" : verNote}${body}</div></main>
+        <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap${bell ? " bp" : ""}">${view === "extern" ? "" : verNote}${bell}${body}</div></main>
         ${nav.sheet}
       </div>`;
     setCssRoot(this.shadowRoot);
+    this._updateW2();
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;
     this._saverMount();
@@ -478,11 +496,10 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "energie": return this._vEnergy();
       case "sicherheit": return d ? this._vSecurityDense() : this._vSecurity();
       case "alarme": return this._vAlarme();
-      case "batterien": return d ? this._vBatteriesDense() : this._vBatteries();
+      case "pflege": return this._vPflege();
       case "kalender": return kalPageHTML(this);
       case "listen": return lsPageHTML(this);
       case "grundriss": return planPageHTML(this);
-      case "wartung": return maintPageHTML(this._layout, !!(this._hass.user && this._hass.user.is_admin), this._hass, this._model);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : this._vOverview();
       case "einstellungen": return this._vSettings();
       case "einrichtung": return asPageHTML(this);

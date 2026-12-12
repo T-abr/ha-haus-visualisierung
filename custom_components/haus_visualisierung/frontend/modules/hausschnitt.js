@@ -16,10 +16,10 @@ function sectionHTML(h, a, kind, eids, title, ic, roomMode) {
   const counted = kind === "light" || kind === "cover" || kind === "contact";
   let actions = "";
   if (kind === "light") actions = `<button class="gbtn" data-act="list-lights" data-eids="${esc(eids.join(","))}">${icon("mdi:lightbulb-group")}<span></span></button>`;
-  if (kind === "cover") actions = `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${esc(eids.join(","))}">${icon("mdi:arrow-up")}</button>
-    <button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${esc(eids.join(","))}">${icon("mdi:arrow-down")}</button>`;
+  if (kind === "cover") actions = `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${esc(eids.join(","))}" title="Alle öffnen" aria-label="Alle öffnen">${icon("mdi:arrow-up")}</button>
+    <button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${esc(eids.join(","))}" title="Alle schließen" aria-label="Alle schließen">${icon("mdi:arrow-down")}</button>`;
   const head = roomMode
-    ? `<div class="shead"${counted ? ` data-u="gcount" data-kind="${kind}" data-eids="${esc(eids.join(","))}"` : ""}>${icon(i)}<span class="st" data-act="go" data-to="raum/${esc(a.id)}" style="cursor:pointer">${esc(t)}</span><span class="gc"></span><span class="sp"></span>${actions}</div>`
+    ? `<div class="shead"${counted ? ` data-u="gcount" data-kind="${kind}" data-eids="${esc(eids.join(","))}"` : ""}>${icon(i)}<span class="st" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}" style="cursor:pointer">${esc(t)}</span><span class="gc"></span><span class="sp"></span>${actions}</div>`
     : `<div class="shead"${counted ? ` data-u="gcount" data-kind="${kind}" data-eids="${esc(eids.join(","))}"` : ""}>${icon(i)}<span class="st">${esc(t)}</span><span class="gc"></span><span class="sp"></span>${actions}</div>`;
   return `<div class="section glass${roomMode && eids.length > 4 ? " big" : ""}">${head}<div class="tiles">${eids.map((e) => tileHTML(h, e, a)).join("")}</div></div>`;
 }
@@ -38,7 +38,7 @@ function houseHTML(m, L, h, opts = {}) {
       <div class="flabel"><span class="fname" title="${esc(f.name)}">${esc(f.short || f.name)}</span>
         <span class="fstat"><span class="fl-lw">${icon("mdi:lightbulb-on-outline")}<span class="fl-l"></span></span><span class="fl-t"></span></span></div>
       <div class="rooms">${f.areas.map((a) => roomTileHTML(a)).join("")}</div></div>`;
-  const roof = `<div class="roof" data-u="roof" data-act="roof">
+  const roof = `<div class="roof" data-u="roof" tabindex="0" role="button" data-act="roof">
       <svg viewBox="0 0 1000 110" preserveAspectRatio="none">
         <polygon class="shape" points="0,110 500,4 1000,110"/>
         <polygon class="pv" points="140,84 420,32 440,52 160,104"/>
@@ -68,7 +68,7 @@ function energyPills(L, h) {
 
 function houseDenseHTML(m, L, h, opts) {
   const pills = energyPills(L, h);
-  const roof = `<div class="roofc" data-u="roof" data-act="roof">
+  const roof = `<div class="roofc" data-u="roof" tabindex="0" role="button" data-act="roof">
       <svg viewBox="0 0 1000 40" preserveAspectRatio="none"><polygon class="shape" points="0,40 500,2 1000,40"/></svg>
       <span class="sun">${icon("mdi:white-balance-sunny")}</span>
       ${pills ? `<div class="energy">${pills}</div>` : ""}</div>`;

@@ -520,6 +520,19 @@ def _nav_mobile(raw: dict) -> dict:
     return out
 
 
+def _nav_desktop(raw: dict) -> dict:
+    """Leiste am Computer: Reihenfolge und ausgeblendete Einträge (Seiten-Schlüssel oder link:<Pfad>)."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["nav_desktop"])
+    for key in ("order", "hidden"):
+        if key in raw:
+            keys: list[str] = []
+            for page in _str_list(raw.get(key)):
+                if page[:300] not in keys:
+                    keys.append(page[:300])
+            out[key] = keys[:60]
+    return out
+
+
 def _luft(raw: dict) -> dict:
     """Luftqualität: Schalter, CO₂-Grenzen (gelb unter rot), Minuten bis zur Meldung."""
     out = copy.deepcopy(DEFAULT_LAYOUT["luft"])
@@ -598,7 +611,7 @@ def _wallpanel(raw: dict) -> dict:
     out["saver_min"] = _int(raw.get("saver_min"), 0, 240, out["saver_min"])
     out["black_min"] = _int(raw.get("black_min"), 0, 600, out["black_min"])
     out["return_min"] = _int(raw.get("return_min"), 0, 240, out["return_min"])
-    for key in ("fullscreen", "hide_sidebar", "wake_alarm", "alarm_plan", "night_dim", "wander",
+    for key in ("fullscreen", "hide_sidebar", "wake_alarm", "alarm_plan", "night_dim", "big_font", "wander",
                 "sv_date", "sv_weather", "sv_forecast", "sv_pv", "sv_mode", "sv_appl", "sv_shade", "sv_status",
                 "photo_caption"):
         if isinstance(raw.get(key), bool):
@@ -733,6 +746,8 @@ def sanitize(raw: Any) -> dict:
         result["water"] = _water(raw["water"])
     if isinstance(raw.get("nav_mobile"), dict):
         result["nav_mobile"] = _nav_mobile(raw["nav_mobile"])
+    if isinstance(raw.get("nav_desktop"), dict):
+        result["nav_desktop"] = _nav_desktop(raw["nav_desktop"])
     if isinstance(raw.get("lueftung"), dict):
         result["lueftung"] = _lueftung(raw["lueftung"])
     if isinstance(raw.get("kameras"), dict):

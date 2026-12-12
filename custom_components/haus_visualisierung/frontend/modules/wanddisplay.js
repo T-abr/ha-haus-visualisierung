@@ -74,13 +74,13 @@ function displaySettingsHTML(ctx, D) {
           <input class="inp w" list="dl-all" data-set="${base}.tiles.${k}.entity" value="${esc(t.entity || "")}" placeholder="light.wohnzimmer">
           <input class="inp" data-set="${base}.tiles.${k}.name" value="${esc(t.name || "")}" placeholder="${esc(t.entity && h.states[t.entity] ? entName(h, t.entity) : "Name (optional)")}">
           ${iconSel(`${base}.tiles.${k}.icon`, t.icon, "circle-outline")}
-          <button class="sbtn" data-act="s-disp-cust" data-op="tile-up" data-i="${i}" data-p="${p}" data-k="${k}" ${k ? "" : "disabled"} title="Nach vorn">${icon("mdi:arrow-up")}</button>
-          <button class="sbtn danger" data-act="s-disp-cust" data-op="tile-del" data-i="${i}" data-p="${p}" data-k="${k}" title="Entfernen">${icon("mdi:close")}</button></div>`).join("");
+          <button class="sbtn" data-act="s-disp-cust" data-op="tile-up" data-i="${i}" data-p="${p}" data-k="${k}" ${k ? "" : "disabled"} aria-label="Nach vorn" title="Nach vorn">${icon("mdi:arrow-up")}</button>
+          <button class="sbtn danger" data-act="s-disp-cust" data-op="tile-del" data-i="${i}" data-p="${p}" data-k="${k}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></div>`).join("");
       return `<div class="dcp"><div class="dcph"><span class="dsn">${p + 1}</span>
           <input class="inp" data-set="${base}.name" value="${esc(pg.name || "")}" placeholder="Wohnzimmer" maxlength="20">
           ${iconSel(`${base}.icon`, pg.icon || "view-dashboard", "")}
-          <button class="sbtn" data-act="s-disp-cust" data-op="page-up" data-i="${i}" data-p="${p}" ${p ? "" : "disabled"} title="Im Dock nach vorn">${icon("mdi:arrow-left")}</button>
-          <button class="sbtn danger" data-act="s-disp-cust" data-op="page-del" data-i="${i}" data-p="${p}" title="Seite entfernen">${icon("mdi:delete-outline")}</button></div>
+          <button class="sbtn" data-act="s-disp-cust" data-op="page-up" data-i="${i}" data-p="${p}" ${p ? "" : "disabled"} aria-label="Im Dock nach vorn" title="Im Dock nach vorn">${icon("mdi:arrow-left")}</button>
+          <button class="sbtn danger" data-act="s-disp-cust" data-op="page-del" data-i="${i}" data-p="${p}" aria-label="Seite entfernen" title="Seite entfernen">${icon("mdi:delete-outline")}</button></div>
         ${tiles}
         <button class="pbtn sm" data-act="s-disp-cust" data-op="tile-add" data-i="${i}" data-p="${p}" ${(pg.tiles || []).length >= CUSTOM_TILES ? "disabled" : ""}>${icon("mdi:plus")}Entität</button></div>`;
     }).join("");
@@ -97,7 +97,7 @@ function displaySettingsHTML(ctx, D) {
     const pages = DISPLAY_PAGES.map(([k, t]) => `<button class="pbtn sm dpage${(d.pages || []).includes(k) ? " on" : ""}" data-act="s-disp-page" data-i="${i}" data-page="${k}" ${k === "start" ? "disabled" : ""}>${t}</button>`).join("");
     return `<div class="dcard" data-disp="${esc(d.id)}">
       <div class="srow"><span class="lbl">${icon("mdi:tablet-dashboard")} <b>${esc(d.name || d.id)}</b><small>Kennung <code>${esc(d.id)}</code> · ${status}</small></span>
-        <button class="sbtn danger" data-act="s-disp-del" data-i="${i}" title="Display entfernen">${icon("mdi:delete-outline")}</button></div>
+        <button class="sbtn danger" data-act="s-disp-del" data-i="${i}" aria-label="Display entfernen" title="Display entfernen">${icon("mdi:delete-outline")}</button></div>
       <div class="srow"><span class="lbl">Name</span><input class="inp" data-set="displays.${i}.name" data-disp-name="${i}" value="${esc(d.name || "")}" placeholder="Flur"></div>
       <div class="srow"><span class="lbl">Seiten<small>Start ist immer dabei; unten im Dock in dieser Reihenfolge</small></span><span class="dpages">${pages}</span></div>
       <div class="srow dtiles"><span class="lbl">Kacheln auf „Start“<small>bis zu vier; „Entität“ zeigt den Zustand und schaltet Licht, Schalter, Rollo oder Schloss</small></span>

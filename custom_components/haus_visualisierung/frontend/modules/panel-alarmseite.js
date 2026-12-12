@@ -13,7 +13,7 @@ const STIL = defCss("panel-alarmseite", `
 /* ---------- Hausmodus ---------- */
 .hmnow{font-weight:500;font-size:13px}
 .hmseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.hmb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 7px;border-radius:12px;background:var(--hv-surface);border:1px solid var(--hv-line);font-size:11.5px;color:var(--hv-dim);min-width:0}
+.hmb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 7px;border-radius:12px;background:var(--hv-surface);border:1px solid var(--hv-line);font-size:12px;color:var(--hv-dim);min-width:0}
 .hmb span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hmb ha-icon{--mdc-icon-size:20px}
 .hmb.on{color:var(--hv-text);border-color:rgba(124,196,255,.5);background:rgba(124,196,255,.14)}
@@ -32,7 +32,7 @@ const STIL = defCss("panel-alarmseite", `
 .alsu em.esc{color:#ffb3a8}
 .alstat.esc{color:#ffb3a8}
 .alstat.esc ha-icon{color:var(--hv-alert)}
-.alstatrow .t small{display:block;color:var(--hv-dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alstatrow .t small{display:block;color:var(--hv-dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alstatrow.sus .n{color:#ffa046}
 /* ---------- Alarmmanager ---------- */
 .altabs{display:flex;gap:6px;flex-wrap:wrap}
@@ -60,7 +60,7 @@ const STIL = defCss("panel-alarmseite", `
 .alrow.info .alic{background:rgba(99,199,255,.16);color:var(--hv-cool)}
 .altx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .alti{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.alsu{font-size:11.5px;color:var(--hv-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alsu{font-size:12px;color:var(--hv-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alsu em{font-style:normal;color:var(--hv-text)}
 .alq{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--hv-surface-2);border:1px solid var(--hv-line)}
 .alq ha-icon{--mdc-icon-size:18px}
@@ -75,7 +75,7 @@ const STIL = defCss("panel-alarmseite", `
 .alok{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 10px;color:var(--hv-dim);font-size:12.5px}
 .alok ha-icon{--mdc-icon-size:38px;color:var(--hv-ok);margin-bottom:4px}
 .alok b{color:var(--hv-text);font-size:15px;font-weight:500}
-.alhint{font-size:11.5px;color:var(--hv-faint);padding:6px 4px 0}
+.alhint{font-size:12px;color:var(--hv-faint);padding:6px 4px 0}
 .alnone{font-size:12.5px;color:var(--hv-dim);padding:10px 4px}
 .alempty{align-items:center;justify-content:center;min-height:200px;color:var(--hv-dim);font-size:13px}
 .alempty ha-icon{--mdc-icon-size:30px}
@@ -96,12 +96,12 @@ const STIL = defCss("panel-alarmseite", `
 .albtns.sec:empty{display:none}
 .alsub{font-size:12px;color:var(--hv-dim);border-top:1px solid var(--hv-line);padding-top:10px}
 .lglist{display:flex;flex-direction:column}
-.lgday{font-size:11.5px;font-weight:500;color:var(--hv-dim);text-transform:none;padding:10px 2px 4px}
+.lgday{font-size:12px;font-weight:500;color:var(--hv-dim);text-transform:none;padding:10px 2px 4px}
 .lgday:first-child{padding-top:0}
 .alkpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .alkpi .k{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:var(--hv-surface)}
 .alkpi b{font-size:20px;font-weight:400}
-.alkpi span{font-size:11px;color:var(--hv-dim)}
+.alkpi span{font-size:12px;color:var(--hv-dim)}
 .alkpi .alarm.n b{color:var(--hv-alert)}
 .alkpi .warn.n b{color:#ffa046}
 .alkpi .info.n b{color:var(--hv-cool)}
@@ -109,7 +109,7 @@ const STIL = defCss("panel-alarmseite", `
 .alstatrow{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px}
 .alstatrow .n{flex:none;width:34px;font-variant-numeric:tabular-nums;color:var(--hv-dim)}
 .alstatrow .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.alstatrow .fa{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,160,70,.2);color:#ffc890}
+.alstatrow .fa{font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(255,160,70,.2);color:#ffc890}
 .alstatrow.alarm .n{color:var(--hv-alert)}
 @media (max-width:1180px){.algrid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.alside{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
 .narrow .algrid,.narrow .algrid.proto{grid-template-columns:minmax(0,1fr)}
@@ -151,7 +151,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
         <span class="alsw ack">${icon("mdi:check")}Quittieren</span><span class="alsw mute">1 h stumm${icon("mdi:bell-off-outline")}</span>
         <span class="alin"><span class="alic">${icon(a.icon || LEVEL_ICON[a.level])}</span><span class="altx"><span class="alti">${esc(a.title)}</span>
         <span class="alsu">${LEVEL_TXT[a.level]} · seit ${durTxt(Date.now() / 1000 - since)}${a.escalated && a.status === "neu" ? ` · <em class="esc">eskaliert</em>` : ""}${a.status !== "neu" ? ` · <em>${esc(statusTxt(a))}</em>` : ""}</span></span>
-        ${a.status === "neu" ? `<button class="alq" data-act="al-ack" data-key="${esc(a.key)}" title="Quittieren">${icon("mdi:check")}</button>` : ""}</span></div>`;
+        ${a.status === "neu" ? `<button class="alq" data-act="al-ack" data-key="${esc(a.key)}" aria-label="Quittieren" title="Quittieren">${icon("mdi:check")}</button>` : ""}</span></div>`;
     };
     const anyNew = open.some((a) => a.status === "neu");
     const list = `<div class="glass alcol allist">
@@ -180,7 +180,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
          <button class="pbtn" data-act="al-mute" data-key="${esc(a.key)}" data-until="resolved">${icon("mdi:bell-cancel-outline")}<span>Bis behoben</span></button>`;
     const hist = ((ALARMS && ALARMS.log) || []).filter((e) => e.key === a.key).slice(-8).reverse();
     return `<div class="glass alcol aldetail ${a.level}">
-      ${this._isNarrow ? `<button class="alclose" data-act="al-sel" data-key="" title="Schließen">${icon("mdi:close")}</button>` : ""}
+      ${this._isNarrow ? `<button class="alclose" data-act="al-sel" data-key="" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button>` : ""}
       <div class="aldh"><span class="ssic">${icon(a.icon || LEVEL_ICON[a.level])}</span><div class="aldt"><div class="alt">${esc(a.title)}</div>
         <div class="ald"><span class="lvl ${a.level}">${LEVEL_TXT[a.level]}</span> seit ${clockOf(since)} · ${durTxt(Date.now() / 1000 - since)}</div></div></div>
       <div class="alinfo">${a.detail ? `<div>${icon("mdi:information-outline")}<span>${esc(a.detail)}</span></div>` : ""}

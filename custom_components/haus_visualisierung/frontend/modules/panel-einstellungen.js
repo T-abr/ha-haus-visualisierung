@@ -26,7 +26,7 @@ import { advanced, markDirty, sectionize, sideHTML, tabOfSec } from "./einstellu
 import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
-import { navSet, navSettingsHTML } from "./navigation.js";
+import { navDesktopHTML, navSet, navSettingsHTML, OLD_VIEWS } from "./navigation.js";
 import { isCw300, LV_FIELDS, LV_MODES, lvPanel, MODES as LV_MODE_KEYS, modeOptions, ventEntities, ventMode } from "./lueftung.js";
 import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
@@ -64,7 +64,7 @@ const STIL = defCss("panel-einstellungen", `
 .techfound{color:var(--hv-text)!important;background:var(--hv-surface);border-radius:10px;padding:7px 10px}
 .techman{gap:10px}
 .tml{display:flex;flex-direction:column;gap:3px}
-.tml small{font-size:11px;color:var(--hv-dim)}
+.tml small{font-size:12px;color:var(--hv-dim)}
 .savebar{position:sticky;bottom:12px;display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:12px 16px;margin-top:8px;z-index:3}
 .savebar .msg{flex:1;color:var(--hv-dim);font-size:13px}
 .savebar .where{flex:1;min-width:0;color:var(--hv-dim);font-size:12px}
@@ -91,7 +91,7 @@ const STIL = defCss("panel-einstellungen", `
 .actrow .inp.xs{width:64px}
 .actrow select.wide{max-width:230px}
 .actg{display:inline-flex;align-items:center;gap:6px}
-.actg small{color:var(--hv-dim);font-size:11.5px}
+.actg small{color:var(--hv-dim);font-size:12px}
 .lvchips{display:inline-flex;gap:6px;flex-wrap:wrap}
 `);
 
@@ -202,7 +202,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const opt = (e) => `<option value="${esc(e)}">${esc(h.states[e].attributes.friendly_name || "")}</option>`;
     const dlAll = tab === "raeume" || tab === "alarme" || tab === "energie" || tab === "technik" ? `<datalist id="dl-all">${allIds.map(opt).join("")}</datalist>` : "";
     const dlSensor = tab === "energie" || tab === "technik" ? `<datalist id="dl-sensor">${allIds.filter((e) => e.startsWith("sensor.")).map(opt).join("")}</datalist>` : "";
-    const chip = (e, del) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen zum Sortieren">${esc(h.states[e] ? entName(h, e) : e)}<button ${del} data-eid="${esc(e)}" title="Entfernen">${icon("mdi:close")}</button></span>`;
+    const chip = (e, del) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen zum Sortieren">${esc(h.states[e] ? entName(h, e) : e)}<button ${del} data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`;
     const pinChips = (list, area) => list.map((e) => chip(e, `data-act="s-pin-del" data-area="${esc(area)}"`)).join("");
 
     const floorBlock = (f) => {
@@ -213,8 +213,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         const open = this._openArea === a.id;
         return `<div class="sitem" data-sort-id="${esc(a.id)}"><div class="srow${hidden ? " hiddenarea" : ""}">
             ${many ? dragHandle(`${a.name} verschieben`) : ""}${icon(a.icon)}<span class="lbl">${esc(a.name)}<small class="st">${a.lights.length} Lichter · ${a.covers.length} Rollos · ${pins.length} Pins</small></span>
-            <button class="sbtn${open ? " on" : ""}" data-act="s-area-open" data-area="${esc(a.id)}" title="Raum-Pins">${icon("mdi:pin")}</button>
-            <button class="sbtn" data-act="s-area-hide" data-area="${esc(a.id)}" title="${hidden ? "Einblenden" : "Ausblenden"}">${icon(hidden ? "mdi:eye-off" : "mdi:eye")}</button>
+            <button class="sbtn${open ? " on" : ""}" data-act="s-area-open" data-area="${esc(a.id)}" aria-label="Raum-Pins" title="Raum-Pins">${icon("mdi:pin")}</button>
+            <button class="sbtn" data-act="s-area-hide" data-area="${esc(a.id)}" aria-label="${hidden ? "Einblenden" : "Ausblenden"}" title="${hidden ? "Einblenden" : "Ausblenden"}">${icon(hidden ? "mdi:eye-off" : "mdi:eye")}</button>
           </div>
           ${open ? `<div class="srow sub">${pins.length ? `<div class="pins sortl" data-sort="pins" data-area="${esc(a.id)}" data-axis="x">${pinChips(pins, a.id)}</div>` : '<span class="lbl"><small>Noch keine Pins.</small></span>'}</div>
             <div class="srow sub"><input class="inp w" list="dl-all" placeholder="Entität anheften, z. B. sensor.kamin_temperatur" data-pin-input="${esc(a.id)}">
@@ -222,7 +222,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       }).join("");
       const real = !f.virtual, groupCount = m.floors.filter((x) => !x.virtual && floorGroup(x) === floorGroup(f)).length;
       return `<div class="sitem flb" data-sort-id="${esc(f.id)}"><div class="fl-title">${real && groupCount > 1 ? dragHandle(`Etage ${f.name} verschieben`) : ""}${esc(f.name)}
-          ${real ? `<button class="sbtn${f.outdoor ? " on" : ""}" data-act="s-floor-outdoor" data-floor="${esc(f.id)}" title="Als Außenbereich darstellen">${icon("mdi:pine-tree")}</button>` : ""}
+          ${real ? `<button class="sbtn${f.outdoor ? " on" : ""}" data-act="s-floor-outdoor" data-floor="${esc(f.id)}" aria-label="Als Außenbereich darstellen" title="Als Außenbereich darstellen">${icon("mdi:pine-tree")}</button>` : ""}
         </div><div class="sortl" data-sort="areas" data-floor="${esc(f.id)}">${rows}</div></div>`;
     };
     // Der Hausschnitt hält Geschosse, Keller und Außen getrennt – gezogen wird innerhalb dieser Gruppen
@@ -237,7 +237,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <input class="inp" style="width:190px" data-set="links.${i}.icon" value="${esc(l.icon)}" placeholder="mdi:solar-power-variant">
         <input class="inp w" data-set="links.${i}.path" value="${esc(l.path)}" placeholder="/solar-visualisierung">
         <select class="inp lmode" data-set="links.${i}.mode" title="Darstellung der verknüpften Seite">${[["theme", "Haus-Farben"], ["embed", "Original-Farben"], ["open", "Eigene Seite"]].map(([k, t]) => `<option value="${k}" ${linkMode(l) === k ? "selected" : ""}>${t}</option>`).join("")}</select>
-        <button class="sbtn danger" data-act="s-link-del" data-i="${i}" title="Entfernen">${icon("mdi:delete-outline")}</button></div>`).join("");
+        <button class="sbtn danger" data-act="s-link-del" data-i="${i}" aria-label="Entfernen" title="Entfernen">${icon("mdi:delete-outline")}</button></div>`).join("");
     const sw = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span>
       <label class="tgl"><input type="checkbox" data-set="${key}" data-bool="1" ${D[key] ? "checked" : ""}><span></span></label></div>`;
     // Leere Felder füllt die Solar-Visualisierung (falls installiert): Vorschlag als Platzhalter zeigen
@@ -311,9 +311,10 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Kopfzeile<small>nur in „Kompakt“</small></span><select class="inp" data-set="header_style">${[["kompakt", "Kompakt (Symbol + Zahl)"], ["chips", "Chips mit Text"], ["satz", "Satz + Hinweise"], ["leiste", "Kennzahlen-Leiste"]].map(([k, t]) => `<option value="${k}" ${(D.header_style || "kompakt") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ (Grundriss immer) · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus · Grundriss: sobald unter Haus → Grundriss Räume markiert sind</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"], ["grundriss", "Grundriss"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
+      ${navDesktopHTML(this, D)}
       ${navSettingsHTML(this, D)}
       <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>
-        <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${D.start_view === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
         ${sw("show_energy_sensors", "Energie-Sensoren in Räumen", "Leistung, Energie, Strom, Spannung")}
         ${sw("show_other", "Bereich „Weitere“", "Auswahlen, Zahlen und Tasten")}
@@ -516,6 +517,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${tg("wake_alarm", "Bei neuem Alarm aufwecken", "Klingel weckt immer")}
       ${tg("alarm_plan", "Bei Alarm Grundriss zeigen", "springt bei einem neuen Alarm auf den Grundriss und hebt den Raum hervor; nur mit Grundriss")}
       ${tg("night_dim", "Nachts dunkler", "im Hausmodus Nacht und in der Nachtzeit")}
+      ${tg("big_font", "Große Schrift", "Seiten etwa 15 % größer, für das Ablesen aus der Entfernung; Leiste und Bildschirmschoner bleiben")}
       <div class="srow"><span class="lbl">Nachtzeit<small>von – bis, auch über Mitternacht</small></span><input class="inp s" type="time" data-set="wallpanel.night_from" value="${esc(W.night_from || "23:00")}"><input class="inp s" type="time" data-set="wallpanel.night_to" value="${esc(W.night_to || "06:00")}"></div>
       <div class="fl-title">Bildschirmschoner</div>
       <p class="hint">Was der Schoner zeigt. Gilt auch für die Wanddisplays (dort ohne Datum und Uhrgröße).</p>
@@ -589,7 +591,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Weitere Werte<small>Baustein „Werte“ für Wärmepumpe, Gastherme, Rücklauf, Leistung …; leer = Entitäten mit dem Label „Haus Heizung“${eh && eh.extra && eh.extra.length && !(H.extra || []).length ? ` (${eh.extra.length} erkannt)` : ""}</small></span>
         <input class="inp w" list="dl-all" data-set="heating.extra" data-csv="1" value="${esc((H.extra || []).join(", "))}" placeholder="sensor.waermepumpe_leistung, sensor.ruecklauf"></div>
       <div class="fl-title">Speicher</div>
-      <div class="srow">${tank.length ? `<div class="pins sortl" style="padding-left:0" data-sort="tank" data-axis="x">${tank.map((e) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen: von oben nach unten sortieren">${esc(entName(h, e))}<button data-act="s-tank-del" data-eid="${esc(e)}" title="Entfernen">${icon("mdi:close")}</button></span>`).join("")}</div>` : '<span class="lbl"><small>Keine Speicherfühler gefunden.</small></span>'}</div>
+      <div class="srow">${tank.length ? `<div class="pins sortl" style="padding-left:0" data-sort="tank" data-axis="x">${tank.map((e) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen: von oben nach unten sortieren">${esc(entName(h, e))}<button data-act="s-tank-del" data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`).join("")}</div>` : '<span class="lbl"><small>Keine Speicherfühler gefunden.</small></span>'}</div>
       <div class="srow"><input class="inp w" list="dl-all" placeholder="Fühler hinzufügen, z. B. sensor.speicher_oben" data-tank-input="1"><button class="pbtn" data-act="s-tank-add">${icon("mdi:plus")}Hinzufügen</button>
         ${H.tank && H.tank.length ? `<button class="pbtn" data-act="s-tank-auto">${icon("mdi:auto-fix")}Automatisch</button>` : ""}</div>
       <p class="hint">Reihenfolge von oben nach unten – am Chip ziehen. ${H.tank && H.tank.length ? "Eigene Auswahl." : "Automatisch: Fühler mit dem Label „Haus Speicher“, sonst Temperaturfühler mit „Speicher“ oder „Puffer“ im Namen."}</p>
@@ -648,7 +650,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const rows = A.items.map((it, i) => `<div class="actcard">
       <div class="actrow"><input class="inp" style="flex:1 1 160px" data-set="appliances.items.${i}.name" value="${esc(it.name || "")}" placeholder="Name, z. B. Waschmaschine">
         <select class="inp" data-set="appliances.items.${i}.kind">${kinds.map(([k, t]) => `<option value="${k}" ${(it.kind || "") === k ? "selected" : ""}>${t}</option>`).join("")}</select>
-        <button class="sbtn danger" data-act="s-appl-del" data-i="${i}" title="Entfernen">${icon("mdi:delete-outline")}</button></div>
+        <button class="sbtn danger" data-act="s-appl-del" data-i="${i}" aria-label="Entfernen" title="Entfernen">${icon("mdi:delete-outline")}</button></div>
       <div class="actrow sub">${ent(i, "power", "Leistung: sensor.…_power", "Leistung in W (Steckdose mit Messung)")}${ent(i, "status", "Programmstatus (optional)", "z. B. Home Connect, Miele: läuft/fertig")}</div>
       <div class="actrow sub">${ent(i, "energy", "Energiezähler in kWh (optional)", "genauer als die aufsummierte Leistung")}${ent(i, "door", "Tür (optional): binary_sensor.…", "Tür auf quittiert „fertig“")}${ent(i, "remaining", "Restzeit (optional)", "Zeitpunkt oder Minuten")}</div>
       <div class="actrow sub"><span class="rl">läuft ab</span>${nm(i, "start_w", "W", 1, 2000, "Startgrenze: so viel Leistung mindestens 1 Minute lang")}<span class="rl">fertig unter</span>${nm(i, "stop_w", "W", 1, 2000, "Stoppgrenze")}<span class="rl">für</span>${nm(i, "stop_min", "min", 1, 60, "so lange unter der Stoppgrenze (Spülmaschine trocknet oft lange ohne Strom: eher 10–20 min)")}</div></div>`).join("");
@@ -821,7 +823,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sel(`alarm_actions.${i}.type`, types, a.type)}${sel(`alarm_actions.${i}.when`, whens, a.when || "neu")}${sel(`alarm_actions.${i}.scope`, scopes, a.scope || "alarm", "wide")}
         ${mchips(`alarm_actions.${i}.modes`, a.modes && a.modes.length ? a.modes : allM)}
         <button class="pbtn sm" data-act="s-act-test" data-i="${i}" title="Probehalber ausführen">${icon("mdi:play-outline")}Test</button>
-        <button class="sbtn danger" data-act="s-act-del" data-i="${i}" title="Löschen">${icon("mdi:delete-outline")}</button></div>
+        <button class="sbtn danger" data-act="s-act-del" data-i="${i}" aria-label="Löschen" title="Löschen">${icon("mdi:delete-outline")}</button></div>
       <div class="actrow sub">${fields(a, i)}</div></div>`).join("");
     const tpl = [["knx", "KNX-Sammelalarm"], ["siren", "Sirene bei Eskalation"], ["tts", "Sonos-Durchsage"], ["flash", "Blitzleuchte bei Abwesenheit"], ["script", "Skript"]];
     return `<div class="set glass"><h2>${icon("mdi:bullhorn-outline")}Eskalation und Aktionen</h2>
@@ -877,7 +879,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <span class="rl">ab</span><input class="inp s" type="number" min="0" max="1440" data-set="alerts.rules.${i}.minutes" data-num="1" value="${r.minutes || 0}"><span class="rl">min</span>
         ${sel(`alerts.rules.${i}.level`, lv, r.level || "warn")}
         ${mchips(`alerts.rules.${i}.modes`, r.modes && r.modes.length ? r.modes : allM)}
-        <button class="sbtn danger" data-act="s-rule-del" data-i="${i}" title="Löschen">${icon("mdi:delete-outline")}</button></div>`).join("");
+        <button class="sbtn danger" data-act="s-rule-del" data-i="${i}" aria-label="Löschen" title="Löschen">${icon("mdi:delete-outline")}</button></div>`).join("");
     const tpl = [["akku", "Akku fast leer"], ["speicher", "Speicher kalt"], ["kamin", "Kamin sehr heiß"], ["netz", "Hoher Netzbezug"], ["geraet", "Gerät läuft lange"], ["offline", "Gerät offline"]];
     return `<div class="set glass"><h2>${icon("mdi:bell-cog-outline")}Warnungen</h2>
       <p class="hint">Aktive Warnungen erscheinen in der Karte „Alles in Ordnung“ (Cockpit, Sicherheit), als Glocke in der Kopfzeile und oberhalb der anderen Übersichten. Stufen: <b>Alarm</b> (rot) vor <b>Warnung</b> (orange) vor <b>Hinweis</b> (blau, nicht in der Kopfzeile).</p>

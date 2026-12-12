@@ -87,7 +87,7 @@ const KlingelMixin = (Base) => class extends Base {
       <div class="bhead"><span class="bic">${icon("mdi:doorbell-video")}</span>
         <div><div class="bt">${test ? "Test: Es klingelt" : "Es klingelt"}</div><div class="bs">${esc(cam ? entName(h, cam) : "Keine Kamera gefunden")} · ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</div></div>
         <span class="sp"></span><span class="bcount"></span>
-        <button class="iconbtn" data-act="bell-close" title="Schließen">${icon("mdi:close")}</button></div>
+        <button class="iconbtn" data-act="bell-close" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button></div>
       <div class="bcam">${cam ? `<img class="bimg" alt="">` : `<div class="bnone">${icon("mdi:cctv-off")}Unter Einstellungen → Klingel eine Kamera wählen</div>`}<div class="blive"></div></div>
       <div class="bacts">
         ${cam ? `<button class="pbtn" data-act="bell-live">${icon("mdi:video")}<span>Live</span></button>` : ""}

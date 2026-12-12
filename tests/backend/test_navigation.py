@@ -1,4 +1,4 @@
-"""Handy-Navigation: feste Seiten unten (Layout nav_mobile) werden geprüft gespeichert (pytest tests/backend)."""
+"""Navigation: feste Seiten auf dem Handy (nav_mobile) und Leiste am Computer (nav_desktop) werden geprüft gespeichert (pytest tests/backend)."""
 from custom_components.haus_visualisierung.store import sanitize
 
 
@@ -15,3 +15,10 @@ def test_nav_mobile_grenzen_und_doppelte():
     assert sanitize({"nav_mobile": {"count": 1}})["nav_mobile"]["count"] == 4
     assert sanitize({"nav_mobile": {"count": True}})["nav_mobile"]["count"] == 4
     assert sanitize({"nav_mobile": {"count": "6"}})["nav_mobile"]["count"] == 4
+
+
+def test_nav_desktop_standard_und_grenzen():
+    assert sanitize({})["nav_desktop"] == {"order": [], "hidden": []}
+    out = sanitize({"nav_desktop": {"order": ["klima", "klima", 3, "", "link:/protect"], "hidden": ["kalender", None], "foo": 1}})
+    assert out["nav_desktop"] == {"order": ["klima", "link:/protect"], "hidden": ["kalender"]}
+    assert sanitize({"nav_desktop": {"order": "klima"}})["nav_desktop"]["order"] == []

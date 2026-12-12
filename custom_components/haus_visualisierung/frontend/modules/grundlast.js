@@ -24,12 +24,12 @@ const STIL = defCss("grundlast", `
 .ewch rect.cur{fill:#b39cff}
 .ewch rect.hi{fill:var(--hv-warm)}
 .ewref{stroke:var(--hv-dim);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
-.ewax{display:flex;justify-content:space-between;font-size:10.5px;color:var(--hv-faint);margin-top:3px}
+.ewax{display:flex;justify-content:space-between;font-size:12px;color:var(--hv-faint);margin-top:3px}
 .ewtop{display:flex;flex-direction:column;gap:7px}
 .ewrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;font-size:13px;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer}
 .ewrow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ewrow b{font-weight:500;font-variant-numeric:tabular-nums}
-.ewrow em{font-style:normal;color:var(--hv-faint);font-size:11.5px;margin-left:6px}
+.ewrow em{font-style:normal;color:var(--hv-faint);font-size:12px;margin-left:6px}
 .ewbar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--hv-surface-2);overflow:hidden}
 .ewbar i{display:block;height:100%;background:#b39cff;border-radius:2px}
 .ewmsg{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--hv-dim);padding:8px 0}

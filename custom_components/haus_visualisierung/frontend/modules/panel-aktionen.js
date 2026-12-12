@@ -15,7 +15,7 @@ import { heimAction } from "./heimkommen.js";
 import { pushAction } from "./personen.js";
 import { defaultAction } from "./standard.js";
 import { clientAction } from "./verbunden.js";
-import { navSheet } from "./navigation.js";
+import { navDesktopAction, navSheet } from "./navigation.js";
 import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
 import { settingsNavAction } from "./einstellungen.js";
@@ -145,6 +145,7 @@ const AktionenMixin = (Base) => class extends Base {
     if (act.startsWith("s-std-") && await defaultAction(this, act)) return;
     if (act.startsWith("s-cl-") && await clientAction(this, act, t)) return;
     if (!D) return;
+    if (act.startsWith("s-navd-") && navDesktopAction(this, D, act, t.dataset.k)) { this._dirtySettings = true; this._rerenderSettings(); return; }
     const h = this._hass;
     switch (act) {
       case "s-mode-chip": {

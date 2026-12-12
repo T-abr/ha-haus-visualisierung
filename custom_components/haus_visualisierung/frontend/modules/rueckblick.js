@@ -16,16 +16,16 @@ const STIL = defCss("rueckblick", `
 .rbr{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,170px));gap:4px 12px;align-items:baseline;padding:6px 0;border-top:1px solid var(--hv-line)}
 .rbhd{border-top:0;padding-top:0;align-items:end}
 .rbc{display:flex;flex-direction:column;align-items:flex-end;min-width:0;text-align:right}
-.rbc small{font-size:11px;color:var(--hv-dim)}
+.rbc small{font-size:12px;color:var(--hv-dim)}
 .rbc span{font-size:12px;color:var(--hv-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .rbc b{font-size:16px;font-weight:400;font-variant-numeric:tabular-nums}
-.rbc em{font-style:normal;font-size:11px;color:var(--hv-faint);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rbc em{font-style:normal;font-size:12px;color:var(--hv-faint);white-space:nowrap;font-variant-numeric:tabular-nums}
 .rbc em.good{color:var(--hv-ok)}
 .rbc em.bad{color:var(--hv-warm)}
 .rbc.part b{color:var(--hv-faint)}
 .rbl{display:flex;flex-direction:column;min-width:0;font-size:13px}
-.rbl small{font-size:11px;color:var(--hv-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rbsec{margin:10px 0 2px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--hv-dim)}
+.rbl small{font-size:12px;color:var(--hv-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbsec{margin:10px 0 2px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--hv-dim)}
 .rbtab .rbsec:first-of-type{margin-top:4px}
 .rbmsg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--hv-dim);padding:6px 0}
 .rbrecw{margin-top:12px}
