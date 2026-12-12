@@ -28,7 +28,7 @@ function svHouse(h) {
 }
 
 /* Rechen-Sensoren des Backends (energierechner.py): Netz und Speicher aus getrennten Sensoren, Hausverbrauch = PV + Netz − Speicher.
-   Es gibt sie nur, wenn sie eingestellt sind (Einstellungen → Energie → Erweitert). */
+   Es gibt sie nur, wenn sie eingestellt sind (Einstellungen → Energie). */
 const CALC_IDS = { grid: "sensor.haus_netzleistung", bat: "sensor.haus_speicherleistung", house: "sensor.haus_hausverbrauch" };
 /** Rechen-Sensor k (grid, bat, house), falls eingestellt und vorhanden, sonst leer. */
 function calcOwn(h, L, k) {
