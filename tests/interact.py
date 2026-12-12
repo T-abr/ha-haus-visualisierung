@@ -233,7 +233,9 @@ def breite_monitore():
     pg.set_viewport_size({"width": 2560, "height": 1300})
     pg.goto(dense + "?view=licht"); pg.wait_for_timeout(500)
     xs = pg.evaluate(f"[...{R}.querySelector('.rlist').children].map(g => Math.round(g.getBoundingClientRect().x))")
-    check("BM: Räume nebeneinander", len(xs) >= 3 and len(set(xs)) == len(xs))
+    # Seit der Zweispalten-Regel stehen die Etagen nebeneinander; je Etage bleiben die Räume im Raster
+    check("BM: Räume nebeneinander", len(xs) >= 3 and len(set(xs)) >= 2
+          and len({round((e.bounding_box() or {}).get("x", 0)) for e in pg.locator(f"{P} .etagen.multi > .etage").all()}) >= 2)
     big = pg.evaluate(f"""(() => {{ const l = {R}.querySelector('.rlist'), g = l.firstElementChild.cloneNode(true); g.classList.add('big'); l.prepend(g);
       const w = g.getBoundingClientRect().width, n = l.children[1].getBoundingClientRect().width, c = getComputedStyle(g.querySelector('.rows')).gridTemplateColumns.split(' ').length;
       g.remove(); return [w / n, c]; }})()""")
@@ -4818,6 +4820,62 @@ def barrierearm():
     check(f"BF: Große Schrift vergrößert die Seiten ohne Querscrollen {big}", big["app"] and big["zoom"] == "1.15" and big["quer"] <= 1 and abs(big["breit"] - w0) < 2)
     pg.evaluate(f"{PP}._wallSet(false)"); pg.wait_for_timeout(300)
     check("BF: Große Schrift nur am Wandpanel", pg.locator(f"{P} .app.big").count() == 0)
+
+
+@gruppe("aufteilung")
+def aufteilung():
+    # ---------- Große Monitore: Seiten zweispaltig ab 1500 px Inhaltsbreite, Thermostat in der Raumkachel ----------
+    box = lambda sel: pg.locator(f"{P} {sel}").first.bounding_box() or {}
+    cols = lambda sel: pg.evaluate(f"(() => {{ const e = {PP}.shadowRoot.querySelector('{sel}'); return e ? getComputedStyle(e).gridTemplateColumns : ''; }})()")
+    pg.set_viewport_size({"width": 1920, "height": 1100})
+    pg.goto(base + "&view=klima"); pg.wait_for_timeout(600)
+    check("AU: 1920 px – Rahmen mit Klasse w2", pg.locator(f"{P} .app.w2").count() == 1)
+    check("AU: Klima zweispaltig, Räume links, Luftqualität und Heizungs-Analyse rechts",
+          len(cols(".p2").split()) == 2 and box(".p2r .aq").get("x", 0) > box(".p2l .rooms").get("x", 9999) + 500
+          and box(".p2r .hacard").get("x", 0) > box(".p2l .rooms").get("x", 9999) + 500)
+    n = pg.evaluate(f"{PP}._model.visibleAreas.filter(a => a.tempId || a.climates.length).reduce((s, a) => s + a.climates.length, 0)")
+    check("AU: Thermostate in der Raumkachel, keine eigenen Thermostat-Blöcke mehr", n > 0 and pg.locator(f"{P} .room .rcl").count() == n
+          and pg.locator(f"{P} .sgrid .tile.climate").count() == 0)
+    rc = pg.locator(f"{P} .room .rcl").first
+    eid = rc.get_attribute("data-eid")
+    tgt = pg.evaluate(f"(() => {{ const a = window.__api.hass.states['{eid}'].attributes; return a.temperature ?? a.target_temp_low; }})()")
+    rc.locator('[data-act=clim][data-step="1"]').click(); pg.wait_for_timeout(700)
+    last = [x for x in pg.evaluate("window.__api.log") if x[1] == "set_temperature"]
+    check("AU: Soll + in der Raumkachel stellt das Thermostat, bleibt auf der Klimaseite",
+          last and abs(last[-1][2]["temperature"] - (tgt + 0.5)) < 0.01 and pg.locator(f"{P} .ptitle h1").inner_text() == "Klima")
+    pg.goto(base + "&view=sicherheit"); pg.wait_for_timeout(600)
+    check("AU: Sicherheit zweispaltig, Kameras und Zeitleiste rechts, Kontakte links",
+          box(".p2r .zl").get("x", 0) > box(".p2l .fhead").get("x", 9999) + 500 and box(".p2r .kam").get("x", 0) > 600)
+    check("AU: Raster auf Sicherheit ohne 260-px-Spalte der Einstellungen", not cols(".p2l .sgrid").startswith("260px"))
+    pg.goto(base + "&view=energie"); pg.wait_for_timeout(800)
+    pr, ew, tr = box(".pcards .enprice"), box(".pcards .ewcard"), box(".pcards .entrend")
+    check("AU: Energie – Strompreis neben Grundlast, Verlauf über die ganze Breite",
+          abs(pr.get("y", 0) - ew.get("y", 1e4)) < 2 and ew.get("x", 0) > pr.get("x", 0) + 500 and tr.get("width", 0) > 1600)
+    pg.goto(base + "&view=licht"); pg.wait_for_timeout(600)
+    et = pg.locator(f"{P} .etagen.multi > .etage")
+    check("AU: Licht – Etagen nebeneinander", et.count() >= 2 and (et.nth(1).bounding_box() or {}).get("x", 0) > (et.nth(0).bounding_box() or {}).get("x", 0) + 500)
+    pg.goto(base + "&view=raum/wohnzimmer"); pg.wait_for_timeout(600)
+    check("AU: Raumseite – Verlauf rechts neben den Gerätegruppen", box(".p2r .trend").get("x", 0) > box(".p2l .sections").get("x", 9999) + 500)
+    pg.goto(dense + "?lueftung&view=wartung"); pg.wait_for_timeout(600)
+    check("AU: Wartung ohne Höchstbreite 980 px", pg.locator(f"{P} .wgrid.wpflege").count() == 1 and box(".wgrid").get("width", 0) > 1200)
+    pg.goto(dense + "?view=klima"); pg.wait_for_timeout(600)
+    check("AU: Kompakt – Klima-Tabelle links, Heizungs-Analyse rechts", box(".p2r .hacard").get("x", 0) > box(".p2l .ktable").get("x", 9999) + 500)
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(600)
+    check("AU: Kompakt – Sicherheit mit Zeitleiste rechts", box(".p2r .zl").get("x", 0) > box(".p2l .sgrid").get("x", 9999) + 500)
+    pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500)
+    check("AU: Einstellungen behalten die Seitenleiste mit 260 px", cols(".sgrid").startswith("260px"))
+    # Unter der Schwelle: untereinander wie bisher (Luftqualität über den Räumen, Heizungs-Analyse darunter)
+    pg.set_viewport_size({"width": 1280, "height": 1000})
+    pg.goto(base + "&view=klima"); pg.wait_for_timeout(600)
+    aq, rooms, ha = box(".aq"), box(".rooms"), box(".hacard")
+    check("AU: 1280 px – ohne w2, Reihenfolge Luftqualität, Räume, Heizungs-Analyse",
+          pg.locator(f"{P} .app.w2").count() == 0 and aq.get("y", 1e4) < rooms.get("y", 0) < ha.get("y", 0))
+    pg.set_viewport_size({"width": 1920, "height": 1100}); pg.wait_for_timeout(400)
+    check("AU: Fenster breiter gezogen – zweispaltig ohne Neuaufbau", pg.locator(f"{P} .app.w2").count() == 1 and len(cols(".p2").split()) == 2)
+    pg.set_viewport_size({"width": 390, "height": 844})
+    for v in ("klima", "sicherheit", "energie", "licht"):
+        pg.goto(base + f"&view={v}"); pg.wait_for_timeout(500)
+        check(f"AU: Handy 390 px – {v} ohne seitliches Scrollen", not pg.evaluate(WIDE))
 
 
 def auswahl(args):

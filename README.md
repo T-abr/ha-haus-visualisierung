@@ -129,7 +129,9 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   nicht erreichbare Geräte …), Wetter, Müllabfuhr und Terminen; ein Tipp öffnet die passende Seite.
 - **Schnellzugriff** mit Szenen, „Gute Nacht“ und „Ich gehe“.
 - **Bedienung:** Lichter per Wischen dimmen, langes Drücken öffnet die Details. Auf großen Monitoren ist alles
-  aufgeklappt und lange Listen laufen mehrspaltig, am Handy bleibt alles in einer Spalte.
+  aufgeklappt und lange Listen laufen mehrspaltig. Ab etwa 1500 px Inhaltsbreite stehen die Seiten zweispaltig
+  (Klima: Räume links, Luftqualität/Lüftung/Heizungs-Analyse rechts; Sicherheit: Kameras und Zeitleiste rechts; Energie-Karten
+  paarweise; Raumseite: Verlauf rechts; Etagen nebeneinander), am Handy bleibt alles in einer Spalte.
 - **Rückmeldung:** Eine angetippte Kachel zeigt sofort „schaltet …“, bis das Gerät reagiert. Kommt nach 5 Sekunden
   nichts oder meldet Home Assistant einen Fehler, erscheint ein Hinweis. Reißt die Verbindung zu Home Assistant ab
   (z. B. am Wandpanel), steht oben „Verbindung getrennt, Stand hh:mm“, die Werte sind abgegraut und Tippen schaltet nichts.

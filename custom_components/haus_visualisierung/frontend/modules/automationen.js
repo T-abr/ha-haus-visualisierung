@@ -188,7 +188,7 @@ function autoPageHTML(p) {
     <div class="glass empty">${icon("mdi:robot-outline")}Noch keine Automationen.<br><small>„Neue Automation“ legt eine einfache an, „Im HA-Editor“ öffnet den Editor von Home Assistant.</small></div></div>`;
   const nOn = items.filter((a) => (h.states[a.entity_id] || a).state === "on").length;
   return `<div class="ptitle"><h1>Automationen</h1><span class="psub" data-u="autosum">${items.length} ${items.length === 1 ? "Automation" : "Automationen"} · ${nOn} aktiv</span><span class="sp"></span>${add}</div>
-    <div class="wgrid">${form}
+    <div class="wgrid wauto">${form}
       <input class="inp ausearch" type="search" placeholder="Suchen (Name, Bereich, Beschreibung)" value="${esc(QUERY)}" data-auto="search" aria-label="Automationen durchsuchen">
       <div class="section glass${langCls(items)}"><div class="wlist">${items.map((a) => rowHTML(a, h)).join("")}</div>
       <p class="hint auempty"${items.some((a) => matches(a, QUERY)) ? " hidden" : ""}>Keine Automation passt zur Suche.</p></div></div>`;

@@ -2,7 +2,7 @@
 
 import { dc, dom, entName, esc, icon, isOn, weit } from "./grundlagen.js";
 import { CONTACT_DC, GROUP_META, PRESENCE_DC, SAFETY_DC } from "./modell.js";
-import { sparkHTML } from "./klima.js";
+import { climRowsHTML, sparkHTML } from "./klima.js";
 import { airSlotHTML, hintSlotHTML } from "./luft.js";
 
 /* ------------------------------------------------------------------------ */
@@ -21,6 +21,7 @@ function roomTileHTML(a, nav = true, opts = {}) {
     <div class="room-clim"><span class="rt"></span><span class="rh"></span>${opts.dp ? airSlotHTML(a) : ""}${opts.dp && a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</div>
     ${opts.dp ? hintSlotHTML() : ""}
     ${opts.spark ? sparkHTML(a, opts.kind) : ""}
+    ${opts.clim ? climRowsHTML(a, opts.clim) : ""}
     ${opts.act ? '<div class="ract"></div>' : ""}
     <div class="room-foot">
       ${a.lights.length ? `<button class="mini ml" data-act="area-lights" data-area="${esc(a.id)}" aria-label="Licht im Raum schalten" title="Licht schalten">${icon("mdi:lightbulb-group")}<span></span></button>` : ""}
@@ -175,4 +176,19 @@ function rowsSectionHTML(h, a, kind, eids, title, ic, opts = {}) {
   return `<div class="section glass"><div class="shead"${cnt}>${head}</div>${rows}</div>`;
 }
 
-export { CTRL_DOMAINS, isBigRoom, langCls, roomActive, roomChipHTML, roomRowHTML, roomTileHTML, rowHTML, rowsSectionHTML, tileHTML, vchipHTML };
+/** Seite zweispaltig für große Monitore (CSS `.p2`, Klasse `w2` am Rahmen): Teile `{ html, r, x }` – r = rechte Spalte,
+ *  x = über beide Zeilen; leere Teile fallen weg. Darunter stehen die Teile in dieser Reihenfolge untereinander. */
+function p2HTML(teile, cls = "") {
+  const t = teile.filter((x) => x.html && x.html.trim());
+  if (!t.some((x) => x.r) || t.every((x) => x.r)) return t.map((x) => x.html).join("");
+  return `<div class="p2${cls ? ` ${cls}` : ""}">${t.map((x) => `<div class="${x.r ? "p2r" : "p2l"}${x.x ? " p2x" : ""}">${x.html}</div>`).join("")}</div>`;
+}
+
+/** Etagen (je fhead + Inhalt) für große Monitore nebeneinander (CSS `.etagen.multi`); eine Etage bleibt wie bisher */
+function etagenHTML(list) {
+  return list.length > 1 ? `<div class="etagen multi">${list.map((x) => `<div class="etage">${x}</div>`).join("")}</div>` : list.join("");
+}
+/** Hülle nur, wenn Inhalt da ist */
+const wrapIf = (cls, html) => (html && html.trim() ? `<div class="${cls}">${html}</div>` : "");
+
+export { CTRL_DOMAINS, etagenHTML, isBigRoom, langCls, p2HTML, roomActive, roomChipHTML, roomRowHTML, roomTileHTML, rowHTML, rowsSectionHTML, tileHTML, vchipHTML, wrapIf };

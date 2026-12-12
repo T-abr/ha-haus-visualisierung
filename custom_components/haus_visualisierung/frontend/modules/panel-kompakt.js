@@ -2,7 +2,7 @@
  * Wird in panel.js mit den anderen Teilen zur Klasse des Panels zusammengesetzt. */
 
 import { dom, entName, esc, icon, isOn, num, weit } from "./grundlagen.js";
-import { CTRL_DOMAINS, langCls, rowHTML, rowsSectionHTML, tileHTML, vchipHTML } from "./bausteine.js";
+import { CTRL_DOMAINS, etagenHTML, langCls, p2HTML, rowHTML, rowsSectionHTML, tileHTML, vchipHTML, wrapIf } from "./bausteine.js";
 import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
 import { sparkHTML } from "./klima.js";
@@ -56,28 +56,29 @@ const KompaktMixin = (Base) => class extends Base {
         ${next ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(next.id)}" aria-label="${esc(next.name)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
       </div></div>
       ${values.length ? `<div class="vstrip">${values.map((e) => vchipHTML(h, e, a)).join("")}</div>` : ""}
-      ${this._techCards(a)}
-      ${this._layout.show_trends !== false ? trendCardHTML(a) : ""}
-      ${sec.length ? `<div class="sections">${sec.join("")}</div>` : (values.length ? "" : `<div class="glass empty">${icon("mdi:package-variant")}In diesem Bereich sind noch keine Geräte.</div>`)}`;
+      ${p2HTML([  // große Monitore: Verlauf und Technik rechts neben den Gerätegruppen
+    { html: this._techCards(a) + (this._layout.show_trends !== false ? trendCardHTML(a) : ""), r: true },
+    { html: sec.length ? `<div class="sections">${sec.join("")}</div>` : (values.length ? "" : `<div class="glass empty">${icon("mdi:package-variant")}In diesem Bereich sind noch keine Geräte.</div>`), x: true },
+  ], "breit")}`;
   }
 
   _listByFloor(kind, pick, extraHead) {
     const m = this._model, h = this._hass;
-    let out = "";
+    const out = [];
     for (const f of m.floors) {
       const rooms = f.areas.map((a) => [a, pick(a)]).filter(([, e]) => e.length);
       if (!rooms.length) continue;
       const all = rooms.flatMap(([, e]) => e);
-      out += `<div class="fhead">${esc(f.name)}<span class="sp"></span>${extraHead ? extraHead(all) : ""}</div>
+      out.push(`<div class="fhead">${esc(f.name)}<span class="sp"></span>${extraHead ? extraHead(all) : ""}</div>
         <div class="glass rlist">${rooms.map(([a, e]) => {
           const list = esc(e.join(","));
           const acts = kind === "light" ? `<button class="gbtn" data-act="list-lights" data-eids="${list}">${icon("mdi:lightbulb-group")}<span></span></button>`
             : kind === "cover" ? `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${list}" title="Alle öffnen" aria-label="Alle öffnen">${icon("mdi:arrow-up")}</button><button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${list}" title="Alle schließen" aria-label="Alle schließen">${icon("mdi:arrow-down")}</button>` : "";
           return `<div class="rgroup${e.length > 4 ? " big" : ""}"><div class="rsub" data-u="gcount" data-kind="${kind}" data-eids="${list}">${icon(a.icon)}<span class="st" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${esc(a.name)}</span><span class="gc"></span><span class="sp"></span>${acts}</div>
             <div class="rows">${e.map((x) => rowHTML(h, x, a)).join("")}</div></div>`;
-        }).join("")}</div>`;
+        }).join("")}</div>`);
     }
-    return out;
+    return etagenHTML(out);  // große Monitore: Etagen nebeneinander
   }
 
   _vLightsDense() {
@@ -107,11 +108,12 @@ const KompaktMixin = (Base) => class extends Base {
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
     let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span>
       <span class="psub" data-u="chip" data-k="heat"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${this._climKindTog()}</div>
-      ${this._climCards()}${vent}`;
+      ${this._climCards()}`;
+    let raeume = "";
     for (const f of m.floors) {
       const list = f.areas.filter((a) => a.tempId || a.climates.length);
       if (!list.length) continue;
-      out += `<div class="fhead">${esc(f.name)}<span class="sp"></span></div><div class="glass ktable${tr ? " withspark" : ""}">
+      raeume += `<div class="fhead">${esc(f.name)}<span class="sp"></span></div><div class="glass ktable${tr ? " withspark" : ""}">
         <div class="khead"><span>Raum</span><span>Ist</span><span>Feuchte</span>${tr ? `<span>24 h${k === "h" ? " Feuchte" : ""}</span>` : ""}<span>Thermostat</span></div>
         ${list.map((a) => {
           const cl = a.climates[0];
@@ -121,7 +123,8 @@ const KompaktMixin = (Base) => class extends Base {
           return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${airSlotHTML(a)}${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
         }).join("")}</div>`;
     }
-    return out + haCardHTML();  // Heizungs-Analyse unter den Räumen
+    // Große Monitore: Räume links, Luftqualität, Lüftung und Heizungs-Analyse rechts
+    return out + p2HTML([{ html: vent, r: true }, { html: raeume, x: true }, { html: haCardHTML(), r: true }], "breit");
   }
 
   _vSecurityDense() {
@@ -141,10 +144,12 @@ const KompaktMixin = (Base) => class extends Base {
     return `<div class="ptitle"><h1>Sicherheit</h1><span class="sp"></span>
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       ${alertsCardHTML("wide")}
-      <div class="sgrid">${sec("Melder & Alarm", "mdi:smoke-detector-variant", safety)}${sec("Schlösser", "mdi:lock", locks)}${sec("Bewegung & Präsenz", "mdi:motion-sensor", pres)}
-        ${sec("Fenster & Türen", "mdi:window-closed-variant", contacts, true)}</div>
-      ${camCfg(this._layout) ? camCardHTML(h, cams, true) : cams.length ? `<div class="secttitle">${icon("mdi:cctv")}Kameras</div><div class="glass"><div class="tiles">${cams.map(([a, e]) => tileHTML(h, e, a)).join("")}</div></div>` : ""}
-      ${zlCard()}`;
+      ${p2HTML([
+    { html: wrapIf("sgrid", sec("Melder & Alarm", "mdi:smoke-detector-variant", safety) + sec("Schlösser", "mdi:lock", locks) + sec("Bewegung & Präsenz", "mdi:motion-sensor", pres)
+        + sec("Fenster & Türen", "mdi:window-closed-variant", contacts, true)) },
+    // Große Monitore: Kameras und Zeitleiste rechts
+    { html: `${camCfg(this._layout) ? camCardHTML(h, cams, true) : cams.length ? `<div class="secttitle">${icon("mdi:cctv")}Kameras</div><div class="glass"><div class="tiles">${cams.map(([a, e]) => tileHTML(h, e, a)).join("")}</div></div>` : ""}${zlCard()}`, r: true, x: true },
+  ])}`;
   }
 
   _vBatteriesDense() {

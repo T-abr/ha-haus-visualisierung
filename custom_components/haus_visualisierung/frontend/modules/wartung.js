@@ -233,7 +233,7 @@ function maintPageHTML(L, isAdmin, h, m) {
   const sec = (title, ic, items, cls = "") => items.length ? `<div class="section glass wsec ${cls}${langCls(items)}"><div class="shead${cls === "due" ? " alert" : ""}">${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span></div>
     <div class="wlist">${items.map(rowHTML).join("")}</div></div>` : "";
   return `<div class="ptitle"><h1>Wartung</h1><span class="psub">${list.length} ${list.length === 1 ? "Aufgabe" : "Aufgaben"}${due.length ? ` · ${due.length} fällig` : " · nichts fällig"}</span><span class="sp"></span>${edit}</div>
-    <div class="wgrid" data-u="wthrs" data-sig="${esc(hrsSig(L, h))}">${sec("Fällig", "mdi:wrench-clock", due, "due")}${sec("Demnächst", "mdi:calendar-clock", soon, "soon")}${sec("Später", "mdi:calendar-check", ok)}${batt}</div>`;
+    <div class="wgrid wpflege${batt ? " wzwei" : ""}" data-u="wthrs" data-sig="${esc(hrsSig(L, h))}">${sec("Fällig", "mdi:wrench-clock", due, "due")}${sec("Demnächst", "mdi:calendar-clock", soon, "soon")}${sec("Später", "mdi:calendar-check", ok)}${batt}</div>`;
 }
 
 /** Erledigt (heute) bzw. letztes Erledigt zurücknehmen; das Backend schickt den neuen Stand auch an andere Geräte */
