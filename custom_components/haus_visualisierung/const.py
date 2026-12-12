@@ -217,7 +217,7 @@ DEFAULT_LAYOUT: dict = {
     # Grundriss je Etage: Bild + Raumflächen, Schalter der Erweiterungen (wie grundriss.FEATURES) – siehe grundriss.py
     "grundriss": {"temp_color": True, "aussen": True, "verbrauch": True, "fluss": True, "spanne": True, "langtipp": True,
                   "alles_aus": True, "spur": True, "drei_d": True, "dach": True, "pv_dach": True,
-                  "dach_form": "sattel", "dach_dreh": False, "nord": 0, "pv_seite": ["auto"] * 4, "pv_kwp": 0,
+                  "dach_form": "sattel", "dach_stil": "glas", "dach_dreh": False, "nord": 0, "pv_seite": ["auto"] * 4, "pv_kwp": 0,
                   "pv_strings": [{"e": "", "kwp": 0} for _ in range(4)],
                   "floors": {}},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py

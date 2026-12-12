@@ -178,7 +178,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   „Licht aus“, Knopf „Alles aus“ je Etage, Bewegungsspur der letzten 15 Minuten (von Melder zu Melder durch die
   Türen, beim Etagenwechsel über die Treppe mit „↑ OG“/„von EG“; Werkzeug „Türen“ im Editor, bei SVG-Plänen erkannt
   und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
-  Etagen am breiten Monitor (dort Standard), auf Wunsch mit skizziertem Dach (Sattel-, Walm-, Pult- oder Flachdach, Knopf „Dach“) und der PV-Anlage darauf
+  Etagen am breiten Monitor (dort Standard), auf Wunsch mit Dach (Sattel-, Walm-, Pult- oder Flachdach, Stil Glasdach oder Bauplan, Knopf „Dach“) und der PV-Anlage darauf
   (Module je String der Solar-Visualisierung auf der passenden Dachfläche, leuchten nach aktueller Leistung; ohne sie
   bis zu vier eigene Strings mit Sensor, kWp und Dachfläche).
 

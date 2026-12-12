@@ -59,6 +59,9 @@ def test_sanitize() -> None:
     d = sanitize_grundriss({"dach_form": "walm", "dach_dreh": True})
     assert (d["dach_form"], d["dach_dreh"]) == ("walm", True)
     assert sanitize_grundriss({"dach_form": "kuppel", "dach_dreh": 1})["dach_form"] == "sattel"
+    # Dachstil: Glas (Standard) oder Bauplan
+    assert sw["dach_stil"] == "glas" and sanitize_grundriss({"dach_stil": "plan"})["dach_stil"] == "plan"
+    assert sanitize_grundriss({"dach_stil": "ziegel"})["dach_stil"] == "glas"
     # PV auf dem Dach: Norden nur in 90°-Schritten, Fläche je String aus der Liste (aufgefüllt), kWp begrenzt
     assert (sw["nord"], sw["pv_seite"], sw["pv_kwp"]) == (0, ["auto"] * 4, 0)
     pv = sanitize_grundriss({"nord": 90, "pv_seite": ["w", "dach", "s"], "pv_kwp": 9.84})

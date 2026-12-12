@@ -56,11 +56,13 @@ const FEATS = [
   ["alles_aus", "„Alles aus“ je Etage", "Knopf oben rechts im Plan: schaltet alle Lichter der Etage aus (mit Rückfrage wie im Schnellzugriff)"],
   ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ein Raum ganz ohne gesetzte Tür wird über die Mitte seiner gemeinsamen Wände erreicht)"],
   ["drei_d", "3D-Ansicht", "Auf breiten Bildschirmen (nicht am Wandpanel) Standard: alle Etagen schräg übereinander, Tipp zeigt eine Etage allein"],
-  ["dach", "Dach in der 3D-Ansicht", "Skizziertes Dach über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
+  ["dach", "Dach in der 3D-Ansicht", "Dach (Glasdach oder Bauplan) über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
   ["pv_dach", "PV-Anlage auf dem Dach", "Module je String auf der passenden Dachfläche (Strings aus der Solar-Visualisierung, sonst ein Feld mit der PV-Leistung); leuchten nach aktueller Leistung, Tipp öffnet die Solar-Visualisierung"],
 ];
 /** Dachformen der 3D-Ansicht: Name, Neigung in Grad */
 const ROOFS = [["sattel", "Satteldach", 35], ["walm", "Walmdach", 35], ["pult", "Pultdach", 12], ["flach", "Flachdach", 0]];
+/** Darstellung des Dachs: Glas (Standard) oder Bauplan */
+const ROOF_STYLES = [["glas", "Glasdach (bläulich durchsichtig, leuchtende Kanten)"], ["plan", "Bauplan (Linien mit Sparren und First)"]];
 const feat = (L, k) => gpCfg(L)[k] !== false;
 
 /** Bereiche der Außen-Etagen (Garten, Carport …) */
@@ -378,33 +380,54 @@ function bgHTML(c, W, H, gid, vb) {
 /*  Skizziertes Dach (3D-Ansicht)                                            */
 /* ------------------------------------------------------------------------ */
 const pc = (v) => `${(v * 100).toFixed(2)}%`;
-/** Dachflächen über einer Box, deren x-Achse der First ist; k = Breite/Tiefe. Je Fläche [CSS, Punkte 0–100].
- *  Die Flächen sind an den Traufen angeschlagen und um ihre Kante hochgeklappt (+z = nach oben). */
+/** Dachflächen über einer Box, deren x-Achse der First ist; k = Breite/Tiefe. Je Fläche [CSS, Punkte 0–100, Art, First].
+ *  Die Flächen sind an den Traufen angeschlagen und um ihre Kante hochgeklappt (+z = nach oben).
+ *  Art: Traufseite der geneigten Fläche (b, t, l, r; bekommt Sparren), f = flache Dachfläche, "" = senkrechte Wand.
+ *  First: Linie [x1, y1, x2, y2] der oberen Kante (Bauplan-Stil hebt sie hervor) oder null. */
 function roofFaces(form, k) {
   const deg = (ROOFS.find((r) => r[0] === form) || ROOFS[0])[2], t = (deg * Math.PI) / 180, R = "0,0 100,0 100,100 0,100";
-  const front = (h, pts) => [`left:0;bottom:0;width:100%;height:${h}%;transform-origin:50% 100%;transform:rotateX(${-deg}deg)`, pts];
-  const back = (h, pts) => [`left:0;top:0;width:100%;height:${h}%;transform-origin:50% 0;transform:rotateX(${deg}deg)`, pts];
-  const side = (w, a, right, pts) => [`${right ? "right" : "left"}:0;top:0;width:${w}%;height:100%;transform-origin:${right ? 100 : 0}% 50%;transform:rotateY(${right ? a : -a}deg)`, pts];
+  const front = (h, pts, rf) => [`left:0;bottom:0;width:100%;height:${h}%;transform-origin:50% 100%;transform:rotateX(${-deg}deg)`, pts, "b", rf || null];
+  const back = (h, pts, rf) => [`left:0;top:0;width:100%;height:${h}%;transform-origin:50% 0;transform:rotateX(${deg}deg)`, pts, "t", rf || null];
+  const side = (w, a, right, pts, kind = "") => [`${right ? "right" : "left"}:0;top:0;width:${w}%;height:100%;transform-origin:${right ? 100 : 0}% 50%;transform:rotateY(${right ? a : -a}deg)`, pts, kind, null];
   if (form === "walm") {
     const s = 50 / Math.cos(t), hx = Math.min(50, 50 / k);
-    return [front(s, `${hx},0 ${100 - hx},0 100,100 0,100`), back(s, `0,0 100,0 ${100 - hx},100 ${hx},100`),
-      side(s / k, deg, false, "0,0 100,50 0,100"), side(s / k, deg, true, "100,0 0,50 100,100")];
+    return [front(s, `${hx},0 ${100 - hx},0 100,100 0,100`, hx < 50 ? [hx, 0, 100 - hx, 0] : null), back(s, `0,0 100,0 ${100 - hx},100 ${hx},100`),
+      side(s / k, deg, false, "0,0 100,50 0,100", "l"), side(s / k, deg, true, "100,0 0,50 100,100", "r")];
   }
   if (form === "pult") {
     // hohe Seite hinten: Fläche von der vorderen Traufe nach hinten, Rückwand und zwei Dreiecke senkrecht
     const r = 100 * Math.tan(t);
-    return [front(100 / Math.cos(t), R), [`left:0;top:0;width:100%;height:${r}%;transform-origin:50% 0;transform:rotateX(90deg)`, R],
+    return [front(100 / Math.cos(t), R, [0, 0, 100, 0]), [`left:0;top:0;width:100%;height:${r}%;transform-origin:50% 0;transform:rotateX(90deg)`, R, "", null],
       side(r / k, 90, false, "0,0 100,0 0,100"), side(r / k, 90, true, "100,0 0,0 100,100")];
   }
   if (form === "flach") {
     // Dachfläche mit niedriger Attika ringsum
     const a = 4;
-    return [["left:0;top:0;width:100%;height:100%", R], [`left:0;bottom:0;width:100%;height:${a}%;transform-origin:50% 100%;transform:rotateX(-90deg)`, R],
-      [`left:0;top:0;width:100%;height:${a}%;transform-origin:50% 0;transform:rotateX(90deg)`, R], side(a / k, 90, false, R), side(a / k, 90, true, R)];
+    return [["left:0;top:0;width:100%;height:100%", R, "f", null], [`left:0;bottom:0;width:100%;height:${a}%;transform-origin:50% 100%;transform:rotateX(-90deg)`, R, "", null],
+      [`left:0;top:0;width:100%;height:${a}%;transform-origin:50% 0;transform:rotateX(90deg)`, R, "", null], side(a / k, 90, false, R), side(a / k, 90, true, R)];
   }
   // Satteldach: zwei Dachflächen, senkrechte Giebeldreiecke an den Enden
   const s = 50 / Math.cos(t), g = (50 * Math.tan(t)) / k;
-  return [front(s, R), back(s, R), side(g, 90, false, "0,0 100,50 0,100"), side(g, 90, true, "100,0 0,50 100,100")];
+  return [front(s, R, [0, 0, 100, 0]), back(s, R), side(g, 90, false, "0,0 100,50 0,100"), side(g, 90, true, "100,0 0,50 100,100")];
+}
+/** Sparren einer geneigten Fläche: Linien quer zur Traufe im Abstand von 1/12 der Firstlänge, auf das (konvexe) Vieleck beschnitten */
+function roofRafters(pts, eave, k) {
+  const P = pts.split(" ").map((q) => q.split(",").map(Number)), across = eave === "b" || eave === "t";
+  const step = across ? 100 / 12 : (100 * k) / 12, out = [];
+  for (let v = step; v < 100 - step / 3; v += step) {
+    // Schnitt der Linie x = v (bzw. y = v) mit den Kanten
+    const hit = [];
+    P.forEach((a, i) => {
+      const b = P[(i + 1) % P.length], [a0, a1] = across ? a : [a[1], a[0]], [b0, b1] = across ? b : [b[1], b[0]];
+      if ((a0 - v) * (b0 - v) <= 0 && a0 !== b0) hit.push(a1 + ((v - a0) / (b0 - a0)) * (b1 - a1));
+    });
+    if (hit.length < 2) continue;
+    const lo = Math.min(...hit), hi = Math.max(...hit);
+    if (hi - lo < 1) continue;
+    const r = (x) => +x.toFixed(2);
+    out.push(across ? `M${r(v)} ${r(lo)}V${r(hi)}` : `M${r(lo)} ${r(v)}H${r(hi)}`);
+  }
+  return out.length ? `<path class="gp3sp" d="${out.join("")}"/>` : "";
 }
 /** Dachflächen, auf denen Module liegen können: je Fläche (Index wie roofFaces) Normale in der Innenbox (x = First),
  *  Traufseite (b unten, t oben, l links, r rechts) und Größe als Anteil der Innenbox (Breite, Höhe) */
@@ -433,8 +456,13 @@ function roofHTML(p, f, c) {
     : `left:${pc((1 - bh / bw) / 2)};top:${pc((1 - bw / bh) / 2)};width:${pc(bh / bw)};height:${pc(bw / bh)};transform:rotateZ(90deg)`;
   const k = along ? bw / bh : bh / bw, RF = roofFaces(form, k);
   const pv = feat(L, "pv_dach") ? pvRoof(p, RF, roofPvFaces(form, k), k, along) : new Map();
-  const faces = RF.map(([css, pp], i) => { const x = pv.get(i) || ["", ""]; return `<div class="gp3f" style="${css}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pp}"/>${x[0]}</svg>${x[1]}</div>`; }).join("");
-  return `<div class="gp3rb" data-form="${form}" style="left:${pc((x0 - vx) / W)};top:${pc((y0 - vy) / H)};width:${pc(bw / W)};height:${pc(bh / H)}"><div class="gp3ri" style="${inner}">${faces}</div></div>`;
+  const stil = ROOF_STYLES.some((r) => r[0] === G.dach_stil) ? G.dach_stil : ROOF_STYLES[0][0];
+  const faces = RF.map(([css, pp, kind, rf], i) => {
+    const x = pv.get(i) || ["", ""], sp = kind && kind !== "f" ? roofRafters(pp, kind, k) : "";
+    const ridge = rf ? `<line class="gp3fi" x1="${rf[0]}" y1="${rf[1]}" x2="${rf[2]}" y2="${rf[3]}"/>` : "";
+    return `<div class="gp3f ${kind ? "d" : "w"}"${kind ? ` data-e="${kind}"` : ""} style="${css}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pp}"/>${sp}${ridge}${x[0]}</svg>${x[1]}</div>`;
+  }).join("");
+  return `<div class="gp3rb" data-form="${form}" data-stil="${stil}" style="left:${pc((x0 - vx) / W)};top:${pc((y0 - vy) / H)};width:${pc(bw / W)};height:${pc(bh / H)}"><div class="gp3ri" style="${inner}">${faces}</div></div>`;
 }
 /* ------------------------------------------------------------------------ */
 /*  PV-Anlage auf dem Dach                                                    */
@@ -611,7 +639,7 @@ function planPageHTML(p, ov = false) {
   const SP = !ov && feat(L, "spanne") && p._gpSpan && p._gpSpan.on;
   const sbtn = ov || !feat(L, "spanne") ? "" : `<button class="pbtn sm gpsbtn${SP ? " primary" : ""}" data-act="gp-span" aria-pressed="${!!SP}" title="${SP ? "Zurück zur Abweichung vom Soll" : "Tagesspanne: Max − Min der letzten 24 Stunden je Raum"}">${icon("mdi:arrow-expand-vertical")}<span>${SP ? "Spanne" : "Abweichung"}</span></button>`;
   const dbtn = can3d ? `<button class="pbtn sm${D3 ? " primary" : ""}" data-act="gp-3d" aria-pressed="${!!D3}" title="Alle Etagen übereinander">${icon("mdi:layers-triple-outline")}<span>3D</span></button>` : "";
-  const rbtn = D3 && feat(L, "dach") ? `<button class="pbtn sm${RF ? " primary" : ""}" data-act="gp-roof" aria-pressed="${!!RF}" title="Skizziertes Dach ein- oder ausblenden">${icon("mdi:home-roof")}<span>Dach</span></button>` : "";
+  const rbtn = D3 && feat(L, "dach") ? `<button class="pbtn sm${RF ? " primary" : ""}" data-act="gp-roof" aria-pressed="${!!RF}" title="Dach ein- oder ausblenden">${icon("mdi:home-roof")}<span>Dach</span></button>` : "";
   const tbtn = ov ? "" : `<span class="gptbtn">${sbtn}${dbtn}${rbtn}<button class="pbtn sm${T ? " primary" : ""}" data-act="gp-time" aria-pressed="${!!T}" title="Die letzten 24 Stunden im Plan ablaufen lassen">${icon("mdi:history")}<span>Zeitreise</span></button></span>`;
   const bar = T ? `<div class="glass gptime" data-u="gptime"><button class="pbtn sm gptplay" data-act="gp-play" aria-label="Abspielen">${icon("mdi:play")}</button>
       <div class="gptr"><div class="gptm"></div><input type="range" min="0" max="${TIME_STEPS}" step="1" value="${T.i}" aria-label="Zeitpunkt"></div>
@@ -1580,7 +1608,12 @@ const GP_CSS = `
 .gp3r{pointer-events:none;aspect-ratio:var(--gpar)}
 .gp3rb,.gp3ri{position:absolute;transform-style:preserve-3d}
 .gp3f{position:absolute}.gp3f svg{display:block;width:100%;height:100%;overflow:visible}
-.gp3f polygon{fill:rgba(205,218,238,.12);stroke:rgba(232,240,252,.8);stroke-width:1.5;stroke-dasharray:6 5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.gp3f polygon{stroke-linejoin:round;vector-effect:non-scaling-stroke}.gp3sp,.gp3fi{fill:none;vector-effect:non-scaling-stroke}
+[data-stil=glas] .gp3f polygon{fill:rgba(110,190,255,.1);stroke:rgba(120,220,255,.95);stroke-width:1.6;filter:drop-shadow(0 0 3px rgba(80,200,255,.85))}
+[data-stil=glas] .gp3f.d polygon{fill:rgba(130,205,255,.2)}[data-stil=glas] .gp3f[data-e=t] polygon{fill:rgba(110,190,255,.12)}
+[data-stil=glas] .gp3sp{stroke:rgba(140,220,255,.28);stroke-width:1}[data-stil=glas] .gp3fi{stroke:rgba(150,230,255,.95);stroke-width:2}
+[data-stil=plan] .gp3f polygon{fill:rgba(205,218,238,.05);stroke:rgba(240,244,252,.9);stroke-width:1.4}[data-stil=plan] .gp3f.w polygon{fill:rgba(205,218,238,.03)}
+[data-stil=plan] .gp3sp{stroke:rgba(240,244,252,.35);stroke-width:1}[data-stil=plan] .gp3fi{stroke:#fff;stroke-width:2.6}
 .gp3r:hover{transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg)}
 .gppv{pointer-events:auto;cursor:pointer;--pvl:0}
 .gppv rect{fill:#1d2f55;stroke:#7d93bd;stroke-width:1;vector-effect:non-scaling-stroke;transition:fill .4s}.gppv path{fill:none;stroke:#7d93bd;stroke-width:.8;vector-effect:non-scaling-stroke}
@@ -1644,6 +1677,7 @@ function planSettingsHTML(p, D) {
     <h3 class="gpfh">Erweiterungen</h3>
     ${FEATS.map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
     ${G.dach !== false && G.drei_d !== false ? `<div class="srow"><span class="lbl">Dachform</span><select class="inp" data-set="grundriss.dach_form">${ROOFS.map(([k, t]) => `<option value="${k}" ${(G.dach_form || "sattel") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+    <div class="srow"><span class="lbl">Dachstil</span><select class="inp" data-set="grundriss.dach_stil">${ROOF_STYLES.map(([k, t]) => `<option value="${k}" ${(G.dach_stil || "glas") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>${G.pv_dach !== false ? pvSettingsHTML(p, G) : ""}` : ""}
     <div class="gped" data-u="gpedit"></div>
     ${GP_CSS_TAG}<style>${ED_CSS}</style></div>`;

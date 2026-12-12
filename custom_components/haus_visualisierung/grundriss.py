@@ -12,7 +12,7 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 - Aufräumen: Dateien, die das Layout nicht mehr nennt, werden nach einem Tag gelöscht (frisch hochgeladene, noch nicht
   gespeicherte bleiben so erhalten).
 
-Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_dreh, nord (NORTH), pv_seite (PV_SIDES je String), pv_kwp (String 1 bzw. ganze Anlage ohne Solar-Visualisierung),
+Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_stil (ROOF_STYLES), dach_dreh, nord (NORTH), pv_seite (PV_SIDES je String), pv_kwp (String 1 bzw. ganze Anlage ohne Solar-Visualisierung),
 pv_strings ([{e, kwp}] je String ohne Solar-Visualisierung: Leistungssensor, kWp; String 1 nutzt pv_kwp), floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
 items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
@@ -71,6 +71,7 @@ def _num(v: Any, lo: float, hi: float, default: float) -> float:
 # langer Tipp (Szenen), „Alles aus“ je Etage, Bewegungsspur, 3D-Ansicht, Dach, PV-Anlage auf dem Dach
 FEATURES = ("aussen", "verbrauch", "fluss", "spanne", "langtipp", "alles_aus", "spur", "drei_d", "dach", "pv_dach")
 ROOFS = ("sattel", "walm", "pult", "flach")  # Dachformen der 3D-Ansicht, erste = Standard
+ROOF_STYLES = ("glas", "plan")  # Darstellung des Dachs: Glasdach oder Bauplan, erste = Standard
 NORTH = (0, 90, 180, 270)  # Richtung Norden im Plan (Grad im Uhrzeigersinn, 0 = oben)
 PV_SIDES = ("auto", "s", "w", "n", "o")  # Dachfläche je PV-String: automatisch oder Himmelsrichtung
 PV_STRINGS = 4  # Strings auf dem Dach (Solar-Visualisierung: 2, ohne sie bis zu 4 eigene)
@@ -78,7 +79,7 @@ PV_STRINGS = 4  # Strings auf dem Dach (Solar-Visualisierung: 2, ohne sie bis zu
 
 def default_grundriss() -> dict:
     """Leeres Layout „grundriss“ mit allen Schaltern an."""
-    return {"temp_color": True, **{k: True for k in FEATURES}, "dach_form": ROOFS[0], "dach_dreh": False,
+    return {"temp_color": True, **{k: True for k in FEATURES}, "dach_form": ROOFS[0], "dach_stil": ROOF_STYLES[0], "dach_dreh": False,
             "nord": 0, "pv_seite": ["auto"] * PV_STRINGS, "pv_kwp": 0,
             "pv_strings": [{"e": "", "kwp": 0} for _ in range(PV_STRINGS)], "floors": {}}
 
@@ -90,6 +91,8 @@ def sanitize_grundriss(raw: Any) -> dict:
         return out
     if raw.get("dach_form") in ROOFS:
         out["dach_form"] = raw["dach_form"]
+    if raw.get("dach_stil") in ROOF_STYLES:
+        out["dach_stil"] = raw["dach_stil"]
     if raw.get("nord") in NORTH and not isinstance(raw.get("nord"), bool):
         out["nord"] = raw["nord"]
     sides = raw.get("pv_seite")
