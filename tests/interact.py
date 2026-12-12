@@ -145,6 +145,44 @@ def grundbedienung():
     check("Reihenfolge geändert", order.index("wohnzimmer") < order.index("kuche"))
 
 @gruppe("basis")
+def rueckmeldung_und_verbindung():
+    """Schalten mit Rückmeldung („schaltet …“, Hinweis nach 5 s oder bei Fehler) und Banner bei getrennter Verbindung."""
+    pg.goto(base); pg.wait_for_timeout(600)
+    pg.locator(f"{P} .room[data-area=wohnzimmer] .rname").click(); pg.wait_for_timeout(200)
+    tile = pg.locator(f'{P} .tile[data-eid="light.wohnzimmer_decke"]')
+    toast = pg.locator(f"{P} .toast")
+    # Gerät reagiert nicht: Kachel zeigt „schaltet …“, nach 5 s ein Hinweis
+    pg.evaluate("window.__api.svcMode = 'ignore'")
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Kachel zeigt „schaltet …“", "busy" in tile.get_attribute("class") and tile.locator(".tstate").inner_text() == "schaltet …")
+    check("Noch kein Hinweis", toast.count() == 0)
+    pg.wait_for_timeout(5100)
+    check("Hinweis nach 5 s", toast.count() == 1 and "reagiert nicht" in toast.inner_text() and "warn" in toast.get_attribute("class"))
+    check("Kachel wieder normal", "busy" not in tile.get_attribute("class") and tile.locator(".tstate").inner_text() != "schaltet …")
+    # Gerät reagiert: Markierung verschwindet sofort
+    pg.evaluate("window.__api.svcMode = null")
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Reaktion beendet „schaltet …“", "busy" not in tile.get_attribute("class") and tile.locator(".tstate").inner_text() != "schaltet …")
+    # Dienst meldet Fehler
+    pg.evaluate("window.__api.svcMode = 'fail'")
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Fehler als Hinweis", "Schalten fehlgeschlagen" in toast.inner_text() and "busy" not in tile.get_attribute("class"))
+    pg.evaluate("window.__api.svcMode = null")
+    # Verbindung getrennt: Banner mit Uhrzeit, Werte abgegraut, nichts geschaltet
+    pg.evaluate("window.__api.setConnected(false)"); pg.wait_for_timeout(150)
+    bar = pg.locator(f"{P} .offbar")
+    check("Banner „Verbindung getrennt“", bar.count() == 1 and re.search(r"Verbindung getrennt, Stand \d\d:\d\d", bar.inner_text()) is not None)
+    check("Werte abgegraut", "grayscale" in tile.evaluate("e => getComputedStyle(e).filter"))
+    n = len(log())
+    tile.locator(".tname").click(); pg.wait_for_timeout(150)
+    check("Ohne Verbindung nichts geschaltet", len(log()) == n and "Keine Verbindung" in toast.inner_text())
+    pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(250)
+    check("Banner bleibt nach Seitenwechsel", bar.count() == 1)
+    pg.evaluate("window.__api.setConnected(true)"); pg.wait_for_timeout(150)
+    check("Banner weg bei Wiederverbindung", bar.count() == 0 and "grayscale" not in pg.locator(f"{P} .room[data-area=wohnzimmer]").evaluate("e => getComputedStyle(e).filter"))
+
+
+@gruppe("basis")
 def kompakt():
     # ---------- Kompakt-Modus ----------
     pg.goto(dense); pg.wait_for_timeout(600)

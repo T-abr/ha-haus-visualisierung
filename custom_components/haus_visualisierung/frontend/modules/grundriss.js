@@ -651,7 +651,7 @@ function gpAction(p, act, t, ev) {
   }
   if (act === "gp-dev") {
     const e = t.dataset.eid, on = isOn(p._hass.states[e]);
-    p._call(e.split(".")[0] === "switch" ? "switch" : "light", on ? "turn_off" : "turn_on", { entity_id: e });
+    p._call(e.split(".")[0] === "switch" ? "switch" : "light", on ? "turn_off" : "turn_on", { entity_id: e }, t);
     t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap");
     p._toast(`${entName(p._hass, e)}: ${on ? "aus" : "an"}`);
     return;
@@ -662,7 +662,7 @@ function gpAction(p, act, t, ev) {
     const ids = t.dataset.eids ? t.dataset.eids.split(",") : a ? a.lights : [];
     if (!a || !ids.length) return;
     const anyOn = ids.some((e) => isOn(p._hass.states[e]));
-    p._call("light", anyOn ? "turn_off" : "turn_on", { entity_id: ids });
+    p._call("light", anyOn ? "turn_off" : "turn_on", { entity_id: ids }, t);
     t.classList.remove("tap"); void t.offsetWidth; t.classList.add("tap");
     p._toast(`${a.name}: Licht ${anyOn ? "aus" : "an"}`);
   }
