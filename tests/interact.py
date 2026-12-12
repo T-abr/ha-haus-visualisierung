@@ -4754,6 +4754,9 @@ def grundriss_erweiterungen():
       b.querySelector('.gp3ri').style.transform, b.querySelector('.gp3f').style.transform]; }})()""")
     check("GR-Ext: Dach als oberste Ebene über dem Rechteck der Räume", roof() == ["sattel", "92.59%", "47.53%", 4, "", "rotateX(-35deg)"]
           and pg.evaluate(f"getComputedStyle({R}.querySelector('.gp3r')).pointerEvents") == "none")
+    stil = lambda: pg.evaluate(f"""(() => {{ const b = {R}.querySelector('.gp3r .gp3rb'); return [b.dataset.stil, b.querySelectorAll('.gp3f.d').length, b.querySelectorAll('.gp3f.w').length,
+      b.querySelectorAll('.gp3f.d .gp3sp').length, b.querySelectorAll('.gp3fi').length, getComputedStyle(b.querySelector('.gp3f polygon')).strokeDasharray]; }})()""")
+    check("GR-Ext: Glasdach als Standard – Dachflächen mit Sparren, Giebel als Wände, First, durchgezogene Kanten", stil() == ["glas", 2, 2, 2, 1, "none"])
     pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
     check("GR-Ext: Knopf „Dach“ blendet aus und merkt es sich", pg.locator(f"{P} .gp3r").count() == 0 and pg.evaluate("localStorage.getItem('hv-gp-dach')") == "0"
           and pg.locator(f"{P} .gpage.d3").count() == 1)
@@ -4792,8 +4795,10 @@ def grundriss_erweiterungen():
     d3('{ pv_kwp: 4, pv_seite: ["s", "n"], pv_strings: [{ e: "", kwp: 0 }, { e: "sensor.pv_ost", kwp: 2 }, { e: "", kwp: 0 }, { e: "", kwp: 0 }] }'); r = pv()
     check("GR-Ext: eigene PV-Strings ohne Solar-Visualisierung – Fläche, Module, Leistung je String",
           [x[:4] for x in r] == [[0, "0", 9, True], [1, "1", 5, True]] and r[0][4].endswith(" kW") and r[1][4] == "700 W")
+    d3('{ dach_stil: "plan" }')
+    check("GR-Ext: Dachstil Bauplan", stil()[:5] == ["plan", 2, 2, 2, 1])
     d3('{ dach_form: "walm" }'); r = roof()
-    check("GR-Ext: Walmdach mit Trapezen und Walmdreiecken", r and r[0] == "walm" and r[3] == 4)
+    check("GR-Ext: Walmdach mit Trapezen und Walmdreiecken", r and r[0] == "walm" and r[3] == 4 and stil()[1:5] == [4, 0, 4, 1])
     d3('{ dach_dreh: true }'); r = roof()
     check("GR-Ext: „First drehen“ legt den First quer", r and r[0] == "sattel" and r[4] == "rotateZ(90deg)")
     d3('{ dach_form: "pult" }'); r = roof()
@@ -4836,6 +4841,7 @@ def grundriss_erweiterungen():
     check("GR-Ext: Norden im Plan und Dachfläche der PV wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.nord\"] option')].map(o => o.value).join()") == "0,90,180,270"
           and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")
+    check("GR-Ext: Dachstil wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_stil\"] option')].map(o => o.value).join()") == "glas,plan")
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
 
 
