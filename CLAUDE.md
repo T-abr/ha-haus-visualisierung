@@ -85,10 +85,10 @@ Frontend (`frontend/`):
   und lädt `modules/karten.js` erst bei Bedarf. Neue Dashboard-Karten dort anmelden, nicht im Panel.
 - Einstellungsseite: `panel-einstellungen.js` (Bereiche `SET_TABS`, Formulare je Bereich in `_setBody`) plus `einstellungen.js`
   (Seitenleiste `sideHTML`: Bereiche, nur der aktuelle mit seinen Abschnitten ausgeklappt, Schlüssel aus der Überschrift; rechts nur
-  ein Abschnitt; Punkte ungespeichert, Warnzeichen aus `sec` des Einrichtungs-Checks, „Erweitert“ per `advanced()`, Hinweise als ⓘ
+  ein Abschnitt; Punkte ungespeichert, Warnzeichen aus `sec` des Einrichtungs-Checks, alle Zeilen direkt sichtbar (kein „Erweitert“), Hinweise als ⓘ
   (`tipRows`/`tipHints`; `<small class="st">` = Status, bleibt sichtbar)). Adresse `einstellungen/<bereich|abschnitt>`. Neue
   Abschnitte: Daten in `SEC_DATA` und Bereichs-Daten in `SET_TAB_KEYS` eintragen.
-  Bedienprüfungen: `stab(pg, bereich, abschnitt)` bzw. `sek(pg, abschnitt)` wählen aus und klappen „Erweitert“ auf.
+  Bedienprüfungen: `stab(pg, bereich, abschnitt)` bzw. `sek(pg, abschnitt)` wählen aus und klappen Eingeklapptes (`details.sadv`) auf.
 - Erkennung: `erkennung.js` (Labels `haus_*`, Plattform, Gerät, Energie-Dashboard, Standard-Links nur mit Panel); Reihenfolge
   Einstellungen → Label → Energie-Dashboard/Integration/Gerät → Name. Neue Rolle: `ROLLEN` dort, Tabelle im README.
   Einrichtungsassistent: `assistent.js` (Seite `einrichtung`, `setup.done`; bestehende Installationen gelten als eingerichtet).

@@ -50,7 +50,7 @@ def sek(pg, sk):
 
 
 def auf(pg):
-    """Einstellungen: „Erweitert“ im angezeigten Abschnitt aufklappen – zugeklappt sind die Felder nicht sichtbar."""
+    """Einstellungen: eingeklappte Teile im angezeigten Abschnitt aufklappen (z. B. „Neues Display einrichten“)."""
     zu = pg.locator("haus-visualisierung-panel details.sadv:not([open]) > summary")
     for _ in range(30):
         if not zu.count():
@@ -1248,20 +1248,16 @@ def einstellungen_reiter():
 
 @gruppe("einstellungen")
 def einstellungen_uebersicht():
-    """Seitenleiste mit Kurzinfo und Markierungen, „Erweitert“, Hinweise als ⓘ."""
+    """Seitenleiste mit Markierungen, alle Zeilen ohne „Erweitert“, Hinweise als ⓘ."""
     pg.goto(dense + "?view=einstellungen/strompreis"); pg.wait_for_timeout(600)
     sp = pg.locator(f"{P} .snav[data-sk=strompreis]")
     check("SU: Seitenleiste ohne Kurzinfo", sp.locator(".ssum").count() == 0 and pg.locator(f"{P} .snav[data-sk=energie]").count() == 1)
     check("SU: gewählter Abschnitt hervorgehoben und angezeigt", "on" in sp.get_attribute("class") and pg.locator(f'{P} input[data-set="price.fixed_ct"]').is_visible())
-    # Erweitert: selten gebrauchte Zeilen eingeklappt, bleiben nach einem Neuaufbau offen
+    # kein „Erweitert“ mehr: alle Zeilen eines Abschnitts sofort sichtbar
     pg.locator(f"{P} .snav[data-sk=energie]").click(); pg.wait_for_timeout(200)
     inv = pg.locator(f'{P} label.tgl:has(input[data-set="energy.grid_invert"])')
-    check("SU: „Erweitert“ anfangs zu", not inv.is_visible() and pg.locator(f'{P} input[data-set="header.pv"]').is_visible())
-    pg.locator(f"{P} .set[data-sk=energie] details.sadv > summary").click(); pg.wait_for_timeout(150)
-    check("SU: „Erweitert“ öffnet", inv.is_visible())
-    sp.click(); pg.wait_for_timeout(200)
-    pg.locator(f"{P} .snav[data-sk=energie]").click(); pg.wait_for_timeout(200)
-    check("SU: „Erweitert“ bleibt nach Abschnittswechsel offen", inv.is_visible())
+    check("SU: ohne „Erweitert“ – alle Zeilen sofort sichtbar", inv.is_visible() and pg.locator(f'{P} input[data-set="header.pv"]').is_visible()
+          and pg.locator(f"{P} .set[data-sk=energie] details.sadv").count() == 0)
     sp.click(); pg.wait_for_timeout(200)
     fx = pg.locator(f'{P} input[data-set="price.fixed_ct"]')
     fx.fill("33.3"); fx.dispatch_event("change"); pg.wait_for_timeout(150)
@@ -2703,7 +2699,7 @@ def rechen_sensoren():
     en = pg.evaluate(f"(() => {{ const e = {PP}._model.energy || {{}}; return [e.bat, e.house, e.batInv]; }})()")
     check("RS: abgewählt – Speicher und Hausverbrauch nicht aus den Rechen-Sensoren", en[0] != "sensor.haus_speicherleistung" and en[1] != "sensor.haus_hausverbrauch")
     pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, 'energie', 'energie')
-    check("RS: Einstellungen – getrennte Sensoren und Hausverbrauch unter „Erweitert“",
+    check("RS: Einstellungen – getrennte Sensoren und Hausverbrauch",
           all(pg.locator(f'{P} [data-set="energy.{k}"]').count() == 1 for k in ("grid_import", "grid_export", "battery_charge", "battery_discharge", "house_calc")))
     inp = pg.locator(f'{P} input[data-set="energy.grid_export"]'); inp.fill("sensor.einspeisung2"); inp.dispatch_event("change"); pg.wait_for_timeout(100)
     check("RS: Eingabe landet im Entwurf", pg.evaluate(f"{PP}._draft.energy.grid_export") == "sensor.einspeisung2")
@@ -3759,7 +3755,7 @@ def warnregeln():
     pg.evaluate("window.__api.set('sensor.kuehlschrank_temperatur', '6.5')"); pg.wait_for_timeout(300)
     check("WR: … dann weg", "fridge:sensor.kuehlschrank_temperatur" not in keys())
 
-    # Einstellungen: vier neue feste Regeln mit Sensor-Auswahl, Grenzen unter „Erweitert“
+    # Einstellungen: vier neue feste Regeln mit Sensor-Auswahl und Grenzen
     pg.goto(dense + "?warnregeln&view=einstellungen/warnungen"); pg.wait_for_timeout(600); auf(pg)
     n = lambda k: pg.locator(f"{P} [data-act=s-sens-open][data-k={k}]")
     check("WR: Regeln Kühlgerät, Frost, Hitze, Briefkasten mit Schalter und Sensoren",

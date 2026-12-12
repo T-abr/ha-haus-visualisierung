@@ -295,7 +295,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-tab": this._setGo(t.dataset.tab, t.dataset.sk); return;
       case "s-go": this._setGo(t.dataset.tab, t.dataset.sk); return;
       case "s-back": this._setList = true; this._dirty = true; this._flush(); return;
-      case "s-adv": case "s-info": settingsNavAction(this, act, t); return;
+      case "s-info": settingsNavAction(this, act, t); return;
       case "s-reset": this._draft = null; this._dirtySettings = false; this._dirty = true; this._flush(); return;
       case "s-save": {
         try {

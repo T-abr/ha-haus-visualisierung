@@ -22,7 +22,7 @@ import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
-import { advanced, markDirty, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
+import { markDirty, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
 import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
@@ -145,7 +145,7 @@ const dragHandle = (label) => `<button class="drag" data-drag aria-label="${esc(
    und jede Schaltfläche trägt ihren Namen als aria-label. */
 const modeChips = (path, cur, title) => `<span class="mchips" title="${title}">${HOUSE_MODES.map(([k, t, i]) => `<button class="mchip${cur.includes(k) ? " on" : ""}" data-act="s-mode-chip" data-path="${path}" data-m="${k}" title="${t}" aria-label="${t}" aria-pressed="${cur.includes(k)}">${icon(i)}</button>`).join("")}</span>`;
 const modeLegend = (text) => `<div class="mlegend"><small>${text}:</small><span class="mlist">${HOUSE_MODES.map(([, t, i]) => `<span class="mleg">${icon(i)}${t}</span>`).join("")}</span></div>`;
-/** Zeilen für getrennte Sensoren und berechneten Hausverbrauch (Rechen-Sensoren des Backends, energierechner.py), unter „Erweitert“. */
+/** Zeilen für getrennte Sensoren und berechneten Hausverbrauch (Rechen-Sensoren des Backends, energierechner.py). */
 function calcSettingsHTML(h, D) {
   const E = D.energy || {};
   const inp = (key, label, hint) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>
@@ -254,7 +254,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="set glass"><h2>${icon("mdi:floor-plan")}Etagen & Bereiche</h2>
         <p class="hint">Die Struktur kommt aus Home Assistant (Einstellungen → Bereiche, Etagen & Labels). Hier legst du nur Reihenfolge (am Griff ziehen), Sichtbarkeit und Raum-Pins fest. Keller und Außenbereiche bleiben im Hausschnitt unten. Entitäten mit dem Label <b>no-dboard</b> werden ausgeblendet.</p>
         ${floorsHTML || '<p class="hint">Keine Bereiche vorhanden.</p>'}
-        ${advanced(`<div class="srow"><span class="lbl">Ausblende-Labels<small>Label-IDs, durch Komma getrennt; Entitäten mit diesen Labels erscheinen nicht</small></span><input class="inp w" data-set="hide_labels" data-csv="1" value="${esc((D.hide_labels || []).join(", "))}"></div>`)}</div>
+        <div class="srow"><span class="lbl">Ausblende-Labels<small>Label-IDs, durch Komma getrennt; Entitäten mit diesen Labels erscheinen nicht</small></span><input class="inp w" data-set="hide_labels" data-csv="1" value="${esc((D.hide_labels || []).join(", "))}"></div></div>
       <div class="set glass"><h2>${icon("mdi:star")}Favoriten</h2>
         <p class="hint">Erscheinen auf der Übersicht unter dem Hausschnitt.</p>
         <div class="srow">${favs.length ? `<div class="pins sortl" style="padding-left:0" data-sort="favorites" data-axis="x">${favs.map((e) => chip(e, 'data-act="s-fav-del"')).join("")}</div>` : '<span class="lbl"><small>Noch keine Favoriten.</small></span>'}</div>
@@ -276,13 +276,13 @@ const EinstellungenMixin = (Base) => class extends Base {
         <p class="hint">Diese Werte stehen im Dach des Hausschnitts und auf der Seite „Energie“ (Energiefluss, Bilanz heute, Verlauf 24 h; die Wallbox steht weiter unten). Ein Tipp aufs Dach öffnet die Seite „Energie“; ohne Energiedaten die erste Verknüpfung.${autoH.pv || autoH.battery || autoH.power ? " Leere Felder füllt die Solar-Visualisierung automatisch (PV, Akku, AC-Hausverbrauch); der Netz-Sensor bleibt von Hand." : ""}</p>
         ${ent("pv", "PV-Leistung", "z. B. sensor.growatt_modbus_…_pv_power")}
         ${ent("battery", "Akku-Ladestand", "in %")}
-        ${ent("power", "Hausverbrauch", "z. B. dein AC-seitig berechneter Verbrauch; ohne Sensor unter „Erweitert“ berechnen lassen")}
-        ${ent("grid", "Netz", "positiv = Bezug, negativ = Einspeisung; getrennte Sensoren unter „Erweitert“")}
-        ${advanced(`<div class="srow"><span class="lbl">Speicher-Leistung<small>positiv = Laden, negativ = Entladen; leer = automatisch</small></span>
+        ${ent("power", "Hausverbrauch", "z. B. dein AC-seitig berechneter Verbrauch; ohne Sensor weiter unten berechnen lassen")}
+        ${ent("grid", "Netz", "positiv = Bezug, negativ = Einspeisung; getrennte Sensoren weiter unten")}
+        <div class="srow"><span class="lbl">Speicher-Leistung<small>positiv = Laden, negativ = Entladen; leer = automatisch</small></span>
           <input class="inp w" list="dl-sensor" data-set="energy.battery_power" value="${esc(D.energy.battery_power || "")}" placeholder="${calcOwn(this._hass, D, "bat") ? `leer = ${CALC_IDS.bat}` : "sensor.…"}"></div>
         <div class="srow"><span class="lbl">Netz: Vorzeichen umkehren<small>wenn dein Zähler Einspeisung positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.grid_invert" data-bool="1" ${D.energy.grid_invert ? "checked" : ""}><span></span></label></div>
         <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet${batAuto ? "; automatisch an, weil die Speicher-Leistung aus dem Energie-Dashboard kommt (dort ist Entladen positiv)" : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${batInv ? "checked" : ""}><span></span></label></div>
-        ${calcSettingsHTML(this._hass, D)}`)}
+        ${calcSettingsHTML(this._hass, D)}
         <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
       ${this._setForecast(D)}
       ${this._setWacht(D)}
@@ -339,8 +339,8 @@ const EinstellungenMixin = (Base) => class extends Base {
       <p class="hint">Karte „Vorhersage“ auf der Übersicht: kompakt mit dem Wetter der nächsten Tage${wid ? ` (${esc(wid)}, wie im Wandpanel eingestellt)` : ""}, dem erwarteten PV-Ertrag und dem wichtigsten Beschattungshinweis. Die Solarprognose kommt automatisch aus Forecast.Solar oder Solcast (${esc(found)}); eigene Sensoren in kWh oder Wh hier eintragen.</p>
       <div class="srow"><span class="lbl">Karte „Vorhersage“ zeigen</span><label class="tgl"><input type="checkbox" data-set="forecast.enabled" data-bool="1" ${F.enabled !== false ? "checked" : ""}><span></span></label></div>
       <div class="srow"><span class="lbl">Solarprognose zeigen</span><label class="tgl"><input type="checkbox" data-set="forecast.solar" data-bool="1" ${F.solar !== false ? "checked" : ""}><span></span></label></div>
-      ${advanced(`${inp("solar_today", "PV-Prognose heute", "Energie in kWh; leer = automatisch")}
-      ${inp("solar_tomorrow", "PV-Prognose morgen", "Energie in kWh; leer = automatisch")}`)}
+      ${inp("solar_today", "PV-Prognose heute", "Energie in kWh; leer = automatisch")}
+      ${inp("solar_tomorrow", "PV-Prognose morgen", "Energie in kWh; leer = automatisch")}
     </div>`;
   }
 
@@ -352,10 +352,10 @@ const EinstellungenMixin = (Base) => class extends Base {
       <p class="hint">Karte „Grundlast &amp; Stromfresser“ auf der Seite „Energie“: je Nacht die ruhigste Stunde zwischen 0 und 5 Uhr (Hausverbrauch aus der Langzeitstatistik, wie im Energie-Dashboard), Verlauf der letzten 30 Nächte und die größten Verbraucher aus „Einzelne Geräte“ im Energie-Dashboard (sonst alle Energiezähler mit Gerät). Der PV-Ertrag bisher steht neben der Stundenprognose (Forecast.Solar, Solcast …) in der Karte „Vorhersage“.</p>
       ${this._ruleRow(D, "grundlast", "Grundlast gestiegen melden", "Hinweis")}
       ${this._ruleRow(D, "pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung")}
-      ${advanced(`${nm("base_pct", "Grundlast: Anstieg ab", "Schnitt der letzten 3 Nächte gegen die 4 Wochen davor", "%", 5, 200)}
+      ${nm("base_pct", "Grundlast: Anstieg ab", "Schnitt der letzten 3 Nächte gegen die 4 Wochen davor", "%", 5, 200)}
       ${nm("base_w", "Grundlast: mindestens", "so viel mehr, damit kleine Schwankungen nicht melden", "W", 5, 2000)}
       ${nm("pv_pct", "PV-Ertrag: melden unter", "Anteil der Prognose bis jetzt; Entwarnung 10 Punkte darüber", "%", 10, 95)}
-      ${nm("pv_kwh", "PV-Ertrag: erst ab", "so viel muss bis jetzt erwartet sein (nicht am frühen Morgen oder an trüben Tagen)", "kWh", 1, 50)}`)}
+      ${nm("pv_kwh", "PV-Ertrag: erst ab", "so viel muss bis jetzt erwartet sein (nicht am frühen Morgen oder an trüben Tagen)", "kWh", 1, 50)}
     </div>`;
   }
 
@@ -382,9 +382,9 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${tg("header", "In der Kopfzeile", "der wichtigste nächste Eintrag; am Handy nur die Abfuhr am Vorabend")}
       ${tg("saver", "Im Bildschirmschoner", "Abfuhr und bis zu drei Termine von heute und morgen")}
       ${tg("page", "Seite „Kalender“", "Familienkalender als Monat im Menü")}
-      ${advanced(`
+      
       <div class="srow"><span class="lbl">Abfuhr hervorheben ab<small>Uhr am Vorabend; am Morgen der Abfuhr bis 10 Uhr</small></span><input class="inp s" type="number" min="12" max="23" data-set="termine.evening" data-num="1" value="${esc(String(T.evening ?? 17))}"><span class="rl">Uhr</span></div>
-      <div class="srow"><span class="lbl">Vorausschau<small>Tage, für den Tooltip in der Kopfzeile</small></span><input class="inp s" type="number" min="1" max="14" data-set="termine.days" data-num="1" value="${esc(String(T.days ?? 7))}"><span class="rl">Tage</span></div>`)}
+      <div class="srow"><span class="lbl">Vorausschau<small>Tage, für den Tooltip in der Kopfzeile</small></span><input class="inp s" type="number" min="1" max="14" data-set="termine.days" data-num="1" value="${esc(String(T.days ?? 7))}"><span class="rl">Tage</span></div>
       <div class="fl-title">Kalender</div>
       ${cals.length ? cals.map(row).join("") : '<p class="hint">Keine Kalender gefunden. Waste Collection Schedule oder eine andere Kalender-Integration in Home Assistant einrichten.</p>'}
     </div>`;
@@ -425,9 +425,9 @@ const EinstellungenMixin = (Base) => class extends Base {
           <input class="inp w" list="dl-sensor" data-set="price.sensor" value="${esc(P.sensor || "")}" placeholder="sensor.…"></div>
         ${ct("surcharge_ct", "Aufschlag auf den Sensorpreis", "wenn der Sensor nur den Börsenpreis liefert: Netzentgelt, Steuern, Umlagen", -50, 100)}
         ${ct("fixed_ct", "Fester Preis", "ohne Preissensor", 0, 200)}
-        ${advanced(`
+        
         ${ct("feed_in_ct", "Einspeisevergütung", "für die Bilanz heute", 0, 100)}
-        <div class="srow"><span class="lbl">Günstiges Zeitfenster<small>Länge in Stunden, z. B. für eine Ladung des Autos</small></span><input class="inp s" type="number" min="1" max="12" data-set="price.window_h" data-num="1" value="${P.window_h}"><span class="rl">h</span></div>`)}</div>`;
+        <div class="srow"><span class="lbl">Günstiges Zeitfenster<small>Länge in Stunden, z. B. für eine Ladung des Autos</small></span><input class="inp s" type="number" min="1" max="12" data-set="price.window_h" data-num="1" value="${P.window_h}"><span class="rl">h</span></div></div>`;
   }
 
   _setWater(D) {
@@ -444,9 +444,9 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${nm("gas_ct", "Gaspreis", "Arbeitspreis", "ct/kWh", 0, 100, 0.1)}
         ${ent("valve", "Hauptventil", "an Meldungen „Dauerfluss“ und ausgelösten Wassermeldern: „Hauptventil schließen“, immer mit Rückfrage", c.valve, "dl-all")}
         ${this._ruleRow(D, "water_flow", "Dauerfluss nachts melden", "Warnung")}
-        ${advanced(`${nm("gas_kwh_m3", "Gas: kWh je m³", "Brennwert × Zustandszahl von der Gasrechnung; nur bei Zählern in m³", "kWh/m³", 1, 20, 0.01)}
+        ${nm("gas_kwh_m3", "Gas: kWh je m³", "Brennwert × Zustandszahl von der Gasrechnung; nur bei Zählern in m³", "kWh/m³", 1, 20, 0.01)}
         <div class="srow"><span class="lbl">Dauerfluss: Nachtfenster<small>von – bis, auch über Mitternacht; nur in dieser Zeit wird gezählt</small></span><input class="inp s" type="time" data-set="alerts.flow_from" value="${esc(A.flow_from || "00:00")}"><input class="inp s" type="time" data-set="alerts.flow_to" value="${esc(A.flow_to || "05:00")}"></div>
-        <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div>`)}</div>`;
+        <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div></div>`;
   }
 
   /** Lüftung: Integration „Lüftung CW300“ automatisch, sonst Entitäten und Modi frei zuordnen (Label „Haus Lüftung“). */
@@ -467,8 +467,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${tgl("enabled", "Lüftung zeigen", "Karte auf der Seite „Klima“", V.enabled !== false)}
         ${E.modus ? `${this._ruleRow(D, "lueftung", "Störung und Filterwechsel melden", D.maintenance && D.maintenance.cw300 === false ? "Störung als Alarm (nach einer Minute), Filter als Hinweis" : "Störung als Alarm (nach einer Minute); den Filter meldet die Wartung (Aufgabe „Lüftungsfilter“)")}
         ${tgl("house_mode", "Mit dem Hausmodus koppeln", "Abwesend und Urlaub stellen die Lüftung auf „Abwesend“, zurück zu Hause wieder auf „Normal“ (nur wenn sie noch auf „Abwesend“ steht; eine ausgeschaltete Lüftung bleibt aus)", !!V.house_mode)}` : ""}
-        ${(cw ? advanced : (x) => x)(`<div class="fl-title">Entitäten</div>${LV_FIELDS.map(fld).join("")}
-        ${opts.length ? `<div class="fl-title">Modi</div><p class="hint">Welche Option von ${esc(E.modus)} welcher Modus ist; Hausmodus, Luftqualität und Wanddisplay schalten darüber.</p>${LV_MODE_KEYS.map(modeRow).join("")}` : ""}`)}</div>`;
+        <div class="fl-title">Entitäten</div>${LV_FIELDS.map(fld).join("")}
+        ${opts.length ? `<div class="fl-title">Modi</div><p class="hint">Welche Option von ${esc(E.modus)} welcher Modus ist; Hausmodus, Luftqualität und Wanddisplay schalten darüber.</p>${LV_MODE_KEYS.map(modeRow).join("")}` : ""}</div>`;
   }
 
   /** Kameras: mit UniFi Protect alles automatisch (Kameras, Privatsphäre-Modus), sonst die Kameras der Seite Sicherheit
@@ -538,7 +538,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${tg("photo_caption", "Beschriftung", "Titel, Aufnahmeort und Datum des Fotos, falls vorhanden")}
       <div class="srow"><span class="lbl">Stand<small data-foto-status="1">${this._fotoStatusText()}</small></span><button class="pbtn" data-act="s-fotos-refresh">${icon("mdi:refresh")}Jetzt laden</button></div>` : ""}
       ${tg("wander", "Wandern lassen", "aus = Uhr und Infos bleiben mittig; an = jede Minute ein Stück versetzt gegen Einbrennen (bei OLED sinnvoll, LCDs wie im iPad brennen kaum ein)")}
-      ${advanced(`      <div class="srow"><span class="lbl">Wetter<small>leer = automatisch${autoW ? ` (${esc(autoW)})` : ""}</small></span><input class="inp w" list="dl-weather" data-set="wallpanel.weather" value="${esc(W.weather || "")}" placeholder="weather.…"></div>`)}
+            <div class="srow"><span class="lbl">Wetter<small>leer = automatisch${autoW ? ` (${esc(autoW)})` : ""}</small></span><input class="inp w" list="dl-weather" data-set="wallpanel.weather" value="${esc(W.weather || "")}" placeholder="weather.…"></div>
       <div class="srow"><span class="lbl">Bewegungsmelder am Panel<small>weckt wie eine Berührung, z. B. binary_sensor.flur_bewegung</small></span><input class="inp w" list="dl-motion" data-set="wallpanel.wake_entity" value="${esc(W.wake_entity || "")}" placeholder="binary_sensor.…"></div>
       <div class="srow"><button class="pbtn" data-act="s-saver-test">${icon("mdi:power-sleep")}Bildschirmschoner zeigen</button><span class="lbl"><small>Tippen beendet ihn wieder.</small></span></div>
       <datalist id="dl-weather">${ids.filter((e) => e.startsWith("weather.")).map((e) => `<option value="${esc(e)}">`).join("")}</datalist>
@@ -570,7 +570,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <p class="hint techfound">${esc(found(ew, [ew && `Raum ${areaName(ew.area)}`, ew && ew.power && "Ladeleistung", ew && ew.mode && "Lademodus", ew && ew.soc && "Ladestand", ew && ew.limit && "Ziel"]))}</p>
       ${tg("wallbox.enabled", W.enabled !== false, "Wallbox-Karte anzeigen")}
       <div class="srow"><span class="lbl">Raum</span>${areaSel("wallbox.area", W.area, AW.area)}</div>
-      ${(ew ? advanced : (x) => x)(`
+      
       ${fld("wallbox", "power", "Ladeleistung", "W oder kW", AW.power)}
       ${fld("wallbox", "mode", "Lademodus", "Auswahl (select)", AW.mode)}
       ${fld("wallbox", "soc", "Ladestand Auto", "%", AW.soc)}
@@ -578,7 +578,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${fld("wallbox", "energy", "Geladen (Sitzung)", "kWh", AW.energy)}
       ${fld("wallbox", "range", "Reichweite", "km", AW.range)}
       ${fld("wallbox", "connected", "Fahrzeug angesteckt", "binary_sensor", AW.connected)}
-      ${fld("wallbox", "charging", "Lädt", "binary_sensor", AW.charging)}`)}
+      ${fld("wallbox", "charging", "Lädt", "binary_sensor", AW.charging)}
       ${this._setWbModes(D, ew)}
     </div>`;
     return `<div class="set glass"><h2>${icon("mdi:heating-coil")}Heizung</h2>
@@ -610,13 +610,13 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="fl-title">Heizkurve</div>
       ${fld("heating", "curve", "Heizkurve (Soll-Vorlauf)", "Sensor der Integration mit Attributen slope, level, curve …", AH.curve)}
       ${fld("heating", "flow", "Vorlauf Ist", "", AH.flow)}
-      ${(eh && eh.curve ? advanced : (x) => x)(`
+      
       ${fld("heating", "outdoor", "Außentemperatur", "für die Heizungs-Analyse und die Heizkurve ohne Sensor", AH.outdoor)}
       ${fld("heating", "mixer", "Mischer-Stellgröße", "Sensor der Mischerregelung", AH.mixer)}
       ${tg("heating.manual_curve", H.manual_curve, "Heizkurve selbst berechnen", "ohne Integration: Werte unten, Formel wie in der Integration")}
       ${H.manual_curve || !(eh && eh.curve) ? `<div class="srow sub techman">
         ${[["slope", "Steilheit", 0.1, 3, 0.05], ["level", "Niveau K", -15, 15, 0.5], ["room", "Raum °C", 15, 28, 0.5], ["min", "Min °C", 15, 45, 1], ["max", "Max °C", 25, 70, 1], ["limit", "Heizgrenze °C", 5, 25, 1]]
-          .map(([k, t, mn, mx, st]) => `<label class="tml"><small>${t}</small><input class="inp xs" type="number" min="${mn}" max="${mx}" step="${st}" data-set="heating.manual.${k}" data-num="1" value="${M[k]}"></label>`).join("")}</div>` : ""}`)}
+          .map(([k, t, mn, mx, st]) => `<label class="tml"><small>${t}</small><input class="inp xs" type="number" min="${mn}" max="${mx}" step="${st}" data-set="heating.manual.${k}" data-num="1" value="${M[k]}"></label>`).join("")}</div>` : ""}
       <div class="fl-title">Heizungs-Analyse</div>
       <p class="hint">Karte auf der Klimaseite: wertet die letzten 30 Tage aus (Raumtemperaturen gegen Soll und Außentemperatur, Auskühlung in der Heizpause) und empfiehlt Heizkurve, Pause und Abgleich der Heizkreise.</p>
       <div class="srow"><span class="lbl">Heizpause nachts<small>Uhrzeit aus bis an; gleiche Zeit = keine Pause</small></span>
@@ -708,9 +708,9 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Kamera<small>leer = Kamera am selben Gerät${autoCam ? `: ${esc(autoCam)}` : ""}</small></span><input class="inp w" list="dl-cam" data-set="doorbell.camera" value="${esc(B.camera)}" placeholder="${esc(autoCam || "camera.…")}"></div>
       <div class="srow"><span class="lbl">Standbild bei jedem Klingeln merken<small>für die Zeitleiste „Was war los?“ auf der Seite Sicherheit; Bilder bleiben 7 Tage</small></span><label class="tgl"><input type="checkbox" data-set="doorbell.snapshots" data-bool="1" ${B.snapshots !== false ? "checked" : ""}><span></span></label></div>
       <div class="srow"><span class="lbl">Türöffner für „Tür öffnen“<small>optional; Schloss, Schalter (z. B. KNX-Türöffner), Taste oder Skript; muss zweimal getippt werden</small></span><input class="inp w" list="dl-lock" data-set="doorbell.lock" value="${esc(B.lock)}" placeholder="kein Türöffner"></div>
-      ${advanced(`
+      
       ${B.lock && /^(switch|input_boolean)\./.test(B.lock) ? `<div class="srow"><span class="lbl">Impuls<small>Sekunden, nach denen der Schalter wieder ausgeschaltet wird; 0 = nur einschalten (z. B. bei Treppenhausfunktion)</small></span><input class="inp s" type="number" min="0" max="30" data-set="doorbell.pulse" data-num="1" value="${B.pulse ?? 2}"></div>` : ""}
-      <div class="srow"><span class="lbl">Automatisch schließen nach<small>Sekunden; nach „Live“ oder „Tür öffnen“ bleibt es offen</small></span><input class="inp s" type="number" min="10" max="600" data-set="doorbell.timeout" data-num="1" value="${B.timeout}"></div>`)}
+      <div class="srow"><span class="lbl">Automatisch schließen nach<small>Sekunden; nach „Live“ oder „Tür öffnen“ bleibt es offen</small></span><input class="inp s" type="number" min="10" max="600" data-set="doorbell.timeout" data-num="1" value="${B.timeout}"></div>
       <div class="srow"><button class="pbtn" data-act="s-bell-test">${icon("mdi:bell-ring-outline")}Overlay testen</button><span class="lbl"><small>nutzt auch noch nicht gespeicherte Angaben; „Tür öffnen“ löst im Test wirklich aus</small></span></div>
     </div>`;
   }
@@ -754,9 +754,9 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="fl-title">Verhalten</div>
       <div class="srow"><span class="lbl">Wenn eine Warnung behoben ist<small>gilt für Warnungen, die gemeldet wurden</small></span>
         <select class="inp" data-set="push.resolved">${[["clear", "Meldung vom Handy entfernen"], ["notify", "Entwarnung senden"], ["none", "nichts tun"]].map(([k, t]) => `<option value="${k}" ${P.resolved === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-      ${advanced(`
+      
       <div class="srow"><span class="lbl">Sperrzeit<small>Minuten, bevor dieselbe Warnung erneut gemeldet wird (Alarme immer)</small></span><input class="inp s" type="number" min="0" max="1440" data-set="push.cooldown" data-num="1" value="${P.cooldown}"></div>
-      ${tg("push.persistent", "Zusätzlich als Benachrichtigung in Home Assistant", "erscheint unter der Glocke in der Seitenleiste und verschwindet, wenn behoben")}`)}
+      ${tg("push.persistent", "Zusätzlich als Benachrichtigung in Home Assistant", "erscheint unter der Glocke in der Seitenleiste und verschwindet, wenn behoben")}
       <div class="srow"><button class="pbtn" data-act="s-push-test">${icon("mdi:send")}Testmeldung senden</button>
         <span class="lbl"><small>${info ? (info.active.length ? `Im Hintergrund aktiv: ${info.active.map((a) => esc(a.title)).join(", ")}` : "Im Hintergrund ist gerade keine Warnung aktiv.") : ""} Einstellungen erst speichern, dann testen.</small></span></div>
     </div>`;
@@ -773,7 +773,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Hausmodus verwenden<small>aus = immer „Zuhause“, alle Regeln gelten</small></span>${tg("house_mode.enabled", H.enabled !== false)}</div>
       <div class="fl-title">Automatik</div>
       <div class="srow"><span class="lbl">Abwesend, wenn alle Personen weg sind<small>Zurück auf „Zuhause“, sobald jemand heimkommt (Personen-Entitäten)</small></span>${tg("house_mode.auto_away", H.auto_away)}</div>
-      ${advanced(`<div class="srow"><span class="lbl">Verzögerung bis Abwesend<small>Minuten – verhindert Umschalten bei kurzen Wegen</small></span><input class="inp s" type="number" min="0" max="240" data-set="house_mode.away_delay" data-num="1" value="${H.away_delay}"></div>`)}
+      <div class="srow"><span class="lbl">Verzögerung bis Abwesend<small>Minuten – verhindert Umschalten bei kurzen Wegen</small></span><input class="inp s" type="number" min="0" max="240" data-set="house_mode.away_delay" data-num="1" value="${H.away_delay}"></div>
       <div class="srow"><span class="lbl">Nacht nach Uhrzeit<small>nur aus „Zuhause“; morgens zurück auf „Zuhause“</small></span>
         <input class="inp s" type="time" data-set="house_mode.night_start" value="${esc(H.night_start)}"><span class="rl">bis</span><input class="inp s" type="time" data-set="house_mode.night_end" value="${esc(H.night_end)}">${tg("house_mode.auto_night", H.auto_night)}</div>
       <div class="fl-title">Alarmanlage</div>
@@ -889,7 +889,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${bi.map(([k, t, l]) => this._ruleRow(D, k, t, l) + (k === "battery" ? `<div class="srow"><span class="lbl">Batterie kritisch / schwach<small>in %; „kritisch“ meldet, „schwach“ zeigt die Batterieliste</small></span>
         <input class="inp s" type="number" min="1" max="99" data-set="battery_critical" data-num="1" value="${D.battery_critical}">
         <input class="inp s" type="number" min="1" max="99" data-set="battery_low" data-num="1" value="${D.battery_low}"></div>` : "")).join("")}
-      ${advanced(`
+      
       <div class="srow"><span class="lbl">Fenster und Türen erst melden nach<small>Minuten offen; 0 = sofort</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.contacts_min" data-num="1" value="${A.contacts_min || 0}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko ab<small>% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter</small></span><input class="inp s" type="number" min="50" max="90" data-set="alerts.mold_hum" data-num="1" value="${A.mold_hum || 65}"></div>
       <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>
@@ -899,7 +899,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Frostgefahr unter / Hitze im Raum über<small>°C</small></span>
         <input class="inp s" type="number" min="-10" max="10" data-set="alerts.frost_min" data-num="1" value="${A.frost_min ?? 3}">
         <input class="inp s" type="number" min="20" max="45" data-set="alerts.heat_max" data-num="1" value="${A.heat_max ?? 28}"></div>
-      <div class="srow"><span class="lbl">Temperaturen erst melden nach<small>Minuten jenseits der Grenze, damit eine kurz offene Kühlschranktür nicht meldet; Entwarnung 1 °C zurück</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.temp_min" data-num="1" value="${A.temp_min ?? 30}"></div>`)}
+      <div class="srow"><span class="lbl">Temperaturen erst melden nach<small>Minuten jenseits der Grenze, damit eine kurz offene Kühlschranktür nicht meldet; Entwarnung 1 °C zurück</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.temp_min" data-num="1" value="${A.temp_min ?? 30}"></div>
       <div class="fl-title">Eigene Regeln</div>
       ${rules ? modeLegend("Regel gilt in den markierten Hausmodi") : ""}
       ${rules || '<p class="hint">Noch keine eigenen Regeln. Beispiele: Speicher oben unter 45 °C, Kamin über 85 °C, Akku unter 15 %, Waschmaschine seit 3 Stunden an.</p>'}

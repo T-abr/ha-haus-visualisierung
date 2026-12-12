@@ -1,5 +1,5 @@
 /* Haus Visualisierung – Aufbereitung der Einstellungen: Seitenleiste mit Bereichen (nur der aktuelle ausgeklappt) und
- * Abschnitten, Markierungen (ungespeichert, Einrichtungs-Check), Hinweise als ⓘ statt Fließtext und „Erweitert“. Arbeitet auf dem fertigen
+ * Abschnitten, Markierungen (ungespeichert, Einrichtungs-Check), Hinweise als ⓘ statt Fließtext. Arbeitet auf dem fertigen
  * HTML der Bereiche: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`; angezeigt wird immer nur einer. */
 
 import { esc, icon } from "./grundlagen.js";
@@ -57,8 +57,6 @@ const secKey = (h2) => norm(plain(noInstant(h2))).replace(/[^a-z0-9]+/g, "-").re
 const SEC_RE = /^<div class="set glass([^"]*)"([^>]*)><h2>([\s\S]*?)<\/h2>/;
 const splitSecs = (html) => html.split(/(?=<div class="set glass)/);
 
-/** Zeilen, die selten gebraucht werden, eingeklappt unter „Erweitert“ (offen bleibt, was man geöffnet hat). */
-const advanced = (rows) => (rows.trim() ? `<details class="sadv"><summary data-act="s-adv">${icon("mdi:tune-variant")}Erweitert${icon("mdi:chevron-down", "chev")}</summary>${rows}</details>` : "");
 
 /* ---------- Was je Abschnitt gespeichert wird (für den Punkt „ungespeichert“) ---------- */
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
@@ -140,7 +138,6 @@ function tipHints(rest) {
 function sectionize(p, body, D) {
   useCss(STIL);
   const checks = setupChecks(p._hass, p._layout || D), marks = checkMarks(checks);
-  const adv = p._advOpen || (p._advOpen = new Set());
   // Stile und Auswahllisten gelten für alle Abschnitte; sie stehen oft vor dem nächsten Abschnitt und landeten sonst im vorigen
   let pre = "";
   body = body.replace(/<style>[\s\S]*?<\/style>|<datalist\b[\s\S]*?<\/datalist>/g, (m) => { pre += m; return ""; });
@@ -151,9 +148,8 @@ function sectionize(p, body, D) {
     const [all, cls, attrs, h2] = m, k = secKey(h2), w = marks.get(k);
     const { intro, rest: body2 } = tipHints(tipRows(chunk.slice(all.length)));
     const ib = intro ? infoBtn(intro, "ibtn ihead") : "";
-    const rest = body2.replace(/<details class="sadv">/g, `<details class="sadv"${adv.has(k) ? " open" : ""}>`);
     secs.push({ k, h2, mark: w,
-      html: `<div class="set glass${cls}${secDirty(p, k) ? " dirty" : ""}"${attrs} data-sk="${k}"><h2>${h2}${markHTML(w)}${ib}</h2>${rest}` });
+      html: `<div class="set glass${cls}${secDirty(p, k) ? " dirty" : ""}"${attrs} data-sk="${k}"><h2>${h2}${markHTML(w)}${ib}</h2>${body2}` });
   }
   return { pre, secs };
 }
@@ -218,16 +214,10 @@ function markDirty(p, tabDirty) {
   if (tabDirty) root.querySelectorAll(".stab[data-tab]").forEach((b) => b.classList.toggle("dirty", tabDirty(b.dataset.tab)));
 }
 
-/** Tipps auf „Erweitert“ und ⓘ-Hinweise. true = erledigt. */
+/** Tipps auf ⓘ-Hinweise. true = erledigt. */
 function settingsNavAction(p, act, t) {
   useCss(STIL);
   switch (act) {
-    case "s-adv": {
-      // der Browser klappt <details> erst nach dem Klick um
-      const d = t.closest("details"), sec = t.closest(".set[data-sk]"), s = p._advOpen || (p._advOpen = new Set());
-      if (d && sec) { if (d.open) s.delete(sec.dataset.sk); else s.add(sec.dataset.sk); }
-      return true;
-    }
     case "s-info": {
       // ⓘ in der Überschrift: Einführung des Abschnitts; in einer Zeile: ihre Erklärung; „ⓘ Hinweis“: der Absatz
       const sec = t.closest(".set"), box = t.classList.contains("ihead") ? sec : t.closest(".lbl, .hint");
@@ -239,4 +229,4 @@ function settingsNavAction(p, act, t) {
   }
 }
 
-export { advanced, markDirty, secIndex, secKey, sectionize, settingsNavAction, sideHTML, tabOfSec };
+export { markDirty, secIndex, secKey, sectionize, settingsNavAction, sideHTML, tabOfSec };
