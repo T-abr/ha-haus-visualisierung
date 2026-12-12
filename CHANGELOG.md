@@ -2,6 +2,23 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.1.1 – 2026-12-12
+
+### Behoben
+- Energie-Seite, Jahresansicht: Die Achsenbeschriftung „1,5 MWh“ ragte seit der Mindestschrift 12 px links über die Karte hinaus; der Rand für die Beschriftung ist jetzt breiter.
+
+### Geändert
+- Einstellungen: Den eingeklappten Teil „Erweitert“ gibt es nicht mehr, jeder Abschnitt zeigt alle Zeilen direkt an.
+
+### Verbessert
+- Grundriss, 3D-Ansicht: Das Dach ist keine gestrichelte Skizze mehr. Neuer Dachstil wählbar (Einstellungen → Haus → Grundriss):
+  „Glasdach“ (Standard, bläulich durchsichtig mit leuchtenden Kanten, Sparren und First; das oberste Geschoss bleibt sichtbar)
+  oder „Bauplan“ (durchgezogene Linien mit Sparren und betontem First). Gilt für alle Dachformen.
+
+### Tests
+- Bedienprüfung „grundriss“: Dachstil Glas/Bauplan, Sparren, First, Auswahl in den Einstellungen; Backend-Test für `dach_stil`.
+- Bedienprüfung „Einstellungen“: alle Zeilen ohne Aufklappen sichtbar.
+
 ## 4.1.0 – 2026-12-12
 
 ### Neu
