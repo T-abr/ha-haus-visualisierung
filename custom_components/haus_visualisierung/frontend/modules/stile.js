@@ -656,6 +656,13 @@ details[open]>summary.shead{padding-bottom:2px}
 .nav{position:relative}
 .nbadge{position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#ffa046;color:#1a1206;font:600 10px/16px var(--hv-font, inherit);font-style:normal;text-align:center;display:none}
 .nbadge.on{display:block}.nbadge.alarm{background:var(--hv-alert);color:#fff;animation:apulse 1.6s infinite}
+/* Glocke der Alarme (navigation.js bellHTML): Kopfzeile der Übersicht, sonst schwebend oben rechts über dem Seitentitel */
+.hvbell{position:relative;flex:none;width:40px;height:40px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:var(--hv-surface);color:var(--hv-dim)}
+.hvbell ha-icon{--mdc-icon-size:22px}.hvbell .nbadge{top:-2px;left:auto;right:-4px}
+.hvbell.active{color:var(--hv-text);box-shadow:inset 0 0 0 1.5px rgba(124,196,255,.5)}
+.dtop .hvbell,.hbar .hvbell,.hero .hvbell{width:34px;height:34px}.dtop .hvbell ha-icon,.hbar .hvbell ha-icon,.hero .hvbell ha-icon{--mdc-icon-size:20px}
+.wrap.bp{position:relative}.hvbell.float{position:absolute;top:0;right:0;z-index:2}.wrap.bp>.ptitle{padding-right:52px}
+.app:not(.narrow) .rail .nhide{display:none}
 .altab{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:var(--hv-surface);border:1px solid var(--hv-line);color:var(--hv-dim);font-size:13px}
 .altab ha-icon{--mdc-icon-size:16px}.altab.sm{padding:5px 11px;font-size:12px}
 .altab.on{background:rgba(124,196,255,.16);border-color:rgba(124,196,255,.4);color:var(--hv-text)}

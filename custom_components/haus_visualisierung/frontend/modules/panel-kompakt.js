@@ -1,19 +1,20 @@
 /* Haus Visualisierung – Kompakt-Seiten (Dichte „kompakt“): Zeilen statt Kacheln.
  * Wird in panel.js mit den anderen Teilen zur Klasse des Panels zusammengesetzt. */
 
-import { dom, entName, esc, icon, isOn, num, weit } from "./grundlagen.js";
+import { dom, entName, esc, icon, weit } from "./grundlagen.js";
 import { CTRL_DOMAINS, langCls, rowHTML, rowsSectionHTML, tileHTML, vchipHTML } from "./bausteine.js";
 import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
 import { sparkHTML } from "./klima.js";
 import { ventCardHTML } from "./lueftung.js";
 import { airCardHTML, airSlotHTML } from "./luft.js";
-import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
+import { camCardHTML, camCfg } from "./kameras.js";
 import { battOpts } from "./wartung.js";
 import { pageEmpty } from "./hausschnitt.js";
 import { zlCard } from "./zeitleiste.js";
 import { haCardHTML } from "./heizanalyse.js";
 import { findLink } from "./erkennung.js";
+import { bellHTML, CLIM_JUMPS, jumpBtnsHTML } from "./navigation.js";
 
 const KompaktMixin = (Base) => class extends Base {
   /* ---------- Kompakt-Seiten ---------- */
@@ -54,6 +55,7 @@ const KompaktMixin = (Base) => class extends Base {
         ${a.covers.length ? `<button class="pbtn" data-act="area-covers" data-svc="open_cover" data-area="${esc(a.id)}" title="Rollos auf">${icon("mdi:arrow-up")}</button><button class="pbtn" data-act="area-covers" data-svc="close_cover" data-area="${esc(a.id)}" title="Rollos zu">${icon("mdi:arrow-down")}</button>` : ""}
         ${prev ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(prev.id)}" title="${esc(prev.name)}">${icon("mdi:chevron-left")}</button>` : ""}
         ${next ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(next.id)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
+        ${bellHTML(false)}
       </div></div>
       ${values.length ? `<div class="vstrip">${values.map((e) => vchipHTML(h, e, a)).join("")}</div>` : ""}
       ${this._techCards(a)}
@@ -102,11 +104,11 @@ const KompaktMixin = (Base) => class extends Base {
   _vClimateDense() {
     const m = this._model, h = this._hass;
     const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h);
-    if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1></div>${vent}`;
+    if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
     let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span>
-      <span class="psub" data-u="chip" data-k="heat"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${this._climKindTog()}</div>
+      <span class="psub" data-u="chip" data-k="heat"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climKindTog()}</div>
       ${this._climCards()}${vent}`;
     for (const f of m.floors) {
       const list = f.areas.filter((a) => a.tempId || a.climates.length);
@@ -130,7 +132,7 @@ const KompaktMixin = (Base) => class extends Base {
     const contacts = pairs("contact"), safety = pairs("safety"), locks = pairs("lock"), pres = pairs("presence"), cams = pairs("camera");
     if (!contacts.length && !safety.length && !locks.length && !pres.length && !cams.length)
       return pageEmpty("Sicherheit", "mdi:shield-off-outline", "Keine Fenster-/Türkontakte, Schlösser, Melder oder Kameras gefunden.");
-    const camLink = cams.length && pvPanel(h) && camCfg(this._layout) ? null : findLink(this._hass, this._layout, /protect|kamera|camera/i);
+    const camLink = findLink(this._hass, this._layout, /protect|kamera|camera/i);
     const sec = (title, ic, list, collapsed) => {
       if (!list.length) return "";
       collapsed = collapsed && !weit(); // große Monitore: immer offen
@@ -147,15 +149,9 @@ const KompaktMixin = (Base) => class extends Base {
       ${zlCard()}`;
   }
 
-  _vBatteriesDense() {
+  /** Teil „Batterien“ der Seite „Pflege“ in „Kompakt“: Zeilen, „In Ordnung“ eingeklappt (B aus _battLists) */
+  _battPartDense(B) {
     const m = this._model, h = this._hass, L = this._layout;
-    const list = m.batteries.filter((b) => !b.areaId || !L.hidden_areas.includes(b.areaId))
-      .map((b) => ({ ...b, v: dom(b.eid) === "binary_sensor" ? (isOn(h.states[b.eid]) ? 0 : 100) : num(h.states[b.eid]) }))
-      .sort((x, y) => (x.v ?? 101) - (y.v ?? 101));
-    if (!list.length) return pageEmpty("Batterien", "mdi:battery-unknown", "Keine Batterie-Sensoren gefunden.");
-    const crit = list.filter((b) => b.v !== null && b.v < L.battery_critical);
-    const low = list.filter((b) => b.v !== null && b.v >= L.battery_critical && b.v < L.battery_low);
-    const ok = list.filter((b) => b.v === null || b.v >= L.battery_low);
     const sec = (title, ic, items, collapsed) => {
       if (!items.length) return "";
       collapsed = collapsed && !weit(); // große Monitore: immer offen
@@ -163,8 +159,7 @@ const KompaktMixin = (Base) => class extends Base {
       const head = `${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span><span class="sp"></span>${collapsed ? icon("mdi:chevron-down", "chev") : ""}`;
       return collapsed ? `<details class="section glass"><summary class="shead">${head}</summary>${rows}</details>` : `<div class="section glass${langCls(items)}"><div class="shead">${head}</div>${rows}</div>`;
     };
-    return `<div class="ptitle"><h1>Batterien</h1><span class="psub">${list.length} Geräte · kritisch unter ${L.battery_critical} %, schwach unter ${L.battery_low} %</span></div>
-      <div class="sgrid">${sec("Kritisch", "mdi:battery-alert-variant-outline", crit)}${sec("Schwach", "mdi:battery-30", low)}${sec("In Ordnung", "mdi:battery-check", ok, true)}</div>`;
+    return `<div class="sgrid">${sec("Kritisch", "mdi:battery-alert-variant-outline", B.crit)}${sec("Schwach", "mdi:battery-30", B.low)}${sec("In Ordnung", "mdi:battery-check", B.ok, true)}</div>`;
   }
 };
 

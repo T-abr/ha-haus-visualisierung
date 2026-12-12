@@ -204,5 +204,5 @@ function findLink(h, L, re) {
 
 export {
   activeLinks, energieAuto, findLink, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
-  labelled, labelledAreas, linkInstalled, platformOf, prefsSources, ROLLEN, sameDevice,
+  labelled, labelledAreas, linkInstalled, linkSeg, platformOf, prefsSources, ROLLEN, sameDevice,
 };

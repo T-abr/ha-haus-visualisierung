@@ -24,7 +24,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 
 | Bereich | Was die Visualisierung kann |
 | --- | --- |
-| **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima, Sicherheit und Batterien, Szenen je Raum |
+| **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima und Sicherheit, Seite „Pflege“ (Wartung und Batterien), Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“, Heizungs-Analyse mit Empfehlungen für Heizkurve, Nachtpause und Abgleich |
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
@@ -130,10 +130,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Schnellzugriff** mit Szenen, „Gute Nacht“ und „Ich gehe“.
 - **Bedienung:** Lichter per Wischen dimmen, langes Drücken öffnet die Details. Auf großen Monitoren ist alles
   aufgeklappt und lange Listen laufen mehrspaltig, am Handy bleibt alles in einer Spalte.
-- **Navigation:** Am Computer stehen alle Seiten links. Auf dem Handy stehen unten 4 bis 8 feste Seiten mit großen,
-  beschrifteten Knöpfen (Standard: Übersicht, Licht, Klima, Sicherheit), alle übrigen Seiten, Verknüpfungen und die
-  Einstellungen öffnet „Mehr“ als Kacheln; liegt „Alarme“ dort, trägt „Mehr“ den Zähler. Anzahl und Seiten je Platz:
-  Einstellungen → Darstellung → „Navigation auf dem Handy“.
+- **Navigation:** Am Computer stehen die Seiten links, darunter als Schnellzugriff die Sprünge (Solar, Heizung, Kameras,
+  Lüftung) und eigene Verknüpfungen; Reihenfolge und Ausblenden: Einstellungen → Darstellung → „Navigation am Computer“.
+  Die Alarme stehen auf allen Geräten als **Glocke** mit Zähler oben rechts (Kopfzeile der Übersicht, Raumkopf, sonst
+  über dem Seitentitel). Auf dem Handy stehen unten 4 bis 8 feste Seiten mit großen, beschrifteten Knöpfen (Standard:
+  Übersicht, Licht, Klima, Sicherheit), alle übrigen Seiten, Verknüpfungen und die Einstellungen öffnet „Mehr“ als
+  Kacheln. Anzahl und Seiten je Platz: Einstellungen → Darstellung → „Navigation auf dem Handy“.
+- **Sprünge in den Fachseiten:** Energie hat Knöpfe zu Solar, Klima zu Heizung und Lüftung, Sicherheit zu Kameras
+  (jeweils nur, wenn das Panel installiert ist).
 - **Eingebettete Panels** (z. B. Solar, Protect, eigene Dashboards) mit fester Navigation und Haus-Farben.
   Verknüpfungen auf Panels, die nicht installiert sind, blendet das Menü aus. Solar, Solarthermie (Eintrag „Heizung“), Kameras (Protect
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
@@ -172,7 +176,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.
-- **Sammelseiten** Licht, Beschattung, Klima, Sicherheit und Batterien, nach Etagen und Räumen gruppiert, mit
+- **Sammelseiten** Licht, Beschattung, Klima und Sicherheit, nach Etagen und Räumen gruppiert, mit
   „Alle aus“, „Etage aus“ und „Auf/Zu“.
 - **Szenen je Raum:** Stimmungen wie Kino oder Essen im Panel anlegen (Lichter mit Helligkeit und Farbe, Rollos mit
   Position, Schalter; Vorlage aus dem aktuellen Zustand) und auf der Raumseite oder im Schnellzugriff mit einem Tipp
@@ -306,7 +310,7 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Kameras erreichbar sind. Ist die Integration [Protect Visualisierung](https://github.com/T-abr/ha-kamera-protect)
   installiert, zeigt die Karte die letzten Erkennungen (Person, Fahrzeug, Tier, Paket) und springt auf deren Seiten
   Live und Ereignisse, je Kamera direkt; ebenso das Klingel-Fenster (auf die Klingelkamera) und die Zeitleiste. Die
-  Navigation hat den Eintrag „Kameras“ wie „Solar“. Warnregel „Kameras“: Kamera länger als 5 Minuten offline, alle
+  Navigation hat den Eintrag „Kameras“ wie „Solar“, die Seite Sicherheit einen Knopf „Kameras“ im Kopf. Warnregel „Kameras“: Kamera länger als 5 Minuten offline, alle
   Kameras weg (eine Meldung „Protect nicht erreichbar“), Festplatte der Konsole meldet einen Fehler. Auf Wunsch
   schalten Abwesend und Urlaub den Privatsphäre-Modus gewählter Kameras aus und zurück zu Hause wieder ein.
   **Ohne Protect** nutzt die Visualisierung jede Kamera (`camera.*`) in einem Raum: Status und Warnregel (offline =
@@ -329,10 +333,12 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel oder Liste zum Abhaken; ohne Einstellung nach dem Namen.
   Dazu die Karte „Einkauf“ auf der Übersicht, „Einkauf 3“ in der Kopfzeile und die offenen Einkäufe im Bildschirmschoner.
 - **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
-  und Fälligkeit auf der Seite „Wartung“, „Erledigt“ für alle Benutzer, fällige Aufgaben als Hinweis in den Meldungen.
+  und Fälligkeit auf der Seite „Pflege“ (oben Wartung, darunter alle Batterien nach Ladestand; die Zahl an der
+  Navigation zählt fällige Aufgaben und kritische Batterien; alte Adressen `/wartung` und `/batterien` führen dorthin),
+  „Erledigt“ für alle Benutzer, fällige Aufgaben als Hinweis in den Meldungen.
   Fällig nach Zeit, nach Betriebsstunden (Stundenzähler) oder nach dem, was zuerst eintritt; der Filter der
   Lüftung CW300 erscheint automatisch als Aufgabe, „Erledigt“ setzt seine Laufzeit an der Lüftung zurück.
-  Batteriewechsel quittiert man auf der Seite „Batterien“ („Gewechselt“), die Wartung listet sie je Gerät mit Laufzeit.
+  Batteriewechsel quittiert man bei den Batterien („Gewechselt“), die Wartung listet sie je Gerät mit Laufzeit.
 - **Automationen** (nur für Administratoren): alle Automationen von Home Assistant mit Bereich, Beschreibung und
   „zuletzt ausgelöst“, Suche und Schalter zum Aktivieren. Einfache Automationen (ein Auslöser: Uhrzeit, Sonne oder
   Zustand; eine Aktion: schalten, Szene, Benachrichtigung) direkt anlegen, alles andere im Editor von Home Assistant.

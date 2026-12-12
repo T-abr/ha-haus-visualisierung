@@ -207,7 +207,7 @@ function battSectionHTML(h, m) {
       ${area || prev ? `<small>${[area ? esc(area.name) : "", prev].filter(Boolean).join(" · ")}</small>` : ""}</span>
     <span class="wbtns">${s.last === now ? `<button class="pbtn sm" data-act="batt-undo" data-eid="${esc(eid)}" title="Batteriewechsel von heute zurücknehmen">${icon("mdi:undo")}<span>Rückgängig</span></button>` : ""}</span></div>`;
   }).join("");
-  return `<div class="section glass wsec batt${langCls(items)}"><div class="shead">${icon("mdi:battery-sync-outline")}<span class="st">Batteriewechsel</span><span class="gc">${items.length}</span><span class="sp"></span><button class="sbtn" data-act="go" data-to="batterien">${icon("mdi:battery-heart-variant")}Batterien</button></div>
+  return `<div class="section glass wsec batt${langCls(items)}"><div class="shead">${icon("mdi:battery-sync-outline")}<span class="st">Batteriewechsel</span><span class="gc">${items.length}</span></div>
     <div class="wlist">${rows}</div></div>`;
 }
 
@@ -223,17 +223,16 @@ function updateWt(el, ctx) {
   if (sig !== el.dataset.sig) { el.dataset.sig = sig; ctx._dirty = true; ctx._schedule(); }
 }
 
-function maintPageHTML(L, isAdmin, h, m) {
+/** Teil „Wartung“ der Seite „Pflege“: { n, due, edit, html }; html leer, wenn es weder Aufgaben noch quittierte Batteriewechsel gibt */
+function maintPartHTML(L, isAdmin, h, m) {
   useCss(STIL);
   const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/wartungsplaner">${icon("mdi:pencil")}Aufgaben bearbeiten</button>` : "";
-  const list = maintList(L, h), batt = battSectionHTML(h, m);
-  if (!list.length) return `<div class="ptitle"><h1>Wartung</h1><span class="sp"></span>${edit}</div>
-    ${batt ? `<div class="wgrid">${batt}</div>` : `<div class="glass empty">${icon("mdi:wrench-clock")}Noch keine Wartungsaufgaben.<br><small>Anlegen unter Einstellungen → Haustechnik → Wartungsplaner, z. B. Lüftungsfilter, Rauchmelder oder Kaminkehrer.</small></div>`}`;
+  const list = maintEnabled(L) ? maintList(L, h) : [], batt = maintEnabled(L) ? battSectionHTML(h, m) : "";
   const due = list.filter((i) => i.status === "due"), soon = list.filter((i) => i.status === "soon"), ok = list.filter((i) => i.status === "ok");
   const sec = (title, ic, items, cls = "") => items.length ? `<div class="section glass wsec ${cls}${langCls(items)}"><div class="shead${cls === "due" ? " alert" : ""}">${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span></div>
     <div class="wlist">${items.map(rowHTML).join("")}</div></div>` : "";
-  return `<div class="ptitle"><h1>Wartung</h1><span class="psub">${list.length} ${list.length === 1 ? "Aufgabe" : "Aufgaben"}${due.length ? ` · ${due.length} fällig` : " · nichts fällig"}</span><span class="sp"></span>${edit}</div>
-    <div class="wgrid" data-u="wthrs" data-sig="${esc(hrsSig(L, h))}">${sec("Fällig", "mdi:wrench-clock", due, "due")}${sec("Demnächst", "mdi:calendar-clock", soon, "soon")}${sec("Später", "mdi:calendar-check", ok)}${batt}</div>`;
+  const html = list.length || batt ? `<div class="wgrid" data-u="wthrs" data-sig="${esc(hrsSig(L, h))}">${sec("Fällig", "mdi:wrench-clock", due, "due")}${sec("Demnächst", "mdi:calendar-clock", soon, "soon")}${sec("Später", "mdi:calendar-check", ok)}${batt}</div>` : "";
+  return { n: list.length, due: due.length, edit, html };
 }
 
 /** Erledigt (heute) bzw. letztes Erledigt zurücknehmen; das Backend schickt den neuen Stand auch an andere Geräte */
@@ -310,4 +309,4 @@ function maintSettingsHTML(D, ruleRow = "", h = null) {
       ${TEMPLATES.map(([k, title, ic]) => `<button class="pbtn sm" data-act="s-wt-tpl" data-tpl="${k}">${icon(ic)}${esc(title)}</button>`).join("")}</div></div>`;
 }
 
-export { addInterval, allTasks, battCall, battOpts, MAINT, maintCall, maintDueCount, maintOn, maintPageHTML, maintSettingsHTML, maintVisible, newTask, setMaint, statusTxt, taskInfo, updateWt, wtWatch };
+export { addInterval, allTasks, battCall, battOpts, MAINT, maintCall, maintDueCount, maintOn, maintPartHTML, maintSettingsHTML, maintVisible, newTask, setMaint, statusTxt, taskInfo, updateWt, wtWatch };

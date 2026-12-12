@@ -26,7 +26,7 @@ import { advanced, markDirty, sectionize, sideHTML, tabOfSec } from "./einstellu
 import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
-import { navSet, navSettingsHTML } from "./navigation.js";
+import { navDesktopHTML, navSet, navSettingsHTML, OLD_VIEWS } from "./navigation.js";
 import { isCw300, LV_FIELDS, LV_MODES, lvPanel, MODES as LV_MODE_KEYS, modeOptions, ventEntities, ventMode } from "./lueftung.js";
 import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
@@ -311,9 +311,10 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Kopfzeile<small>nur in „Kompakt“</small></span><select class="inp" data-set="header_style">${[["kompakt", "Kompakt (Symbol + Zahl)"], ["chips", "Chips mit Text"], ["satz", "Satz + Hinweise"], ["leiste", "Kennzahlen-Leiste"]].map(([k, t]) => `<option value="${k}" ${(D.header_style || "kompakt") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ (Grundriss immer) · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus · Grundriss: sobald unter Haus → Grundriss Räume markiert sind</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"], ["grundriss", "Grundriss"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
+      ${navDesktopHTML(this, D)}
       ${navSettingsHTML(this, D)}
       <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>
-        <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${D.start_view === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
         ${sw("show_energy_sensors", "Energie-Sensoren in Räumen", "Leistung, Energie, Strom, Spannung")}
         ${sw("show_other", "Bereich „Weitere“", "Auswahlen, Zahlen und Tasten")}

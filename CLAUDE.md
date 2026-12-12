@@ -92,8 +92,10 @@ Frontend (`frontend/`):
 - Erkennung: `erkennung.js` (Labels `haus_*`, Plattform, Gerät, Energie-Dashboard, Standard-Links nur mit Panel); Reihenfolge
   Einstellungen → Label → Energie-Dashboard/Integration/Gerät → Name. Neue Rolle: `ROLLEN` dort, Tabelle im README.
   Einrichtungsassistent: `assistent.js` (Seite `einrichtung`, `setup.done`; bestehende Installationen gelten als eingerichtet).
-- Navigation: `modules/navigation.js` (Einträge der Leiste; Handy: feste Seiten aus `nav_mobile` + Blatt „Mehr“, nur per CSS
-  über `.narrow` umgeschaltet, Abschnitt „Navigation auf dem Handy“ in den Einstellungen).
+- Navigation: `modules/navigation.js` (Einträge der Leiste; Computer: Reihenfolge/Ausblenden aus `nav_desktop`, Abschnitt
+  „Navigation am Computer“; Handy: feste Seiten aus `nav_mobile` + Blatt „Mehr“, nur per CSS über `.narrow` umgeschaltet;
+  Alarme nur als Glocke `bellHTML`; Seite „Pflege“ = Wartung + Batterien, alte Seiten in `OLD_VIEWS`; Sprung-Knöpfe der
+  Fachseiten `jumpBtnsHTML`).
 - `haus-visualisierung.js` Einstieg des Panels (nur beim Öffnen geladen). Panel = `modules/panel.js` plus Mixins
   `panel-*.js` (Ansichten, Einstellungen, Alarmseite, Wandpanel, Klingel, Aktionen, Kompakt).
 - Fachmodule je Thema: `energie`, `klima`, `verlauf`, `rueckblick`, `strompreis`, `prognose`, `wetter`,

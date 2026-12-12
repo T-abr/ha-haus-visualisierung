@@ -14,6 +14,8 @@ const ID_KEY = "hv-client-id";
 const ROLE_TXT = { normal: "Normal", wall: "Wandpanel", echo: "Echo Show" };
 const ROLE_ICON = { normal: "mdi:monitor-cellphone", wall: "mdi:tablet-dashboard", echo: "mdi:amazon-alexa" };
 const VIEWS = [["overview", "Übersicht"], ...NAV.slice(1).filter(([k]) => k !== "automationen")];
+/** Frühere Startseiten, die jetzt „Pflege“ sind (wie OLD_VIEWS in navigation.js) */
+const OLD_START = { batterien: "pflege", wartung: "pflege" };
 
 /** Geräte-ID dieses Browsers (einmal erzeugt, danach gemerkt). Ohne Speicher (privater Modus): je Sitzung neu. */
 function clientId() {
@@ -129,7 +131,7 @@ function clientEditor(h, c) {
     <div class="srow"><span class="lbl">Name</span><input class="inp w" data-clf="name" maxlength="60" value="${esc(c.name || "")}"></div>
     <div class="srow"><span class="lbl">Rolle<small>Vorgabe gewinnt gegen die Wahl am Gerät und <code>?wandpanel=</code> / <code>?echo=</code></small></span><select class="inp" data-clf="role">
       ${opt("", `Am Gerät gewählt (${local})`, c.role || "")}${Object.entries(ROLE_TXT).map(([k, t]) => opt(k, t, c.role || "")).join("")}</select></div>
-    <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-clf="start">${opt("", "Wie für alle", C.start || "")}${VIEWS.map(([k, t]) => opt(k, t, C.start || "")).join("")}</select></div>
+    <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-clf="start">${opt("", "Wie für alle", C.start || "")}${VIEWS.map(([k, t]) => opt(k, t, OLD_START[C.start] || C.start || "")).join("")}</select></div>
     <div class="srow"><span class="lbl">Beim Öffnen von Home Assistant<small>Standard-Dashboard dieses Browsers; Profil und Vorgabe für alle gehen vor</small></span><select class="inp" data-clf="std">
       ${opt("", "Nicht festlegen", std)}${opt("1", "Haus Visualisierung", std)}${opt("0", "Übersicht", std)}</select></div>
     <div class="fl-title">Als Wandpanel (leer = wie für alle Wandpanels)</div>

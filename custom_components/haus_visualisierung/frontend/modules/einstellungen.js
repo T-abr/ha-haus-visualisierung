@@ -40,6 +40,8 @@ const STIL = defCss("einstellungen", `
 .hbtn{border-radius:6px;font-size:12.5px}
 .srow .lbl small.itip{display:none}
 .srow .lbl.iopen small.itip{display:block}
+.srow.navd{padding:4px 0}.srow.navd .lbl{display:flex;align-items:center;gap:8px}.srow.navd .lbl small{margin:0 0 0 4px}.srow.navd.off .lbl{color:var(--hv-faint)}
+.srow.navd .pbtn[disabled]{opacity:.35;pointer-events:none}
 .hint.hinfo .htxt{display:none}
 .hint.hinfo.iopen .htxt{display:inline}
 .set>.hint.hinfo.intro{display:none}
@@ -99,6 +101,7 @@ const SEC_DATA = {
   wandpanel: (D) => D.wallpanel,
   wanddisplays: (D) => D.displays,
   aussehen: (D) => [D.density, D.header_style, D.overview_style, D.glass],
+  "navigation-am-computer": (D) => D.nav_desktop,
   "navigation-auf-dem-handy": (D) => D.nav_mobile,
   "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick, D.camera_interval],
   "muellabfuhr-und-termine": (D) => D.termine,

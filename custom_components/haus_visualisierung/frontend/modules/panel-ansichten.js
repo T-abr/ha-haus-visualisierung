@@ -12,7 +12,7 @@ import { climRooms, climTrendHTML, humRooms } from "./klima.js";
 import { ventCardHTML, ventSideHTML } from "./lueftung.js";
 import { airCardHTML } from "./luft.js";
 import { heatSideHTML } from "./heizung.js";
-import { camCardHTML, camCfg, pvPanel } from "./kameras.js";
+import { camCardHTML, camCfg } from "./kameras.js";
 import { shadeCardHTML, weatherIdOf } from "./wetter.js";
 import { fcastCardHTML } from "./prognose.js";
 import { terminBtnHTML } from "./termine.js";
@@ -26,9 +26,10 @@ import { haCardHTML } from "./heizanalyse.js";
 import { rbCard } from "./rueckblick.js";
 import { zlCard } from "./zeitleiste.js";
 import { headerOf, svJumpsHTML } from "./solar.js";
-import { battOpts } from "./wartung.js";
+import { battOpts, maintPartHTML } from "./wartung.js";
 import { energyPills, houseHTML, pageEmpty, sectionHTML } from "./hausschnitt.js";
 import { activeLinks, findLink } from "./erkennung.js";
+import { bellHTML, CLIM_JUMPS, jumpBtnsHTML } from "./navigation.js";
 import { planOn, planPageHTML } from "./grundriss.js";
 
 const AnsichtenMixin = (Base) => class extends Base {
@@ -46,7 +47,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <button class="menu" data-act="menu">${icon("mdi:menu")}</button>
       <div><div class="greet"></div><div class="clock"></div><div class="date"></div></div>
       <span class="sp"></span>
-      ${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
+      ${bellHTML(false)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<div><div class="wt"></div><div class="wc"></div></div></button>` : ""}
       ${pers ? `<div class="persons">${pers}</div>` : ""}
     </div>`;
@@ -64,7 +65,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     }).join("");
     const hm = this._layout.house_mode && this._layout.house_mode.enabled !== false
       ? `<button class="hmode" data-u="hmode" data-act="go" data-to="alarme" title="Hausmodus">${icon("mdi:home-account")}<span class="hml"></span></button>` : "";
-    const right = `<div class="hright">${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
+    const right = `<div class="hright">${bellHTML(false)}${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<span class="wt"></span><span class="wf"></span></button>` : ""}
       ${pers ? `<div class="persons stack">${pers}</div>` : ""}</div>`;
     const menu = `<button class="menu" data-act="menu">${icon("mdi:menu")}</button>`;
@@ -148,6 +149,7 @@ const AnsichtenMixin = (Base) => class extends Base {
         <span class="crumb">${esc(floor ? floor.name : "")}</span><span class="sp"></span>
         ${prev ? `<button class="iconbtn" data-act="go" data-to="raum/${esc(prev.id)}" title="${esc(prev.name)}">${icon("mdi:chevron-left")}</button>` : ""}
         ${next ? `<button class="iconbtn" data-act="go" data-to="raum/${esc(next.id)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
+        ${bellHTML(false)}
       </div>
       <div class="hero-main">
         <div><h1>${icon(a.icon)}${esc(a.name)}</h1>
@@ -226,10 +228,10 @@ const AnsichtenMixin = (Base) => class extends Base {
   _vClimate() {
     const m = this._model, h = this._hass;
     const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h);
-    if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1></div>${vent}`;
+    if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
-    let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${this._climKindTog()}</div>
+    let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climKindTog()}</div>
       ${this._climCards()}${vent}`;
     for (const f of m.floors) {
       const list = f.areas.filter((a) => a.tempId || a.climates.length);
@@ -272,7 +274,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     const flat = (title, ic, pairs) => pairs.length ? `<div class="section glass${langCls(pairs)}"><div class="shead">${icon(ic)}<span class="st">${title}</span></div>
       <div class="tiles">${pairs.map(([a, e]) => tileHTML(h, e, a, { sub: a.name })).join("")}</div></div>` : "";
     // Mit der Protect Visualisierung trägt die Karte „Kameras“ die Sprünge, sonst der Knopf oben
-    const camLink = cams.length && pvPanel(h) && camCfg(this._layout) ? null : findLink(this._hass, this._layout, /protect|kamera|camera/i);
+    const camLink = findLink(this._hass, this._layout, /protect|kamera|camera/i);
     return `<div class="ptitle"><h1>Sicherheit</h1><span class="psub" data-u="chip" data-k="contacts"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       <div class="sgrid">${flat("Melder & Alarm", "mdi:smoke-detector-variant", safety)}${flat("Schlösser", "mdi:lock", locks)}${flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)}${camCfg(this._layout) ? camCardHTML(h, cams, false) : flat("Kameras", "mdi:cctv", cams)}</div>
@@ -280,19 +282,42 @@ const AnsichtenMixin = (Base) => class extends Base {
       ${this._byFloor("contact", contacts)}`;
   }
 
-  _vBatteries() {
+  /** Batterien nach Ladestand: { list, crit, low, ok } (ausgeblendete Räume bleiben weg) */
+  _battLists() {
     const m = this._model, h = this._hass, L = this._layout;
     const list = m.batteries.filter((b) => !b.areaId || !L.hidden_areas.includes(b.areaId))
       .map((b) => ({ ...b, v: dom(b.eid) === "binary_sensor" ? (isOn(h.states[b.eid]) ? 0 : 100) : num(h.states[b.eid]) }))
       .sort((x, y) => (x.v ?? 101) - (y.v ?? 101));
-    if (!list.length) return pageEmpty("Batterien", "mdi:battery-unknown", "Keine Batterie-Sensoren gefunden.");
-    const crit = list.filter((b) => b.v !== null && b.v < L.battery_critical);
-    const low = list.filter((b) => b.v !== null && b.v >= L.battery_critical && b.v < L.battery_low);
-    const ok = list.filter((b) => b.v === null || b.v >= L.battery_low);
+    return {
+      list,
+      crit: list.filter((b) => b.v !== null && b.v < L.battery_critical),
+      low: list.filter((b) => b.v !== null && b.v >= L.battery_critical && b.v < L.battery_low),
+      ok: list.filter((b) => b.v === null || b.v >= L.battery_low),
+    };
+  }
+
+  /** Teil „Batterien“ der Seite „Pflege“ (Kacheln; kompakt: Zeilen in panel-kompakt.js) */
+  _battPart(B) {
+    const m = this._model, h = this._hass, L = this._layout;
     const sec = (title, ic, items) => items.length ? `<div class="section glass${langCls(items)}"><div class="shead">${icon(ic)}<span class="st">${title}</span><span class="gc">${items.length}</span></div>
       <div class="tiles">${items.map((b) => tileHTML(h, b.eid, m.areas.get(b.areaId), battOpts(b, (m.areas.get(b.areaId) || {}).name || "Ohne Bereich", L))).join("")}</div></div>` : "";
-    return `<div class="ptitle"><h1>Batterien</h1><span class="psub">${list.length} Geräte · kritisch unter ${L.battery_critical} %, schwach unter ${L.battery_low} %</span></div>
-      <div class="sgrid">${sec("Kritisch", "mdi:battery-alert-variant-outline", crit)}${sec("Schwach", "mdi:battery-30", low)}${sec("In Ordnung", "mdi:battery-check", ok)}</div>`;
+    return `<div class="sgrid">${sec("Kritisch", "mdi:battery-alert-variant-outline", B.crit)}${sec("Schwach", "mdi:battery-30", B.low)}${sec("In Ordnung", "mdi:battery-check", B.ok)}</div>`;
+  }
+
+  /** Seite „Pflege“: Wartung oben, Batterien darunter (früher zwei Seiten; /wartung und /batterien führen hierher) */
+  _vPflege() {
+    const h = this._hass, L = this._layout;
+    const W = maintPartHTML(L, !!(h.user && h.user.is_admin), h, this._model), B = this._battLists();
+    if (!W.html && !B.list.length) {
+      return `<div class="ptitle"><h1>Pflege</h1><span class="sp"></span>${W.edit}</div>
+        <div class="glass empty">${icon("mdi:wrench-clock")}Noch keine Wartungsaufgaben und keine Batterie-Sensoren.<br><small>Aufgaben anlegen unter Einstellungen → Haustechnik → Wartungsplaner, z. B. Lüftungsfilter, Rauchmelder oder Kaminkehrer.</small></div>`;
+    }
+    const sub = [W.n ? `${W.n} ${W.n === 1 ? "Aufgabe" : "Aufgaben"}${W.due ? ` · ${W.due} fällig` : ""}` : "",
+      B.list.length ? `${B.list.length} Batterien${B.crit.length ? ` · ${B.crit.length} kritisch` : ""}` : ""].filter(Boolean).join(" · ");
+    const batt = B.list.length ? `<div class="secttitle" id="batterien">${icon("mdi:battery-heart-variant")}Batterien<span class="gc">kritisch unter ${L.battery_critical} %, schwach unter ${L.battery_low} %</span></div>
+      ${isDense(L) ? this._battPartDense(B) : this._battPart(B)}` : "";
+    return `<div class="ptitle"><h1>Pflege</h1><span class="psub">${sub}</span><span class="sp"></span>${W.edit}</div>
+      ${W.html ? `<div class="secttitle">${icon("mdi:wrench-clock")}Wartung</div>${W.html}` : ""}${batt}`;
   }
 
   /* ---------- Übersicht: Varianten ---------- */
