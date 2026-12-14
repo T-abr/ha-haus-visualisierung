@@ -428,6 +428,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 
 ### Für Automationen und eigene Dashboards
 
+Die Entitäten (außer Szenen und Firmware-Updates) gehören zum Gerät „Haus Visualisierung“.
+
 | Art | Name | Inhalt |
 | --- | --- | --- |
 | Entität | `select.hausmodus` | Hausmodus lesen und setzen |
@@ -435,8 +437,17 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 | Entität | `sensor.haus_wetter` | Wetterwarnungen (Anzahl, Regen, Wind als Attribute) |
 | Entität | `sensor.haus_geraete` | Fertige Haushaltsgeräte, Einzelheiten im Attribut `geraete` |
 | Entität | `sensor.haus_netzleistung`, `sensor.haus_speicherleistung`, `sensor.haus_hausverbrauch` | Nur wenn eingestellt: Netz und Speicher aus getrennten Sensoren, berechneter Hausverbrauch (W) |
+| Entität | `binary_sensor.haus_post` | Post ist da (seit, Melder als Attribute) |
+| Entität | `binary_sensor.haus_anwesenheitssimulation` | Anwesenheits-Simulation läuft |
+| Entität | `binary_sensor.haus_wartung_faellig` | Wartungsaufgabe fällig (Aufgaben als Attribut) |
+| Entität | `binary_sensor.haus_pv_stoerung` | PV liefert nichts oder Ertrag zu niedrig (nur mit Regel „PV-Ertrag“) |
+| Entität | `sensor.haus_heimkommen_<person>` | Nur mit Heimkommen: Minuten bis zur Ankunft, sonst unbekannt (Ankunft, Entfernung als Attribute) |
+| Entität | `sensor.haus_luft_<bereich>` | Luftqualität je Raum mit CO₂-Fühler: `gut`, `mittel`, `schlecht` (CO₂ als Attribut) |
+| Entität | `sensor.haus_grundlast` | Grundlast der letzten Nacht (W) |
+| Entität | `sensor.haus_pv_ertrag` | PV-Ertrag heute in % der Prognose bis jetzt |
+| Entität | `button.haus_post_geleert`, `button.haus_alarme_quittieren` | „Post ist da“ zurücksetzen bzw. alle Meldungen quittieren |
 | Entität | `scene.haus_…` | Szenen je Raum |
-| Entität | `sensor.haus_display_<kennung>`, Update-Entität | Inhalte und Firmware je Wanddisplay |
+| Entität | `sensor.haus_display_<kennung>`, Update-Entität | Inhalte und Firmware je Wanddisplay (Sensor unter „Diagnose“) |
 | Dienst | `haus_visualisierung.display_tap` | Tipps vom Wanddisplay (Check, Hausmodus, Kacheln, Geräte quittieren) |
 | Ereignis | `haus_visualisierung_alarm` | Änderung eines Alarms (Art, Titel, Stufe, Status) |
 | Ereignis | `haus_visualisierung_modus` | Wechsel des Hausmodus |

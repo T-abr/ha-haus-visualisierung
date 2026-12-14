@@ -1,6 +1,8 @@
 """Anzahl aktiver Meldungen (sensor.haus_alarme_aktiv) – z. B. für eine KNX-Statusanzeige –
 und Haushaltsgeräte (sensor.haus_geraete): Anzahl fertiger Geräte, Einzelheiten im Attribut „geraete“.
-Dazu die Rechen-Sensoren für Energie (energierechner.py: Netz-, Speicherleistung, Hausverbrauch), nur wenn eingestellt."""
+Dazu die Rechen-Sensoren für Energie (energierechner.py: Netz-, Speicherleistung, Hausverbrauch), nur wenn eingestellt,
+und die berechneten Werte aus entitaeten.py (Heimkommen je Person, Luftqualität je Raum, Grundlast, PV-Ertrag).
+Alle hängen am Gerät „Haus Visualisierung“; die Sensoren der Wanddisplays stehen dort unter „Diagnose“."""
 
 from __future__ import annotations
 
@@ -9,16 +11,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfPower
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import DOMAIN
 from .display import PROTOCOL
 from . import energierechner as er_calc
+from .entitaeten import Grundlast, PvErtrag, async_je, geraet, heim_wanted, luft_wanted
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([HausAlarmeSensor(entry), HausGeraeteSensor(entry), HausWetterSensor(entry)])
+    async_add_entities([HausAlarmeSensor(entry), HausGeraeteSensor(entry), HausWetterSensor(entry),
+                        Grundlast(entry), PvErtrag(entry)])
+    async_je(hass, entry, async_add_entities, lambda: heim_wanted(hass, entry))
+    async_je(hass, entry, async_add_entities, lambda: luft_wanted(hass, entry))
     await _async_setup_energie(hass, entry, async_add_entities)
     hub = hass.data[DOMAIN].get("displays")
     if hub is None:
@@ -87,6 +94,7 @@ class HausEnergieSensor(SensorEntity):
         self.kind = kind
         eid, name, ic = er_calc.KINDS[kind]
         self._attr_unique_id = f"{entry.entry_id}_energie_{kind}"
+        self._attr_device_info = geraet(entry)
         self.entity_id = eid
         self._attr_name = name
         self._attr_icon = ic
@@ -168,6 +176,7 @@ class HausAlarmeSensor(SensorEntity):
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._attr_unique_id = f"{entry.entry_id}_alarme_aktiv"
+        self._attr_device_info = geraet(entry)
         self.entity_id = "sensor.haus_alarme_aktiv"
 
     def _alarms(self) -> list[dict]:
@@ -220,6 +229,7 @@ class HausGeraeteSensor(SensorEntity):
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._attr_unique_id = f"{entry.entry_id}_geraete"
+        self._attr_device_info = geraet(entry)
         self.entity_id = "sensor.haus_geraete"
 
     def _rows(self) -> list[dict]:
@@ -267,6 +277,7 @@ class HausWetterSensor(SensorEntity):
 
     def __init__(self, entry: ConfigEntry) -> None:
         self._attr_unique_id = f"{entry.entry_id}_wetter"
+        self._attr_device_info = geraet(entry)
         self.entity_id = "sensor.haus_wetter"
 
     def _info(self) -> dict:
@@ -306,6 +317,7 @@ class HausDisplaySensor(SensorEntity):
     _attr_has_entity_name = False
     _attr_should_poll = False
     _attr_icon = "mdi:tablet-dashboard"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
     # Ändert sich laufend und ist nur für das Display gedacht: nicht in den Recorder
     _unrecorded_attributes = frozenset({"einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "haus"})
 
@@ -313,6 +325,7 @@ class HausDisplaySensor(SensorEntity):
         self._hub = hub
         self.display_id = display_id
         self._attr_unique_id = f"{entry.entry_id}_display_{display_id}"
+        self._attr_device_info = geraet(entry)
         self.entity_id = f"sensor.haus_display_{display_id}"
         d = next((x for x in hub.displays if x["id"] == display_id), {})
         self._attr_name = f"Haus Display {d.get('name') or display_id}"

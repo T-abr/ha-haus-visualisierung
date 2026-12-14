@@ -256,6 +256,7 @@ class AlertMonitor:
         self._all: set[str] = set()
         self._detected: dict[str, list[str]] = {}  # feste Regel → automatisch erkannte Sensoren
         self._active: dict[str, Alert] = {}
+        self._nach_auswertung: list[Callable[[], None]] = []  # eigene Entitäten (entitaeten.py)
         self._mold: dict[str, dict] = {}  # area_id bzw. ergänzter Fühler → {"since": Zeitpunkt über der Grenze, "on": gemeldet}
         self._outdoor: dict[str, str] = {}
         self._vent: dict[str, str] = {}  # Lüftungsanlage (lueftung.py): Schlüssel → Entität
@@ -865,6 +866,19 @@ class AlertMonitor:
                 self._notify_resolved(alert)
                 self.runner.on_inactive(key)
         self._active = current
+        for cb in list(self._nach_auswertung):
+            cb()
+
+    @callback
+    def async_add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
+        """``cb()`` nach jeder Auswertung (Entitäten der Integration lesen dann ihren Wert neu)."""
+        self._nach_auswertung.append(cb)
+
+        def _remove() -> None:
+            if cb in self._nach_auswertung:
+                self._nach_auswertung.remove(cb)
+
+        return _remove
 
     # ---------- Benachrichtigen ----------
     @property
