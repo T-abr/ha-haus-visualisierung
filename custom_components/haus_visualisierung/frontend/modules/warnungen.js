@@ -170,11 +170,19 @@ function logTxt(e) {
 }
 const logRow = (e, withTitle = true) => `<div class="lgrow ${esc(e.type)} ${esc(e.level || "")}"><span class="lgt">${clockOf(e.ts)}</span>${icon(LOG_ICON[e.type] || LEVEL_ICON[e.level] || "mdi:bell")}<span class="lgx">${withTitle ? `<b>${esc(e.title || "")}</b>` : ""}<span>${esc(logTxt(e))}</span></span></div>`;
 function navBadge(el, ctx) {
-  const n = evalAlerts(ctx._hass, ctx._model, ctx._layout).filter((a) => a.status === "neu" && a.level !== "info");
+  const all = evalAlerts(ctx._hass, ctx._model, ctx._layout);
+  const n = all.filter((a) => a.status === "neu" && a.level !== "info");
   const al = n.some((a) => a.level === "alarm");
   el.textContent = n.length ? String(n.length) : "";
   el.classList.toggle("on", n.length > 0);
   el.classList.toggle("alarm", al);
+  // Handy, Kopfzeile: ohne offene Meldung wird die Glocke zum grünen Schild (ersetzt die Karte „Alles in Ordnung“)
+  const bell = el.parentElement;
+  if (!bell || !bell.closest(".dtop, .hbar")) return;
+  const ok = !!ctx._isNarrow && !all.some((a) => a.status !== "stumm");
+  bell.classList.toggle("ok", ok);
+  setIcon(bell, "ha-icon", ok ? "mdi:shield-check" : "mdi:bell-outline");
+  bell.title = ok ? "Alles in Ordnung" : "Alarme";
 }
 
 

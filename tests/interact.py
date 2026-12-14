@@ -456,6 +456,21 @@ def kopfzeile():
     pg.goto(dense + "?ov=cockpit&hs=chips"); pg.wait_for_timeout(500)
     hdr = pg.evaluate(f"(() => {{ const R = document.querySelector('{P}').shadowRoot; const d = R.querySelector('.dtop').getBoundingClientRect(); const w = R.querySelector('.hright').getBoundingClientRect(); return Math.round(w.top - d.top); }})()")
     check("K-Kopf: Chips mit Text – Wetter/Personen bleiben oben", hdr <= 30)
+    # Handy (Kompakt): Glocke/Hausmodus/Wetter neben der Uhr, Badges im Raster mit 4 Feldern, Personen als letztes Feld
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.goto(dense + "?ov=fokus"); pg.wait_for_timeout(500)
+    r = pg.evaluate(f"""(() => {{ const R = document.querySelector('{P}').shadowRoot, q = (s) => R.querySelector(s);
+      const box = (s) => q(s).getBoundingClientRect(), vis = [...R.querySelectorAll('.kchips > *')].filter((x) => x.offsetParent)
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top || a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+      return {{ zeile1: Math.abs(box('.hright').top - box('.clockbox').top) < 20, bellH: Math.round(box('.dtop .hvbell').height), wH: Math.round(box('.dtop .weather').height),
+        spalten: getComputedStyle(q('.kchips')).gridTemplateColumns.split(' ').length, letzte: vis[vis.length - 1].classList.contains('persons'),
+        erste: vis[0].dataset.k, unav: !!q('.kchip[data-k=unav]').offsetParent, datum: q('.date').textContent, persOben: !!q('.hright .persons') }}; }})()""")
+    check(f"K-Handy: Glocke/Wetter neben der Uhr, gleich hoch ({r['bellH']}/{r['wH']} px)", r["zeile1"] and r["bellH"] == r["wH"] == 34 and not r["persOben"])
+    check("K-Handy: Badges im Raster mit 4 Feldern, Personen als letztes Feld", r["spalten"] == 4 and r["letzte"])
+    check(f"K-Handy: Warnungen vorne (erstes Feld {r['erste']}), „nicht erreichbar“ ausgeblendet", r["erste"] in ("alerts", "contacts", "batt") and not r["unav"])
+    check(f"K-Handy: kurzes Datum ({r['datum']})", re.match(r"^\w{2}\., \d+\. \w+", r["datum"]) is not None)
+    pg.evaluate("window.__api.set('binary_sensor.schlafzimmer_fenster', 'off')"); pg.wait_for_timeout(250)
+    check("K-Handy: „Fenster & Türen zu“ ohne Badge", pg.locator(f"{P} .kchip[data-k=contacts]").is_hidden())
     pg.set_viewport_size({"width": 1440, "height": 1000})
 
 @gruppe("warnungen")
@@ -642,7 +657,8 @@ def warnungen_fokus():
     order = pg.evaluate(f"(() => {{ const R = document.querySelector('{P}').shadowRoot; const a = R.querySelector('.acard.fokus'), e = R.querySelector('.ebar'); return a && e ? a.compareDocumentPosition(e) === Node.DOCUMENT_POSITION_FOLLOWING : false; }})()")
     check("F-W: Warnkarte oben im Fokus (vor der Energieleiste)", order and pg.locator(f"{P} .acard.fokus .sst").inner_text() == "Schlafzimmer · Fenster offen")
     pg.evaluate("window.__api.set('binary_sensor.schlafzimmer_fenster', 'off')"); pg.wait_for_timeout(250)
-    check("F-W: „Alles in Ordnung“ bleibt sichtbar", pg.locator(f"{P} .acard.fokus").is_visible() and pg.locator(f"{P} .acard.fokus .sst").inner_text() == "Alles in Ordnung")
+    check("F-W: Handy – „Alles in Ordnung“ als grünes Schild an der Glocke statt Karte", pg.locator(f"{P} .acard.fokus").is_hidden() and pg.locator(f"{P} .acard.fokus .sst").inner_text() == "Alles in Ordnung"
+          and pg.locator(f"{P} .dtop .hvbell.ok ha-icon").get_attribute("icon") == "mdi:shield-check")
     check("F-W: Eingang anfangs ruhig", pg.locator(f"{P} .factive .room[data-area=eingang]").count() == 0)
     pg.evaluate("window.__api.set('lock.haustur', 'unlocked')"); pg.wait_for_timeout(300)
     tile = pg.locator(f"{P} .factive .room[data-area=eingang]")
