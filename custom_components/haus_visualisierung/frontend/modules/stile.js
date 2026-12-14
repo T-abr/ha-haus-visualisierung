@@ -484,7 +484,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .sidec .sides{font-size:12px;font-weight:600;color:var(--hv-alert)}
 .erow small{font-size:12px;color:var(--hv-faint)}.erow b small{font-size:13px;color:var(--hv-dim)}
 .erow.warn,.erow.warn b,.erow.warn ha-icon{color:var(--hv-alert)}
-.erow.hs-tank ha-icon,.erow.hs-fire.on ha-icon,.erow.hs-solar.on ha-icon{color:var(--hv-warm)}.erow.hs-flow ha-icon{color:var(--hv-heat)}
+.erow.hs-tank ha-icon,.erow.hs-fire.on ha-icon,.erow.hs-solar.on ha-icon{color:var(--hv-warm)}.erow.hs-flow ha-icon{color:var(--hv-heat)}.erow.hs-ret ha-icon,.erow.hs-pump.on ha-icon{color:var(--hv-cool)}
 .erow ha-icon{--mdc-icon-size:18px}.erow.ep-pv ha-icon{color:var(--hv-warm)}.erow.ep-battery ha-icon{color:var(--hv-ok)}.erow.ep-power ha-icon{color:var(--hv-cool)}
 .qbtns{display:flex;flex-direction:column;gap:6px;padding:6px 10px}
 .qbtn{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;background:var(--hv-surface);font-size:13px;text-align:left}

@@ -2,9 +2,9 @@
  * Störung). Quelle ist die Integration „Solarthermie“ (eigenes Repository, Panel /solarthermie, Menüpunkt „Heizung“),
  * erkannt über die Plattform und die festen Schlüssel (translation_key) ihrer Entitäten; die Quell-Entitäten der Anlage
  * (Speicher, Heizungsvorlauf) stehen im Attribut `anlage_entities` des Statussensors. Ohne die Integration zeigt die
- * Karte, was die Heizungskarte erkennt (Speicher, Heizkurve, Vorlauf, Kamin). Status, Solarleistung und Störung lassen
- * sich in den Einstellungen (heating.solar_status/solar_power/solar_fault) frei zuordnen; eigene Einträge gehen vor,
- * leere Felder nehmen die Entitäten der Integration. Ein Klick öffnet die Heizungsseite bzw. den Heizungsraum. */
+ * Karte, was die Heizungskarte erkennt (Speicher, Heizkurve, Vorlauf, Rücklauf, Heizungspumpe, Kamin). Status,
+ * Solarleistung und Störung (heating.solar_*), Speicher und Vorlauf lassen sich in den Einstellungen frei zuordnen;
+ * eigene Einträge gehen vor, leere Felder nehmen die Entitäten der Integration. Ein Klick öffnet die Heizungsseite bzw. den Heizungsraum. */
 
 import { esc, fmtPower, fmtState, icon, isOn, NF1, num, setText } from "./grundlagen.js";
 
@@ -45,20 +45,23 @@ function heatSideCfg(h, L, tech) {
   // Quell-Entitäten nur aus dem Statussensor der Integration; Status, Leistung, Störung: eigene Zuordnung vor Integration
   const src = (ok(st.status) && h.states[st.status].attributes.anlage_entities) || {};
   const status = ok(H.solar_status) || ok(st.status);
-  let tank = [src.tank_top, src.tank_middle, src.tank_bottom].filter(ok);
+  // Speicher und Vorlauf: eigene Auswahl in den Einstellungen vor der Integration, dann automatisch erkannt
+  const own = (H.tank || []).filter(ok);
+  let tank = own.length ? own : [src.tank_top, src.tank_middle, src.tank_bottom].filter(ok);
   if (!tank.length && hc) tank = hc.tank.filter(ok);
   // oben und unten genügen für die Übersicht
   if (tank.length > 2) tank = [tank[0], tank[tank.length - 1]];
   const c = {
     tank, status, power: ok(H.solar_power) || ok(st.solar_power), fault: ok(H.solar_fault) || ok(st.problem),
     fire: ok(st.fireplace), stove: ok(!st.fireplace && hc && hc.stove),
-    soll: ok(st.flow_target) || ok(hc && hc.curve), ist: ok(src.heating_flow_temp) || ok(hc && hc.flow),
+    soll: ok(st.flow_target) || ok(hc && hc.curve), ist: ok(H.flow) || ok(src.heating_flow_temp) || ok(hc && hc.flow),
+    ret: ok(hc && hc.ret), pump: ok(hc && hc.hpump),
     area: (hc && hc.area) || null, panel: stPanel(h),
   };
-  if (!c.tank.length && !c.status && !c.power && !c.soll && !c.ist) return null;
+  if (!c.tank.length && !c.status && !c.power && !c.soll && !c.ist && !c.ret && !c.pump) return null;
   return c;
 }
-const heatSideWatch = (c) => (c ? [...c.tank, c.status, c.power, c.fault, c.fire, c.stove, c.soll, c.ist].filter(Boolean) : []);
+const heatSideWatch = (c) => (c ? [...c.tank, c.status, c.power, c.fault, c.fire, c.stove, c.soll, c.ist, c.ret, c.pump].filter(Boolean) : []);
 
 /* Zeile wie in der Energie-Karte; gemeinsam mit der Lüftungskarte */
 const sideRow = (cls, ic, label, val, sub = "") => `<div class="erow ${cls}">${icon(ic)}<span class="el">${label}${sub ? ` <small>${sub}</small>` : ""}</span><b>${val}</b></div>`;
@@ -103,6 +106,14 @@ function updateHeatSide(el, ctx) {
   if (c.soll || c.ist) {
     const soll = num(S(c.soll)), ist = num(S(c.ist));
     rows.push(sideRow("hs-flow", "mdi:thermometer-water", "Vorlauf", deg(ist !== null ? ist : soll), ist !== null && soll !== null ? `Soll ${deg(soll)}` : soll !== null && !c.ist ? "Soll" : ""));
+  }
+  if (c.ret) {
+    const rl = num(S(c.ret)), vl = num(S(c.ist));
+    rows.push(sideRow("hs-ret", "mdi:thermometer-water", "Rücklauf", deg(rl), rl !== null && vl !== null ? `Spreizung ${NF1.format(vl - rl)} K` : ""));
+  }
+  if (c.pump) {
+    const ps = S(c.pump), bin = !!ps && ["on", "off"].includes(ps.state), p = bin ? null : num(ps), on = bin ? isOn(ps) : p !== null && p > 0;
+    rows.push(sideRow(`hs-pump${on ? " on" : ""}`, "mdi:pump", "Pumpe", !ps ? "–" : bin ? (on ? "an" : "aus") : p === null ? "–" : `${Math.round(p)} %`));
   }
   const H = ctx._layout.heating || {};
   const st = num(S(c.stove));

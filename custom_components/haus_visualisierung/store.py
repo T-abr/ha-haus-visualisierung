@@ -293,7 +293,7 @@ def _heating(raw: dict) -> dict:
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["area"] = str(raw.get("area", ""))[:60] if isinstance(raw.get("area"), str) else ""
-    for key in ("stove", "stove_pump", "curve", "mixer", "flow", "outdoor", "solar_status", "solar_power", "solar_fault"):
+    for key in ("stove", "stove_pump", "curve", "mixer", "flow", "outdoor", "ret", "pump", "solar_status", "solar_power", "solar_fault"):
         out[key] = _entity(raw.get(key))
     out["tank"] = [e for e in (_entity(x) for x in raw.get("tank", []) if isinstance(raw.get("tank"), list)) if e][:8]
     out["tank_min"] = _int(raw.get("tank_min"), 0, 90, out["tank_min"])
