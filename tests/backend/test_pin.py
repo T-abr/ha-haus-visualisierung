@@ -34,7 +34,11 @@ async def test_pin_setzen_und_pruefen(hass: HomeAssistant, hass_ws_client, hass_
     assert (await client.receive_json())["error"]["code"] == "invalid"
     await client.send_json({"id": 3, "type": f"{DOMAIN}/pin_set", "pin": "2468"})
     assert (await client.receive_json())["result"] == {"pin": True}
-    assert monitor.house.status()["pin"] is True and "2468" not in json.dumps(monitor.book._data())
+    assert monitor.house.status()["pin"] is True
+    # Klartext darf nirgends stehen; Salt und Hash sind zufällige Hex-Ziffern und können „2468“ zufällig enthalten
+    gespeichert = monitor.book._data()
+    assert set(gespeichert["pin"]) == {"salt", "hash"}
+    assert "2468" not in json.dumps({**gespeichert, "pin": None})
     await client.send_json({"id": 4, "type": f"{DOMAIN}/pin_check", "pin": "2468"})
     assert (await client.receive_json())["result"] == {"ok": True}
     # fünf Fehlversuche → gesperrt, auch die richtige PIN

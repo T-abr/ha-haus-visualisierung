@@ -503,7 +503,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       }
       // Recorder: 5-Minuten-Statistik nur für Sensoren mit state_class, sonst Verlauf (wie Home Assistant)
       if (msg.type === "recorder/statistics_during_period") {
-        api.log.push(["ws", "statistics", { ids: msg.statistic_ids, period: msg.period, start: msg.start_time, units: msg.units }]);
+        api.log.push(["ws", "statistics", { ids: msg.statistic_ids, period: msg.period, start: msg.start_time, end: msg.end_time, units: msg.units }]);
         if (api.noRecorder) return {};
         const t0 = Date.parse(msg.start_time), out = {};
         // 5 Minuten (24 h) wie bisher; Langzeitstatistik stündlich bzw. täglich: Mittel aus mehreren Stützstellen,

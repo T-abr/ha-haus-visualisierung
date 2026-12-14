@@ -3003,9 +3003,13 @@ def rueckblick_wasser():
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense + "?view=energie&wasser"); pg.wait_for_timeout(900)
     rb = pg.locator(f"{P} .rback")
-    # die Karte „Wasser & Gas“ fragt dieselben Zähler ab; die des Rückblicks beginnen am Monatsersten um 0 Uhr
+    # die Karte „Wasser & Gas“ fragt dieselben Zähler ab; die des Rückblicks beginnen am Monatsersten um 0 Uhr,
+    # die stündliche der Karte (heute 0–24 Uhr) am Monatsersten auch – sie endet aber um Mitternacht
+    heute, morgen = pg.evaluate("(() => { const d = new Date(); d.setHours(0, 0, 0, 0); const m = new Date(d); m.setDate(d.getDate() + 1);"
+                                " return [d.getTime(), m.getTime()]; })()")
     q = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and "sensor.wasserzaehler" in x[2]["ids"] and x[2]["period"] == "hour"
-         and pg.evaluate(f"(() => {{ const d = new Date('{x[2]['start']}'); return d.getDate() === 1 && d.getHours() === 0; }})()")]
+         and pg.evaluate(f"(() => {{ const d = new Date('{x[2]['start']}'); return d.getDate() === 1 && d.getHours() === 0; }})()")
+         and (pg.evaluate(f"Date.parse('{x[2]['start']}')"), pg.evaluate(f"Date.parse('{x[2]['end']}')")) != (heute, morgen)]
     check("RBW: drei Abfragen der Zähleränderung (Wasser, Gas) in m³/kWh", len(q) == 3 and all(sorted(x["ids"]) == ["sensor.gaszaehler", "sensor.wasserzaehler"]
           and x["units"] == {"volume": "m³", "energy": "kWh"} for x in q))
     rows = rb.locator(".rbr[data-k]").evaluate_all("r => r.map(x => x.dataset.k)")
@@ -3903,7 +3907,13 @@ def wasser_gas():
     check("WG: Karte „Wasser & Gas“ auf der Energie-Seite", card.count() == 1 and "wasser & gas" in t.lower())
     check("WG: heute – Wasser mit Kosten, Gas in m³ mit kWh und Kosten, Schnitt der letzten 4 Wochen",
           "Wasser heute" in t and "Gas heute" in t and "kWh" in t and t.count("€") >= 4 and t.count("Ø 4 Wochen") == 2)
-    st = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and "sensor.wasserzaehler" in x[2]["ids"]]
+    # nur die Abfragen der Karte: heute 0–24 Uhr (stündlich) und die 4 Wochen davor (täglich); der Rückblick auf derselben
+    # Seite fragt dieselben Zähler ab Monatsersten ab (sein laufender Monat endet zur vollen Stunde, nie um Mitternacht)
+    heute, morgen = pg.evaluate("(() => { const d = new Date(); d.setHours(0, 0, 0, 0); const m = new Date(d); m.setDate(d.getDate() + 1);"
+                                " return [d.getTime(), m.getTime()]; })()")
+    karte = {("hour", heute, morgen), ("day", heute - 28 * 86400000, heute)}
+    st = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and "sensor.wasserzaehler" in x[2]["ids"]
+          and (x[2]["period"], pg.evaluate(f"Date.parse('{x[2]['start']}')"), pg.evaluate(f"Date.parse('{x[2]['end']}')")) in karte]
     check("WG: je Zeitraum eine gesammelte Abfrage für beide Zähler, Einheiten m³/kWh",
           len(st) == 2 and all(sorted(x["ids"]) == ["sensor.gaszaehler", "sensor.wasserzaehler"] and x["units"] == {"volume": "m³", "energy": "kWh"} for x in st)
           and sorted(x["period"] for x in st) == ["day", "hour"])
