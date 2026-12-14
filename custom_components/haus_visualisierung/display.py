@@ -57,7 +57,7 @@ TILES = {
     "wasser": "Wasser heute",
     "kameras": "Kameras",
 }
-PAGES = ("start", "energie", "wetter", "klima", "haus", "termine")
+PAGES = ("start", "energie", "wetter", "klima", "haus", "termine", "einkauf")
 DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"]
 
 # Farben wie im Panel (stile.js)
