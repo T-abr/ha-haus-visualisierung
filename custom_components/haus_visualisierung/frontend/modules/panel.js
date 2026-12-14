@@ -325,7 +325,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const c = r.querySelector(".clock");
     if (!c) return;
     setText(c, null, now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }));
-    setText(r, ".date", now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }));
+    // Handy: kurzes Datum („Mo., 14. Dez.“), damit Glocke, Hausmodus und Wetter neben die Uhr passen
+    setText(r, ".date", now.toLocaleDateString("de-DE", this._isNarrow ? { weekday: "short", day: "numeric", month: "short" } : { weekday: "long", day: "numeric", month: "long" }));
     const hr = now.getHours();
     setText(r, ".greet", hr < 5 ? "Gute Nacht" : hr < 11 ? "Guten Morgen" : hr < 17 ? "Guten Tag" : hr < 22 ? "Guten Abend" : "Gute Nacht");
   }

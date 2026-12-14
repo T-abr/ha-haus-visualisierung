@@ -65,15 +65,19 @@ const AnsichtenMixin = (Base) => class extends Base {
     }).join("");
     const hm = this._layout.house_mode && this._layout.house_mode.enabled !== false
       ? `<button class="hmode" data-u="hmode" data-act="go" data-to="alarme" title="Hausmodus">${icon("mdi:home-account")}<span class="hml"></span></button>` : "";
+    const style = this._layout.header_style || "kompakt";
+    // Handy, Kopfzeile „Kompakt“: Personen als letztes Feld im Raster der Badges, oben bleiben Glocke, Hausmodus und Wetter
+    const persIn = !!this._isNarrow && style === "kompakt";
+    const persHTML = pers ? `<div class="persons stack${persons.length > 2 ? " many" : ""}">${pers}</div>` : "";
     const right = `<div class="hright">${bellHTML(false)}${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<span class="wt"></span><span class="wf"></span></button>` : ""}
-      ${pers ? `<div class="persons stack">${pers}</div>` : ""}</div>`;
+      ${persIn ? "" : persHTML}</div>`;
     const menu = `<button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>`;
     const clock = `<div class="clockbox"><div class="clock"></div><div class="date"></div></div>`;
     const spec = [["alerts", "alarme"], ["lights", "licht"], ["contacts", "sicherheit"], ["covers", "beschattung"], ["temp", "klima"], ["heat", "klima"], ["batt", "batterien"], ["unav", ""]];
-    switch (this._layout.header_style || "kompakt") {
+    switch (style) {
       case "kompakt":
-        return `<div class="dtop hk">${menu}${clock}<div class="kchips">${spec.map(([k, to]) => `<button class="kchip" data-u="kchip" data-k="${k}" data-act="go" data-to="${to}">${icon("mdi:circle")}<span class="ct"></span></button>`).join("")}</div>${right}</div>`;
+        return `<div class="dtop hk">${menu}${clock}<div class="kchips">${spec.map(([k, to]) => `<button class="kchip" data-u="kchip" data-k="${k}" data-act="go" data-to="${to}">${icon("mdi:circle")}<span class="ct"></span></button>`).join("")}${persIn ? persHTML : ""}</div>${right}</div>`;
       case "satz":
         return `<div class="dtop hs">${menu}${clock}<div class="hsatz" data-u="hsatz"><div class="greet"></div><div class="htext"></div></div>
           <div class="chips alerts">${[["alerts", "alarme"], ["batt", "batterien"], ["unav", ""]].map(([k, to]) => `<button class="chip" data-u="chip" data-k="${k}" data-act="go" data-to="${to}"><span class="ic">${icon("mdi:circle")}</span><span class="ct"></span></button>`).join("")}</div>${right}</div>`;

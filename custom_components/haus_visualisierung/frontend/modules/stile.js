@@ -624,6 +624,23 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .hbar .kpis{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
 .narrow .hbar .clockbox{border-right:0}
 .narrow .kpi{padding:4px 12px}
+/* Handy, Kopfzeile „Kompakt“: Zeile 1 Menü · Uhr · Glocke/Hausmodus/Wetter (einheitlich 34 px), Zeile 2 Badges im Raster
+   mit 4 gleich breiten Feldern, Personen als letztes Feld; Badges ohne Handlungsbedarf ausgeblendet, Warnungen vorne */
+.narrow .dtop.hk{gap:6px 8px;--dtop-h:40px}
+.narrow .dtop.hk .clockbox{min-width:0}
+.narrow .dtop.hk .hright{gap:6px;align-self:center;min-height:0}
+.narrow .dtop.hk .hvbell,.narrow .dtop.hk .weather{height:34px;border:1px solid var(--hv-line);background:var(--hv-surface)}
+.narrow .dtop.hk .weather{padding:0 11px 0 8px}.narrow .dtop.hk .weather ha-icon{--mdc-icon-size:20px}
+.narrow .dtop .hvbell.ok,.narrow .hbar .hvbell.ok{color:var(--hv-ok);background:rgba(79,209,139,.14);border-color:rgba(79,209,139,.38)}
+.narrow .hk .kchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible}
+.narrow .hk .kchip{justify-content:center;padding:0 6px;gap:5px;min-width:0}
+.narrow .hk .kchip[data-k=contacts].ok,.narrow .hk .kchip[data-k=unav]{display:none}
+.narrow .hk .kchip.alert,.narrow .hk .kchip.warmalert,.narrow .hk .kchip[data-k=batt]{order:-1}
+.narrow .hk .kchips .persons{order:99;justify-content:center;align-items:center;gap:4px}
+.narrow .hk .kchips .persons.many{grid-column:span 2}
+.narrow .hk .kchips .person{width:32px;height:32px}
+/* Handy: Karte „Alles in Ordnung“ nur bei Meldungen, sonst zeigt die Glocke das grüne Schild */
+.narrow .acard.fokus.ok{display:none}
 /* ====== Eingebettete Panels ====== */
 .main.ext{padding:0}
 .main.ext .wrap{height:100%}

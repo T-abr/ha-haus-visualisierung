@@ -7,7 +7,9 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 ## Übersicht und Bedienung
 
 - **Übersicht** in fünf Varianten: Hausschnitt, Cockpit, Etagen-Spalten, Aktiv-Fokus und Grundriss. Ohne Wahl erscheint am
-  Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl.
+  Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl. Am Handy ist die Kopfzeile „Kompakt“ zweizeilig: Glocke, Hausmodus und Wetter neben der Uhr,
+  darunter die Badges in einem Raster mit vier Feldern (Warnungen vorne, Personen am Ende; „Fenster zu“ und „nicht erreichbar“
+  ausgeblendet). Ohne Meldung wird die Glocke zum grünen Schild statt der Karte „Alles in Ordnung“.
   Im Cockpit stehen rechts unter „Energie“ kurze Karten für **Heizung** (Speicher oben/unten, Solar mit Leistung,
   Vorlauf Ist/Soll, Rücklauf mit Spreizung, Heizungspumpe, Kamin, Störung; aus der Integration Solarthermie oder der
   Heizungskarte, ohne Integration alle Werte frei zuordenbar) und **Lüftung** (Modus,
