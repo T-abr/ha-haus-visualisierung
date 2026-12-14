@@ -72,6 +72,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `modules/briefkasten.js` (Knopf in der Kopfzeile, Zeile im Schoner)
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung (nach Zeit/Betriebsstunden, feste Aufgabe `cw300` = Filter der Lüftung); `pin.py` PIN; `backup.py` Sicherungen
 - `diagnostics.py` „Diagnose herunterladen“ für Fehlerberichte (Geheimes über `TO_REDACT` schwärzen)
+- `entitaeten.py` Gerät „Haus Visualisierung“ (`geraet`) und berechnete Entitäten für Automationen (`HausWert`: nach jeder
+  Auswertung, Alarmbuch, Takt neu lesen; je Person/Raum über `async_je`); Plattformen `binary_sensor.py`, `button.py`, `sensor.py`
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der

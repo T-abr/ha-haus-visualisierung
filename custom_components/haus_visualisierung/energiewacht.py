@@ -182,6 +182,7 @@ class EnergieWacht:
         self._meter: tuple[float, float] | None = None  # (Zählerstand kWh, Zeitpunkt des letzten Anstiegs)
         self._base_try = 0.0
         self._dash: dict | None = None           # Energie-Dashboard, zuletzt geladen (für die Prüfung ohne await)
+        self.entitaeten = False                  # Sensoren Grundlast/PV-Ertrag angemeldet: auch ohne Regel laden
 
     # ---------- Quellen ----------
     async def _prefs(self) -> dict | None:
@@ -359,6 +360,7 @@ class EnergieWacht:
     def refresh(self, force: bool = False) -> None:
         """Vom Takt des Alarmmanagers (30 s): fällige Abfragen anstoßen."""
         b = (self._layout().get("alerts") or {}).get("builtin") or {}
+        force = force or self.entitaeten
         if (force or b.get("grundlast", True)) and self._base_due() and time.time() - self._base_try > 600:
             self._base_try = time.time()  # ohne Recorder nicht in jedem Takt erneut versuchen
             self._fetch("base", self._load_base())
