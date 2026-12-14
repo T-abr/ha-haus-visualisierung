@@ -251,6 +251,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   sich das Wandpanel von selbst wieder: Es fragt mit wachsendem Abstand (5 s bis 60 s) nach, ob Home Assistant wieder
   antwortet, und lädt erst dann neu, wenn es sich nicht binnen 30 s von selbst verbunden hat (so landet der Browser
   nicht auf seiner Fehlerseite). Eine neue Version der Integration lädt es ebenfalls von selbst.
+- **Nach einem Neustart von Home Assistant** (jeder Browser): War die Visualisierung offen und bleibt Home Assistant
+  nach dem Wiederverbinden im Ladekreis hängen, lädt die Seite einmal von selbst neu, sobald die Integration wieder läuft
+  (Panel angemeldet, Home Assistant gestartet) und das Panel nicht binnen weniger Sekunden erscheint. Höchstens einmal
+  pro Minute, damit keine Schleife entsteht.
 - **Große Schrift** fürs Wandpanel (Einstellungen → Wandpanel, auch je Gerät): Seiten etwa 15 % größer zum Ablesen aus
   der Entfernung.
 - **Bildschirmschoner** mit Uhr, Wetter, Hausmodus, Meldungen, Müllabfuhr und Haushaltsgeräten (Elemente,

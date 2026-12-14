@@ -3617,6 +3617,32 @@ def karten_bei_bedarf():
     # Panel und Lader gemeinsam: keine doppelte Anmeldung, Panel-Einstieg lädt den Lader mit
     pg.goto(dense); pg.wait_for_timeout(500)
     check("K: Panel lädt den Lader mit", pg.evaluate("!!customElements.get('haus-raum-card') && !!customElements.get('haus-visualisierung-panel')"))
+    # Wächter nach HA-Neustart: Visualisierung war offen, nach dem Wiederverbinden fehlt das Panel → einmal neu laden
+    pg.goto(f"{ORIGIN}/mock-hass.js"); pg.wait_for_timeout(100)
+    pg.evaluate("sessionStorage.clear()")
+    wache = """(opts) => import('/karten-loader.js').then((m) => {
+      Object.assign(m.WACHE, { takt: 40, gnade: 2 });
+      window.__HAUS_VIS_PANELS__ = opts.panels;
+      const ha = document.querySelector('home-assistant') || document.body.appendChild(document.createElement('home-assistant'));
+      ha.hass = { connected: true, config: { state: opts.state },
+        panels: { 'mock-hass.js': { config: { _panel_custom: { name: 'haus-visualisierung-panel' } } } } };
+      const ev = (d) => window.dispatchEvent(new CustomEvent('connection-status', { detail: d }));
+      ev('disconnected'); ev('connected');
+      return new Promise((r) => setTimeout(r, 500));
+    })"""
+    neu = "performance.getEntriesByType('navigation')[0].type"
+    pg.evaluate(wache, {"panels": 1, "state": "RUNNING"})
+    check("K: Panel steht nach dem Neustart → kein Neuladen", pg.evaluate(neu) == "navigate")
+    pg.evaluate(wache, {"panels": 0, "state": "NOT_RUNNING"})
+    check("K: Home Assistant startet noch → warten", pg.evaluate(neu) == "navigate")
+    try:
+        pg.evaluate(wache, {"panels": 0, "state": "RUNNING"})
+    except Exception:
+        pass  # Neuladen bricht die Auswertung ab
+    pg.wait_for_load_state(); pg.wait_for_timeout(100)
+    check("K: Panel fehlt nach dem Neustart → Seite neu geladen", pg.evaluate(neu) == "reload" and bool(pg.evaluate("sessionStorage.getItem('haus_vis_neu')")))
+    pg.evaluate(wache, {"panels": 0, "state": "RUNNING"})
+    check("K: kein zweites Neuladen innerhalb einer Minute", pg.evaluate(neu) == "reload" and pg.evaluate("!!document.querySelector('home-assistant')"))
 
 
 
