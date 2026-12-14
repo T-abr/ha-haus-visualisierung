@@ -2,6 +2,25 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.3.1 – 2026-12-14
+
+### Verbessert
+- Handy, Kopfzeile „Kompakt“: Glocke, Hausmodus und Wetter stehen einheitlich groß neben der Uhr (kurzes Datum), die Badges
+  in einem ruhigen Raster mit vier gleich breiten Feldern, Personen als letztes Feld. Warnungen (Alarme, offene Fenster,
+  Batterien) stehen vorne, „Fenster & Türen zu“ und „nicht erreichbar“ sind am Handy ausgeblendet.
+- Handy, Übersicht: Die Karte „Alles in Ordnung“ erscheint nur noch bei Meldungen; sonst zeigt die Glocke ein grünes Schild.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` (ein Lauf): Aufbau Übersicht 28–33 ms, Raumseite 21 ms, Licht 57 ms, Klima 31 ms,
+  Energie 38 ms, Alarme 15 ms; hass-Setter Übersicht 26–47 µs, Unterseiten 0,4–22 µs; Aktualisierer auf der Übersicht
+  480 pro Minute, keine Neuaufbauten. Die neue Kopfzeile am Handy ändert die Messwerte nicht; die Unterschiede zu 4.3.0
+  liegen im Rahmen der Messschwankung des Containers, die Klimaseite ist wieder schneller.
+
+### Tests
+- Neue Bedienprüfungen „K-Handy“ (Aufbau der Kopfzeile am Handy), „F-W“ angepasst (grünes Schild statt Karte).
+- Bedienprüfung „Wasser & Gas“ wieder grün: Sie zählte die Abfragen des Rückblicks (seit „Rückblick: Wasser, Gas“ auf derselben Seite) mit; jetzt nur die der Karte. Die Prüfung des Rückblicks übersieht am Monatsersten nicht mehr die Abfrage der Karte.
+- PIN-Test schlug zufällig fehl (etwa 1 von 800 Läufen), wenn Salt oder Hash die Ziffernfolge „2468“ enthielten; geprüft wird der Klartext jetzt ohne Salt und Hash.
+
 ## 4.3.0 – 2026-12-14
 
 ### Neu
