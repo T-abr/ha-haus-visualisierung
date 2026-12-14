@@ -247,7 +247,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
   erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
-  Autarkie, Stromkosten und Bilanz sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
+  Autarkie, Stromkosten und Bilanz, Wasser und Gas mit Kosten, Gas je Heizgradtag (Heizverbrauch bereinigt nach
+  Kälte) sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
 - **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
   („PV heute 18,5 kWh · noch 4,3 · morgen 24,5 kWh“).
 - **Mit der Solar-Visualisierung verzahnt** (falls installiert): leere Energiefelder füllt sie automatisch, und die
