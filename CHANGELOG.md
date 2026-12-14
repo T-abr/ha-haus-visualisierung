@@ -2,6 +2,72 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.2.0 – 2026-12-14
+
+### Neu
+- „Diagnose herunterladen“ für Fehlerberichte (Einstellungen → Geräte & Dienste → Haus Visualisierung → ⋮): Version von
+  Backend und Frontend, Einstellungen und Layout, Wanddisplays mit Firmware, verbundene Geräte und Stand der Meldungen.
+  PIN, Code der Alarmanlage, Link des iCloud-Albums und Benutzernamen werden geschwärzt.
+- Wanddisplay: Fast alles lässt sich antippen und öffnet eine Detailansicht mit Statistik. PV, Netz, Akku und Haus
+  zeigen den Verlauf der letzten 24 Stunden mit Tageswerten, Prognose und Grundlast, die Kennzahlen der Energie-Seite
+  den Rückblick der letzten 14 Tage (Monat gegen Vormonat, Autarkie) bzw. den Strompreis der nächsten 24 Stunden mit
+  der günstigsten Stunde. Ein Raum zeigt Temperatur, Feuchte und CO₂ mit Knopf „Lüftung intensiv“, die Seite Wetter die
+  nächsten Tage und die PV-Prognose für morgen. Meldungen bekommen „Quittieren“ und „1 h stumm“, Termine Uhrzeit, Ort
+  und Notiz. Kacheln mit Sensoren (auch auf eigenen Seiten), Heizung, Wasser und Kameras öffnen ihren Verlauf statt
+  nichts zu tun. Die Werte holt die Integration erst beim Antippen aus der Langzeitstatistik.
+- Wanddisplay: neue Seite „Einkauf“ mit den offenen Einträgen der Einkaufsliste; ein Tipp hakt den Eintrag ab.
+- Wanddisplay: Die Seite Klima zeigt je Raum einen Punkt in der Farbe der CO₂-Ampel.
+- Wanddisplay: Uhr und Datum öffnen „Heute“, das Wetter auf „Heute“ die Seite Wetter, die Hinweiszeile ist als Ganzes
+  antippbar; nach 2 Minuten ohne Berührung geht das Display zurück zur Startseite.
+  Alles braucht Firmware 0.12.0, ältere zeigen es nicht.
+- Heizungskarte ohne Solarthermie: Rücklauf und Heizungspumpe frei zuordenbar (Einstellungen → Heizung → Heizkreis,
+  Labels „Haus Rücklauf“ und „Haus Heizungspumpe“, sonst nach Namen). Die Karte in der Übersicht zeigt Rücklauf mit
+  Spreizung und die Pumpe; die Raumkarte zeigt sie bei der Heizkurve bzw. ohne Heizkurve als neuen Baustein „Heizkreis“.
+- Wanddisplay: Die Raumseite zeigt oben rechts die CO₂-Ampel des Raums (Symbol und Wert in Grün, Gelb oder Rot nach
+  den Schwellen der Luftqualität), wenn der Raum einen CO₂-Fühler hat. Braucht Firmware 0.12.0, ältere zeigen sie nicht.
+- Rückblick auf der Energie-Seite: Abschnitt „Wasser & Gas“ mit Wasser (m³), Gas (kWh), Kosten zu den festen Preisen der
+  Karte „Wasser & Gas“ und Gas je Heizgradtag. Diese Zeile bereinigt den Heizverbrauch nach Kälte, sodass kalte und
+  milde Monate vergleichbar werden (erst ab 5 Heizgradtagen; Warmwasser ist mit drin).
+
+### Behoben
+- Übersicht am Computer: Wetter und Personen bleiben oben rechts, auch wenn die Chips mit Text in der Kopfzeile
+  mehrzeilig umbrechen (seit der Alarm-Glocke rutschten sie bei breiteren Schriften in die Mitte).
+- Handy (320 px): Die zweite Zeile der Wettervorschau („4° · 2 mm“) bricht bei Platzmangel um, statt sich mit dem
+  Nachbartag zu überlappen.
+
+### Geändert
+- README: Repository-Adresse für HACS endet jetzt auf `.git`, damit sie direkt kopiert werden kann.
+- Übersichtskarte „Heizung“: eigene Speicherfühler und eigener Vorlauf aus den Einstellungen gehen den Werten der
+  Integration Solarthermie vor (leere Felder wie bisher automatisch).
+
+### Verbessert
+- Backend: ein gemeinsamer 30-Sekunden-Takt (`takt.py`) statt sechs eigener Zeitgeber (Alarmmanager, Wanddisplays,
+  Heimkommen, Akku-Schonladen, Firmware-Entitäten, Frontend-Tausch). Weniger Weckvorgänge in Home Assistant; ein
+  Fehler in einem Teil hält die anderen nicht mehr auf.
+
+### Performance
+- Grundriss: Editor und 3D-Ansicht stehen in eigenen Modulen (`grundriss-editor.js`, `grundriss-3d.js`) und werden erst geladen,
+  wenn der Abschnitt „Grundriss“ in den Einstellungen bzw. die 3D-Ansicht geöffnet wird. Beim Start des Panels lädt
+  `grundriss.js` damit 94 statt 154 KB (−39 %).
+- Gemessen mit `tests/perf/measure.py` (zwei Läufe, 4.1.1 im selben Container zum Vergleich): Aufbau Übersicht 26–36 ms
+  (4.1.1: 23–31), Raumseite 13–24 ms (20), Licht 47–58 ms (56), Klima 42–46 ms (28), Energie 28–32 ms (64), Alarme 11 ms (11);
+  hass-Setter Übersicht 24–35 µs, Unterseiten 0,3–22 µs; Aktualisierer auf der Übersicht 480 pro Minute, keine Neuaufbauten.
+  Der Container war diesmal insgesamt langsamer als bei 4.1.0. Übersicht, Licht, Energie und Alarme liegen im Rahmen der
+  Messschwankung; die Klimaseite baute in beiden Läufen länger auf als 4.1.1 (Ursache nicht untersucht, Kandidat: Heizungskarte ohne Solarthermie).
+
+### Tests
+- Backend-Test für den Inhalt der Diagnose und die geschwärzten Geheimnisse.
+- Detailansicht: Raum, PV, Netz, Sensor-Kachel, eigene Seite, Termin, Schließen und Ablauf; Säulen skalieren,
+  Strompreis-Vorschau aus den Attributen.
+- Seite „Einkauf“ (Einträge, Abhaken, andere Liste) und CO₂-Punkt auf der Klima-Seite.
+- `test_takt.py`: jeder n-te Schlag, Coroutinen, Abmelden, Fehler isoliert.
+- `tests/changed.py`: die neuen Module wählen die Gruppe „grundriss“.
+- Bedienprüfung `uebersicht_technik`: Heizungskarte nur mit Vorlauf, Rücklauf und Pumpe.
+- „K-Kopf: Chips mit Text“ und „FH-320: keine überlappenden Symbole“ sind in der CI wieder grün (dort fehlt Roboto,
+  der Browser nimmt die breitere DejaVu Sans).
+- Raumseite mit CO₂-Ampel: Farben nach Schwelle, kein Feld ohne Fühler oder Wert.
+- Bedienprüfung „Rückblick“: Abfragen der Zähler, Umrechnung m³ → kWh, Kosten, Gas je Heizgradtag, ausgeschaltete Zähler.
+
 ## 4.1.1 – 2026-12-12
 
 ### Behoben
