@@ -2,7 +2,7 @@
 
 Hier stehen Lebenszyklus, Auslöser und Push; die Themen liegen in Mixins: ``display_daten.py`` (Daten sammeln),
 ``display_inhalte.py`` (Seiten und Kacheln), ``display_meldungen.py`` (Wecken, Popups, Klingel) und
-``display_tippen.py`` (Tippen, PIN). Gemeinsame Konstanten und Hilfen: ``display.py``.
+``display_tippen.py`` (Tippen, PIN), ``display_detail.py`` (Detailansicht, Seite „Einkauf“). Gemeinsame Konstanten und Hilfen: ``display.py``.
 """
 
 from __future__ import annotations
@@ -10,12 +10,11 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any
 
 from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -33,17 +32,19 @@ from .display import (
     st_entities,
 )
 from .display_daten import DatenMixin
+from .display_detail import DetailMixin
 from .display_inhalte import InhalteMixin
 from .display_meldungen import MeldungenMixin
 from .display_tippen import TippenMixin
 from .klingel import is_ring
 from .lueftung import vent_entities
 from .pin import Throttle
+from .takt import takt
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
+class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin):
     """Rechnet die Inhalte aller Displays und führt Tipps aus."""
 
     def __init__(self, hass: HomeAssistant, monitor) -> None:
@@ -94,6 +95,10 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
         self._pv: dict[str, Any] = {"at": 0.0, "wh": {}}
         # „Was war los?“: letzte Ereignisse, Entitäten, die eine neue Abfrage auslösen, nächste Abfrage fällig ab
         self._los: dict[str, Any] = {"at": 0.0, "due": 0.0, "events": [], "ents": set()}
+        # Detailansicht je Display (nach einem Tipp, Firmware ab 0.12.0) und offene Einträge der Einkaufsliste
+        self._details: dict[str, dict[str, Any]] = {}
+        self._detail_n = 0
+        self._shop: dict[str, Any] = {"at": 0.0, "eid": None, "state": "", "items": []}
 
     # ---------- Lebenszyklus ----------
     async def async_start(self) -> None:
@@ -101,7 +106,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
         if isinstance(data, dict) and data.get("date") == dt_util.now().date().isoformat():
             self._day.update({k: float(data.get(k) or 0) for k in ("pv", "imp", "exp", "use")}, date=data["date"])
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
-        self._unsubs.append(async_track_time_interval(self.hass, self._on_tick, timedelta(seconds=30)))
+        self._unsubs.append(takt(self.hass).anmelden(self._on_tick))
         self._unsubs.append(self.monitor.store.async_add_listener(lambda _l: self.schedule(0)))
         self._unsubs.append(self.monitor.book.async_add_listener(lambda _s: (self._los_soon(), self.schedule())))
         self._unsubs.append(self.monitor.appliances.async_add_listener(lambda: self.schedule()))
@@ -179,6 +184,11 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
         ents |= {e for d in self.displays for t in d["tiles"] if t.startswith("entity:") for e in [t[7:]]}
         ents |= {t["entity"] for d in self.displays for pg in self.pages(d) for t in pg["tiles"]}
         ents |= {t["sub"] for d in self.displays for pg in self.pages(d) for t in pg["tiles"] if t.get("sub")}
+        ents |= {pg["co2"] for d in self.displays for pg in self.pages(d) if pg.get("co2")}
+        if any("klima" in d["pages"] for d in self.displays):
+            ents |= {r.co2_id for r in self.monitor._rooms if r.co2_id}
+        if any("einkauf" in d["pages"] for d in self.displays) and (shop := self.shop_list()):
+            ents.add(shop)
         keys = {k for d in self.displays for k in d["tiles"]}
         if "heizung" in keys:
             S = st_entities(self.hass)
@@ -239,17 +249,21 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
             "pin": _dumps(self.pin_ask(d["id"])),
             "hinweis": _dumps(self.locked_note(d["id"]) or (self.hinweis(items) if d["hint"] else None)),
             "energie": _dumps(self.energie()),
-            "klima": _dumps([{"n": r["n"], "t": f"{de(r['t'], 1)}°", "h": f"{round(r['h'])} %" if r["h"] is not None else "", "w": r["w"]} for r in K["rooms"][:8]]),
+            "klima": _dumps([{"n": r["n"], "t": f"{de(r['t'], 1)}°", "h": f"{round(r['h'])} %" if r["h"] is not None else "", "w": r["w"],
+                              **({"c": c} if (c := self.room_dot(r["cid"])) else {})} for r in K["rooms"][:8]]),
             "gute_nacht": _dumps({"n": n, "txt": "Alles zu." if not n else f"{n} {'Punkt ist' if n == 1 else 'Punkte sind'} noch offen.",
                                   "p": gn_rows, "mehr": max(0, n - GN_MAX)}),
             "schoner": _dumps(self.schoner() if d["saver"] else None),
             "klingel": _dumps(self.klingel() if d["bell"] else None),
             "alarm": _dumps(self.alarm() if d["alarm"] else None),
-            "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]]} for pg in self.pages(d)]),
+            "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]],
+                               **({"l": la} if (la := self.room_air(pg)) else {})} for pg in self.pages(d)]),
             "termine": _dumps(self.termine_liste() if "termine" in d["pages"] else None),
             "heute": _dumps(self.heute() if "termine" in d["pages"] else None),
             "wetter": _dumps(self.wetter() if "wetter" in d["pages"] else None),
             "wecken": _dumps(self.wecken(d)),
+            "detail": _dumps(self.detail(d)),
+            "einkauf": _dumps(self.einkauf() if "einkauf" in d["pages"] else None),
             "popup": _dumps(self.popup(d) if d["popup"] else None),
             "haus": _dumps({"modus": mode, "modi": [[k, nm, ic] for k, nm, ic, _f in MODES],
                             "meldungen": [{"l": a.get("level"), "t": a.get("title", "")} for a in self._alerts()[:4]],

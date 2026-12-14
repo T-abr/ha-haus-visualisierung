@@ -164,7 +164,7 @@ function updateFcast(el, ctx) {
       const off = Math.round((d.date.getTime() - today) / 86400000), pv = sv ? sv.byOffset.get(off) : undefined;
       const sunny = fin(pv) && maxPv > 0 && pv >= maxPv * 0.9;
       return `<div class="fc" title="${esc([condName(d.cond), fin(pv) ? `PV ${kwhTxt(pv)} kWh` : ""].filter(Boolean).join(" · "))}"><small>${WD(d.date, off)}</small>${d.cond ? icon(condIcon(d.cond)) : ""}
-        ${fin(d.hi) ? `<b>${NF0.format(d.hi)}°</b>` : ""}${fin(d.lo) || d.rain >= 0.5 ? `<small>${fin(d.lo) ? `${NF0.format(d.lo)}°` : ""}${d.rain >= 0.5 ? ` · ${NF0.format(d.rain)} mm` : ""}</small>` : ""}
+        ${fin(d.hi) ? `<b>${NF0.format(d.hi)}°</b>` : ""}${fin(d.lo) || d.rain >= 0.5 ? `<small>${fin(d.lo) ? `${NF0.format(d.lo)}°` : ""}${d.rain >= 0.5 ? ` · ${NF0.format(d.rain)}\u00a0mm` : ""}</small>` : ""}
         ${fin(pv) ? `<i class="fpv${sunny ? " hi" : ""}">${icon("mdi:white-balance-sunny")}${kwhTxt(pv)}</i>` : ""}</div>`;
     }).join("")
     : `<small class="fcnone">${wid ? "Vorhersage wird geladen …" : "Keine Vorhersage"}</small>`);

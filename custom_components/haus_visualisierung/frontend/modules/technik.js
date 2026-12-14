@@ -99,6 +99,7 @@ const HEAT_AREA_RE = /(heiz|technik)/i;
 const WB_AREA_RE = /(einfahrt|garage|carport|stellplatz|auffahrt)/i;
 const TANK_RE = /(speicher|puffer|boiler|tank)/i;
 const STOVE_RE = /(kamin|ofen|stove|holz)/i;
+const HPUMP_RE = /(heiz(ungs|kreis)?_?pumpe|umw(ä|ae)lzpumpe|heating_?pump|circulation_?pump)/i;
 const WB_RE = /(evcc|wallbox|wall_box|go_?e|easee|wattpilot|openwb|keba|ladestation|ladepunkt|loadpoint|charger)/i;
 const TANK_POS = (s) => (/(oben|top|ober)/i.test(s) ? 0 : /(mitte|middle|mid)/i.test(s) ? 1 : /(unten|bottom|unter)/i.test(s) ? 2 : 1.5);
 /* Bekannte Lademodi (EVCC); andere Wallboxen: Namen je Option in Einstellungen → Wallbox („-“ blendet aus) */
@@ -140,14 +141,18 @@ function techCfg(h, L, areas) {
     const stove = !parts.stove ? "" : pick(H.stove) || lab("haus_kamin", isTemp)[0] || temps.find((e) => STOVE_RE.test(label(e))) || "";
     const pump = !stove ? "" : pick(H.stove_pump) || lab("haus_kamin_pumpe")[0] || ids.find((e) => /^(sensor|switch|fan|binary_sensor|number)\./.test(e) && STOVE_RE.test(label(e)) && /pump/i.test(label(e))) || "";
     const flow = pick(H.flow) || lab("haus_vorlauf", isTemp)[0] || temps.find((e) => /vorlauf|flow/i.test(label(e)) && !/soll|target|prim/i.test(label(e))) || "";
-    // Baustein „Weitere Werte“: beliebige Entitäten (Wärmepumpe, Rücklauf, Leistung …), sonst Label „Haus Heizung“
-    const extra = (H.extra || []).filter((e) => S(e)).length ? H.extra.filter((e) => S(e)) : lab("haus_heizung").filter((e) => ![...tank, stove, pump, flow].includes(e)).slice(0, 12);
+    // Heizkreis ohne Integration: Rücklauf und Heizungspumpe (Einstellungen → Label → Name)
+    const ret = pick(H.ret) || lab("haus_ruecklauf", isTemp)[0] || temps.find((e) => /r(ü|ue)cklauf|return/i.test(label(e)) && !/soll|target|prim/i.test(label(e))) || "";
+    const hpump = pick(H.pump) || lab("haus_heizungspumpe")[0]
+      || ids.find((e) => /^(sensor|switch|fan|binary_sensor|number)\./.test(e) && HPUMP_RE.test(label(e)) && !STOVE_RE.test(label(e)) && e !== pump) || "";
+    // Baustein „Weitere Werte“: beliebige Entitäten (Wärmepumpe, Leistung …), sonst Label „Haus Heizung“
+    const extra = (H.extra || []).filter((e) => S(e)).length ? H.extra.filter((e) => S(e)) : lab("haus_heizung").filter((e) => ![...tank, stove, pump, flow, ret, hpump].includes(e)).slice(0, 12);
     const outdoor = pick(H.outdoor) || outdoorSensor(h, "temperature");
     const manual = !!H.manual_curve && curveOn;
-    if (tank.length || stove || curve || manual || extra.length) {
-      const area = (H.area && areas.get(H.area)) || byAreaLabel("haus_heizung") || byAreaName(HEAT_AREA_RE) || areas.get(entArea(h, tank[0] || curve || flow || extra[0]));
-      heat = { area: area ? area.id : null, tank, stove, pump, curve, mixer, flow, outdoor, extra, manual };
-      [...tank, stove, pump, curve, mixer, flow, ...extra].filter(Boolean).forEach((e) => used.add(e));
+    if (tank.length || stove || curve || manual || extra.length || ret || hpump || pick(H.flow)) {
+      const area = (H.area && areas.get(H.area)) || byAreaLabel("haus_heizung") || byAreaName(HEAT_AREA_RE) || areas.get(entArea(h, tank[0] || curve || flow || ret || hpump || extra[0]));
+      heat = { area: area ? area.id : null, tank, stove, pump, curve, mixer, flow, ret, hpump, outdoor, extra, manual };
+      [...tank, stove, pump, curve, mixer, flow, ret, hpump, ...extra].filter(Boolean).forEach((e) => used.add(e));
     }
   }
   // ---- Wallbox ----
@@ -224,6 +229,15 @@ function tempColor(t, lo, hi) {
 const techWatch = (cfg) => (cfg ? Object.values(cfg).flat().filter((e) => typeof e === "string" && e.includes(".")) : []);
 const deg = (v, d = 1) => (v === null || v === undefined ? "–" : `${(d ? NF1 : NF0).format(v)}°`);
 
+/** Pumpe: Schalter an/aus = 100/0 %, sonst Drehzahl in %. */
+const pumpVal = (ps) => (ps ? (["on", "off"].includes(ps.state) ? (ps.state === "on" ? 100 : 0) : num(ps)) : null);
+function pumpHTML(h, e, label) {
+  const ps = h.states[e];
+  if (!ps) return "";
+  const pv = pumpVal(ps), run = pv !== null && pv > 0;
+  return `<button class="pump${run ? " run" : ""}" data-act="more" data-eid="${esc(e)}"><span>${icon("mdi:pump")}${label}</span><i><em style="width:${Math.max(0, Math.min(100, pv ?? 0))}%"></em></i><b>${pv === null ? "–" : ["on", "off"].includes(ps.state) ? (run ? "an" : "aus") : `${NF0.format(pv)} %`}</b></button>`;
+}
+
 function heatCardHTML(a) {
   useCss(STIL);
   return `<div class="glass tech heat" data-u="heat" data-area="${esc(a.id)}"><div class="techh">${icon("mdi:heating-coil")}<span>Heizung</span><span class="techs"></span></div><div class="heatgrid"></div></div>`;
@@ -238,6 +252,7 @@ function updateHeat(el, ctx) {
   if (el._sig === sig) return;
   el._sig = sig;
   const parts = [], status = [];
+  const circuit = (H.parts || {}).circuit !== false;
   // Speicher
   if (cfg.tank.length) {
     const lo = H.tank_min ?? 30, hi = H.tank_max ?? 65;
@@ -258,12 +273,12 @@ function updateHeat(el, ctx) {
   if (cfg.stove) {
     const t = num(h.states[cfg.stove]), hot = H.stove_hot ?? 50;
     const ps = cfg.pump && h.states[cfg.pump];
-    const pv = ps ? (["on", "off"].includes(ps.state) ? (ps.state === "on" ? 100 : 0) : num(ps)) : null;
+    const pv = pumpVal(ps);
     const burning = t !== null && t >= hot, warm = t !== null && !burning && t >= hot - 15;
     const run = pv !== null && pv > 0;
     parts.push(`<div class="hpanel stove${burning ? " burn" : warm ? " warm" : ""}"><div class="hpt">${icon("mdi:fireplace")}Kamin</div>
       <button class="stv" data-act="more" data-eid="${esc(cfg.stove)}"><span class="flame">${icon(burning ? "mdi:fire" : warm ? "mdi:fire-circle" : "mdi:fire-off")}</span><b>${deg(t)}</b><small>${burning ? "Heizt" : warm ? "Kühlt ab" : "Aus"}</small></button>
-      ${ps ? `<button class="pump${run ? " run" : ""}" data-act="more" data-eid="${esc(cfg.pump)}"><span>${icon("mdi:pump")}Pumpe</span><i><em style="width:${Math.max(0, Math.min(100, pv ?? 0))}%"></em></i><b>${pv === null ? "–" : ["on", "off"].includes(ps.state) ? (run ? "an" : "aus") : `${NF0.format(pv)} %`}</b></button>
+      ${ps ? `${pumpHTML(h, cfg.pump, "Pumpe")}
         ${run && cfg.tank.length ? `<div class="hpf flowto">${icon("mdi:arrow-right-thin")}lädt den Speicher</div>` : ""}` : ""}</div>`);
     if (burning) status.push(`Kamin ${deg(t, 0)}`);
   }
@@ -289,6 +304,7 @@ function updateHeat(el, ctx) {
         <button data-act="more" data-eid="${esc(cfg.outdoor || cfg.curve)}"><small>Außen</small><b>${deg(ta)}</b></button>
         <button data-act="more" data-eid="${esc(cfg.curve)}"><small>Soll</small><b>${deg(soll)}</b></button>
         ${cfg.flow ? `<button data-act="more" data-eid="${esc(cfg.flow)}"><small>Ist</small><b>${deg(ist)}</b></button>` : ""}
+        ${cfg.ret && circuit ? `<button data-act="more" data-eid="${esc(cfg.ret)}"><small>Rücklauf</small><b>${deg(num(h.states[cfg.ret]))}</b></button>` : ""}
         ${dev !== null ? `<span class="dev ${Math.abs(dev) <= 1 ? "ok" : Math.abs(dev) < 3 ? "mid" : "bad"}"><small>Abw.</small><b>${dev > 0 ? "+" : dev < 0 ? "−" : ""}${NF1.format(Math.abs(dev))} K</b></span>` : ""}
       </div>
       <div class="hcc" data-lo="${lo}" data-hi="${hi}" data-pts="${esc(JSON.stringify(pts.map(([t, v]) => [t, Math.round(v * 10) / 10])))}">
@@ -307,7 +323,17 @@ function updateHeat(el, ctx) {
       </div>
       <div class="hpf">Steilheit ${NF1.format(p.slope)} · Niveau ${p.level > 0 ? "+" : ""}${NF1.format(p.level)} K · Raum ${deg(p.room, 0)} · Grenze ${deg(p.limit, 0)}${mx ? ` · <button class="lnk" data-act="more" data-eid="${esc(cfg.mixer)}">Mischer ${num(mx) === null ? "–" : `${NF0.format(num(mx))} %`}${mx.attributes.status ? ` · ${esc(mx.attributes.status)}` : ""}</button>` : ""}</div></div>`);
     if (soll !== null) status.push(`Vorlauf ${deg(soll, 0)}`);
+  } else if (circuit && (cfg.flow || cfg.ret || cfg.hpump)) {
+    // Heizkreis ohne Heizkurve: Vorlauf, Rücklauf, Spreizung und Pumpe
+    const vl = num(h.states[cfg.flow]), rl = num(h.states[cfg.ret]);
+    const sp = vl !== null && rl !== null ? vl - rl : null;
+    const btn = (e, t, v) => `<button data-act="more" data-eid="${esc(e)}"><small>${t}</small><b>${v}</b></button>`;
+    parts.push(`<div class="hpanel circ"><div class="hpt">${icon("mdi:pipe")}Heizkreis</div>
+      <div class="hkv">${cfg.flow ? btn(cfg.flow, "Vorlauf", deg(vl)) : ""}${cfg.ret ? btn(cfg.ret, "Rücklauf", deg(rl)) : ""}${sp !== null ? `<span class="dev"><small>Spreizung</small><b>${NF1.format(sp)} K</b></span>` : ""}</div>
+      ${cfg.hpump ? pumpHTML(h, cfg.hpump, "Heizungspumpe") : ""}</div>`);
+    if (vl !== null) status.push(`Vorlauf ${deg(vl, 0)}`);
   }
+  if (circuit && cfg.hpump && (cfg.curve || cfg.manual)) parts[parts.length - 1] = parts[parts.length - 1].replace(/<\/div>$/, `${pumpHTML(h, cfg.hpump, "Heizungspumpe")}</div>`);
   const nMain = parts.length;
   // Weitere Werte (Baustein für Wärmepumpe, Gastherme …): Name und Zustand je Entität
   if (cfg.extra && cfg.extra.length) {

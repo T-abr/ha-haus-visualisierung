@@ -2997,6 +2997,34 @@ def rueckblick():
     mp.close()
 
 
+@gruppe("rueckblick")
+def rueckblick_wasser():
+    # ---------- Rückblick: Wasser, Gas, Gas je Heizgradtag und Kosten zu festen Preisen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie&wasser"); pg.wait_for_timeout(900)
+    rb = pg.locator(f"{P} .rback")
+    # die Karte „Wasser & Gas“ fragt dieselben Zähler ab; die des Rückblicks beginnen am Monatsersten um 0 Uhr
+    q = [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and "sensor.wasserzaehler" in x[2]["ids"] and x[2]["period"] == "hour"
+         and pg.evaluate(f"(() => {{ const d = new Date('{x[2]['start']}'); return d.getDate() === 1 && d.getHours() === 0; }})()")]
+    check("RBW: drei Abfragen der Zähleränderung (Wasser, Gas) in m³/kWh", len(q) == 3 and all(sorted(x["ids"]) == ["sensor.gaszaehler", "sensor.wasserzaehler"]
+          and x["units"] == {"volume": "m³", "energy": "kWh"} for x in q))
+    rows = rb.locator(".rbr[data-k]").evaluate_all("r => r.map(x => x.dataset.k)")
+    check("RBW: Abschnitt Wasser & Gas zwischen Energie und Klima", rows[rows.index("net") + 1:rows.index("out")] in (["water", "gas", "ghdd", "wgcost"], ["water", "gas", "wgcost"])
+          and "Wasser & Gas" in rb.locator(".rbtab").inner_text())
+    F = pg.evaluate(f"{R}.querySelector('.rback')._rb.F.map(f => f && {{ water: f.water, gas: f.gas, ghdd: f.ghdd, hdd: f.hdd, wgcost: f.wgcost }})")
+    f = F[1]
+    check("RBW: Gas in kWh (m³ × 10,3), Kosten Wasser 4,50 €/m³ + Gas 11 ct/kWh", f["water"] > 0 and f["gas"] > 0
+          and abs(f["wgcost"] - (f["water"] * 4.5 + f["gas"] * 0.11)) < 0.01)
+    ok = all(x is None or (x["ghdd"] is None if x["hdd"] is None or x["hdd"] < 5 else abs(x["ghdd"] - x["gas"] / x["hdd"]) < 1e-6) for x in F)
+    check("RBW: Gas je Heizgradtag = Gas / Heizgradtage, erst ab 5 Kd", ok)
+    cls = rb.locator('.rbr[data-k="water"] .rbc em').first.get_attribute("class") or ""
+    w = rb.locator('.rbr[data-k="water"] .rbc').all_inner_texts()
+    check("RBW: Wasser mit Vergleich (mehr ist schlecht)", "m³" in rb.locator('.rbr[data-k="water"] .rbl').inner_text() and "%" in w[1]
+          and cls in ("good", "bad", ""))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, water: {{ ...p._layout.water, enabled: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
+    check("RBW: Wasser & Gas ausgeschaltet – keine Zeilen", rb.locator('.rbr[data-k="water"], .rbr[data-k="gas"]').count() == 0)
+
+
 @gruppe("wartung")
 def wartung():
     # ---------- Wartungsplaner: Aufgaben anlegen, Fälligkeit, Erledigt und Rückgängig, Meldungen ----------
@@ -4138,6 +4166,29 @@ def karten_heizung_lueftung():
     check("HL: eigene Felder: Pumpe aus → „Ruhe“", "Ruhe" in heat.inner_text())
     pg.evaluate("window.__api.set('binary_sensor.solar_fehler', 'on')"); pg.wait_for_timeout(300)
     check("HL: eigene Störung rot in Kopf und Zeile", "fault" in (heat.get_attribute("class") or "") and heat.locator(".erow.warn").count() == 1)
+    # ohne Solarthermie: Rücklauf und Heizungspumpe – nach Namen erkannt bzw. frei zugeordnet
+    pg.evaluate("window.__api.set('sensor.heizkreis_ruecklauf', 27.5, { friendly_name: 'Heizkreis Rücklauf', device_class: 'temperature', unit_of_measurement: '°C' })")
+    pg.evaluate("window.__api.set('switch.heizungspumpe', 'on', { friendly_name: 'Heizungspumpe' })")
+    pg.evaluate("window.__api.set('sensor.hk_pumpe', 45, { friendly_name: 'HK Pumpe', unit_of_measurement: '%' })")
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, heating: {{ ...p._layout.heating, solar_fault: '' }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    t = heat.inner_text()
+    check("HL: Rücklauf mit Spreizung und Heizungspumpe nach Namen", all(x in t for x in ("Rücklauf", "27,5°", "Spreizung 4,0 K", "Pumpe", "an")))
+    pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, heating: {{ ...p._layout.heating, pump: 'sensor.hk_pumpe' }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
+    check("HL: eigene Heizungspumpe mit Drehzahl", "45 %" in heat.inner_text())
+    pg.goto(dense + "?view=raum/heizungsraum"); pg.wait_for_timeout(800)
+    pg.evaluate("window.__api.set('sensor.heizkreis_ruecklauf', 27.5, { friendly_name: 'Heizkreis Rücklauf', device_class: 'temperature', unit_of_measurement: '°C' })")
+    pg.evaluate("window.__api.set('switch.heizungspumpe', 'on', { friendly_name: 'Heizungspumpe' })")
+    hl = lambda v: pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, heating: {{ ...p._layout.heating, ...{v} }} }}; p._dirty = true; p._flush(); }})()")
+    hl("{}"); pg.wait_for_timeout(400)
+    card = pg.locator(f"{P} .tech.heat")
+    check("HL: Raumkarte: Rücklauf und Heizungspumpe bei der Heizkurve", card.locator(".hpanel.curve").count() == 1
+          and "Rücklauf" in card.locator(".hpanel.curve").inner_text() and card.locator(".hpanel.curve .pump.run").count() == 1)
+    hl("{ parts: { tank: true, stove: true, curve: false, circuit: true } }"); pg.wait_for_timeout(400)
+    t = card.locator(".hpanel.circ").inner_text() if card.locator(".hpanel.circ").count() else ""
+    check("HL: Raumkarte ohne Heizkurve: Baustein „Heizkreis“ mit Vorlauf, Rücklauf, Spreizung, Pumpe",
+          all(x in t for x in ("Heizkreis", "Vorlauf", "31,5°", "Rücklauf", "27,5°", "Spreizung", "4,0 K", "Heizungspumpe")))
+    hl("{ parts: { tank: true, stove: true, curve: false, circuit: false } }"); pg.wait_for_timeout(400)
+    check("HL: Baustein „Heizkreis“ abschaltbar", card.locator(".hpanel.circ").count() == 0)
 
     pg.goto(dense + "?ov=cockpit&lueftung"); pg.wait_for_timeout(800)
     t = heat.inner_text()

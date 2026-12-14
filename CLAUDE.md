@@ -68,11 +68,15 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `modules/alarmsensoren.js`); `briefkasten.py` „Post ist da“ (Regel `post`, Befehl `post_clear`); Frontend
   `modules/briefkasten.js` (Knopf in der Kopfzeile, Zeile im Schoner)
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung (nach Zeit/Betriebsstunden, feste Aufgabe `cw300` = Filter der Lüftung); `pin.py` PIN; `backup.py` Sicherungen
+- `diagnostics.py` „Diagnose herunterladen“ für Fehlerberichte (Geheimes über `TO_REDACT` schwärzen)
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
-  Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante, Editor in
+  Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante; bei Bedarf per `import()` nachgeladen:
+  `grundriss-3d.js` 3D-Ansicht mit Dach/PV über `load3d`, `grundriss-editor.js` Editor in
   Einstellungen → Haus; Erweiterungen in `FEATS`, langer Tipp über `data-long="gp"` → `basis.js` `_longPress`)
+- `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
+  `async_track_time_interval` anlegen
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf alle 6 h, Ablage, signierte Auslieferung)
 - Wanddisplay: `display.py` Schnittstelle (`PROTOCOL`, `DISPLAY_ICONS`), Konstanten, Hilfen, Bereinigen; `display_hub.py`
   (`DisplayHub`: Auslöser, Push) mit Mixins `display_daten.py` (Daten sammeln), `display_inhalte.py` (Seiten, Kacheln),

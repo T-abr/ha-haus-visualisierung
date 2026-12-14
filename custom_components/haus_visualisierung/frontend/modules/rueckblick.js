@@ -1,9 +1,11 @@
-/* Haus Visualisierung – Rückblick: Monat gegen Vormonat und Vorjahresmonat (Energie, Kosten, Klima), Rekorde des Jahres. */
+/* Haus Visualisierung – Rückblick: Monat gegen Vormonat und Vorjahresmonat (Energie, Kosten, Wasser und Gas, Klima),
+   Rekorde des Jahres. */
 
 import { icon, NF0, NF1, setHidden, setHtml, setText } from "./grundlagen.js";
 import { finite, tsMs } from "./verlauf.js";
 import { climRooms, outdoorTempId } from "./klima.js";
 import { priceCfg, unitFactor } from "./strompreis.js";
+import { waterCfg } from "./wasser.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -43,6 +45,9 @@ const STIL = defCss("rueckblick", `
    - je Zeitraum (Monat, Vormonat, Vorjahresmonat) eine Abfrage der Stundenmittel. Leistung in W je Stunde ergibt Wh;
      Netz stündlich, damit Bezug und Einspeisung getrennt bleiben. Kosten = Bezug je Stunde × Preis dieser Stunde
      (Stundenmittel des Preissensors, sonst fester Preis), Vergütung = Einspeisung × Einspeisepreis.
+   - Wasser- und Gaszähler (wie die Karte „Wasser & Gas“) je Zeitraum eine Abfrage der stündlichen Änderung („change“);
+     Gas in kWh (m³ × Brennwert aus den Einstellungen), Kosten zu den festen Preisen der Karte. Heizen bereinigt =
+     Gas je Heizgradtag: gleicht kalte und milde Monate aus (Warmwasser und Kochen sind mit drin).
    - für die Rekorde eine Abfrage der Tagesmittel ab 1. Januar.
    Im laufenden Monat werden gleich lange Abschnitte verglichen (1. bis heute, bis zur letzten vollen Stunde),
    vergangene Monate ganz. Abgerufen wird nur beim Öffnen der Seite und beim Blättern; kein Neuzeichnen je Messwert. */
@@ -60,10 +65,13 @@ function rbCfg(ctx) {
   const m = ctx._model, h = ctx._hass, c = m.energy;
   const out = outdoorTempId(h, m, ctx._layout || {});
   const rooms = climRooms(m).map((a) => a.tempId).filter(Boolean);
-  if (!c && !out && !rooms.length) return null;
+  const w = waterCfg(h, ctx._layout || {}), water = (w && w.water) || "", gas = (w && w.gas) || "";
+  if (!c && !out && !rooms.length && !water && !gas) return null;
+  const W = (w && w.W) || {};
+  const wg = { water, gas, gasKwh: !!(w && w.gasKwh), m3: Number(W.gas_kwh_m3) || 10.3, pW: Number(W.price_m3) || 0, pG: (Number(W.gas_ct) || 0) / 100 };
   const p = m.price || priceCfg(h, ctx._layout || {});
   const st = p.sensor ? h.states[p.sensor] : null;
-  return { c, out, rooms, price: st ? p.sensor : "", pf: st ? unitFactor(st.attributes.unit_of_measurement) : null, fixed: p.fixed, feedIn: p.feedIn, add: p.add };
+  return { c, out, rooms, price: st ? p.sensor : "", pf: st ? unitFactor(st.attributes.unit_of_measurement) : null, fixed: p.fixed, feedIn: p.feedIn, add: p.add, wg };
 }
 
 const addMonths = (t, k) => { const d = new Date(t); d.setMonth(d.getMonth() + k); return d.getTime(); };
@@ -84,15 +92,15 @@ function rbWindows(off, now = Date.now()) {
 }
 
 /** Statistik laden (gesammelt, zwischengespeichert); cb nach dem Laden. Ergebnis: Zeilen oder null während des Ladens. */
-function rbStats(h, ids, a, e, period, cb) {
-  const key = `${period}|${a}|${e}|${ids.join(",")}`, now = Date.now();
+function rbStats(h, ids, a, e, period, cb, type = "mean") {
+  const key = `${period}|${type}|${a}|${e}|${ids.join(",")}`, now = Date.now();
   let r = CACHE.get(key);
   // abgeschlossene Zeiträume bleiben, solange die Seite offen ist; laufende werden nach 30 Minuten neu geholt
   if ((!r || (!r.loading && e > now - HOUR && now - r.at > RB_TTL)) && h.callWS) {
     r = { at: now, rows: {}, loading: true };
     CACHE.set(key, r);
     h.callWS({ type: "recorder/statistics_during_period", start_time: new Date(a).toISOString(), end_time: new Date(e).toISOString(),
-      statistic_ids: ids, period, types: ["mean"], units: { power: "W", temperature: "°C" } })
+      statistic_ids: ids, period, types: [type], units: type === "change" ? { volume: "m³", energy: "kWh" } : { power: "W", temperature: "°C" } })
       .then((res) => { r.rows = res || {}; }).catch(() => { r.rows = {}; })
       .finally(() => { r.loading = false; r.at = Date.now(); cb(); });
   }
@@ -110,6 +118,20 @@ function memo(rows, key, fn) {
 
 /** Zeilen eines Sensors als [Zeit, Mittel], auf den Zeitraum beschränkt. */
 const rowsOf = (rows, eid, a, e) => (eid && rows[eid] ? rows[eid].map((x) => [tsMs(x.start), x.mean]).filter(([t, v]) => finite(t) && finite(v) && t >= a && t < e) : []);
+
+/** Verbrauch je Zähler im Zeitraum (Summe der stündlichen Änderungen); null ohne Statistik. */
+function rbMeters(cfg, rows, w) {
+  const { wg } = cfg, F = { water: null, gas: null, wgcost: null };
+  const sum = (eid) => {
+    const pts = eid && rows[eid] ? rows[eid].map((x) => [tsMs(x.start), x.change]).filter(([t, v]) => finite(t) && finite(v) && t >= w.a && t < w.e) : [];
+    return pts.length ? pts.reduce((s, [, v]) => s + Math.max(0, v), 0) : null;
+  };
+  F.water = sum(wg.water);
+  const g = sum(wg.gas);
+  if (g !== null) F.gas = wg.gasKwh ? g : g * wg.m3;
+  if (F.water !== null || F.gas !== null) F.wgcost = (F.water || 0) * wg.pW + (F.gas || 0) * wg.pG;
+  return F;
+}
 
 /** Kennzahlen eines Zeitraums aus Stundenmitteln. */
 function rbFigures(cfg, rows, w) {
@@ -159,6 +181,9 @@ const eur = (v) => (Math.abs(v) >= 1000 ? NF0.format(v) : NF2.format(v));
 /** Vorzeichen nach dem gerundeten Betrag: was als 0 erscheint, bekommt ±. */
 const sign = (v, s) => `${/^[0,\s]+[^0-9]*$/.test(s) ? "±" : v > 0 ? "+" : v < 0 ? "−" : "±"}${s}`;
 const pct = (cur, ref) => (Math.abs(ref) < 50 ? null : { v: cur / ref - 1, t: sign(cur - ref, `${NF0.format(Math.abs(Math.round((cur / ref - 1) * 100)))} %`) });
+/** Vergleich in Prozent, erst ab einem Mindestwert der Vergleichsgröße. */
+const rel = (min) => (cur, ref) => (Math.abs(ref) < min ? null : { v: cur / ref - 1, t: sign(cur - ref, `${NF0.format(Math.abs(Math.round((cur / ref - 1) * 100)))} %`) });
+const m3 = (v) => (Math.abs(v) >= 100 ? NF0.format(v) : NF1.format(v));
 const ROWS = [
   ["en", "Energie"],
   ["pv", "PV erzeugt", "kWh", kwh, pct, 1],
@@ -168,6 +193,11 @@ const ROWS = [
   ["autark", "Autarkie", "%", (v) => NF0.format(Math.round(v * 100)), (c, r) => ({ v: c - r, t: sign(c - r, `${NF0.format(Math.abs(Math.round((c - r) * 100)))} Pp.`) }), 1],
   ["cost", "Stromkosten", "€ Netzbezug", eur, (c, r) => ({ v: c - r, t: sign(c - r, `${NF2.format(Math.abs(c - r))} €`) }), -1],
   ["net", "Bilanz", "€ Kosten − Vergütung", eur, (c, r) => ({ v: c - r, t: sign(c - r, `${NF2.format(Math.abs(c - r))} €`) }), -1],
+  ["wg", "Wasser & Gas"],
+  ["water", "Wasser", "m³", m3, rel(0.05), -1],
+  ["gas", "Gas", "kWh", (v) => (Math.abs(v) >= 100 ? NF0.format(v) : NF1.format(v)), rel(1), -1],
+  ["ghdd", "Gas je Heizgradtag", "kWh/Kd, bereinigt nach Kälte", (v) => NF1.format(v), rel(0.1), -1],
+  ["wgcost", "Kosten Wasser & Gas", "€ zu festen Preisen", eur, (c, r) => ({ v: c - r, t: sign(c - r, `${NF2.format(Math.abs(c - r))} €`) }), -1],
   ["kl", "Klima"],
   ["out", "Ø außen", "°C", (v) => NF1.format(v), (c, r) => ({ v: c - r, t: sign(c - r, `${NF1.format(Math.abs(c - r))} K`) }), 0],
   ["inn", "Ø innen", "°C", (v) => NF1.format(v), (c, r) => ({ v: c - r, t: sign(c - r, `${NF1.format(Math.abs(c - r))} K`) }), 0],
@@ -261,17 +291,25 @@ function updateRback(el, ctx) {
   if (nx) nx.disabled = OFF >= 0;
   if (pv) pv.disabled = OFF <= RB_MIN;
   const c = cfg.c;
+  const wg = cfg.wg, mIds = [wg.water, wg.gas].filter(Boolean);
   const ids = [...new Set([c && c.pv, c && c.house, c && c.bat, c && c.grid, cfg.price, cfg.out, ...cfg.rooms].filter(Boolean))];
   const again = () => { if (el.isConnected) updateRback(el, ctx); };
-  const rows = W.map((w) => (w.e > w.a ? rbStats(h, ids, w.a, w.e, "hour", again) : {}));
+  const rows = W.map((w) => (w.e > w.a && ids.length ? rbStats(h, ids, w.a, w.e, "hour", again) : {}));
+  const mrows = W.map((w) => (w.e > w.a && mIds.length ? rbStats(h, mIds, w.a, w.e, "hour", again, "change") : {}));
   const year = new Date(W[0].a).getFullYear();
   const dIds = [c && c.pv, c && c.house, cfg.out].filter(Boolean);
   const ya = new Date(year, 0, 1).getTime(), ye = Math.min(new Date(year + 1, 0, 1).getTime(), new Date(now).setHours(0, 0, 0, 0));
   const drows = dIds.length && ye > ya ? rbStats(h, dIds, ya, ye, "day", again) : {};
   const msg = el.querySelector(".rbmsg");
-  if (rows.some((r) => r === null)) { setHidden(msg, false); setHtml(msg, `${icon("mdi:loading", "spin")}Lade Rückblick …`); return; }
+  if (rows.some((r) => r === null) || mrows.some((r) => r === null)) { setHidden(msg, false); setHtml(msg, `${icon("mdi:loading", "spin")}Lade Rückblick …`); return; }
   const ck = JSON.stringify(cfg);
-  const F = W.map((w, i) => (w.e > w.a ? memo(rows[i], `${ck}|${w.a}|${w.e}`, () => rbFigures(cfg, rows[i], w)) : null));
+  const F = W.map((w, i) => {
+    if (w.e <= w.a) return null;
+    const f = { ...memo(rows[i], `${ck}|${w.a}|${w.e}`, () => rbFigures(cfg, rows[i], w)), ...memo(mrows[i], `${ck}|${w.a}|${w.e}`, () => rbMeters(cfg, mrows[i], w)) };
+    // Heizgradtage unter 5 (Sommer): kein sinnvoller Bezug
+    f.ghdd = f.gas !== null && f.hdd !== null && f.hdd >= 5 ? f.gas / f.hdd : null;
+    return f;
+  });
   const any = F.some((f) => f && ROWS.some(([k, , u]) => u && f[k] !== null));
   el._rb = { W, F };
   if (!any) {
@@ -285,6 +323,7 @@ function updateRback(el, ctx) {
   const notes = [];
   if (W[0].part) notes.push("Verglichen werden gleich lange Abschnitte bis zur letzten vollen Stunde.");
   if (F.some((f) => f && f.cov < 0.9)) notes.push("Grau: Zeitraum nur teilweise aufgezeichnet.");
+  if (F.some((f) => f && f.ghdd !== null)) notes.push("Gas je Heizgradtag gleicht kalte und milde Monate aus.");
   if (c && c.grid && !cfg.price) notes.push(`Kosten mit festem Preis ${NF1.format(cfg.fixed * 100)} ct/kWh.`);
   setText(el, ".rbnote", notes.join(" "));
   const box = el.querySelector(".rbrecw");

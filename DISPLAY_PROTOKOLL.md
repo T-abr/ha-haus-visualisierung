@@ -80,7 +80,7 @@ Palette der Visualisierung.
 `schoner`: Minuten ohne Berührung bis zum Bildschirmschoner (0 = aus), `schoner_hell`: Helligkeit dabei in %
 (gilt die geringere aus Schoner und Tag/Nacht). Ab Firmware 0.4.0.
 
-`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
+`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, `einkauf` (Seite „Einkauf“) ab 0.12.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
 „Nacht“) wahr ist; 0 = dunkel bis zur Berührung. `wecken`: bei neuer Alarm-Meldung hell schalten.
 
 ### `kopf`
@@ -214,6 +214,11 @@ oder Urlaub zurück nach Zuhause; PIN wie bei `modus:`), bis zu zwei eigene Szen
 dahinter Lichter und Rollos (zusammen höchstens sechs, Rollos höchstens die Hälfte der freien Plätze). Hausmodus und
 Szenen ab 2.9.0, ohne Hausmodus (ausgeschaltet) fehlt die Kachel. Die eigenen Seiten folgen, zusammen bleiben es höchstens drei. Die Ziele `eigen:<seite>:…`
 und `wert:eigen:…` zählen die Raumseite als Seite 0 mit. Keine neue Firmware nötig.
+Hat der Raum einen CO₂-Fühler (erster nach Namen, wie bei der Luftqualität), trägt die Raumseite zusätzlich `l`:
+`{"i": "molecule-co2", "f": "#ff6b6b", "v": "1.520 ppm"}`. Die Farbe folgt der Ampel der Luftqualität (grün unter
+`luft.co2_gelb`, gelb bis `luft.co2_rot`, rot darüber; Einstellungen → Haustechnik → Luftqualität); ohne Fühler oder
+Wert fehlt `l`. Firmware ab 0.12.0 zeigt Symbol und Wert in dieser Farbe oben rechts im Kopf der Raumseite, ältere
+ignorieren das Feld (ab 4.2.0).
 `i` ist immer ein Symbol, das die Firmware kennt (`tools/icons.txt` im Firmware-Repository, `DISPLAY_ICONS` in
 `display.py`); sonst nimmt die Integration eines passend zur Domäne. Felder der Kacheln wie bei `kacheln`.
 
@@ -326,7 +331,44 @@ dann `r_v` „keine Angabe“ bzw. `p_v` „keine Prognose“; `h` leer zeigt �
 
 ### `klima`
 
-Bis zu 8 Räume: `[{"n": "Bad", "t": "21,3°", "h": "62 %", "w": true}]` (`w` = Schimmelrisiko, lüften).
+Bis zu 8 Räume: `[{"n": "Bad", "t": "21,3°", "h": "62 %", "w": true, "c": "#ffc457"}]` (`w` = Schimmelrisiko, lüften;
+`c` = Farbe der CO₂-Ampel des Raums, fehlt ohne Fühler; Firmware ab 0.12.0 zeigt sie als Punkt neben der Feuchte).
+Ein Tipp auf einen Raum schickt `detail:raum:<i>` (Index in dieser Liste).
+
+### `detail`
+
+Detailansicht (Firmware ab 0.12.0), `null`, solange keine offen ist. Kommt nur nach einem Tipp mit Ziel
+`detail:<schlüssel>` (siehe unten); erst dann holt die Integration die Werte (Langzeitstatistik je Stunde bzw. Tag,
+Vorhersagen). Nach 180 s ohne neuen Tipp, mit `detail:zu` oder nach einem `hallo` ist sie wieder `null`.
+
+```json
+{"n": 4, "i": "thermometer", "f": "#ff8a3d", "t": "Schlafzimmer", "v": "19,0°", "s": "Temperatur je Stunde, letzte 24 h",
+ "b": [12, 15, 20, …], "bf": "#ff8a3d", "bn": "#4fd18b", "bx": ["11", "17", "23", "05"], "be": 6,
+ "k": [["Feuchte", "50 %"], ["CO₂", "820 ppm"], ["24 h", "18,2 bis 20,1°"]], "z": [],
+ "knopf": [["Lüftung intensiv", "lueftung"]]}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `n` | zählt jede neue Karte; die Firmware öffnet sie nur bei neuem `n` (eine geschlossene kommt nicht von selbst wieder) |
+| `i`, `f`, `t`, `s`, `v` | Symbol, Farbe, Titel, Zeile darunter, großer Wert |
+| `b` | bis zu 24 Säulen, 0–100 (−1 = fehlt); mit negativen Werten (bis −100, −1000 = fehlt) zeichnet die Firmware eine Mittellinie, positive darüber in `bf`, negative darunter in `bn` (z. B. Netz: Bezug/Einspeisung) |
+| `bx`, `be` | Achse: Beschriftung je `be`-ter Säule, beginnend bei der ersten (höchstens 7) |
+| `k` | bis zu 3 Kennzahlen `[Name, Wert]` |
+| `z` | bis zu 4 Textzeilen, nur ohne Säulen (Meldung, Termin, Geräte) |
+| `knopf` | bis zu 2 Knöpfe `[Text, Ziel]`; ein Tipp schließt die Karte und schickt das Ziel an `display_tap` |
+
+### `einkauf`
+
+Seite „Einkauf“ (Firmware ab 0.12.0), `null`, solange `einkauf` nicht in `seiten` steht: offene Einträge der
+Einkaufsliste (To-do-Liste, die die Visualisierung als Einkaufsliste nimmt: Einstellungen → Einkauf und Pinnwand bzw.
+nach Namen), höchstens 8, `mehr` = weitere:
+
+```json
+{"n": "Einkaufsliste", "p": [{"t": "Milch", "s": "2 Liter", "ziel": "einkauf:4f1c…"}], "mehr": 0, "leer": "Alles eingekauft"}
+```
+
+Ein Tipp schickt `ziel`; die Firmware zeigt den Eintrag sofort abgehakt, die Integration hakt ihn in der Liste ab.
 
 ### `gute_nacht`
 
@@ -367,14 +409,17 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `gn:<entity_id>` | diesen Gute-Nacht-Punkt schließen bzw. ausschalten (nur wenn er gerade offen ist) |
 | `gn_alle` | alle offenen Punkte mit Aktion schließen |
 | `modus:<zuhause\|nacht\|abwesend\|urlaub>` | Hausmodus setzen (die Firmware zeigt vorher den Gute-Nacht-Check, wenn `gute_nacht.n > 0`) |
-| `kachel:<0–3>` | Kachel angetippt: `entity:`-Kacheln schalten (Licht, Schalter, Lüfter, Abdeckung, Schloss, Helfer umschalten; Szene, Skript, Taster auslösen), `lueftung` wechselt Normal ↔ Intensiv. Ab Firmware 0.4.0 öffnen Energie-, Klima-, Meldungs- und Geräte-Kacheln stattdessen ihre Seite, wenn sie eingeschaltet ist, und melden nichts. |
-| `eigen:<seite>:<kachel>` | Kachel einer eigenen Seite angetippt (Seite 0–2, Kachel 0–5): schaltet wie eine `entity:`-Kachel; Hausmodus der Raumseite: Zuhause ↔ Nacht |
+| `kachel:<0–3>` | Kachel angetippt: `entity:`-Kacheln schalten (Licht, Schalter, Lüfter, Abdeckung, Schloss, Helfer umschalten; Szene, Skript, Taster auslösen), `lueftung` wechselt Normal ↔ Intensiv. Ab Firmware 0.4.0 öffnen Energie-, Klima-, Meldungs- und Geräte-Kacheln stattdessen ihre Seite, wenn sie eingeschaltet ist, und melden nichts. Alle anderen (Sensoren, Heizung, Wasser, Kameras …) öffnen die Detailansicht (ab 4.2.0, Firmware ab 0.12.0). |
+| `eigen:<seite>:<kachel>` | Kachel einer eigenen Seite angetippt (Seite 0–2, Kachel 0–5): schaltet wie eine `entity:`-Kachel; Hausmodus der Raumseite: Zuhause ↔ Nacht; Sensoren öffnen die Detailansicht (Firmware ab 0.12.0) |
 | `wert:<kachel:N\|eigen:p:k>:<0–100>` | Regler nach langem Druck auf eine stellbare Kachel: Licht auf diese Helligkeit (0 = aus), Rollo auf diese Position |
 | `klingel:tuer` | „Tür öffnen“ im Klingel-Overlay (nur während es klingelt): Türöffner aus Einstellungen → Klingel auslösen wie im Panel (Schloss öffnen, Schalter mit Impuls, Taste, Skript) |
 | `alarm:ok:<k>`, `alarm:stumm:<k>` | Alarm-Vollbild: Meldung `k` quittieren bzw. 1 h stummschalten wie im Panel (Benutzer im Protokoll: „Display <Name>“); ist `k` nicht mehr aktiv, passiert nichts |
 | `pin:<ziffern>` | Eingabe im PIN-Tastenfeld, verschleiert mit `k` aus dem Bereich `pin`; `pin:` = abgebrochen |
 | `popup:ok:<n>` | Popup `n` mit „OK“ geschlossen: nächstes Popup schicken; bei „… fertig“ das Gerät quittieren |
 | `geraet_ok` | fertige Haushaltsgeräte quittieren |
+| `detail:<schlüssel>` | Detailansicht öffnen (Firmware ab 0.12.0): `pv`, `netz`, `akku`, `haus` (Kreise der Seite Energie), `kpi:<0–2>` (Kennzahlen: Preis → Strompreis, sonst Rückblick), `raum:<i>` (Seite Klima), `wetter`, `prognose` (Seite Wetter), `meldung:<i>`, `geraete`, `los:<i>` (Seite Haus), `termin:<i>` (Seite Heute, Index wie in `termine`); `zu` schließt |
+| `einkauf:<uid>` | Eintrag der Einkaufsliste abhaken (Seite „Einkauf“) |
+| `lueftung` | Lüftung Normal ↔ Intensiv (Knopf in der Detailansicht eines Raums) |
 | `hallo` | Gerät ist (neu) verbunden: alle Bereiche neu schicken; nicht zugeordnetes Gerät bekommt `protokoll` = `""` |
 
 Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
@@ -386,6 +431,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (CO₂-Ampel im Kopf der Raumseite, Feld `l` in `eigene`) | ab 4.2.0 | ab 0.12.0 |
 | 1 (Seite „Termine“ wird „Heute“ mit Wetterzeile, Bereich `heute`) | ab 3.6.0 | ab 0.12.0 |
 | 1 (Seite „Wetter“, „Was war los?“ auf der Seite Haus, Tipp aufs Wetter öffnet die Seite Wetter; Firmware aus GitHub-Releases) | ab 3.0.0 | ab 0.11.0 |
 | 1 (Seite „Termine“, Tipp auf Termine öffnet sie; Kacheln Heizung/Lüftung/Wasser/Kameras, Raumseite mit Hausmodus und Szenen, Kamera-Popups: jede ab 0.4.0 bzw. 0.9.0) | ab 2.9.0 | ab 0.10.0 |

@@ -11,28 +11,24 @@
  * Erweiterungen, je einzeln abschaltbar (Layout grundriss.<schalter>, FEATS): Außenbereiche (Bereiche einer Außen-Etage auf
  * dem Plan, PV/Speicher/Wallbox als Symbole), Verbrauch je Raum, Energiefluss von PV/Speicher zu den Räumen, Tagesspanne
  * (Max − Min der letzten 24 h), langer Tipp (Szenen des Raums), „Alles aus“ je Etage, Bewegungsspur, gestapelte 3D-Ansicht mit skizziertem Dach.
- * Bilder liefert grundriss.py (nur angemeldet, daher per fetchWithAuth als Blob). Layout `grundriss`, siehe grundriss.py. */
+ * Bilder liefert grundriss.py (nur angemeldet, daher per fetchWithAuth als Blob). Layout `grundriss`, siehe grundriss.py.
+ * 3D-Ansicht (grundriss-3d.js) und Editor (grundriss-editor.js) lädt das Panel erst bei Bedarf (load3d, mountEditor). */
 
 import { DOMAIN } from "./version.js";
 import { DEFAULT_LAYOUT, dc, entName, esc, icon, isOn, NF0, NF1, num, powerW, setHidden, setText, weit } from "./grundlagen.js";
-import { markDirty } from "./einstellungen.js";
 import { pvPanel, pvPath } from "./kameras.js";
 import { svPanel, SV_PANEL } from "./solar.js";
 import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
 import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
-import { buildModel } from "./modell.js";
 
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
-const UPLOAD_URL = `/api/${DOMAIN}/grundriss_upload`;
 const GRID = [1000, 700];                     // Raster ohne Bild
-const LOOKS = [["dim", "Gedimmt"], ["orig", "Original"], ["invert", "Invertiert"], ["walls", "Nur Mauern"]];
 // „Nur Mauern“: Helligkeit wird zu Durchsichtigkeit (Weiß und fast Weiß ab 92 % verschwinden), was bleibt,
 // bekommt die Textfarbe des Themas (.gpwf). Durchsichtige Stellen des Bildes bleiben durchsichtig.
 const wallsFilter = (id) => `<filter id="${id}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -.2551 -.8582 -.0866 0 1.1" result="m"/><feComposite in="m" in2="SourceAlpha" operator="in" result="a"/><feFlood class="gpwf"/><feComposite in2="a" operator="in"/></filter>`;
 const lookCls = (c) => `look-${c.look || "dim"}`;
 const lookFx = (c, id) => (c.look === "walls" ? ` filter="url(#${id})"` : "");
-const MAX_PTS = 64, MAX_DOORS = 100;
 
 /* ------------------------------------------------------------------------ */
 /*  Daten                                                                    */
@@ -125,7 +121,6 @@ const _views = { key: null, m: null, aussen: null, map: null };
 const planView = (p, f, c) => planViews(p._model, p._layout).get(f.id) || [0, 0, c.w || GRID[0], c.h || GRID[1]];
 
 /** Energie-Symbole (frei platzierbar, gehören zu keinem Raum): PV, Speicher, Wallbox */
-const EN_AREA = "_energie";
 function energyDevs(m) {
   const E = m && m.energy;
   if (!E) return [];
@@ -169,7 +164,7 @@ const roomWatt = (h, list) => {
 };
 
 /* Bilder: einmal je Name laden (Namen ändern sich mit dem Inhalt) */
-const _blobs = new Map(), _texts = new Map(), _urls = new Map();
+const _blobs = new Map(), _urls = new Map();
 function imgURL(h, name) {
   if (!_blobs.has(name)) {
     _blobs.set(name, h.fetchWithAuth(`${IMG_URL}/${encodeURIComponent(name)}`)
@@ -178,14 +173,6 @@ function imgURL(h, name) {
       .catch((err) => { _blobs.delete(name); throw err; }));
   }
   return _blobs.get(name);
-}
-function svgText(h, name) {
-  if (!_texts.has(name)) {
-    _texts.set(name, h.fetchWithAuth(`${IMG_URL}/${encodeURIComponent(name)}`)
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
-      .catch((err) => { _texts.delete(name); throw err; }));
-  }
-  return _texts.get(name);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -220,20 +207,6 @@ function labelPoint(pts) {
     if (d > bd) { bd = d; best = [x, y]; }
   }
   return best;
-}
-/** Linienzug vereinfachen (Ramer–Douglas–Peucker) */
-function simplify(pts, tol) {
-  if (pts.length < 4) return pts;
-  const keep = new Uint8Array(pts.length);
-  keep[0] = keep[pts.length - 1] = 1;
-  const stack = [[0, pts.length - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop();
-    let md = 0, mi = -1;
-    for (let i = a + 1; i < b; i++) { const d = segDist(pts[i][0], pts[i][1], pts[a], pts[b]).d; if (d > md) { md = d; mi = i; } }
-    if (md > tol && mi > 0) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
-  }
-  return pts.filter((_, i) => keep[i]);
 }
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -377,94 +350,6 @@ function bgHTML(c, W, H, gid, vb) {
 
 /** Seite „Grundriss“ bzw. Variante der Übersicht (ov = true: ohne eigene Überschrift). */
 /* ------------------------------------------------------------------------ */
-/*  Skizziertes Dach (3D-Ansicht)                                            */
-/* ------------------------------------------------------------------------ */
-const pc = (v) => `${(v * 100).toFixed(2)}%`;
-/** Dachflächen über einer Box, deren x-Achse der First ist; k = Breite/Tiefe. Je Fläche [CSS, Punkte 0–100, Art, First].
- *  Die Flächen sind an den Traufen angeschlagen und um ihre Kante hochgeklappt (+z = nach oben).
- *  Art: Traufseite der geneigten Fläche (b, t, l, r; bekommt Sparren), f = flache Dachfläche, "" = senkrechte Wand.
- *  First: Linie [x1, y1, x2, y2] der oberen Kante (Bauplan-Stil hebt sie hervor) oder null. */
-function roofFaces(form, k) {
-  const deg = (ROOFS.find((r) => r[0] === form) || ROOFS[0])[2], t = (deg * Math.PI) / 180, R = "0,0 100,0 100,100 0,100";
-  const front = (h, pts, rf) => [`left:0;bottom:0;width:100%;height:${h}%;transform-origin:50% 100%;transform:rotateX(${-deg}deg)`, pts, "b", rf || null];
-  const back = (h, pts, rf) => [`left:0;top:0;width:100%;height:${h}%;transform-origin:50% 0;transform:rotateX(${deg}deg)`, pts, "t", rf || null];
-  const side = (w, a, right, pts, kind = "") => [`${right ? "right" : "left"}:0;top:0;width:${w}%;height:100%;transform-origin:${right ? 100 : 0}% 50%;transform:rotateY(${right ? a : -a}deg)`, pts, kind, null];
-  if (form === "walm") {
-    const s = 50 / Math.cos(t), hx = Math.min(50, 50 / k);
-    return [front(s, `${hx},0 ${100 - hx},0 100,100 0,100`, hx < 50 ? [hx, 0, 100 - hx, 0] : null), back(s, `0,0 100,0 ${100 - hx},100 ${hx},100`),
-      side(s / k, deg, false, "0,0 100,50 0,100", "l"), side(s / k, deg, true, "100,0 0,50 100,100", "r")];
-  }
-  if (form === "pult") {
-    // hohe Seite hinten: Fläche von der vorderen Traufe nach hinten, Rückwand und zwei Dreiecke senkrecht
-    const r = 100 * Math.tan(t);
-    return [front(100 / Math.cos(t), R, [0, 0, 100, 0]), [`left:0;top:0;width:100%;height:${r}%;transform-origin:50% 0;transform:rotateX(90deg)`, R, "", null],
-      side(r / k, 90, false, "0,0 100,0 0,100"), side(r / k, 90, true, "100,0 0,0 100,100")];
-  }
-  if (form === "flach") {
-    // Dachfläche mit niedriger Attika ringsum
-    const a = 4;
-    return [["left:0;top:0;width:100%;height:100%", R, "f", null], [`left:0;bottom:0;width:100%;height:${a}%;transform-origin:50% 100%;transform:rotateX(-90deg)`, R, "", null],
-      [`left:0;top:0;width:100%;height:${a}%;transform-origin:50% 0;transform:rotateX(90deg)`, R, "", null], side(a / k, 90, false, R), side(a / k, 90, true, R)];
-  }
-  // Satteldach: zwei Dachflächen, senkrechte Giebeldreiecke an den Enden
-  const s = 50 / Math.cos(t), g = (50 * Math.tan(t)) / k;
-  return [front(s, R, [0, 0, 100, 0]), back(s, R), side(g, 90, false, "0,0 100,50 0,100"), side(g, 90, true, "100,0 0,50 100,100")];
-}
-/** Sparren einer geneigten Fläche: Linien quer zur Traufe im Abstand von 1/12 der Firstlänge, auf das (konvexe) Vieleck beschnitten */
-function roofRafters(pts, eave, k) {
-  const P = pts.split(" ").map((q) => q.split(",").map(Number)), across = eave === "b" || eave === "t";
-  const step = across ? 100 / 12 : (100 * k) / 12, out = [];
-  for (let v = step; v < 100 - step / 3; v += step) {
-    // Schnitt der Linie x = v (bzw. y = v) mit den Kanten
-    const hit = [];
-    P.forEach((a, i) => {
-      const b = P[(i + 1) % P.length], [a0, a1] = across ? a : [a[1], a[0]], [b0, b1] = across ? b : [b[1], b[0]];
-      if ((a0 - v) * (b0 - v) <= 0 && a0 !== b0) hit.push(a1 + ((v - a0) / (b0 - a0)) * (b1 - a1));
-    });
-    if (hit.length < 2) continue;
-    const lo = Math.min(...hit), hi = Math.max(...hit);
-    if (hi - lo < 1) continue;
-    const r = (x) => +x.toFixed(2);
-    out.push(across ? `M${r(v)} ${r(lo)}V${r(hi)}` : `M${r(lo)} ${r(v)}H${r(hi)}`);
-  }
-  return out.length ? `<path class="gp3sp" d="${out.join("")}"/>` : "";
-}
-/** Dachflächen, auf denen Module liegen können: je Fläche (Index wie roofFaces) Normale in der Innenbox (x = First),
- *  Traufseite (b unten, t oben, l links, r rechts) und Größe als Anteil der Innenbox (Breite, Höhe) */
-function roofPvFaces(form, k) {
-  const deg = (ROOFS.find((r) => r[0] === form) || ROOFS[0])[2], t = (deg * Math.PI) / 180;
-  if (form === "flach") return [{ f: 0, n: [0, 0], eave: "b", w: 1, h: 1 }];
-  if (form === "pult") return [{ f: 0, n: [0, 1], eave: "b", w: 1, h: 1 / Math.cos(t) }];
-  const s = 0.5 / Math.cos(t), out = [{ f: 0, n: [0, 1], eave: "b", w: 1, h: s }, { f: 1, n: [0, -1], eave: "t", w: 1, h: s }];
-  if (form === "walm") out.push({ f: 2, n: [-1, 0], eave: "l", w: s / k, h: 1 }, { f: 3, n: [1, 0], eave: "r", w: s / k, h: 1 });
-  return out;
-}
-
-/** Dach über dem Rechteck, das die Innenräume der Etage umschließt; First entlang der längeren Seite
- *  (Satteldach/Pultdach mit „First drehen“ entlang der kürzeren) */
-function roofHTML(p, f, c) {
-  const m = p._model, L = p._layout, G = gpCfg(L), out = outdoorIds(m);
-  const pts = shownRooms(m, L, f, c).filter((r) => !out.has(r.area)).flatMap((r) => r.pts);
-  if (!pts.length) return "";
-  const [vx, vy, W, H] = planView(p, f, c), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
-  if (bw <= 0 || bh <= 0) return "";
-  const form = ROOFS.some((r) => r[0] === G.dach_form) ? G.dach_form : "sattel";
-  const along = form === "walm" ? bw >= bh : (bw >= bh) !== !!G.dach_dreh;
-  // Innenbox: x-Achse = First; quer gedreht um 90° um die Mitte
-  const inner = along ? "left:0;top:0;width:100%;height:100%"
-    : `left:${pc((1 - bh / bw) / 2)};top:${pc((1 - bw / bh) / 2)};width:${pc(bh / bw)};height:${pc(bw / bh)};transform:rotateZ(90deg)`;
-  const k = along ? bw / bh : bh / bw, RF = roofFaces(form, k);
-  const pv = feat(L, "pv_dach") ? pvRoof(p, RF, roofPvFaces(form, k), k, along) : new Map();
-  const stil = ROOF_STYLES.some((r) => r[0] === G.dach_stil) ? G.dach_stil : ROOF_STYLES[0][0];
-  const faces = RF.map(([css, pp, kind, rf], i) => {
-    const x = pv.get(i) || ["", ""], sp = kind && kind !== "f" ? roofRafters(pp, kind, k) : "";
-    const ridge = rf ? `<line class="gp3fi" x1="${rf[0]}" y1="${rf[1]}" x2="${rf[2]}" y2="${rf[3]}"/>` : "";
-    return `<div class="gp3f ${kind ? "d" : "w"}"${kind ? ` data-e="${kind}"` : ""} style="${css}"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pp}"/>${sp}${ridge}${x[0]}</svg>${x[1]}</div>`;
-  }).join("");
-  return `<div class="gp3rb" data-form="${form}" data-stil="${stil}" style="left:${pc((x0 - vx) / W)};top:${pc((y0 - vy) / H)};width:${pc(bw / W)};height:${pc(bh / H)}"><div class="gp3ri" style="${inner}">${faces}</div></div>`;
-}
-/* ------------------------------------------------------------------------ */
 /*  PV-Anlage auf dem Dach                                                    */
 /* ------------------------------------------------------------------------ */
 /** Dachfläche je String: automatisch (nach Ausrichtung) oder Himmelsrichtung; Ausrichtung wie Solar-Visualisierung (0 = Süd, −90 = Ost, 90 = West) */
@@ -472,9 +357,6 @@ const PV_SIDES = [["auto", "Automatisch"], ["s", "Süden"], ["w", "Westen"], ["n
 const SIDE_AZ = { s: 0, w: 90, n: 180, o: -90 };
 /** Richtung Norden im Plan (Grad im Uhrzeigersinn) */
 const NORTHS = [[0, "oben"], [90, "rechts"], [180, "unten"], [270, "links"]];
-const MOD_WP = 430;        // Wp je Modul: Anzahl der gezeichneten Module = kWp / 0,43
-const PV_REF_KWP = 10;     // Bezug für die Helligkeit ohne bekannte kWp
-const PV_ON = 20;          // ab 20 W leuchten die Module
 const azTxt = (az) => { const d = ((Math.round(az) % 360) + 540) % 360 - 180; return Math.abs(d) <= 22 ? "Süd" : Math.abs(d) >= 158 ? "Nord" : `${d < 0 ? "Ost" : "West"}${Math.abs(d) < 68 ? " (Süd)" : Math.abs(d) > 112 ? " (Nord)" : ""}`; };
 
 /** PV-Strings: aus der Solar-Visualisierung (kWp, Ausrichtung, Leistung je String), sonst die eigenen Strings
@@ -507,97 +389,34 @@ function pvEids(h, m, L) {
   if (E.pv) out.add(E.pv);
   return [...out];
 }
-/** Module eines Strings je Fläche in Reihen von der Traufe aus, jede Reihe mittig. Gibt [Reihen-Rechtecke in Flächen-%] je String zurück.
- *  fw, fh = Größe der Fläche in Einheiten der Innenbox-Höhe, L0 = längere Hausseite in denselben Einheiten. */
-function pvModules(pts, eave, fw, fh, list, L0) {
-  const vert = eave === "l" || eave === "r", U = vert ? fh : fw;
-  const toC = ([x, y]) => (eave === "b" ? [(x / 100) * fw, ((100 - y) / 100) * fh] : eave === "t" ? [(x / 100) * fw, (y / 100) * fh]
-    : eave === "l" ? [(y / 100) * fh, (x / 100) * fw] : [(y / 100) * fh, ((100 - x) / 100) * fw]);
-  const fromC = (u, v) => (eave === "b" ? [(u / fw) * 100, 100 - (v / fh) * 100] : eave === "t" ? [(u / fw) * 100, (v / fh) * 100]
-    : eave === "l" ? [(v / fw) * 100, (u / fh) * 100] : [100 - (v / fw) * 100, (u / fh) * 100]);
-  const cp = pts.split(" ").map((q) => toC(q.split(",").map(Number))), vmax = Math.max(...cp.map((q) => q[1]));
-  // Breite der Fläche auf Höhe v (konvexes Vieleck)
-  const iv = (v) => {
-    const xs = [];
-    cp.forEach((a, j) => { const b = cp[(j + 1) % cp.length]; if ((a[1] - v) * (b[1] - v) <= 0 && a[1] !== b[1]) xs.push(a[0] + ((v - a[1]) / (b[1] - a[1])) * (b[0] - a[0])); });
-    return xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, U];
-  };
-  const mw = L0 / 11, mh = L0 / 7, gap = mw * 0.08, mar = L0 * 0.02, res = new Map(list.map((x) => [x.i, []]));
-  let si = 0, left = list.length ? list[0].n : 0;
-  for (let v = mar; si < list.length && v + mh <= vmax - mar; v += mh + gap) {
-    const [a1, b1] = iv(v), [a2, b2] = iv(v + mh), lo = Math.max(a1, a2) + mar, hi = Math.min(b1, b2) - mar;
-    const fit = Math.floor((hi - lo + gap) / (mw + gap));
-    if (fit <= 0) continue;
-    const total = list.slice(si).reduce((s0, x, j) => s0 + (j ? x.n : left), 0), cnt = Math.min(fit, total);
-    let u = lo + (hi - lo - (cnt * mw + (cnt - 1) * gap)) / 2;
-    for (let c0 = 0; c0 < cnt && si < list.length;) {
-      const take = Math.min(left, cnt - c0), [x0, y0] = fromC(u, v), [x1, y1] = fromC(u + take * mw + (take - 1) * gap, v + mh);
-      res.get(list[si].i).push({ x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), n: take, vert });
-      u += take * (mw + gap); c0 += take; left -= take;
-      if (left <= 0) { si++; left = si < list.length ? list[si].n : 0; }
-    }
-  }
-  return res;
-}
-/** Modulfelder auf dem Dach: Map Flächen-Index → [SVG im Flächenbild, HTML-Beschriftungen] */
-function pvRoof(p, RF, PF, k, along) {
-  const h = p._hass, m = p._model, G = gpCfg(p._layout), strs = pvStrings(h, m, p._layout), res = new Map();
-  if (!strs.length) return res;
-  // Normale in Planrichtung (quer gedrehte Innenbox: x → y), Himmelsrichtung des Strings als Planrichtung (Norden laut Einstellung)
-  const nrm = (n) => (along ? n : [-n[1], n[0]]), N = Number(G.nord) || 0;
-  const dir = (az) => { const t = ((N + 180 + az) * Math.PI) / 180; return [Math.sin(t), -Math.cos(t)]; };
-  const by = new Map();
-  for (const st of strs) {
-    const d = dir(st.az);
-    let best = PF[0], bs = -Infinity;
-    for (const f of PF) { const n = nrm(f.n), sc = n[0] * d[0] + n[1] * d[1]; if (sc > bs + 1e-6) { bs = sc; best = f; } }
-    if (!by.has(best.f)) by.set(best.f, []);
-    by.get(best.f).push({ i: st.i, n: st.kwp > 0 ? Math.max(1, Math.round((st.kwp * 1000) / MOD_WP)) : 999 });
-  }
-  const act = svPanel(h) ? `data-act="link" data-path="/${SV_PANEL}"` : `data-act="more" data-eid="${esc(strs[0].e)}"`;
-  for (const f of PF) {
-    const list = by.get(f.f);
-    if (!list) continue;
-    const mods = pvModules(RF[f.f][1], f.eave, f.w * k, f.h, list, Math.max(k, 1));
-    let svg = "", lab = "";
-    for (const { i } of list) {
-      const rows = mods.get(i) || [];
-      if (!rows.length) continue;
-      // je Reihe ein Rechteck mit Trennlinien zwischen den Modulen (quer zur Traufe)
-      const body = rows.map((r) => {
-        const lines = [];
-        for (let j = 1; j < r.n; j++) lines.push(r.vert ? `M${r1(r.x)} ${r1(r.y + (r.h * j) / r.n)}h${r1(r.w)}` : `M${r1(r.x + (r.w * j) / r.n)} ${r1(r.y)}v${r1(r.h)}`);
-        return `<rect x="${r1(r.x)}" y="${r1(r.y)}" width="${r1(r.w)}" height="${r1(r.h)}"/>${lines.length ? `<path d="${lines.join("")}"/>` : ""}`;
-      }).join("");
-      svg += `<g class="gppv" data-s="${i}" data-n="${rows.reduce((s0, r) => s0 + r.n, 0)}" ${act}><title></title>${body}</g>`;
-      const xs = rows.flatMap((r) => [r.x, r.x + r.w]), ys = rows.flatMap((r) => [r.y, r.y + r.h]);
-      lab += `<b class="gppvl" data-s="${i}" style="left:${r1((Math.min(...xs) + Math.max(...xs)) / 2)}%;top:${r1((Math.min(...ys) + Math.max(...ys)) / 2)}%"></b>`;
-    }
-    res.set(f.f, [svg, lab]);
-  }
-  return res;
-}
-/** Leistung und Leuchten der Modulfelder (live und in der Zeitreise) */
-function updatePvRoof(el, c) {
-  const live = c._hass, h = timeHass(c), m = c._model, E = m.energy || {}, strs = pvStrings(live, m, c._layout);
-  const tot = E.pv ? powerW(h.states[E.pv]) : null, sum = strs.reduce((s0, x) => s0 + x.kwp, 0);
-  for (const st of strs) {
-    let w = st.e ? powerW(h.states[st.e]) : null;
-    if (w === null && !st.e && tot !== null) w = sum > 0 ? (tot * st.kwp) / sum : tot;
-    const on = w !== null && w >= PV_ON, lvl = on ? Math.min(1, w / (1000 * (st.kwp || PV_REF_KWP))) : 0;
-    const txt = w === null ? "" : on ? kwTxt(w) : "";
-    const tip = `${st.name}${st.kwp ? ` (${NF1.format(st.kwp)} kWp, ${azTxt(st.az)})` : ""}: ${w === null ? "–" : kwTxt(Math.max(0, w))}`;
-    el.querySelectorAll(`.gppv[data-s="${st.i}"]`).forEach((g) => {
-      g.classList.toggle("on", on);
-      const o = on ? String(r1(0.3 + 0.7 * lvl)) : "";
-      if (g._o !== o) { g._o = o; g.style.setProperty("--pvl", o || "0"); }
-      const t = g.querySelector("title");
-      if (t && t.textContent !== tip) t.textContent = tip;
-    });
-    el.querySelectorAll(`.gppvl[data-s="${st.i}"]`).forEach((b) => { if (b.textContent !== txt) b.textContent = txt; });
-  }
-}
 const pvRoofWatch = (el, c) => pvEids(c._hass, c._model, c._layout);
+
+/* ------------------------------------------------------------------------ */
+/*  Bei Bedarf geladene Teile: 3D-Ansicht (grundriss-3d.js), Editor          */
+/*  (grundriss-editor.js). Das Panel lädt sie erst, wenn sie gezeigt werden. */
+/* ------------------------------------------------------------------------ */
+let _3d = null, _3dLoad = null, _edLoad = null;
+/** 3D-Modul laden; danach baut das Panel die Seite neu auf (bis dahin steht ein leerer Rahmen da) */
+function load3d(p) {
+  if (!_3dLoad) {
+    _3dLoad = import("./grundriss-3d.js").then((m) => {
+      _3d = m;
+      if (p._view === "grundriss") { p._dirty = true; p._flush(); }
+      return m;
+    }).catch((err) => { _3dLoad = null; console.warn("Grundriss 3D nicht geladen", err); });
+  }
+  return _3dLoad;
+}
+/** Editor laden und am Element einhängen */
+function mountEditor(el, p) {
+  if (!_edLoad) {
+    _edLoad = import("./grundriss-editor.js")
+      .catch((err) => { _edLoad = null; console.warn("Grundriss-Editor nicht geladen", err); el.textContent = "Editor konnte nicht geladen werden."; });
+  }
+  _edLoad.then((m) => { if (m && el.isConnected) m.mountEditor(el, p); });
+}
+/** Modulfelder auf dem Dach (gibt es nur in der 3D-Ansicht, das Modul ist dann schon geladen) */
+const updatePvRoof = (el, c) => { if (_3d) _3d.updatePvRoof(el, c); };
 
 /** Dach sichtbar? (Knopf „Dach“, gemerkt je Browser, Standard sichtbar) */
 function roofShown(p) {
@@ -623,16 +442,8 @@ function planPageHTML(p, ov = false) {
   const tabs = list.length > 1 ? `<div class="ftabs gptabs">${list.map((x) => `<button class="ftab${on.has(x.f.id) ? " active" : ""}" data-act="gp-floor" data-floor="${esc(x.f.id)}">${esc(x.f.name)}</button>`).join("")}</div>` : "";
   let plans;
   if (D3) {
-    // unten die tiefste Etage, Außen-Etagen ganz unten; Tipp holt eine Etage als normalen Plan nach vorn
-    const ar = (x) => { const v = planView(p, x.f, x.c); return v[2] / v[3]; };
-    const lv = (x) => (x.f.outdoor ? -99 : x.f.level ?? 0), st = [...list].sort((x, y) => lv(x) - lv(y));
-    // skizziertes Dach als eigene Ebene über der obersten Innen-Etage
-    const top = st[st.length - 1], roof = RF && !top.f.outdoor ? roofHTML(p, top.f, top.c) : "";
-    const rl = roof ? `<div class="gp3l gp3r"${roof.includes("gppv") ? ' data-u="gproof"' : ""} style="--i:${st.length};--gpar:${ar(top)}">${roof}</div>` : "";
-    // Maßstab und Versatz der letzten Messung übernehmen, damit der Stapel beim Neuaufbau nicht springt (fit3d)
-    const F = p._gp3fit || { f: 1, dy: 0, h: 0 };
-    plans = `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)};--fit:${F.f};--dy:${F.dy}px${F.h ? `;height:${F.h}px` : ""}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${ar(x)}" title="${esc(x.f.name)} öffnen">
-      <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}${rl}</div>`;
+    // 3D-Ansicht aus grundriss-3d.js, erst beim ersten Bedarf geladen; bis dahin ein leerer Rahmen gleicher Höhe
+    plans = _3d ? _3d.stackHTML(p, list, RF) : (load3d(p), '<div class="gp3wait"></div>');
   } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c, !ov)}</div>`).join("");
   // Zeitreise, Tagesspanne und 3D nur auf der eigenen Seite (nicht in der Übersicht-Variante)
   const T = !ov && p._gpTime && p._gpTime.on ? p._gpTime : null;
@@ -1044,76 +855,8 @@ function drawTrail(el, p, f, rooms, W, H, placed, doors) {
   });
   g.innerHTML = svg;
   const d3 = el.closest(".gp3d");
-  if (d3) link3d(d3);
+  if (d3 && _3d) _3d.link3d(d3);
 }
-/**
- * 3D-Ansicht: Rahmen bis zum unteren Rand der Seite strecken und den Stapel (Etagen, Dach, Beschriftungen) so
- * verkleinern und verschieben, dass er vollständig hineinpasst (nie vergrößern). Gemessen wird nach dem Aufbau
- * und bei jeder Größenänderung; Maßstab und Versatz merkt sich das Panel für den nächsten Aufbau.
- */
-function fit3d(d3, p) {
-  if (d3._ft) return;
-  d3._ft = requestAnimationFrame(() => {
-    d3._ft = 0;
-    if (!d3.isConnected) return;
-    const main = d3.closest("main");
-    if (!d3._ro) {
-      d3._ro = new ResizeObserver(() => fit3d(d3, p)); d3._ro.observe(d3); if (main) d3._ro.observe(main);
-      // die Perspektive verzerrt etwas: nach dem Übergang nachmessen, bis es passt
-      d3.addEventListener("transitionend", (ev) => { if (ev.propertyName === "transform" && ev.target.classList.contains("gp3l") && !ev.target.matches(":hover")) fit3d(d3, p); });
-    }
-    if (main) {
-      const mr = main.getBoundingClientRect(), top = d3.getBoundingClientRect().top - mr.top + main.scrollTop;
-      const h = Math.max(420, Math.floor(main.clientHeight - top - (parseFloat(getComputedStyle(main).paddingBottom) || 0)));
-      if (Math.abs(h - d3.offsetHeight) > 1) d3.style.height = `${h}px`;
-    }
-    const box = d3.getBoundingClientRect();
-    if (!box.height || !box.width) return;
-    const st = d3.style, f0 = parseFloat(st.getPropertyValue("--fit")) || 1, y0 = parseFloat(st.getPropertyValue("--dy")) || 0;
-    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
-    let t = Infinity, b = -Infinity, l = Infinity, r = -Infinity;
-    for (const e of d3.querySelectorAll(".gp3l .gpbox, .gp3n, .gp3f")) {
-      const q = e.getBoundingClientRect();
-      if (!q.width && !q.height) continue;
-      t = Math.min(t, q.top); b = Math.max(b, q.bottom); l = Math.min(l, q.left); r = Math.max(r, q.right);
-    }
-    if (!(b > t)) return;
-    // auf Maßstab 1 ohne Versatz zurückrechnen (jede Ebene skaliert um die Mitte des Rahmens)
-    const un = (v, c, d) => (v - c - d) / f0 + c;
-    t = un(t, cy, y0); b = un(b, cy, y0); l = un(l, cx, 0); r = un(r, cx, 0);
-    const pad = 24; // Luft für das Anheben beim Darüberfahren und den Schatten
-    const f = Math.min(1, (box.height - 2 * pad) / (b - t), (box.width - 2 * pad) / (r - l));
-    const dy = Math.round(-f * ((t + b) / 2 - cy));
-    const F = { f: Math.round(f * 1000) / 1000, dy, h: d3.offsetHeight };
-    p._gp3fit = F;
-    if (Math.abs(F.f - f0) < 0.005 && Math.abs(dy - y0) < 2) return;
-    st.setProperty("--fit", String(F.f)); st.setProperty("--dy", `${dy}px`);
-  });
-}
-/** 3D-Ansicht: senkrechte, gestrichelte Linien zwischen den Marken eines Etagenwechsels (gleiches data-ch auf zwei Etagen) */
-function link3d(d3) {
-  if (d3._lk) return;
-  d3._lk = requestAnimationFrame(() => {
-    d3._lk = 0;
-    if (!d3.isConnected) return;
-    if (!d3._lkOn) { d3._lkOn = true; d3.addEventListener("transitionend", (ev) => { if (ev.propertyName === "transform" && ev.target.classList.contains("gp3l")) link3d(d3); }); }
-    let ov = d3.querySelector(":scope > .gp3v");
-    if (!ov) { ov = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ov.setAttribute("class", "gp3v"); d3.appendChild(ov); }
-    const box = d3.getBoundingClientRect(), by = new Map();
-    for (const c0 of d3.querySelectorAll(".gp3l .gptrail [data-ch]")) {
-      const b = c0.getBoundingClientRect(), l = c0.closest(".gp3l");
-      const list = by.get(c0.dataset.ch) || [];
-      list.push({ x: b.left + b.width / 2 - box.left, y: b.top + b.height / 2 - box.top, l });
-      by.set(c0.dataset.ch, list);
-    }
-    let out = "";
-    for (const [, v] of by) if (v.length === 2 && v[0].l !== v[1].l) out += `<line x1="${r1(v[0].x)}" y1="${r1(v[0].y)}" x2="${r1(v[1].x)}" y2="${r1(v[1].y)}"/>`;
-    const vb = `0 0 ${r1(box.width)} ${r1(box.height)}`;
-    if (ov.getAttribute("viewBox") !== vb) ov.setAttribute("viewBox", vb);
-    if (ov._h !== out) { ov._h = out; ov.innerHTML = out; }
-  });
-}
-
 /* ------------------------------------------------------------------------ */
 /*  Energiefluss: von PV bzw. Speicher zu den Räumen über 100 W              */
 /* ------------------------------------------------------------------------ */
@@ -1358,7 +1101,7 @@ function updatePlan(el, c) {
   const byArea = past ? new Map() : alertsByArea(live, m, L);
   const mot = el._mot || (el._mot = new Map()), first = !el._seen;
   el._seen = true;
-  if (first) { const d3 = el.closest(".gp3d"); if (d3) fit3d(d3, c); }
+  if (first && _3d) { const d3 = el.closest(".gp3d"); if (d3) _3d.fit3d(d3, c); }
   // Tagesspanne (nur auf der Seite Grundriss), nach 15 min neu laden
   const SP = feat(L, "spanne") && c._gpSpan && c._gpSpan.on && !el.closest(".ov") ? c._gpSpan : null;
   if (SP && !SP.loading && Date.now() - SP.at > SPAN_TTL) spanLoad(c);
@@ -1504,6 +1247,7 @@ function setIcon(b, want) {
 }
 
 const GP_CSS = `
+.gp3wait{width:100%;height:calc(100vh - 120px);min-height:420px}
 .gpage{display:flex;gap:18px;align-items:flex-start;justify-content:center;touch-action:pan-y}
 .gpage .gpcol{flex:1 1 0;min-width:0}.gpfl{font-size:13px;color:var(--hv-dim);margin:0 0 6px 4px}
 .gptabs{margin:0}
@@ -1592,7 +1336,6 @@ const GP_CSS = `
 @keyframes gpflow{to{stroke-dashoffset:-18}}
 .gptrail polyline{fill:none;stroke:var(--hv-cool);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.gptrail polyline.jump{stroke-dasharray:2 7}.gptrail circle.ch{fill:none;stroke:var(--hv-cool);stroke-width:2;vector-effect:non-scaling-stroke}
 .gptrail text.fl{fill:var(--hv-cool);font-weight:600;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:3px;stroke-linejoin:round}
-.gp3v{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:99}.gp3v line{stroke:var(--hv-cool);stroke-width:2.5;stroke-dasharray:4 6;stroke-linecap:round}
 .gptrail circle{fill:var(--hv-cool)}.gptrail circle.last{stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}
 .gptbtn{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .gpoff{position:absolute;top:8px;right:8px;pointer-events:auto;padding:4px 10px;gap:4px;font-size:12px;color:var(--hv-text);background:rgba(0,0,0,.5)}
@@ -1600,73 +1343,10 @@ const GP_CSS = `
 .gpmt{font-size:12px;color:var(--hv-dim);padding:2px 6px 4px}.gpme{color:var(--hv-dim);padding:2px 6px}
 .gpmi{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--hv-text);font:inherit;font-size:14px;padding:7px 8px;border-radius:8px;cursor:pointer;text-align:left}
 .gpmi:hover{background:rgba(255,255,255,.07)}.gpmi[disabled]{opacity:.45;cursor:default}.gpmi ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
-.gp3d{position:relative;flex:1 1 auto;width:100%;display:grid;grid-template:100% / 100%;place-items:center;height:calc(100vh - 120px);min-height:420px;perspective:2400px;overflow:hidden;--gap:calc(min(62vh,560px) / var(--n))}
-.gp3l{grid-area:1/1;position:relative;z-index:var(--i);width:min(50%,calc((100vh - 320px) * var(--gpar)));cursor:pointer;
-  transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg);transition:transform .35s}
-.gp3l:hover{transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap) - 14px)) rotateX(55deg) rotateZ(-30deg)}
-.gp3l{transform-style:preserve-3d}
-.gp3r{pointer-events:none;aspect-ratio:var(--gpar)}
-.gp3rb,.gp3ri{position:absolute;transform-style:preserve-3d}
-.gp3f{position:absolute}.gp3f svg{display:block;width:100%;height:100%;overflow:visible}
-.gp3f polygon{stroke-linejoin:round;vector-effect:non-scaling-stroke}.gp3sp,.gp3fi{fill:none;vector-effect:non-scaling-stroke}
-[data-stil=glas] .gp3f polygon{fill:rgba(110,190,255,.1);stroke:rgba(120,220,255,.95);stroke-width:1.6;filter:drop-shadow(0 0 3px rgba(80,200,255,.85))}
-[data-stil=glas] .gp3f.d polygon{fill:rgba(130,205,255,.2)}[data-stil=glas] .gp3f[data-e=t] polygon{fill:rgba(110,190,255,.12)}
-[data-stil=glas] .gp3sp{stroke:rgba(140,220,255,.28);stroke-width:1}[data-stil=glas] .gp3fi{stroke:rgba(150,230,255,.95);stroke-width:2}
-[data-stil=plan] .gp3f polygon{fill:rgba(205,218,238,.05);stroke:rgba(240,244,252,.9);stroke-width:1.4}[data-stil=plan] .gp3f.w polygon{fill:rgba(205,218,238,.03)}
-[data-stil=plan] .gp3sp{stroke:rgba(240,244,252,.35);stroke-width:1}[data-stil=plan] .gp3fi{stroke:#fff;stroke-width:2.6}
-.gp3r:hover{transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap))) rotateX(55deg) rotateZ(-30deg)}
-.gppv{pointer-events:auto;cursor:pointer;--pvl:0}
-.gppv rect{fill:#1d2f55;stroke:#7d93bd;stroke-width:1;vector-effect:non-scaling-stroke;transition:fill .4s}.gppv path{fill:none;stroke:#7d93bd;stroke-width:.8;vector-effect:non-scaling-stroke}
-.gppv.on rect{fill:color-mix(in srgb,#ffd166 calc(var(--pvl) * 100%),#1d2f55);stroke:#ffe9a8}.gppv.on path{stroke:rgba(90,70,20,.55)}
-.gppv.on{filter:drop-shadow(0 0 calc(var(--pvl) * 8px) rgba(255,209,102,.7))}
-.gppvl{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:8px;white-space:nowrap;pointer-events:none}.gppvl:empty{display:none}
-.gp3l .gpbox{width:100%;box-shadow:0 30px 60px rgba(0,0,0,.45)}
-.gp3l .gpwrap,.gp3l .gpwrap *{pointer-events:none}
-.gp3l .gpoff{display:none}
-.gp3n{position:absolute;left:0;top:-1.6em;font-size:15px;font-weight:600;color:var(--hv-text);text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .gperr::after{content:"Bild nicht gefunden";position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--hv-dim)}
 @media (prefers-reduced-motion:reduce){.gpmot,.gpd,.gpb.tap,.gpalm,.gpr.pulse,.gpalarm>ha-icon,.gpflow path{animation:none}.gp3l{transition:none}}
 `;
 const GP_CSS_TAG = `<style>${GP_CSS}</style>`;
-
-/* ------------------------------------------------------------------------ */
-/*  Editor (Einstellungen → Haus → Grundriss)                                */
-/* ------------------------------------------------------------------------ */
-/** SVG für den Editor entschärfen: keine Skripte, keine Ereignis-Attribute, keine fremden Verweise. */
-function cleanSvg(text) {
-  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
-  const svg = doc.documentElement;
-  if (!svg || svg.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) return null;
-  svg.querySelectorAll("script,foreignObject,iframe,object,embed,animate,animateMotion,animateTransform,set,audio,video").forEach((n) => n.remove());
-  for (const n of [svg, ...svg.querySelectorAll("*")]) {
-    for (const a of [...n.attributes]) {
-      const k = a.name.toLowerCase(), v = a.value.trim().toLowerCase();
-      if (k.startsWith("on") || ((k === "href" || k === "xlink:href") && !v.startsWith("#") && !v.startsWith("data:image/"))) n.removeAttribute(a.name);
-    }
-  }
-  return svg;
-}
-
-const edState = (p) => (p._gpEd = p._gpEd || { floor: null, tool: "rect", area: null, dev: null, draft: [], snap: true, msg: "" });
-
-/** Etagen für den Editor: alle Bereiche, auch in den Einstellungen ausgeblendete, mit dem Entwurf (Reihenfolge,
- *  Außen-Etagen) wie die Liste „Etagen & Bereiche“; Raum-Objekte aus dem Panel-Modell (Geräte, Werte) */
-function edModel(p) {
-  const h = p._hass, D = p._draft, m = p._model;
-  if (!m || !h || !D) return null;
-  const key = JSON.stringify([D.floor_order, D.area_order, D.outdoor_floors]);
-  const c = p._gpEdModel;
-  if (c && c.m === m && c.areas === h.areas && c.floors === h.floors && c.key === key) return c.full;
-  const full = buildModel(h, { ...D, hidden_areas: [] });
-  for (const f of full.floors) f.areas = f.areas.map((a) => m.areas.get(a.id) || a);
-  full.outdoor = full.floors.filter((f) => f.outdoor);
-  p._gpEdModel = { m, areas: h.areas, floors: h.floors, key, full };
-  return full;
-}
-function edFloors(p) {
-  const m = edModel(p);
-  return m ? m.floors : [];
-}
 
 /** Abschnitt „Grundriss“ in Einstellungen → Haus */
 function planSettingsHTML(p, D) {
@@ -1680,7 +1360,7 @@ function planSettingsHTML(p, D) {
     <div class="srow"><span class="lbl">Dachstil</span><select class="inp" data-set="grundriss.dach_stil">${ROOF_STYLES.map(([k, t]) => `<option value="${k}" ${(G.dach_stil || "glas") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>${G.pv_dach !== false ? pvSettingsHTML(p, G) : ""}` : ""}
     <div class="gped" data-u="gpedit"></div>
-    ${GP_CSS_TAG}<style>${ED_CSS}</style></div>`;
+    ${GP_CSS_TAG}<style>${SET_CSS}</style></div>`;
 }
 
 /** Einstellungen der PV auf dem Dach: Norden im Plan, Dachfläche je String; ohne Solar-Visualisierung bis zu vier eigene
@@ -1705,523 +1385,11 @@ function pvSettingsHTML(p, G) {
   return `<div class="srow"><span class="lbl">Norden im Plan<small>Für die Ausrichtung der PV-Module auf dem Dach</small></span><select class="inp" data-set="grundriss.nord" data-num="1">${NORTHS.map(([k, t]) => `<option value="${k}" ${(Number(G.nord) || 0) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>${rows}`;
 }
 
-function edDirty(p) {
-  p._dirtySettings = true;
-  const msg = p.shadowRoot.querySelector(".savebar .msg");
-  if (msg) msg.textContent = "Ungespeicherte Änderungen";
-  const bar = p.shadowRoot.querySelector(".savebar");
-  if (bar) bar.classList.add("dirty");
-  const rs = p.shadowRoot.querySelector('.savebar [data-act="s-reset"]');
-  if (rs) rs.disabled = false;
-  markDirty(p, (k) => p._tabDirty(k));
-}
 
-/** Etage im Entwurf (angelegt bei Bedarf) */
-function edFloor(p, fid, create) {
-  const G = p._draft.grundriss || (p._draft.grundriss = structuredClone(DEFAULT_LAYOUT.grundriss));
-  G.floors = G.floors || {};
-  if (!G.floors[fid] && create) G.floors[fid] = { img: "", w: GRID[0], h: GRID[1], look: "dim", rooms: [], items: [] };
-  return G.floors[fid] || null;
-}
-/** Leere Etagen (kein Bild, keine Räume) entfernt das Backend; im Entwurf gleich mit, damit „ungespeichert“ stimmt */
-function edPrune(p, fid) {
-  const G = p._draft.grundriss, f = G && G.floors && G.floors[fid];
-  if (f && !f.img && !f.rooms.length) delete G.floors[fid];
-}
-/** Nächster Punkt auf einer Wand, die zwei Räume trennt (höchstens maxD entfernt): {p, d} oder null */
-function wallSnap(rooms, x, y, tol, maxD) {
-  let best = null;
-  for (const r of rooms) r.pts.forEach((pa, i) => {
-    const sd = segDist(x, y, pa, r.pts[(i + 1) % r.pts.length]);
-    if (sd.d > maxD || (best && sd.d >= best.d)) return;
-    if (rooms.filter((q) => edgeDist(q.pts, sd.x, sd.y) <= tol).length >= 2) best = { p: [r1(sd.x), r1(sd.y)], d: sd.d };
-  });
-  return best;
-}
-/** Vorschläge der Türerkennung, die noch nicht als Tür gesetzt sind */
-const openSug = (S, c) => { const tol = Math.max(c.w, c.h) / 40; return (S.sug || []).filter((q) => !(c.doors || []).some((d) => Math.hypot(d.x - q.x, d.y - q.y) <= tol)); };
-/** Tür setzen bzw. entfernen: Tipp auf einen Vorschlag übernimmt ihn, Tipp nahe einer gesetzten Tür entfernt sie, sonst auf die
- *  nächste Wand einrasten, die zwei Räume trennt */
-function toggleDoor(p, c0, x, y) {
-  const S = edState(p), tol = Math.max(c0.w, c0.h) / 40, doors = c0.doors || [];
-  const hit = doors.findIndex((d) => Math.hypot(d.x - x, d.y - y) <= tol);
-  if (hit >= 0) {
-    const c = edFloor(p, S.floor, true);
-    c.doors = doors.filter((_, i) => i !== hit); S.msg = "Tür entfernt.";
-    S.sug = (S.sug || []).filter((q) => Math.hypot(q.x - doors[hit].x, q.y - doors[hit].y) > tol);
-    edDirty(p);
-    return;
-  }
-  if (S.doorKind === "treppe") {
-    // Treppe: Punkt im Raum (Treppenhaus) oder an seiner Wand, verbindet die Etagen in der Bewegungsspur
-    if (!c0.rooms.some((r) => inside(r.pts, x, y) || edgeDist(r.pts, x, y) <= tol)) { S.msg = "Die Treppe gehört in einen Raum, z. B. ins Treppenhaus."; return; }
-    if (doors.length >= MAX_DOORS) { S.msg = `Höchstens ${MAX_DOORS} Türen und Treppen je Etage.`; return; }
-    const c = edFloor(p, S.floor, true);
-    c.doors = [...doors, { x: r1(x), y: r1(y), k: "treppe" }]; S.msg = "Treppe gesetzt.";
-    edDirty(p);
-    return;
-  }
-  const sg = openSug(S, c0).find((q) => Math.hypot(q.x - x, q.y - y) <= tol);
-  const w = sg ? { p: [sg.x, sg.y] } : wallSnap(c0.rooms, x, y, tol, tol * 2);
-  if (!w) { S.msg = "Eine Tür gehört auf eine Wand zwischen zwei Räumen."; return; }
-  if (doors.length >= MAX_DOORS) { S.msg = `Höchstens ${MAX_DOORS} Türen je Etage.`; return; }
-  const c = edFloor(p, S.floor, true);
-  c.doors = [...doors, { x: w.p[0], y: w.p[1] }]; S.msg = sg ? "Vorschlag übernommen." : "";
-  edDirty(p);
-}
-/** Türen im SVG-Plan erkennen: Elemente mit „Tür“/„door“ in id, class oder Ebenenname und Türbögen (Viertelkreis, Mittelpunkt =
- *  Angel); Ergebnis eingerastet auf Wände zwischen zwei Räumen, als Vorschläge [{x, y}] zum Bestätigen */
-function detectDoors(root, c) {
-  const src = root.querySelector(".gpe-src svg");
-  if (!src || !c.rooms.length) return [];
-  const M = Math.max(c.w, c.h), tol = M / 40, base = root.getScreenCTM().inverse(), out = [];
-  const add = (w) => { if (w && out.length < MAX_DOORS && !out.some((q) => Math.hypot(q.x - w.p[0], q.y - w.p[1]) < tol * 1.5)) out.push({ x: w.p[0], y: w.p[1] }); };
-  for (const el of [...src.querySelectorAll("*")].slice(0, 6000)) {
-    if (typeof el.getBBox !== "function" || typeof el.getScreenCTM !== "function") continue;
-    let b;
-    try { b = el.getBBox(); } catch (err) { continue; }
-    if (!b.width && !b.height) continue;
-    const m = base.multiply(el.getScreenCTM()), tr = (x, y) => { const q = new DOMPoint(x, y).matrixTransform(m); return [q.x, q.y]; };
-    const cs = [tr(b.x, b.y), tr(b.x + b.width, b.y), tr(b.x + b.width, b.y + b.height), tr(b.x, b.y + b.height)];
-    const xs = cs.map((q) => q[0]), ys = cs.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const name = `${el.id || ""} ${el.getAttribute("class") || ""} ${el.getAttribute("inkscape:label") || ""}`;
-    if (/t(ü|ue)r|door/i.test(name)) { add(wallSnap(c.rooms, (x0 + x1) / 2, (y0 + y1) / 2, tol, Math.hypot(x1 - x0, y1 - y0) / 2 + tol)); continue; }
-    const tag = el.tagName.toLowerCase();
-    if ((tag !== "path" && tag !== "polyline") || typeof el.getTotalLength !== "function") continue;
-    const w = x1 - x0, h = y1 - y0, r = (w + h) / 2;
-    if (!w || !h || w / h < 0.7 || w / h > 1.4 || r < M * 0.012 || r > M * 0.12) continue;
-    const L = el.getTotalLength(), mp = el.getPointAtLength(L / 2), mid = tr(mp.x, mp.y);
-    // Viertelkreis: die Bildmitte des Bogens liegt r von der Angel (einer Ecke) entfernt und nah an der gegenüberliegenden Ecke
-    const box = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dist = box.map((q) => Math.hypot(q[0] - mid[0], q[1] - mid[1]));
-    const hi = dist.indexOf(Math.max(...dist)), H = box[hi], far = box[(hi + 2) % 4];
-    if (dist[hi] < r * 0.75 || dist[hi] > r * 1.15 || Math.hypot(far[0] - mid[0], far[1] - mid[1]) > r * 0.6) continue;
-    // Türöffnung = Mitte zwischen Angel und einer der beiden Nachbarecken (die auf der Wand liegt)
-    const cand = [box[(hi + 1) % 4], box[(hi + 3) % 4]].map((q) => wallSnap(c.rooms, (H[0] + q[0]) / 2, (H[1] + q[1]) / 2, tol, tol)).filter(Boolean);
-    add(cand.sort((a, b2) => a.d - b2.d)[0]);
-  }
-  return out;
-}
-/** Gerät auf den Plan setzen (bzw. verschieben) oder mit pt = null zurück in die Symbolreihe */
-function setItem(p, fid, e, pt) {
-  const c = edFloor(p, fid, true);
-  c.items = (c.items || []).filter((it) => it.e !== e);
-  if (pt) c.items.push({ e, x: pt[0], y: pt[1] });
-  edDirty(p);
-}
+/** Stil des Abschnitts in den Einstellungen; der Editor bringt seinen eigenen mit (grundriss-editor.js) */
+const SET_CSS = `.gpfh{font-size:14px;margin:14px 0 4px;color:var(--hv-dim);font-weight:600}.gped{margin-top:6px}`;
 
-function edInner(p) {
-  const S = edState(p), floors = edFloors(p);
-  if (!floors.length) return '<p class="hint">Keine Etagen oder Bereiche vorhanden.</p>';
-  if (!floors.some((f) => f.id === S.floor)) S.floor = floors[0].id;
-  const f = floors.find((x) => x.id === S.floor), c = edFloor(p, f.id, false) || { img: "", w: GRID[0], h: GRID[1], look: "dim", rooms: [], items: [] };
-  const W = c.w, H = c.h, done = new Map(c.rooms.map((r) => [r.area, r]));
-  // Außenbereiche (Bereiche der Außen-Etagen) lassen sich auf jeder Innen-Etage markieren; Energie-Symbole gehören zu keinem Raum
-  const outs = !f.outdoor && feat(p._draft, "aussen") ? ((edModel(p) || {}).outdoor || []).flatMap((x) => x.areas) : [];
-  const fAreas = [...f.areas, ...outs], ens = energyDevs(p._model);
-  if (S.area === EN_AREA && (S.tool !== "dev" || !ens.length)) S.area = null;
-  if (S.area !== EN_AREA && (!S.area || !fAreas.some((a) => a.id === S.area))) S.area = (fAreas.find((a) => !done.has(a.id)) || fAreas[0] || {}).id || null;
-  const svg = !!(c.img && c.img.endsWith(".svg"));
-  if (S.tool === "pick" && !svg) S.tool = "rect";
-  const devMode = S.tool === "dev", h = p._hass, curArea = S.area && S.area !== EN_AREA ? p._model.areas.get(S.area) : null;
-  const items = new Map((c.items || []).map((it) => [it.e, it]));
-  const devs = S.area === EN_AREA ? ens : curArea ? devList(curArea, h) : [];
-  if (S.dev && !devs.some((d) => d.e === S.dev)) S.dev = null;
-  if (devMode && !S.dev && devs.length) S.dev = (devs.find((d) => !items.has(d.e)) || devs[0]).e;
-  const tool = (k, ic, t) => `<button class="pbtn sm${S.tool === k ? " primary" : ""}" data-gpe="tool" data-v="${k}" aria-pressed="${S.tool === k}">${icon(ic)}${t}</button>`;
-  const btn = (a) => `<button class="gper${a.id === S.area ? " on" : ""}${done.has(a.id) ? " ok" : ""}" data-gpe="area" data-v="${esc(a.id)}">${icon(done.has(a.id) ? "mdi:check-circle" : "mdi:circle-outline")}<span>${esc(a.name)}</span></button>`;
-  const enDone = ens.some((d) => items.has(d.e));
-  const rooms = f.areas.map(btn).join("") + (outs.length ? `<small>Außenbereich</small>${outs.map(btn).join("")}` : "")
-    + (ens.length ? `<small>Energie (nur Geräte)</small><button class="gper${S.area === EN_AREA ? " on" : ""}${enDone ? " ok" : ""}" data-gpe="area" data-v="${EN_AREA}">${icon("mdi:solar-power-variant")}<span>PV, Speicher, Wallbox</span></button>` : "");
-  const polys = c.rooms.map((r) => {
-    const a = p._model.areas.get(r.area), [x, y] = labelPoint(r.pts);
-    return `<polygon class="gpe-r${r.area === S.area ? " sel" : ""}" data-area="${esc(r.area)}" points="${ptsAttr(r.pts)}"/><text class="gpe-t" x="${x}" y="${y}" font-size="${Math.max(W, H) / 55}">${esc(a ? a.name : r.area)}</text>`;
-  }).join("");
-  const sel = done.get(S.area);
-  const doorMode = S.tool === "door", wallMode = S.tool === "walls";
-  // Außenmauern: gesetzter Rahmen durchgezogen, Vorschlag aus den Innenräumen gestrichelt (nur im Werkzeug „Außenmauern“)
-  const wr = wallMode ? wallRect(p._model, p._draft, f, c) : null;
-  const wallSvg = wr ? `<rect class="gpe-wall${c.walls ? "" : " auto"}" x="${wr[0]}" y="${wr[1]}" width="${r1(wr[2] - wr[0])}" height="${r1(wr[3] - wr[1])}"/>` : "";
-  const handles = sel && S.tool !== "pick" && !devMode && !doorMode && !wallMode ? sel.pts.map(([x, y], i) => `<circle class="gpe-h" data-i="${i}" cx="${x}" cy="${y}" r="${Math.max(W, H) / 110}"/>`).join("") : "";
-  const draft = S.draft.length ? `<polyline class="gpe-d" points="${ptsAttr(S.draft)}"/>${S.draft.map(([x, y], i) => `<circle class="gpe-dp${i === 0 ? " first" : ""}" cx="${x}" cy="${y}" r="${Math.max(W, H) / (i === 0 ? 90 : 140)}"/>`).join("")}` : "";
-  const curName = S.area === EN_AREA ? "PV, Speicher, Wallbox" : S.area ? (p._model.areas.get(S.area) || { name: S.area }).name : "";
-  // Geräte-Modus: Liste der Geräte des Raums; platzierte Geräte aller Räume als Symbole auf dem Plan
-  const kindOf = new Map();
-  for (const a of fAreas) devList(p._model.areas.get(a.id) || a, h).forEach((d) => kindOf.set(d.e, { kind: d.kind, area: a }));
-  ens.forEach((d) => kindOf.set(d.e, { kind: d.kind, area: { id: EN_AREA } }));
-  const chips = devMode ? `<div class="gpe-devs">${devs.length ? devs.map((d) => `<button class="gpe-dc${d.e === S.dev ? " on" : ""}${items.has(d.e) ? " ok" : ""}" data-gpe="dev" data-v="${esc(d.e)}" title="${esc(d.e)}">${icon(devIcon(h, d.e, d.kind, false))}<span>${esc(entName(h, d.e, curArea || undefined))}</span>${items.has(d.e) ? icon("mdi:map-marker-check") : ""}</button>`).join("") : "<small>Keine Lichter, Fenster, Bewegungsmelder, Kameras, Rollläden, Melder, Steckdosen oder Thermostate in diesem Raum.</small>"}</div>` : "";
-  const placedIcons = [...items.values()].filter((it) => kindOf.has(it.e)).map((it) => {
-    const k = kindOf.get(it.e);
-    return `<span class="gpe-dv${devMode ? " act" : ""}${it.e === S.dev ? " sel" : ""}" data-eid="${esc(it.e)}" data-area="${esc(k.area.id)}" style="left:${r1((it.x / W) * 100)}%;top:${r1((it.y / H) * 100)}%" title="${esc(entName(h, it.e))}">${icon(devIcon(h, it.e, k.kind, false))}</span>`;
-  }).join("");
-  // Türen: gesetzte als Punkt auf der Wand, im Werkzeug „Türen“ zusätzlich der Ersatz (Mitte gemeinsamer Wände) hohl
-  const dR = Math.max(W, H) / 90, setDoors = c.doors || [];
-  const autoDoors = doorMode ? doorNodes(c.rooms, setDoors, W, H).filter((d) => !setDoors.some((x) => x.x === d.p[0] && x.y === d.p[1])) : [];
-  const sug = doorMode ? openSug(S, c) : [];
-  const doorsSvg = sug.map((d) => `<circle class="gpe-door sug" cx="${d.x}" cy="${d.y}" r="${dR * 1.3}"><title>erkannte Tür – antippen übernimmt</title></circle>`).join("")
-    + setDoors.map((d) => (d.k === "treppe" ? `<rect class="gpe-stair${doorMode ? " act" : ""}" x="${r1(d.x - dR * 1.3)}" y="${r1(d.y - dR * 1.3)}" width="${r1(dR * 2.6)}" height="${r1(dR * 2.6)}"><title>Treppe</title></rect>` : `<circle class="gpe-door${doorMode ? " act" : ""}" cx="${d.x}" cy="${d.y}" r="${dR}"/>`)).join("")
-    + autoDoors.map((d) => `<circle class="gpe-door auto" cx="${d.p[0]}" cy="${d.p[1]}" r="${dR}"><title>Raum ohne gesetzte Tür: Mitte der gemeinsamen Wand</title></circle>`).join("");
-  const devName = S.dev ? entName(h, S.dev, curArea || undefined) : "";
-  const devMsg = !curName ? "" : !devs.length ? `Keine platzierbaren Geräte: ${curName}` : items.has(S.dev) ? `Symbol ziehen oder neue Stelle antippen: ${devName}` : `Stelle im Plan antippen: ${devName}`;
-  return `<div class="srow gpe-top">
-      <span class="lbl">Etage</span><select class="inp" data-gpe="floor">${floors.map((x) => `<option value="${esc(x.id)}" ${x.id === f.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
-      <label class="pbtn sm gpe-up">${icon("mdi:upload")}${c.img ? "Bild ersetzen" : "Bild hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" data-gpe="file" hidden></label>
-      ${c.img ? `<select class="inp" data-gpe="look" title="Darstellung des Bildes">${LOOKS.map(([k, t]) => `<option value="${k}" ${(c.look || "dim") === k ? "selected" : ""}>${t}</option>`).join("")}</select>
-        <button class="pbtn sm danger" data-gpe="noimg">${icon("mdi:image-remove")}Bild entfernen</button>` : '<small class="st">ohne Bild: Raster</small>'}
-    </div>
-    <div class="gpe-grid">
-      <div class="gpe-rooms"><small>Räume der Etage</small>${rooms || "<small>Keine Räume.</small>"}</div>
-      <div class="gpe-main">
-        <div class="gpe-tools">${tool("rect", "mdi:vector-rectangle", "Rechteck")}${tool("poly", "mdi:vector-polygon", "Vieleck")}${svg ? tool("pick", "mdi:cursor-default-click", "Aus SVG") : ""}${tool("dev", "mdi:map-marker-plus-outline", "Geräte")}${tool("door", "mdi:door", "Türen")}${tool("walls", "mdi:wall", "Außenmauern")}
-          <label class="gpe-snap"><input type="checkbox" data-gpe="snap" ${S.snap ? "checked" : ""}>Einrasten</label>
-          <span class="sp"></span>
-          ${S.draft.length ? `<button class="pbtn sm primary" data-gpe="finish"${S.draft.length < 3 ? " disabled" : ""}>${icon("mdi:check")}Fertig</button><button class="pbtn sm" data-gpe="cancel">${icon("mdi:close")}Abbrechen</button>` : ""}
-          ${wallMode ? (c.walls ? `<button class="pbtn sm" data-gpe="walls-auto">${icon("mdi:auto-fix")}Automatisch</button>` : "") : devMode ? (S.dev && items.has(S.dev) ? `<button class="pbtn sm" data-gpe="unplace">${icon("mdi:map-marker-remove-outline")}Vom Plan nehmen</button>` : "")
-            : doorMode ? `<span class="gpe-kind"><button class="pbtn sm${S.doorKind !== "treppe" ? " primary" : ""}" data-gpe="kind" data-v="tuer" aria-pressed="${S.doorKind !== "treppe"}">${icon("mdi:door")}Tür</button><button class="pbtn sm${S.doorKind === "treppe" ? " primary" : ""}" data-gpe="kind" data-v="treppe" aria-pressed="${S.doorKind === "treppe"}">${icon("mdi:stairs")}Treppe</button></span>` + (sug.length ? `<button class="pbtn sm primary" data-gpe="door-all">${icon("mdi:check-all")}Erkannte Türen übernehmen (${sug.length})</button><button class="pbtn sm" data-gpe="door-no">${icon("mdi:close")}Verwerfen</button>` : "") : sel ? `<button class="pbtn sm danger" data-gpe="del">${icon("mdi:delete-outline")}Fläche löschen</button>` : ""}</div>
-        ${chips}
-        <div class="gpe-msg">${esc(S.msg || (wallMode ? `${c.walls ? "Außenmauern gesetzt (durchgezogen)." : wr ? "Vorschlag aus den Innenräumen (gestrichelt)." : "Noch keine Außenmauern."} Rechteck um die Außenmauern aufziehen, auf jeder Etage um denselben Umriss: Daran werden alle Etagen gleich groß und deckungsgleich ausgerichtet.` : doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: Räume ganz ohne gesetzte Tür erreicht die Bewegungsspur über die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
-        <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}${wallMode ? " walls" : ""}" style="aspect-ratio:${W}/${H}">
-          <svg class="gpe-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-            ${c.look === "walls" ? `<defs>${wallsFilter("gpe-wm")}</defs>` : ""}
-            ${c.img ? (svg ? `<g class="gpe-src ${lookCls(c)}"${lookFx(c, "gpe-wm")}></g>` : `<image class="gpimg ${lookCls(c)}"${lookFx(c, "gpe-wm")} width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
-            ${c.img ? "" : gridLines(W, H)}
-            <g class="gpe-rs">${polys}</g>${wallSvg}<g class="gpe-drs">${doorsSvg}</g><g class="gpe-hs">${handles}</g><g class="gpe-ds">${draft}</g><rect class="gpe-box" style="display:none"/><g class="gpe-hover"></g>
-          </svg>
-          <div class="gpe-dvs">${placedIcons}</div>
-        </div>
-      </div>
-    </div>`;
-}
-
-function gridLines(W, H) {
-  const s = snapStep(W, H) * 5;
-  let d = "";
-  for (let x = s; x < W; x += s) d += `M${x} 0V${H}`;
-  for (let y = s; y < H; y += s) d += `M0 ${y}H${W}`;
-  return `<path class="gpe-gl" d="${d}"/>`;
-}
-const snapStep = (W, H) => { const r = Math.max(W, H) / 100; const e = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map((k) => k * e).find((k) => k >= r) || r; };
-
-/** Punkt einrasten: an Ecken anderer Räume, dann an ihre Kanten, sonst ans Raster */
-function snapPt(p, c, x, y, skip) {
-  const S = edState(p), W = c.w, H = c.h;
-  x = Math.max(0, Math.min(W, x)); y = Math.max(0, Math.min(H, y));
-  if (!S.snap) return [r1(x), r1(y)];
-  const tol = Math.max(W, H) / 70;
-  let best = null, bd = tol;
-  for (const r of c.rooms) {
-    if (r.area === skip) continue;
-    for (const q of r.pts) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = q; } }
-  }
-  if (best) return [best[0], best[1]];
-  bd = tol * 0.7;
-  for (const r of c.rooms) {
-    if (r.area === skip) continue;
-    r.pts.forEach((q, i) => { const s = segDist(x, y, q, r.pts[(i + 1) % r.pts.length]); if (s.d < bd) { bd = s.d; best = [r1(s.x), r1(s.y)]; } });
-  }
-  if (best) return best;
-  const g = snapStep(W, H);
-  return [r1(Math.round(x / g) * g), r1(Math.round(y / g) * g)];
-}
-
-function setRoom(p, fid, area, pts) {
-  const c = edFloor(p, fid, true);
-  const r = c.rooms.find((x) => x.area === area);
-  if (r) r.pts = pts; else c.rooms.push({ area, pts });
-  const S = edState(p), f = edFloors(p).find((x) => x.id === fid);
-  S.draft = []; S.msg = "";
-  // weiter zum nächsten noch nicht markierten Raum
-  if (!r && f) { const next = f.areas.find((a) => !c.rooms.some((x) => x.area === a.id)); if (next) S.area = next.id; }
-  edDirty(p);
-}
-
-/** Fläche aus einem SVG-Element: Punkte im Koordinatensystem des Editors */
-function shapePts(el, root, c) {
-  const toEd = root.getScreenCTM().inverse().multiply(el.getScreenCTM());
-  const tr = (x, y) => { const q = new DOMPoint(x, y).matrixTransform(toEd); return [q.x, q.y]; };
-  const tag = el.tagName.toLowerCase();
-  let pts = [];
-  if (tag === "rect") {
-    const x = el.x.baseVal.value, y = el.y.baseVal.value, w = el.width.baseVal.value, h = el.height.baseVal.value;
-    pts = [tr(x, y), tr(x + w, y), tr(x + w, y + h), tr(x, y + h)];
-  } else if ((tag === "polygon" || tag === "polyline") && el.points) {
-    pts = [...el.points].map((q) => tr(q.x, q.y));
-  } else if (typeof el.getTotalLength === "function") {
-    const L = el.getTotalLength(), n = Math.min(400, Math.max(24, Math.round(L / 2)));
-    for (let i = 0; i < n; i++) { const q = el.getPointAtLength((L * i) / n); pts.push(tr(q.x, q.y)); }
-    pts = simplify(pts, Math.max(c.w, c.h) / 400);
-  } else if (typeof el.getBBox === "function") {
-    const b = el.getBBox();
-    pts = [tr(b.x, b.y), tr(b.x + b.width, b.y), tr(b.x + b.width, b.y + b.height), tr(b.x, b.y + b.height)];
-  }
-  if (pts.length > MAX_PTS) pts = simplify(pts, Math.max(c.w, c.h) / 150).slice(0, MAX_PTS);
-  return pts.map(([x, y]) => [r1(Math.max(0, Math.min(c.w, x))), r1(Math.max(0, Math.min(c.h, y)))]);
-}
-const GEOM = new Set(["rect", "polygon", "polyline", "path", "circle", "ellipse"]);
-/** Kleinste Fläche des SVG unter dem Zeiger (Räume liegen innerhalb der Außenwand) */
-function pickShape(p, root, e) {
-  const src = root.querySelector(".gpe-src");
-  if (!src) return null;
-  const stack = (p.shadowRoot.elementsFromPoint ? p.shadowRoot.elementsFromPoint(e.clientX, e.clientY) : [e.target]).filter((n) => src.contains(n) && GEOM.has(n.tagName.toLowerCase()));
-  let best = null, ba = Infinity;
-  for (const n of stack) {
-    const b = n.getBoundingClientRect(), a = b.width * b.height;
-    if (a > 4 && a < ba) { ba = a; best = n; }
-  }
-  return best;
-}
-
-function edRender(p, el) {
-  el.innerHTML = edInner(p);
-  const S = edState(p), c = edFloor(p, S.floor, false);
-  if (!c || !c.img) return;
-  const h = p._hass;
-  if (c.img.endsWith(".svg")) {
-    svgText(h, c.img).then((txt) => {
-      const g = el.querySelector(".gpe-src");
-      if (!g) return;
-      const src = cleanSvg(txt);
-      if (!src) { S.msg = "SVG lässt sich nicht lesen."; return; }
-      const vb = src.getAttribute("viewBox");
-      const inner = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      inner.setAttribute("width", c.w); inner.setAttribute("height", c.h);
-      inner.setAttribute("preserveAspectRatio", "none");
-      if (vb) inner.setAttribute("viewBox", vb);
-      else if (src.getAttribute("width") && src.getAttribute("height")) inner.setAttribute("viewBox", `0 0 ${parseFloat(src.getAttribute("width"))} ${parseFloat(src.getAttribute("height"))}`);
-      for (const n of [...src.childNodes]) inner.appendChild(document.importNode(n, true));
-      g.replaceChildren(inner);
-      const key = `${S.floor}|${c.img}|${JSON.stringify(c.rooms)}`;
-      if (S.tool === "door" && S.sugKey !== key) {
-        S.sugKey = key; S.sug = detectDoors(el.querySelector(".gpe-svg"), c);
-        if (S.sug.length) edRender(p, el);
-      }
-    }).catch(() => { const m = el.querySelector(".gpe-msg"); if (m) m.textContent = "Bild nicht gefunden – bitte neu hochladen."; });
-  } else {
-    imgURL(h, c.img).then((u) => { const im = el.querySelector(".gpimg"); if (im) im.setAttribute("href", u); })
-      .catch(() => { const m = el.querySelector(".gpe-msg"); if (m) m.textContent = "Bild nicht gefunden – bitte neu hochladen."; });
-  }
-}
-
-async function edUpload(p, el, file) {
-  const S = edState(p);
-  if (!file) return;
-  if (file.size > 8 * 1024 * 1024) { p._toast("Bild zu groß (höchstens 8 MB)"); return; }
-  const m = el.querySelector(".gpe-msg");
-  if (m) m.textContent = "Lade hoch …";
-  try {
-    const r = await p._hass.fetchWithAuth(`${UPLOAD_URL}/${encodeURIComponent(S.floor)}`, { method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
-    const res = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(res.message || `Fehler ${r.status}`);
-    const c = edFloor(p, S.floor, true);
-    // Vorhandene Flächen mitskalieren, damit sie relativ zum Bild bleiben
-    const kx = res.w / c.w, ky = res.h / c.h;
-    if (c.rooms.length && (kx !== 1 || ky !== 1)) c.rooms.forEach((rm) => { rm.pts = rm.pts.map(([x, y]) => [r1(x * kx), r1(y * ky)]); });
-    if (kx !== 1 || ky !== 1) [...(c.items || []), ...(c.doors || [])].forEach((it) => { it.x = r1(it.x * kx); it.y = r1(it.y * ky); });
-    if (c.walls && (kx !== 1 || ky !== 1)) c.walls = c.walls.map((v, i) => r1(v * (i % 2 ? ky : kx)));
-    Object.assign(c, { img: res.name, w: res.w, h: res.h });
-    S.msg = c.rooms.length ? "Bild hochgeladen. Prüfe, ob die Flächen noch passen." : "Bild hochgeladen. Jetzt die Räume markieren.";
-    edDirty(p);
-    edRender(p, el);
-  } catch (err) {
-    p._toast(`Hochladen fehlgeschlagen: ${err && err.message ? err.message : err}`);
-    if (m) m.textContent = "";
-  }
-}
-
-/** Editor verdrahten (einmal je Element; das Element entsteht bei jedem Neuaufbau der Einstellungen neu) */
-function mountEditor(el, p) {
-  if (el._gp) return;
-  el._gp = true;
-  edRender(p, el);
-  const S = edState(p);
-  const cur = () => edFloor(p, S.floor, false) || { img: "", w: GRID[0], h: GRID[1], look: "dim", rooms: [], items: [] };
-  const svgPt = (e) => {
-    const svg = el.querySelector(".gpe-svg"), q = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    return [q.x, q.y];
-  };
-  el.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-gpe]");
-    if (!b || b.tagName === "SELECT" || b.tagName === "INPUT") return;
-    e.preventDefault();
-    const v = b.dataset.v;
-    switch (b.dataset.gpe) {
-      case "tool": S.tool = v; S.draft = []; S.msg = ""; break;
-      case "area": S.area = v; S.dev = null; S.draft = []; S.msg = ""; if (v === EN_AREA) S.tool = "dev"; break;
-      case "dev": S.dev = v; S.msg = ""; break;
-      case "unplace": if (S.dev) setItem(p, S.floor, S.dev, null); break;
-      case "door-all": { const c0 = cur(), add = openSug(S, c0).slice(0, Math.max(0, MAX_DOORS - (c0.doors || []).length)); const c = edFloor(p, S.floor, true); c.doors = [...(c.doors || []), ...add]; S.sug = []; S.msg = `${add.length} Türen übernommen.`; edDirty(p); break; }
-      case "kind": S.doorKind = v; S.msg = ""; break;
-      case "walls-auto": { const c = edFloor(p, S.floor, false); if (c) { delete c.walls; edDirty(p); } break; }
-      case "door-no": S.sug = []; S.msg = "Vorschläge verworfen."; break;
-      case "cancel": S.draft = []; break;
-      case "finish": if (S.draft.length >= 3 && S.area) setRoom(p, S.floor, S.area, S.draft); break;
-      case "del": { const c = edFloor(p, S.floor, false); if (c) { c.rooms = c.rooms.filter((r) => r.area !== S.area); edPrune(p, S.floor); edDirty(p); } break; }
-      case "noimg": { const c = edFloor(p, S.floor, false); if (c) { c.img = ""; edPrune(p, S.floor); edDirty(p); } break; }
-      default: return;
-    }
-    edRender(p, el);
-  });
-  el.addEventListener("change", (e) => {
-    const t = e.target;
-    switch (t.dataset.gpe) {
-      case "floor": S.floor = t.value; S.area = null; S.dev = null; S.draft = []; S.msg = ""; S.sug = []; S.sugKey = ""; break;
-      case "look": { const c = edFloor(p, S.floor, false); if (c) { c.look = t.value; edDirty(p); } break; }
-      case "snap": S.snap = t.checked; return;
-      case "file": edUpload(p, el, t.files && t.files[0]); return;
-      default: return;
-    }
-    edRender(p, el);
-  });
-  // Zeichnen: Rechteck aufziehen, Vieleck antippen, Ecken ziehen, SVG-Fläche wählen
-  let drag = null;
-  el.addEventListener("pointerdown", (e) => {
-    const dv = S.tool === "dev" && e.button <= 0 && e.target.closest(".gpe-dv");
-    if (dv) {
-      // platziertes Gerät (auch eines anderen Raums) wählen und ziehen
-      if (dv.dataset.area !== S.area || dv.dataset.eid !== S.dev) { S.area = dv.dataset.area; S.dev = dv.dataset.eid; edRender(p, el); }
-      const cv = el.querySelector(".gpe-cv"), d = el.querySelector(`.gpe-dv[data-eid="${CSS.escape(S.dev)}"]`);
-      drag = { kind: "d", el: d };
-      cv.setPointerCapture(e.pointerId); e.preventDefault();
-      return;
-    }
-    const svg = e.target.closest(".gpe-svg");
-    if (svg && e.button <= 0 && S.tool === "walls") { drag = { kind: "w", a: snapPt(p, cur(), ...svgPt(e), null) }; svg.setPointerCapture(e.pointerId); e.preventDefault(); return; }
-    if (!svg || e.button > 0 || !S.area) return;
-    const c = cur(), [x, y] = svgPt(e);
-    const hnd = e.target.closest(".gpe-h");
-    if (hnd) { drag = { kind: "h", i: Number(hnd.dataset.i), el: hnd }; svg.setPointerCapture(e.pointerId); e.preventDefault(); return; }
-    if (S.tool === "rect") { drag = { kind: "r", a: snapPt(p, c, x, y, S.area) }; svg.setPointerCapture(e.pointerId); e.preventDefault(); }
-  });
-  el.addEventListener("pointermove", (e) => {
-    const svg = el.querySelector(".gpe-svg");
-    if (drag && drag.kind === "d") {
-      const c = cur(), q = snapPt(p, c, ...svgPt(e), null);
-      drag.pt = q;
-      if (drag.el) { drag.el.style.left = `${(q[0] / c.w) * 100}%`; drag.el.style.top = `${(q[1] / c.h) * 100}%`; }
-      return;
-    }
-    if (!svg || !e.target.closest(".gpe-svg")) return;
-    const c = cur();
-    if (S.tool === "pick" && !drag) {
-      const n = pickShape(p, svg, e), hv = svg.querySelector(".gpe-hover");
-      if (hv) hv.innerHTML = n ? `<polygon class="gpe-pk" points="${ptsAttr(shapePts(n, svg, c))}"/>` : "";
-      return;
-    }
-    if (!drag) return;
-    const [x, y] = svgPt(e);
-    if (drag.kind === "r" || drag.kind === "w") {
-      const b = snapPt(p, c, x, y, drag.kind === "w" ? null : S.area), bx = svg.querySelector(".gpe-box");
-      drag.b = b;
-      bx.style.display = "";
-      bx.setAttribute("x", Math.min(drag.a[0], b[0])); bx.setAttribute("y", Math.min(drag.a[1], b[1]));
-      bx.setAttribute("width", Math.abs(b[0] - drag.a[0])); bx.setAttribute("height", Math.abs(b[1] - drag.a[1]));
-    } else if (drag.kind === "h") {
-      const r = c.rooms.find((q) => q.area === S.area);
-      if (!r) return;
-      r.pts[drag.i] = snapPt(p, c, x, y, S.area);
-      drag.moved = true;
-      drag.el.setAttribute("cx", r.pts[drag.i][0]); drag.el.setAttribute("cy", r.pts[drag.i][1]);
-      const poly = svg.querySelector(`.gpe-r[data-area="${CSS.escape(S.area)}"]`);
-      if (poly) poly.setAttribute("points", ptsAttr(r.pts));
-    }
-  });
-  el.addEventListener("pointerup", (e) => {
-    const svg = el.querySelector(".gpe-svg");
-    if (!svg) return;
-    const c = cur();
-    if (drag) {
-      const d = drag;
-      drag = null;
-      if (d.kind === "d") { if (d.pt) { setItem(p, S.floor, S.dev, d.pt); edRender(p, el); } return; }
-      if (d.kind === "r" && d.b) {
-        const [x0, y0] = d.a, [x1, y1] = d.b;
-        if (Math.abs(x1 - x0) > c.w / 200 && Math.abs(y1 - y0) > c.h / 200) {
-          setRoom(p, S.floor, S.area, [[Math.min(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.max(y0, y1)], [Math.min(x0, x1), Math.max(y0, y1)]]);
-        }
-        edRender(p, el);
-      } else if (d.kind === "w" && d.b) {
-        const [x0, y0] = d.a, [x1, y1] = d.b;
-        if (Math.abs(x1 - x0) >= c.w / 50 && Math.abs(y1 - y0) >= c.h / 50) {
-          const cf = edFloor(p, S.floor, true);
-          cf.walls = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)].map(r1);
-          S.msg = ""; edDirty(p);
-        }
-        edRender(p, el);
-      } else if (d.kind === "h" && d.moved) { edDirty(p); edRender(p, el); }
-      return;
-    }
-    if (!e.target.closest(".gpe-svg")) return;
-    if (S.tool === "door") { toggleDoor(p, c, ...svgPt(e)); edRender(p, el); return; }
-    if (!S.area) return;
-    if (S.tool === "dev") {
-      // Gerät an die angetippte Stelle setzen; Einrasten an Wänden (Kanten der Räume) bzw. Raster
-      if (!S.dev) return;
-      setItem(p, S.floor, S.dev, snapPt(p, c, ...svgPt(e), null));
-      const devs = S.area === EN_AREA ? energyDevs(p._model) : devList(p._model.areas.get(S.area) || { lights: [], contacts: [], presence: [], groups: {} }, p._hass), cf = edFloor(p, S.floor, false);
-      const next = devs.find((d) => !(cf.items || []).some((it) => it.e === d.e));
-      if (next) S.dev = next.e;
-      edRender(p, el);
-    } else if (S.tool === "poly") {
-      const q = snapPt(p, c, ...svgPt(e), S.area), f0 = S.draft[0];
-      if (f0 && S.draft.length >= 3 && Math.hypot(q[0] - f0[0], q[1] - f0[1]) < Math.max(c.w, c.h) / 60) setRoom(p, S.floor, S.area, S.draft);
-      else if (S.draft.length < MAX_PTS) S.draft = [...S.draft, q];
-      edRender(p, el);
-    } else if (S.tool === "pick") {
-      const n = pickShape(p, svg, e);
-      if (!n) { S.msg = "Dort ist keine Fläche im SVG."; edRender(p, el); return; }
-      const pts = shapePts(n, svg, c);
-      if (pts.length >= 3) setRoom(p, S.floor, S.area, pts); else S.msg = "Diese Form lässt sich nicht übernehmen.";
-      edRender(p, el);
-    }
-  });
-  el.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && S.draft.length) { S.draft = []; edRender(p, el); }
-    if (e.key === "Enter" && S.draft.length >= 3 && S.area) { setRoom(p, S.floor, S.area, S.draft); edRender(p, el); }
-  });
-}
-
-const ED_CSS = `
-.gpfh{font-size:14px;margin:14px 0 4px;color:var(--hv-dim);font-weight:600}
-.gped{margin-top:6px}
-.gpe-top{flex-wrap:wrap;gap:8px}.gpe-top .lbl{flex:0 0 auto}
-.gpe-up{cursor:pointer}
-.gpe-grid{display:grid;grid-template-columns:200px 1fr;gap:14px;margin-top:10px}
-.narrow .gpe-grid{grid-template-columns:1fr}
-.gpe-rooms{display:flex;flex-direction:column;gap:4px;max-height:560px;overflow:auto}
-.narrow .gpe-rooms{flex-direction:row;flex-wrap:wrap;max-height:none}
-.gpe-rooms>small{color:var(--hv-dim);margin-bottom:2px;width:100%}
-.gper{display:flex;align-items:center;gap:6px;border:1px solid var(--hv-line);background:var(--hv-surface);color:var(--hv-text);border-radius:10px;padding:6px 8px;font:inherit;font-size:13px;cursor:pointer;text-align:left}
-.gper ha-icon{--mdc-icon-size:16px;color:var(--hv-dim)}.gper.ok ha-icon{color:var(--hv-ok)}
-.gper.on{border-color:var(--hv-accent,#8fd0ff);background:var(--hv-surface-2)}
-.gpe-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.gpe-tools .sp{flex:1}
-.gpe-snap{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--hv-dim);margin-left:6px}
-.gpe-msg{font-size:13px;color:var(--hv-dim);min-height:18px;margin:6px 0}
-.gpe-cv{position:relative;width:100%;max-height:70vh;border-radius:12px;overflow:hidden;border:1px solid var(--hv-line);background:var(--hv-surface);touch-action:none}
-.gpe-svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;user-select:none}
-.gpe-bg{fill:transparent}.gpe-gl{stroke:rgba(127,127,127,.18);stroke-width:1;vector-effect:non-scaling-stroke;fill:none;pointer-events:none}
-.gpe-src.look-dim{opacity:.6}.gpe-src.look-invert{filter:invert(1) hue-rotate(180deg)}.gpe-cv .look-walls{opacity:.8}.gpe-cv .gpwf{flood-color:var(--hv-text)}
-.gpe-cv:not(.pick) .gpe-src *{pointer-events:none}.gpe-cv.pick .gpe-src *{pointer-events:all}
-.gpe-r{fill:rgba(99,199,255,.16);stroke:rgba(99,199,255,.75);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
-.gpe-r.sel{fill:rgba(255,196,87,.22);stroke:#ffc457}
-.gpe-t{fill:var(--hv-text);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:3px}
-.gpe-h{fill:#ffc457;stroke:#000;stroke-width:1;vector-effect:non-scaling-stroke;cursor:move}
-.gpe-d{fill:rgba(255,196,87,.12);stroke:#ffc457;stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
-.gpe-dp{fill:#ffc457;pointer-events:none}.gpe-dp.first{fill:#fff;stroke:#ffc457;stroke-width:2;vector-effect:non-scaling-stroke}
-.gpe-box{fill:rgba(255,196,87,.15);stroke:#ffc457;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
-.gpe-pk{fill:rgba(255,196,87,.25);stroke:#ffc457;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
-.gpe-devs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.gpe-devs small{color:var(--hv-dim)}
-.gpe-dc{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--hv-line);background:var(--hv-surface);color:var(--hv-text);border-radius:999px;padding:3px 8px;font:inherit;font-size:12px;cursor:pointer}
-.gpe-dc ha-icon{--mdc-icon-size:15px;color:var(--hv-dim)}.gpe-dc.ok ha-icon:last-child{color:var(--hv-ok)}
-.gpe-dc.on{border-color:var(--hv-accent,#8fd0ff);background:var(--hv-surface-2)}
-.gpe-dvs{position:absolute;inset:0;pointer-events:none}
-.gpe-door{fill:#ffd166;stroke:rgba(0,0,0,.6);stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:.55;pointer-events:none}.gpe-door.act{opacity:1}
-.gpe-door.auto{fill:none;stroke:#ffd166;stroke-dasharray:3 3;opacity:.8}.gpe-stair{fill:#c792ea;stroke:rgba(0,0,0,.6);stroke-width:1.5;vector-effect:non-scaling-stroke;opacity:.55;pointer-events:none}.gpe-stair.act{opacity:1}
-.gpe-kind{display:inline-flex;gap:4px}
-.gpe-door.sug{fill:rgba(99,199,255,.35);stroke:var(--hv-cool);stroke-width:2;opacity:1}
-.gpe-cv.door .gpe-svg{cursor:crosshair}.gpe-cv.walls .gpe-svg{cursor:crosshair}
-.gpe-wall{fill:rgba(99,199,255,.08);stroke:var(--hv-cool,#63c7ff);stroke-width:3;vector-effect:non-scaling-stroke;pointer-events:none}.gpe-wall.auto{stroke-dasharray:8 6;fill:none}
-.gpe-dv{position:absolute;transform:translate(-50%,-50%);display:inline-flex;padding:3px;border-radius:999px;background:rgba(0,0,0,.55);color:var(--hv-text);opacity:.7}
-.gpe-dv ha-icon{--mdc-icon-size:16px}
-.gpe-dv.act{pointer-events:auto;cursor:move;opacity:1}.gpe-dv.sel{box-shadow:0 0 0 2px #ffc457;color:#ffc457}
-`;
-
+// für grundriss-3d.js und grundriss-editor.js
+export { azTxt, devIcon, devList, doorNodes, edgeDist, energyDevs, feat, GRID, IMG_URL, imgURL, inside, kwTxt, labelPoint, lookCls, lookFx, outdoorIds,
+  planHTML, planView, ptsAttr, pvStrings, r1, ROOF_STYLES, ROOFS, segDist, shownRooms, timeHass, wallRect, wallsFilter };
 export { gpAction, gpAlarmHold, gpAlarmJump, gpCfg, gpWatch, mountEditor, planFloors, planOn, planPageHTML, planSettingsHTML, pvRoofWatch, tempColor, tempDev, updateAlarmBanner, updatePlan, updatePvRoof, updateTime };

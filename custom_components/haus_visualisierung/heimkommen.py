@@ -19,15 +19,14 @@ import logging
 import math
 import time
 from collections.abc import Callable
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.helpers.event import async_track_time_interval
 
 from .lueftung import current_option, mode_call, mode_options, vent_entities
 from .personen import person_id
+from .takt import takt
 
 if TYPE_CHECKING:
     from .alerts import AlertMonitor
@@ -86,7 +85,7 @@ class Heimkommen:
     @callback
     def async_start(self) -> None:
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
-        self._unsubs.append(async_track_time_interval(self.hass, self._tick, timedelta(seconds=30)))
+        self._unsubs.append(takt(self.hass).anmelden(self._tick))
 
     @callback
     def async_stop(self) -> None:

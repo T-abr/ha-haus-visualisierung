@@ -9,7 +9,6 @@ auf, das Gerät lädt sie von Home Assistant und startet neu (``display_setup.as
 from __future__ import annotations
 
 import time
-from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
@@ -19,11 +18,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
 from .display_setup import async_install, list_devices, vtuple
 from .firmware import RELEASE_PAGE
+from .takt import takt
 
 BUSY_MAX = 10 * 60  # so lange gilt ein Update als laufend, wenn sich die Version nicht ändert
 
@@ -48,7 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             ent.refresh(devs[name])
 
     _sync()
-    entry.async_on_unload(async_track_time_interval(hass, _sync, timedelta(seconds=30)))
+    entry.async_on_unload(takt(hass).anmelden(_sync))
 
 
 class HausDisplayFirmware(UpdateEntity):

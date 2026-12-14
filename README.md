@@ -27,7 +27,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima und Sicherheit, Seite „Pflege“ (Wartung und Batterien), Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“, Heizungs-Analyse mit Empfehlungen für Heizkurve, Nachtpause und Abgleich |
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
-| **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
+| **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Heizkreis, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
 | **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push je Person mit Ruhezeiten, Aktionsknöpfen und Eskalation, Heimkommen, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
 | **Alltag** | Müllabfuhr und Termine, Familienkalender, Einkaufsliste und Pinnwand, Wartungsplaner, Automationen anlegen und schalten |
@@ -100,6 +100,8 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Kamin | `haus_kamin` | Kamin-Temperatur |
 | Haus Kamin Pumpe | `haus_kamin_pumpe` | Kamin-Pumpe |
 | Haus Vorlauf | `haus_vorlauf` | Vorlauf-Temperatur |
+| Haus Rücklauf | `haus_ruecklauf` | Rücklauf-Temperatur |
+| Haus Heizungspumpe | `haus_heizungspumpe` | Heizungspumpe (Drehzahl oder Schalter) |
 | Haus Außen | `haus_aussen` | am Bereich: Außenbereich; an Sensoren: Außenfühler |
 | Haus Regensensor | `haus_regensensor` | Regensensor |
 | Haus Markise | `haus_markise` | Markise (Sturmwarnung) |
@@ -122,8 +124,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Übersicht** in fünf Varianten: Hausschnitt, Cockpit, Etagen-Spalten, Aktiv-Fokus und Grundriss. Ohne Wahl erscheint am
   Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl.
   Im Cockpit stehen rechts unter „Energie“ kurze Karten für **Heizung** (Speicher oben/unten, Solar mit Leistung,
-  Vorlauf Ist/Soll, Kamin, Störung; aus der Integration Solarthermie oder der Heizungskarte, Status/Solarleistung/Störung
-  ohne Integration frei zuordenbar) und **Lüftung** (Modus,
+  Vorlauf Ist/Soll, Rücklauf mit Spreizung, Heizungspumpe, Kamin, Störung; aus der Integration Solarthermie oder der
+  Heizungskarte, ohne Integration alle Werte frei zuordenbar) und **Lüftung** (Modus,
   Stellwert, Außenluft, Filter-Rest, Störung; Lüftung CW300), jeweils nur, wenn erkannt. Ein Klick öffnet deren Seite.
 - **Kopfzeile** mit Status als Symbol und Zahl (Licht an, offene Fenster, heizende Räume, schwache Batterien,
   nicht erreichbare Geräte …), Wetter, Müllabfuhr und Terminen; ein Tipp öffnet die passende Seite.
@@ -217,7 +219,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Luft oder bei über 60 % Feuchte, wenn die Außenluft spürbar trockener ist, und „Fenster schließen“, wenn ein Fenster
   länger als 15 Minuten offen ist und der Raum 2° kälter wurde; mit einer Lüftung, die eine Stoßlüften-Taste hat, dazu den Knopf „Stoßlüften“.
   Warnregel „Luftqualität“: CO₂ 15 Minuten rot als Hinweis (nur Zuhause, nicht bei offenem Fenster). Auf Wunsch
-  schaltet die Lüftung von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück.
+  schaltet die Lüftung von „Normal“ auf „Intensiv“, solange ein Raum rot ist, und danach zurück. Am Wanddisplay steht die CO₂-Ampel
+  oben rechts auf der Raumseite (Firmware ab 0.12.0).
 
 ### Energie, Strompreis und Prognose
 
@@ -247,7 +250,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
   erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
-  Autarkie, Stromkosten und Bilanz sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
+  Autarkie, Stromkosten und Bilanz, Wasser und Gas mit Kosten, Gas je Heizgradtag (Heizverbrauch bereinigt nach
+  Kälte) sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
 - **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
   („PV heute 18,5 kWh · noch 4,3 · morgen 24,5 kWh“).
 - **Mit der Solar-Visualisierung verzahnt** (falls installiert): leere Energiefelder füllt sie automatisch, und die
@@ -259,7 +263,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Heizung, Wallbox und Haushaltsgeräte
 
 - **Heizungskarte** im Heizungsraum, aus Bausteinen: Speicher mit Schichtung und Ladung, Kamin mit Pumpe, Heizkurve
-  mit Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“, rechnet sonst selbst) und „Werte“
+  mit Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“, rechnet sonst selbst), Heizkreis
+  (Vorlauf, Rücklauf, Spreizung, Heizungspumpe; ohne Heizkurve als eigener Baustein) und „Werte“
   für beliebige Entitäten, z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
 - **Wallbox** in der Einfahrt: Ladeleistung, Ladestand, Reichweite, Lademodus und Ziel (EVCC, go-e, Easee, KEBA,
   openWB, OCPP und andere, erkannt über die Integration), dazu „Günstig laden“ und was das Laden gerade kostet.
@@ -392,13 +397,18 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   6 Stunden und per Knopf „Nach Firmware suchen“), prüft Version, Protokoll und Prüfsummen und hält die zuletzt
   geladene für den Fall ohne Internet bereit. Die Inhalte kommen fertig gerechnet per Push
   ans Gerät; neue Alarme füllen den Bildschirm rot, mit „Quittieren“ und „1 h stumm“ am Gerät, die PIN fragt ein
-  Tastenfeld ab. Je Display lassen sich ein Raum (eigene Seite mit Klima, Hausmodus, Szenen, Licht und Rollos des Bereichs), ein
+  Tastenfeld ab. Je Display lassen sich ein Raum (eigene Seite mit Klima, CO₂-Ampel, Hausmodus, Szenen, Licht und Rollos des Bereichs), ein
   Bewegungsmelder zum Aufwecken und Popups für kurze Meldungen („Waschmaschine fertig“, „Person an der Tür“) einstellen.
   Kacheln der Startseite auch für Heizung, Lüftung, Wasser und Kameras; eine Seite „Heute“ zeigt Wetter, Müll und Termine von heute und morgen in
   den Farben der Kalender, eine Seite „Wetter“ Temperatur, Regen und PV-Prognose der nächsten 12 Stunden, die Seite
-  „Haus“ unter den Meldungen „Was war los?“ (Klingel, Türen, Kamera-Erkennungen, Alarme). Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
+  „Haus“ unter den Meldungen „Was war los?“ (Klingel, Türen, Kamera-Erkennungen, Alarme), eine Seite „Einkauf“ die
+  offenen Einträge der Einkaufsliste zum Abhaken. Fast alles am Display ist antippbar und öffnet eine Detailansicht mit
+  Statistik: Verlauf der letzten 24 Stunden von PV, Netz, Akku, Haus, Raumtemperatur, Speicher, Wasser und
+  Sensor-Kacheln, Strompreis der nächsten 24 Stunden, Rückblick der letzten 14 Tage mit Monat gegen Vormonat, Wetter
+  der nächsten Tage und PV-Prognose für morgen, dazu Meldungen mit „Quittieren“, Termine mit Ort und Notiz. Die Werte
+  holt die Integration erst beim Antippen aus der Langzeitstatistik. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile ab 0.12.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0).
 
 ### Einstellungen und Pflege
 
@@ -497,6 +507,14 @@ Silk wieder öffnen, wenn der Echo neu gestartet hat oder Alexa die Startseite z
 
 Nach Updates von Amazon kann sich das Verhalten von Silk ändern; dann zuerst prüfen, ob die Seite nach dem Tipp
 weiterhin offen bleibt.
+
+## Fehler melden
+
+Fehler bitte als [Issue](https://github.com/T-abr/ha-haus-visualisierung/issues) melden und die Diagnose anhängen:
+Einstellungen → Geräte & Dienste → Haus Visualisierung → ⋮ → „Diagnose herunterladen“. Sie enthält die Versionen von
+Backend und Frontend, die Einstellungen, die Wanddisplays samt Firmware, die verbundenen Geräte und den Stand der
+Meldungen. PIN, Code der Alarmanlage, Link des iCloud-Albums und Benutzernamen sind darin geschwärzt, Entitäten-IDs
+bleiben (vor dem Hochladen kurz durchsehen).
 
 ## Verwandte Projekte
 

@@ -16,7 +16,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 5 | Heizung je Raum: Sollwert und Wochenplan | niedrig | M–L | vorgemerkt |
 | 6 | Garten und Bewässerung mit Regenvorhersage | mittel | M | neu |
 | 7 | ~~Wartungsplaner fürs Haus~~ | mittel | M | umgesetzt |
-| 8 | ~~Rückblick und Vorjahresvergleich~~ | mittel | M | umgesetzt (Rest offen) |
+| 8 | ~~Rückblick und Vorjahresvergleich~~ | mittel | M | umgesetzt |
 | 9 | ~~Grundriss-Ansicht je Etage~~ | niedrig | L | umgesetzt |
 | 10 | ~~Anwesenheits-Simulation im Urlaub~~ | niedrig | M | umgesetzt |
 | 11 | Nachtmodus fürs Wandpanel | später | S | vorgemerkt |
@@ -44,7 +44,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 33 | ~~Display: „Was war los?“ kurz auf der Seite Haus~~ | mittel | S–M | umgesetzt |
 | 34 | Aufräumen für 3.0.0 (Mindestversion HA, Altlasten, große Dateien) | hoch | M | für 3.0.0 |
 | 35 | Gastmodus mit eingeschränkter Ansicht und WLAN-QR-Code | mittel | M | neu |
-| 36 | Display: Luftqualität je Raum | niedrig | S–M | neu |
+| 36 | ~~Display: Luftqualität je Raum~~ | niedrig | S–M | umgesetzt (CO₂-Ampel auf der Raumseite) |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
@@ -105,7 +105,7 @@ Batteriewechsel (aus der Batterieseite übernommen), Wasserfilter, Auto/Wallbox.
 ### 8. ~~Rückblick und Vorjahresvergleich~~
 Umgesetzt als Karte „Rückblick“ auf der Energie-Seite (siehe `CHANGELOG.md`): Monat gegen Vormonat und Vorjahresmonat
 für PV, Verbrauch, Bezug, Einspeisung, Autarkie, Kosten, Temperaturen und Heizgradtage, dazu Rekorde des Jahres.
-Offen: Heizenergie mit Heizgradtagen bereinigt (braucht einen Wärme- bzw. Gaszähler) und Wasser im Rückblick (die Zähler gibt es seit Idee 4, Layout `water`).
+Dazu Wasser und Gas (Zähler der Karte „Wasser & Gas“, feste Preise) und Gas je Heizgradtag als nach Kälte bereinigter Heizverbrauch.
 
 ### 9. ~~Grundriss-Ansicht je Etage~~ (umgesetzt, siehe CHANGELOG)
 Eigenes Bild oder SVG des Grundrisses je Etage hochladen, Räume als Flächen markieren. Darauf Temperatur als
@@ -220,7 +220,7 @@ Empfehlung (fett):
 Hinweis: Die Einschränkung betrifft nur die Oberfläche, nicht die Rechte in Home Assistant. WLAN-Zugangsdaten im
 Layout speichern, ändern nur Admins (QR-Format `WIFI:T:WPA;S:<SSID>;P:<Passwort>;;`).
 
-### 36. Display: Luftqualität je Raum
+### 36. ~~Display: Luftqualität je Raum~~ (umgesetzt als CO₂-Ampel auf der Raumseite, siehe CHANGELOG)
 CO₂-Ampel des Raums (Raumbezug je Display) auf der Seite Klima des Wanddisplays und der Hinweis „Jetzt lüften“ als
 kurze Zeile, Werte und Stufe rechnet die Integration (`luft.py`). Braucht neue Firmware. Vorgeschlagen mit der
 Luftqualität je Raum (Tobias, 2026-12-09: vorerst Backlog).

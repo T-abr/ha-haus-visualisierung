@@ -224,10 +224,11 @@ DEFAULT_LAYOUT: dict = {
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,
         "stove": "", "stove_pump": "", "stove_hot": 50, "curve": "", "mixer": "", "flow": "", "outdoor": "",
+        "ret": "", "pump": "",       # Heizkreis: Rücklauf, Heizungspumpe (Drehzahl % oder Schalter)
         "solar_status": "", "solar_power": "", "solar_fault": "",  # Übersichtskarte; leer = Integration „Solarthermie“
         "manual_curve": False,
         "manual": {"slope": 0.3, "level": 0, "room": 20, "min": 22, "max": 40, "limit": 16},
-        "parts": {"tank": True, "stove": True, "curve": True},  # Bausteine der Karte
+        "parts": {"tank": True, "stove": True, "curve": True, "circuit": True},  # Bausteine der Karte
         "extra": [],                   # Baustein „Werte“: weitere Entitäten (Wärmepumpe, Rücklauf …); leer = Label „Haus Heizung“
         "pause_from": 22, "pause_to": 5,  # Heizungs-Analyse: Heizpause nachts (Uhr; gleich = keine Pause), heizanalyse.py
     },

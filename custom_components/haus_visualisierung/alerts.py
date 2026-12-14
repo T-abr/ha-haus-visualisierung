@@ -16,7 +16,6 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.persistent_notification import (
@@ -31,7 +30,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
-from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.event import async_call_later
 
 from .actions import ActionRunner
 from .appliances import ApplianceTracker
@@ -51,6 +50,7 @@ from .maintenance import CW300, counter, task_due
 from .heimkommen import Heimkommen
 from .mode import HouseMode
 from .personen import Empfaenger, quiet_payload
+from .takt import takt
 from .presence import PresenceSimulator
 from .temperaturen import FROST_RE, TempWatch, fridge_sensors
 from .wasser import FlowWatch, water_meters
@@ -304,7 +304,7 @@ class AlertMonitor:
         self._unsubs.append(self.store.async_add_listener(lambda _l: self._on_registry(None)))
         if self.maintenance:
             self._unsubs.append(self.maintenance.async_add_listener(lambda _s: self._schedule()))
-        self._unsubs.append(async_track_time_interval(hass, self._on_tick, timedelta(seconds=30)))
+        self._unsubs.append(takt(hass).anmelden(self._on_tick))
         if hass.is_running:
             self._start_baseline()
         else:

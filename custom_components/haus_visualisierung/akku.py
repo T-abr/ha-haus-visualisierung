@@ -21,14 +21,13 @@ import contextlib
 import re
 import time
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any
 
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN
+from .takt import takt
 
 SAFE_MIN = 10          # darunter immer laden
 DEFAULT_ON = 20
@@ -122,7 +121,7 @@ class AkkuLader:
     def async_start(self) -> None:
         self._started = _now()
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
-        self._unsubs.append(async_track_time_interval(self.hass, self._on_tick, timedelta(seconds=60)))
+        self._unsubs.append(takt(self.hass).anmelden(self._on_tick, alle=2))
         book = self._book()
         if book is not None and hasattr(book, "async_add_listener"):
             self._unsubs.append(book.async_add_listener(self.step))

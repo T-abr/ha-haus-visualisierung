@@ -240,7 +240,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     assert sent["protokoll"] == str(PROTOCOL) and json.loads(sent["einstellungen"])["name"] == "Flur"
     # leeres Haus ohne Meldungen: ruhige Hinweiszeile statt leerer Fläche
     assert json.loads(sent["hinweis"]) == {"i": "shield-check", "f": "#4fd18b", "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
-    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "heute", "wetter"}
+    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "heute", "wetter", "detail", "einkauf"}
     assert json.loads(sent["schoner"]) is None
     assert json.loads(sent["eigene"]) == []
     assert json.loads(sent["klingel"]) is None
@@ -254,7 +254,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     # „hallo“ nach dem Verbinden → alles neu; Tipp mit Gerätenamen wirkt auf das zugeordnete Display
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "hallo"}, blocking=True)
     await hass.async_block_till_done()
-    assert len(calls) == n + 19
+    assert len(calls) == n + 21
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "modus:abwesend"}, blocking=True)
     await _tick(hass)
     assert monitor.house.mode == "abwesend"
@@ -582,6 +582,34 @@ def test_sanitize_raum_bewegung_popup() -> None:
     assert (d[1]["area"], d[1]["motion"], d[1]["popup"]) == ("", "", True)
 
 
+async def test_display_raumseite_co2(hass: HomeAssistant) -> None:
+    """CO₂-Ampel im Kopf der Raumseite (Feld „l“): Farbe nach den Schwellen der Luftqualität, ohne Fühler kein Feld."""
+    from custom_components.haus_visualisierung.display import C_ALERT, C_OK, C_WARM
+
+    areas = ar.async_get(hass)
+    bad = areas.async_create("Bad").id
+    flur = areas.async_create("Flur").id
+    reg = er.async_get(hass)
+    _ent(hass, reg, bad, "sensor", "bad_temp", "22.5", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    co2 = _ent(hass, reg, bad, "sensor", "bad_co2", "1520", {"device_class": "carbon_dioxide", "unit_of_measurement": "ppm"})
+    _ent(hass, reg, flur, "sensor", "flur_temp", "20", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    await _setup(hass)
+    custom = [{"name": "Eins", "tiles": [{"entity": "light.x"}]}]
+    await hass.data[DOMAIN]["store"].async_save({"displays": [{"name": "Bad", "area": bad, "custom": custom},
+                                                              {"name": "Flur", "area": flur, "custom": custom}]})
+    await _tick(hass)
+    pages = _attr(hass, "sensor.haus_display_bad", "eigene")
+    assert pages[0]["l"] == {"i": "molecule-co2", "f": C_ALERT, "v": "1.520 ppm"} and "l" not in pages[1]
+    assert all("l" not in p for p in _attr(hass, "sensor.haus_display_flur", "eigene"))  # Raum ohne CO₂-Fühler
+    for val, color in (("1100", C_WARM), ("640", C_OK)):
+        hass.states.async_set(co2, val, {"device_class": "carbon_dioxide", "unit_of_measurement": "ppm"})
+        await _tick(hass, 15)
+        assert _attr(hass, "sensor.haus_display_bad", "eigene")[0]["l"]["f"] == color
+    hass.states.async_set(co2, "unavailable", {"device_class": "carbon_dioxide"})
+    await _tick(hass, 15)
+    assert "l" not in _attr(hass, "sensor.haus_display_bad", "eigene")[0]
+
+
 async def test_display_raumseite(hass: HomeAssistant) -> None:
     """Raum je Display: erste eigene Seite mit Temperatur, Feuchte, Licht und Rollos des Bereichs; Tipps zählen sie mit."""
     on = async_mock_service(hass, "light", "toggle")
@@ -778,3 +806,136 @@ async def test_display_wetter_und_was_war_los(hass: HomeAssistant, freezer: Froz
     payload = hub.build(d)
     assert json.loads(payload["haus"])["los"] == los and json.loads(payload["wetter"])["h"]
     assert json.loads(hub.build({**d, "pages": ["start"]})["wetter"]) is None
+
+
+def test_detail_hilfen() -> None:
+    """Säulen skalieren und Strompreis-Vorschau aus den Attributen lesen (Detailansicht, Firmware ab 0.12.0)."""
+    from custom_components.haus_visualisierung.display_detail import price_slots, scale
+
+    assert scale([]) == [] and scale([None, None]) == []
+    assert scale([0, 50, 100, None], lo=0) == [0, 50, 100, -1]
+    assert scale([20, 21], span_min=2.0) == [0, 50]
+    assert scale([500, -1000, None], signed=True) == [50, -100, -1000]
+
+    class St:
+        def __init__(self, state, attrs):
+            self.state, self.attributes = state, attrs
+
+    day0 = dt_util.start_of_local_day()
+    tib = St("0.30", {"unit_of_measurement": "EUR/kWh", "today": [
+        {"startsAt": (day0 + timedelta(hours=h)).isoformat(), "total": 0.2 + h / 100} for h in range(3)]})
+    assert [round(p, 1) for _t, p in price_slots(tib)] == [20.0, 21.0, 22.0]
+    nord = St("25", {"unit_of_measurement": "ct/kWh", "today": [0.2] * 24})  # Liste in €, Zustand in ct
+    slots = price_slots(nord)
+    assert len(slots) == 24 and round(slots[0][1], 1) == 20.0 and slots[1][0] - slots[0][0] == 3600
+    assert price_slots(St("1", {"unit_of_measurement": "ct/kWh"})) == [] and price_slots(None) == []
+
+
+async def test_display_detail(hass: HomeAssistant, freezer: FrozenDateTimeFactory, monkeypatch) -> None:
+    """Tipp auf Raum, Energie, Sensor-Kachel, Meldung und Termin öffnet die Detailansicht mit Stundenwerten; „zu“ schließt."""
+    freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=10, minutes=20))
+    ids = await _house(hass)
+    hass.states.async_set("sensor.pv", "3240", {**PWR, "friendly_name": "PV Leistung"})
+    hass.states.async_set("sensor.netz", "-2400", {**PWR, "friendly_name": "Netz"})
+    hass.states.async_set("sensor.haus", "612", {**PWR, "friendly_name": "Hausverbrauch"})
+    hass.states.async_set("sensor.luftdruck", "1013", {"unit_of_measurement": "hPa", "friendly_name": "Luftdruck",
+                                                         "state_class": "measurement"})
+    await _setup(hass)
+    hub = hass.data[DOMAIN]["displays"]
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({
+        "header": {"pv": "sensor.pv", "grid": "sensor.netz", "power": "sensor.haus"},
+        "displays": [{"name": "Flur", "pages": ["energie", "klima", "haus", "termine"],
+                      "tiles": ["pv_jetzt", "entity:sensor.luftdruck", f"entity:{ids['licht']}", "wasser"],
+                      "custom": [{"name": "Eins", "tiles": [{"entity": "sensor.luftdruck"}, {"entity": ids["kaffee"]}]}]}],
+    })
+    await _tick(hass)
+    asked: list[tuple[set, str, str]] = []
+
+    async def fake_stats(ids_, start, period, typ):
+        asked.append((set(ids_), period, typ))
+        return {e: [{"start": start + timedelta(hours=h), typ: 18 + h / 4} for h in range(23)] for e in ids_ if e}
+
+    monkeypatch.setattr(hub, "_stats", fake_stats)
+    eid = "sensor.haus_display_flur"
+
+    async def tap(ziel: str) -> dict | None:
+        await hass.services.async_call(DOMAIN, "display_tap", {"display": "flur", "ziel": ziel}, blocking=True)
+        await _tick(hass)
+        return _attr(hass, eid, "detail")
+
+    assert _attr(hass, eid, "detail") is None
+    room = await tap("detail:raum:1")  # Schlafzimmer (Räume nach Namen)
+    assert room["t"] == "Schlafzimmer" and room["v"] == "19,0°" and len(room["b"]) == 24 and room["be"] == 6
+    assert 0 < min(room["b"]) < 20 and max(room["b"]) == 100 and room["bx"][0] == "11"
+    assert room["k"][0] == ["Feuchte", "50 %"] and room["k"][-1][0] == "24 h" and room["n"] == 1
+    assert asked[-1] == ({ids["temp_s"]}, "hour", "mean")
+
+    pv = await tap("detail:pv")
+    assert pv["t"] == "PV" and pv["v"] == "3,2 kW" and pv["n"] == 2 and pv["k"][0][0] == "Heute"
+    netz = await tap("detail:netz")
+    assert netz["bn"] == "#4fd18b" and netz["v"] == "2,4 kW" and all(-100 <= x <= 100 for x in netz["b"])
+    assert (await tap("detail:kpi:0"))["n"] == netz["n"]  # Rückblick ohne Energie-Dashboard: keine neue Karte
+    sensor = await tap("kachel:1")  # Sensor-Kachel: Verlauf statt Schalten
+    assert sensor["t"] == "Luftdruck" and sensor["v"] == "1.013 hPa" and [k[0] for k in sensor["k"]] == ["Tief 24 h", "Hoch 24 h", "Mittel"]
+    assert (await tap("eigen:0:0"))["t"] == "Luftdruck"
+    n = _attr(hass, eid, "detail")["n"]
+    assert await async_setup_component(hass, "homeassistant", {})
+    toggles = async_mock_service(hass, "homeassistant", "toggle")
+    assert (await tap("kachel:2"))["n"] == n and len(toggles) == 1  # Licht schaltet weiter, keine neue Karte
+
+    meld = _attr(hass, eid, "haus")["meldungen"]
+    if meld:
+        al = await tap("detail:meldung:0")
+        assert al["t"] == meld[0]["t"] and al["knopf"][-1][0] == "1 h stumm" and al["knopf"][-1][1].startswith("alarm:stumm:")
+
+    # Termin mit Ort und Uhrzeit bis
+    start = dt_util.now() + timedelta(hours=2)
+    hub._cal = {"at": time.time(), "events": [{"eid": "calendar.familie", "kind": "event", "title": "Zahnarzt", "day": start.date().isoformat(),
+                                               "end": start.timestamp() + 3600, "time": start.strftime("%H:%M"), "until": "13:20",
+                                               "loc": "Praxis Dr. Weiß", "desc": "Karte mitnehmen"}]}
+    tm = await tap("detail:termin:0")
+    assert tm["t"] == "Zahnarzt" and tm["v"] == f"heute {start.strftime('%H:%M')} bis 13:20" and tm["z"] == ["Praxis Dr. Weiß", "Karte mitnehmen"]
+    assert await tap("detail:termin:5") == tm  # gibt es nicht: alte Karte bleibt
+
+    assert await tap("detail:zu") is None
+    await tap("detail:raum:0")
+    freezer.tick(timedelta(seconds=200))
+    await _tick(hass, 31)
+    assert _attr(hass, eid, "detail") is None  # nach DETAIL_S von selbst zu
+
+
+async def test_display_klima_co2_und_einkauf(hass: HomeAssistant) -> None:
+    """Seite Klima mit CO₂-Punkt je Raum und Seite „Einkauf“: offene Einträge, Tipp hakt ab (Firmware ab 0.12.0)."""
+    from custom_components.haus_visualisierung.display import C_ALERT
+
+    areas = ar.async_get(hass)
+    bad = areas.async_create("Bad").id
+    reg = er.async_get(hass)
+    _ent(hass, reg, bad, "sensor", "bad_temp", "22.5", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    _ent(hass, reg, bad, "sensor", "bad_co2", "1520", {"device_class": "carbon_dioxide", "unit_of_measurement": "ppm"})
+    hass.states.async_set("todo.einkaufsliste", "3", {"friendly_name": "Einkaufsliste"})
+    hass.states.async_set("todo.pinnwand", "1", {"friendly_name": "Pinnwand"})
+    items = [{"uid": f"u{i}", "summary": f"Ding {i}", "status": "needs_action"} for i in range(10)]
+    got = async_mock_service(hass, "todo", "get_items", supports_response=SupportsResponse.ONLY,
+                             response={"todo.einkaufsliste": {"items": items}})
+    done = async_mock_service(hass, "todo", "update_item")
+    await _setup(hass)
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({"displays": [{"name": "Flur", "pages": ["klima", "einkauf"]}]})
+    await _tick(hass)
+    await _tick(hass)
+    eid = "sensor.haus_display_flur"
+    assert _attr(hass, eid, "einstellungen")["seiten"] == ["start", "klima", "einkauf"]
+    assert _attr(hass, eid, "klima") == [{"n": "Bad", "t": "22,5°", "h": "", "w": False, "c": C_ALERT}]
+    ek = _attr(hass, eid, "einkauf")
+    assert got and got[0].data["entity_id"] == "todo.einkaufsliste"
+    assert ek["n"] == "Einkaufsliste" and len(ek["p"]) == 8 and ek["mehr"] == 2
+    assert ek["p"][0] == {"t": "Ding 0", "s": "", "ziel": "einkauf:u0"}
+    await hass.services.async_call(DOMAIN, "display_tap", {"display": "flur", "ziel": "einkauf:u0"}, blocking=True)
+    await _tick(hass)
+    assert done[0].data == {"entity_id": "todo.einkaufsliste", "item": "u0", "status": "completed"}
+    assert _attr(hass, eid, "einkauf")["p"][0]["t"] == "Ding 1"
+    await store.async_save({**store.data, "listen": {"lists": {"todo.einkaufsliste": "-"}}})
+    await _tick(hass)
+    assert _attr(hass, eid, "einkauf")["p"] == []

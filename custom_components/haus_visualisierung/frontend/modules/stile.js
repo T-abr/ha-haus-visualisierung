@@ -271,7 +271,9 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .dense:not(.narrow) .nav span{display:none}
 .dense .logo{margin-bottom:8px}.dense .logo svg{width:34px;height:34px}
 .dtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
-.dtop .clockbox{display:flex;flex-direction:column;line-height:1.05;min-width:90px}
+.dtop .clockbox{display:flex;flex-direction:column;justify-content:center;line-height:1.05;min-width:90px;min-height:var(--dtop-h)}
+/* Wetter/Personen oben halten, auch wenn die Chips mehrzeilig umbrechen: gleiche Höhe wie die Uhr, oben ausgerichtet */
+.dtop{--dtop-h:48px}.dtop .hright{align-self:flex-start;min-height:var(--dtop-h)}
 .dtop .clock{font-size:30px}.dtop .date{font-size:12px;margin-top:3px;white-space:nowrap}
 .dtop .chips{margin:0;gap:6px;flex:0 1 auto}
 .dtop .chip{padding:3px 11px 3px 3px;font-size:12.5px;gap:6px}.dtop .chip .ic{width:24px;height:24px}.dtop .chip .ic ha-icon{--mdc-icon-size:15px}
@@ -405,7 +407,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .dtop .termin,.hbar .termin{padding:5px 12px 5px 8px;font-size:13px}
 .narrow .termin:not(.hot){display:none}.narrow .termin{padding:5px 8px}.narrow .termin .tmt{display:none}
 .shade{padding:14px 16px;margin-bottom:18px}
-.fcs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.narrow .fcs{gap:5px}.narrow .fc small{font-size:12px}
+.fcs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.narrow .fcs{gap:5px}.narrow .fc small{font-size:12px;white-space:normal;text-align:center;line-height:1.2}
 .fc{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;background:var(--hv-surface-2);min-width:0}
 .fc small{font-size:12px;color:var(--hv-dim);white-space:nowrap}.fc b{font-size:16px;font-weight:600}.fc ha-icon{--mdc-icon-size:24px;color:var(--hv-dim)}
 .fc.hot b,.fc.hot ha-icon{color:var(--hv-warm)}.fcnone{color:var(--hv-dim)}
@@ -482,7 +484,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .sidec .sides{font-size:12px;font-weight:600;color:var(--hv-alert)}
 .erow small{font-size:12px;color:var(--hv-faint)}.erow b small{font-size:13px;color:var(--hv-dim)}
 .erow.warn,.erow.warn b,.erow.warn ha-icon{color:var(--hv-alert)}
-.erow.hs-tank ha-icon,.erow.hs-fire.on ha-icon,.erow.hs-solar.on ha-icon{color:var(--hv-warm)}.erow.hs-flow ha-icon{color:var(--hv-heat)}
+.erow.hs-tank ha-icon,.erow.hs-fire.on ha-icon,.erow.hs-solar.on ha-icon{color:var(--hv-warm)}.erow.hs-flow ha-icon{color:var(--hv-heat)}.erow.hs-ret ha-icon,.erow.hs-pump.on ha-icon{color:var(--hv-cool)}
 .erow ha-icon{--mdc-icon-size:18px}.erow.ep-pv ha-icon{color:var(--hv-warm)}.erow.ep-battery ha-icon{color:var(--hv-ok)}.erow.ep-power ha-icon{color:var(--hv-cool)}
 .qbtns{display:flex;flex-direction:column;gap:6px;padding:6px 10px}
 .qbtn{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;background:var(--hv-surface);font-size:13px;text-align:left}
