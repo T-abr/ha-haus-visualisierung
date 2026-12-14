@@ -214,6 +214,11 @@ oder Urlaub zurück nach Zuhause; PIN wie bei `modus:`), bis zu zwei eigene Szen
 dahinter Lichter und Rollos (zusammen höchstens sechs, Rollos höchstens die Hälfte der freien Plätze). Hausmodus und
 Szenen ab 2.9.0, ohne Hausmodus (ausgeschaltet) fehlt die Kachel. Die eigenen Seiten folgen, zusammen bleiben es höchstens drei. Die Ziele `eigen:<seite>:…`
 und `wert:eigen:…` zählen die Raumseite als Seite 0 mit. Keine neue Firmware nötig.
+Hat der Raum einen CO₂-Fühler (erster nach Namen, wie bei der Luftqualität), trägt die Raumseite zusätzlich `l`:
+`{"i": "molecule-co2", "f": "#ff6b6b", "v": "1.520 ppm"}`. Die Farbe folgt der Ampel der Luftqualität (grün unter
+`luft.co2_gelb`, gelb bis `luft.co2_rot`, rot darüber; Einstellungen → Haustechnik → Luftqualität); ohne Fühler oder
+Wert fehlt `l`. Firmware ab 0.12.0 zeigt Symbol und Wert in dieser Farbe oben rechts im Kopf der Raumseite, ältere
+ignorieren das Feld (ab 4.2.0).
 `i` ist immer ein Symbol, das die Firmware kennt (`tools/icons.txt` im Firmware-Repository, `DISPLAY_ICONS` in
 `display.py`); sonst nimmt die Integration eines passend zur Domäne. Felder der Kacheln wie bei `kacheln`.
 
@@ -386,6 +391,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (CO₂-Ampel im Kopf der Raumseite, Feld `l` in `eigene`) | ab 4.2.0 | ab 0.12.0 |
 | 1 (Seite „Termine“ wird „Heute“ mit Wetterzeile, Bereich `heute`) | ab 3.6.0 | ab 0.12.0 |
 | 1 (Seite „Wetter“, „Was war los?“ auf der Seite Haus, Tipp aufs Wetter öffnet die Seite Wetter; Firmware aus GitHub-Releases) | ab 3.0.0 | ab 0.11.0 |
 | 1 (Seite „Termine“, Tipp auf Termine öffnet sie; Kacheln Heizung/Lüftung/Wasser/Kameras, Raumseite mit Hausmodus und Szenen, Kamera-Popups: jede ab 0.4.0 bzw. 0.9.0) | ab 2.9.0 | ab 0.10.0 |

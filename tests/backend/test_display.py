@@ -582,6 +582,34 @@ def test_sanitize_raum_bewegung_popup() -> None:
     assert (d[1]["area"], d[1]["motion"], d[1]["popup"]) == ("", "", True)
 
 
+async def test_display_raumseite_co2(hass: HomeAssistant) -> None:
+    """CO₂-Ampel im Kopf der Raumseite (Feld „l“): Farbe nach den Schwellen der Luftqualität, ohne Fühler kein Feld."""
+    from custom_components.haus_visualisierung.display import C_ALERT, C_OK, C_WARM
+
+    areas = ar.async_get(hass)
+    bad = areas.async_create("Bad").id
+    flur = areas.async_create("Flur").id
+    reg = er.async_get(hass)
+    _ent(hass, reg, bad, "sensor", "bad_temp", "22.5", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    co2 = _ent(hass, reg, bad, "sensor", "bad_co2", "1520", {"device_class": "carbon_dioxide", "unit_of_measurement": "ppm"})
+    _ent(hass, reg, flur, "sensor", "flur_temp", "20", {"device_class": "temperature", "unit_of_measurement": "°C"})
+    await _setup(hass)
+    custom = [{"name": "Eins", "tiles": [{"entity": "light.x"}]}]
+    await hass.data[DOMAIN]["store"].async_save({"displays": [{"name": "Bad", "area": bad, "custom": custom},
+                                                              {"name": "Flur", "area": flur, "custom": custom}]})
+    await _tick(hass)
+    pages = _attr(hass, "sensor.haus_display_bad", "eigene")
+    assert pages[0]["l"] == {"i": "molecule-co2", "f": C_ALERT, "v": "1.520 ppm"} and "l" not in pages[1]
+    assert all("l" not in p for p in _attr(hass, "sensor.haus_display_flur", "eigene"))  # Raum ohne CO₂-Fühler
+    for val, color in (("1100", C_WARM), ("640", C_OK)):
+        hass.states.async_set(co2, val, {"device_class": "carbon_dioxide", "unit_of_measurement": "ppm"})
+        await _tick(hass, 15)
+        assert _attr(hass, "sensor.haus_display_bad", "eigene")[0]["l"]["f"] == color
+    hass.states.async_set(co2, "unavailable", {"device_class": "carbon_dioxide"})
+    await _tick(hass, 15)
+    assert "l" not in _attr(hass, "sensor.haus_display_bad", "eigene")[0]
+
+
 async def test_display_raumseite(hass: HomeAssistant) -> None:
     """Raum je Display: erste eigene Seite mit Temperatur, Feuchte, Licht und Rollos des Bereichs; Tipps zählen sie mit."""
     on = async_mock_service(hass, "light", "toggle")

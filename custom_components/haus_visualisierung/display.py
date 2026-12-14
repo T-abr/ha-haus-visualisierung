@@ -240,6 +240,7 @@ DISPLAY_ICONS = frozenset({
     "weather-hail", "weather-lightning", "weather-lightning-rainy", "weather-night", "weather-partly-cloudy",
     "weather-pouring", "weather-rainy", "weather-snowy", "weather-snowy-rainy", "weather-sunny", "weather-windy",
     "weather-windy-variant", "window-closed", "window-open-variant", "window-shutter", "window-shutter-open",
+    "molecule-co2",  # CO₂-Ampel der Raumseite (Firmware ab 0.12.0)
 })
 DOMAIN_ICON = {"light": "lightbulb", "switch": "toggle-switch", "fan": "fan", "cover": "window-shutter", "lock": "lock",
                "climate": "thermostat", "media_player": "television", "scene": "palette", "script": "script-text",
