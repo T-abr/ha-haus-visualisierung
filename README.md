@@ -397,9 +397,14 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
   Bewegungsmelder zum Aufwecken und Popups für kurze Meldungen („Waschmaschine fertig“, „Person an der Tür“) einstellen.
   Kacheln der Startseite auch für Heizung, Lüftung, Wasser und Kameras; eine Seite „Heute“ zeigt Wetter, Müll und Termine von heute und morgen in
   den Farben der Kalender, eine Seite „Wetter“ Temperatur, Regen und PV-Prognose der nächsten 12 Stunden, die Seite
-  „Haus“ unter den Meldungen „Was war los?“ (Klingel, Türen, Kamera-Erkennungen, Alarme). Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
+  „Haus“ unter den Meldungen „Was war los?“ (Klingel, Türen, Kamera-Erkennungen, Alarme), eine Seite „Einkauf“ die
+  offenen Einträge der Einkaufsliste zum Abhaken. Fast alles am Display ist antippbar und öffnet eine Detailansicht mit
+  Statistik: Verlauf der letzten 24 Stunden von PV, Netz, Akku, Haus, Raumtemperatur, Speicher, Wasser und
+  Sensor-Kacheln, Strompreis der nächsten 24 Stunden, Rückblick der letzten 14 Tage mit Monat gegen Vormonat, Wetter
+  der nächsten Tage und PV-Prognose für morgen, dazu Meldungen mit „Quittieren“, Termine mit Ort und Notiz. Die Werte
+  holt die Integration erst beim Antippen aus der Langzeitstatistik. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile und CO₂-Ampel auf der Raumseite ab 0.12.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0).
 
 ### Einstellungen und Pflege
 

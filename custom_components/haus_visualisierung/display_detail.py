@@ -297,7 +297,7 @@ class DetailMixin:
                 s = "oben laden, unten entladen"
             have = [v for v in vals if v is not None]
             bat = F["bat"]
-            out = {"i": "home-battery", "f": C_OK, "t": "Akku", "v": f"{round(F['soc'])} %" if F["soc"] is not None else kw(abs(bat or 0)),
+            out = {"i": "battery-70", "f": C_OK, "t": "Akku", "v": f"{round(F['soc'])} %" if F["soc"] is not None else kw(abs(bat or 0)),
                    "s": s, "bf": C_OK, "bn": C_WARM, **bars}
             out["k"] = [["Jetzt", ("lädt " if (bat or 0) > 0 else "entlädt " if bat else "") + (kw(abs(bat)) if bat else "ruht")]]
             if c["soc"] and have:
