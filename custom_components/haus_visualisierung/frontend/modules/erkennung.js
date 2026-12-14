@@ -7,7 +7,7 @@
 
 import { dc } from "./grundlagen.js";
 
-/** Rollen-Labels: ID → [Anzeigename des Labels, Bedeutung]. Die Liste steht auch im README. */
+/** Rollen-Labels: ID → [Anzeigename des Labels, Bedeutung]. Die Liste steht auch in docs/erkennung.md. */
 const ROLLEN = {
   haus_pv: ["Haus PV", "PV-Leistung"],
   haus_netz: ["Haus Netz", "Netz-Leistung (Bezug positiv)"],

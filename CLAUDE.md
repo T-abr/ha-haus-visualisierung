@@ -1,8 +1,11 @@
 # Hinweise für Claude-Sitzungen
 
 Home-Assistant-Integration „Haus Visualisierung“: Backend (Python) plus eigenes Panel (ES-Module ohne Build-Schritt).
-Antworten auf Deutsch, auch Kommentare, Commit-Texte und CHANGELOG. Funktionsumfang: `README.md`; Befehle für
-Tests, Version und ZIP: Abschnitt „Entwicklung“ in `README.md`. Hier steht nur, was dort fehlt.
+Antworten auf Deutsch, auch Kommentare, Commit-Texte und CHANGELOG. `README.md` ist die kurze Infoseite (auch in HACS),
+Einzelheiten in `docs/`: Funktionsumfang `docs/funktionen.md` (dort auch die Firmware-Kompatibilität), Labels
+`docs/erkennung.md`, Befehle für Tests, Version und ZIP `docs/entwicklung.md`. Hier steht nur, was dort fehlt.
+Neue Funktionen in `docs/funktionen.md` beschreiben, im README nur die Tabelle „Auf einen Blick“ ergänzen; Links und
+Bilder im README absolut (HACS löst relative Pfade nicht auf).
 
 ## Arbeitsweise
 - Entscheidungen (auch kleine) bei Tobias erfragen, nicht selbst treffen. Firmware nie ungefragt bauen.
@@ -18,7 +21,7 @@ Tests, Version und ZIP: Abschnitt „Entwicklung“ in `README.md`. Hier steht n
 - Sparsam arbeiten: ein Thread pro Anforderung, danach schließen. Nach dem Öffnen eines PRs nicht auf die CI warten
   und nicht selbst mergen; gemergt wird gesammelt im Release-Thread. Keine Zwischenstände melden, nur Ergebnis oder
   Frage (Fortschritt nur in der Checkliste). Große Dateien nicht komplett lesen, sondern gezielt suchen (`grep`, Ausschnitte).
-- Handbuch: Claude-Dokument „Handbuch Haus Visualisierung“ (Link im README, Abschnitt „Entwicklung“) plus gestaltetes PDF
+- Handbuch: Claude-Dokument „Handbuch Haus Visualisierung“ (Link im README, Abschnitt „Mehr lesen“) plus gestaltetes PDF
   in den Projektdateien (`handbuch/`). Bei jedem Major-Release (`sprung: major`) beides an den neuen Stand anpassen.
 - Ideen und Prioritäten: `BACKLOG.md` (umgesetzte Punkte dort streichen).
 - Wanddisplay-Firmware liegt im Repo `T-abr/ha-haus-display`. Schnittstelle: `DISPLAY_PROTOKOLL.md`; wer das
@@ -94,7 +97,7 @@ Frontend (`frontend/`):
   Abschnitte: Daten in `SEC_DATA` und Bereichs-Daten in `SET_TAB_KEYS` eintragen.
   Bedienprüfungen: `stab(pg, bereich, abschnitt)` bzw. `sek(pg, abschnitt)` wählen aus und klappen Eingeklapptes (`details.sadv`) auf.
 - Erkennung: `erkennung.js` (Labels `haus_*`, Plattform, Gerät, Energie-Dashboard, Standard-Links nur mit Panel); Reihenfolge
-  Einstellungen → Label → Energie-Dashboard/Integration/Gerät → Name. Neue Rolle: `ROLLEN` dort, Tabelle im README.
+  Einstellungen → Label → Energie-Dashboard/Integration/Gerät → Name. Neue Rolle: `ROLLEN` dort, Tabelle in `docs/erkennung.md`.
   Einrichtungsassistent: `assistent.js` (Seite `einrichtung`, `setup.done`; bestehende Installationen gelten als eingerichtet).
 - Navigation: `modules/navigation.js` (Einträge der Leiste; Computer: Reihenfolge/Ausblenden aus `nav_desktop`, Abschnitt
   „Navigation am Computer“; Handy: feste Seiten aus `nav_mobile` + Blatt „Mehr“, nur per CSS über `.narrow` umgeschaltet;
