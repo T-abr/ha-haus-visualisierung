@@ -44,7 +44,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 33 | ~~Display: „Was war los?“ kurz auf der Seite Haus~~ | mittel | S–M | umgesetzt |
 | 34 | Aufräumen für 3.0.0 (Mindestversion HA, Altlasten, große Dateien) | hoch | M | für 3.0.0 |
 | 35 | Gastmodus mit eingeschränkter Ansicht und WLAN-QR-Code | mittel | M | neu |
-| 36 | Display: Luftqualität je Raum | niedrig | S–M | neu |
+| 36 | ~~Display: Luftqualität je Raum~~ | niedrig | S–M | umgesetzt (CO₂-Ampel auf der Raumseite) |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
@@ -220,7 +220,7 @@ Empfehlung (fett):
 Hinweis: Die Einschränkung betrifft nur die Oberfläche, nicht die Rechte in Home Assistant. WLAN-Zugangsdaten im
 Layout speichern, ändern nur Admins (QR-Format `WIFI:T:WPA;S:<SSID>;P:<Passwort>;;`).
 
-### 36. Display: Luftqualität je Raum
+### 36. ~~Display: Luftqualität je Raum~~ (umgesetzt als CO₂-Ampel auf der Raumseite, siehe CHANGELOG)
 CO₂-Ampel des Raums (Raumbezug je Display) auf der Seite Klima des Wanddisplays und der Hinweis „Jetzt lüften“ als
 kurze Zeile, Werte und Stufe rechnet die Integration (`luft.py`). Braucht neue Firmware. Vorgeschlagen mit der
 Luftqualität je Raum (Tobias, 2026-12-09: vorerst Backlog).

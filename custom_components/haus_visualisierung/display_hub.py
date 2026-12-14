@@ -179,6 +179,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
         ents |= {e for d in self.displays for t in d["tiles"] if t.startswith("entity:") for e in [t[7:]]}
         ents |= {t["entity"] for d in self.displays for pg in self.pages(d) for t in pg["tiles"]}
         ents |= {t["sub"] for d in self.displays for pg in self.pages(d) for t in pg["tiles"] if t.get("sub")}
+        ents |= {pg["co2"] for d in self.displays for pg in self.pages(d) if pg.get("co2")}
         keys = {k for d in self.displays for k in d["tiles"]}
         if "heizung" in keys:
             S = st_entities(self.hass)
@@ -245,7 +246,8 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
             "schoner": _dumps(self.schoner() if d["saver"] else None),
             "klingel": _dumps(self.klingel() if d["bell"] else None),
             "alarm": _dumps(self.alarm() if d["alarm"] else None),
-            "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]]} for pg in self.pages(d)]),
+            "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]],
+                               **({"l": la} if (la := self.room_air(pg)) else {})} for pg in self.pages(d)]),
             "termine": _dumps(self.termine_liste() if "termine" in d["pages"] else None),
             "heute": _dumps(self.heute() if "termine" in d["pages"] else None),
             "wetter": _dumps(self.wetter() if "wetter" in d["pages"] else None),

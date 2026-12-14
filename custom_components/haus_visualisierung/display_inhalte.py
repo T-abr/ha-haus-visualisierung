@@ -44,6 +44,7 @@ from .display import (
     tap_service,
 )
 from .lueftung import VENT_INTENSIVE, VENT_NORMAL, mode_call, vent_entities, vent_mode
+from .luft import air_cfg, co2_level
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -100,7 +101,16 @@ class InhalteMixin:
         tiles += [{"entity": e, "name": "", "icon": ""} for e in lights[:nl] + covers[:nc]]
         area = ar.async_get(self.hass).async_get_area(aid)
         ic = str((area.icon if area else "") or "").removeprefix("mdi:")
-        return {"name": r.name[:20], "icon": ic if ic in DISPLAY_ICONS else "home-variant", "tiles": tiles}
+        return {"name": r.name[:20], "icon": ic if ic in DISPLAY_ICONS else "home-variant", "tiles": tiles,
+                "co2": r.co2_id or ""}
+
+    def room_air(self, pg: dict) -> dict | None:
+        """CO₂-Ampel im Kopf der Raumseite (Firmware ab 0.12.0): Farbe wie in der Visualisierung (luft.py), sonst None."""
+        v = num(self.hass.states.get(pg["co2"])) if pg.get("co2") else None
+        lv = co2_level(v, air_cfg(self.layout))
+        if lv is None:
+            return None
+        return {"i": "molecule-co2", "f": (C_OK, C_WARM, C_ALERT)[lv], "v": f"{de(v, 0)} ppm"}
 
     def pages(self, d: dict) -> list[dict]:
         """Eigene Seiten am Gerät: zuerst die Raumseite (wenn eingestellt), dann die eigenen, zusammen höchstens drei."""
