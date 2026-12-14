@@ -157,6 +157,7 @@ class TippenMixin:
             self.hello[did] = time.time()
             if d is not None and d.get("device") == did:
                 self._sent.pop(did, None)
+                self._details.pop(d["id"], None)  # nach einem Neustart keine alte Detailansicht
                 self._push()
             elif d is None and DEVICE_RE.match(did):
                 self._send(did, {"protokoll": ""})
@@ -166,6 +167,9 @@ class TippenMixin:
             return
         if ziel.startswith("pin:"):
             await self._pin_answer(d, ziel[4:])
+            return
+        if ziel.startswith("detail:"):
+            await self.open_detail(d, ziel[7:])
             return
         if (kind := self._pin_kind(d, ziel)) and pin_needs(self.layout.get("pin") or {}, kind, True) \
                 and self.monitor.book.pin.get("hash") and self._unlocked.get(d["id"], 0.0) <= time.time():
@@ -194,6 +198,10 @@ class TippenMixin:
                     await self.hass.services.async_call(*vt, blocking=False)
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.warning("Display %s: Lüftung nicht umgestellt: %s", did, err)
+            if key != "lueftung" and not (key.startswith("entity:") and tap_service(key[7:], self.hass.states.get(key[7:]))):
+                # Kachel ohne Schaltfunktion (und ohne eigene Seite am Display): Detailansicht mit Verlauf
+                await self.open_detail(d, ziel)
+                return
             if key.startswith("entity:") and (svc := tap_service(key[7:], self.hass.states.get(key[7:]))):
                 try:
                     await self.hass.services.async_call(*svc, {"entity_id": key[7:]}, blocking=False)
@@ -207,6 +215,9 @@ class TippenMixin:
                 return
             if eid == self.mode_entity():
                 self.monitor.house.set_mode(self._mode_target(), f"Display {d['name']}", "display")
+            elif not tap_service(eid, self.hass.states.get(eid)):
+                await self.open_detail(d, ziel)  # Sensor: Detailansicht mit Verlauf
+                return
             elif svc := tap_service(eid, self.hass.states.get(eid)):
                 try:
                     await self.hass.services.async_call(*svc, {"entity_id": eid}, blocking=False)
@@ -260,6 +271,19 @@ class TippenMixin:
             q.remove(hit)
             if hit["key"].startswith("g:"):
                 self.monitor.appliances.ack(hit["key"][2:])
+            self.update()
+            return
+        elif ziel == "lueftung" and (vt := self.vent_target()):
+            # Knopf „Lüftung intensiv/normal“ in der Detailansicht eines Raums
+            try:
+                await self.hass.services.async_call(*vt, blocking=False)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Display %s: Lüftung nicht umgestellt: %s", did, err)
+        elif ziel.startswith("einkauf:"):
+            try:
+                await self.shop_done(ziel[8:])
+            except Exception as err:  # noqa: BLE001 – Liste nicht erreichbar: beim nächsten Abruf stimmt es wieder
+                _LOGGER.warning("Display %s: Eintrag nicht abgehakt: %s", did, err)
             self.update()
             return
         elif ziel == "geraet_ok":

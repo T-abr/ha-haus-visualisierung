@@ -212,12 +212,15 @@ class DatenMixin:
                     end_day = dt_util.parse_date(e[:10]) if len(e) >= 10 else None
                     end_day = end_day if end_day and end_day > day else day + timedelta(days=1)
                     end = dt_util.start_of_local_day(end_day).timestamp()
+                    until = None
                 else:
                     until = dt_util.parse_datetime(e) if e else None
                     end = until.timestamp() if until and until > when else when.timestamp() + 3600
                 events.append({"eid": eid, "kind": kinds.get(eid, "event"), "title": str(ev.get("summary") or "Termin").strip(),
                                "day": day.isoformat(), "end": end,
-                               "time": "" if all_day or not when else dt_util.as_local(when).strftime("%H:%M")})
+                               "time": "" if all_day or not when else dt_util.as_local(when).strftime("%H:%M"),
+                               "until": "" if all_day or not until or until <= when else dt_util.as_local(until).strftime("%H:%M"),
+                               "loc": str(ev.get("location") or "").strip()[:60], "desc": str(ev.get("description") or "").strip()[:200]})
         self._cal = {"at": time.time(), "events": events}
 
     def _ensure_async(self) -> None:
@@ -242,6 +245,9 @@ class DatenMixin:
                 time.time() - L["at"] > LOS_TTL or (L["due"] and time.time() >= L["due"])):
             L["at"], L["due"] = time.time(), 0.0
             self._fetch("los", self._load_los)
+        if shop := self.shop_due():
+            self._shop.update(at=time.time(), eid=shop, state=getattr(self.hass.states.get(shop), "state", ""))
+            self._fetch("einkauf", lambda: self._load_shop(shop))
         meter = self.water_meter() if any("wasser" in d["tiles"] for d in self.displays) else None
         if meter and (self._water["eid"] != meter or time.time() - self._water["at"] > WATER_TTL):
             self._water["at"] = time.time()
@@ -438,21 +444,25 @@ class DatenMixin:
     def termine_liste(self) -> list[dict]:
         """Seite „Heute“: Zeilen für heute und morgen, vor morgen eine Überschrift {k: 1, t}; Termine {z, t, s, f}
         (Uhrzeit bzw. „ganztags“, Titel, Kalender, Farbe), Abfuhren mit der Farbe der Tonne."""
+        return [row for row, _ev in self.termine_rows()]
+
+    def termine_rows(self) -> list[tuple[dict, dict | None]]:
+        """Zeilen der Seite „Heute“ mit ihrem Termin (Überschriften ohne); der Index ist das Ziel ``detail:termin:<i>``."""
         style = self.cal_style()
         evs = self._soon()
-        rows: list[dict] = []
+        rows: list[tuple[dict, dict | None]] = []
         for day, word in ((0, ""), (1, "Morgen")):
             items = sorted((e for e in evs if e["rel"] == day), key=lambda e: (e["time"] or "", e["kind"] != "waste", e["title"].lower()))
             if not items:
                 continue
             if word:  # heute ohne Überschrift: die Seite heißt „Heute“ (Firmware ab 0.12.0)
-                rows.append({"k": 1, "t": word})
+                rows.append(({"k": 1, "t": word}, None))
             for e in items:
                 if e["kind"] == "waste":
-                    rows.append({"z": "Abfuhr", "t": e["title"], "s": "Müllabfuhr", "f": bin_of(e["title"])[0]})
+                    rows.append(({"z": "Abfuhr", "t": e["title"], "s": "Müllabfuhr", "f": bin_of(e["title"])[0]}, e))
                 else:
                     color, name = style.get(e.get("eid", ""), (C_ACCENT, ""))
-                    rows.append({"z": e["time"] or "ganztags", "t": e["title"], "s": name, "f": color})
+                    rows.append(({"z": e["time"] or "ganztags", "t": e["title"], "s": name, "f": color}, e))
         return rows[:TERMINE_ROWS]
 
     def termine(self) -> dict | None:
@@ -486,7 +496,7 @@ class DatenMixin:
             if t is None:
                 continue
             mold = bool(self.monitor._mold.get(r.area_id, {}).get("on"))
-            rooms.append({"n": r.name, "t": t, "h": h, "w": mold})
+            rooms.append({"n": r.name, "t": t, "h": h, "w": mold, "tid": r.temp_id, "cid": r.co2_id or ""})
         rooms.sort(key=lambda x: x["n"].lower())
         ts = [x["t"] for x in rooms]
         hs = [x["h"] for x in rooms if x["h"] is not None]

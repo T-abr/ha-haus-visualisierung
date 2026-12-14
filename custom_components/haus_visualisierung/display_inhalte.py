@@ -244,17 +244,26 @@ class InhalteMixin:
         return base
 
     # ---------- Kacheln für Heizung, Lüftung, Wasser, Kameras (wie die Karten der Übersicht im Panel) ----------
-    def _tile_heat(self, base: dict) -> None:
-        """Speicher oben/unten, Solar, Vorlauf; Quelle Solarthermie, sonst die Felder der Heizungskarte (Einstellungen)."""
+    def heat_tanks(self) -> list[str]:
+        """Speicherfühler oben und unten: aus der Solarthermie, sonst aus Einstellungen → Heizung."""
         get = self.hass.states.get
-        H = {**DEFAULT_LAYOUT["heating"], **(self.layout.get("heating") or {})}
         S = st_entities(self.hass)
         status = get(S["status"]) if S.get("status") else None
         src = (status.attributes.get("anlage_entities") or {}) if status else {}
         tank = [e for e in (src.get("tank_top"), src.get("tank_middle"), src.get("tank_bottom")) if e and get(e)]
         if not tank:
+            H = {**DEFAULT_LAYOUT["heating"], **(self.layout.get("heating") or {})}
             tank = [e for e in (H.get("tank") or []) if isinstance(e, str) and get(e)]
-        tank = tank[:1] + tank[-1:] if len(tank) > 1 else tank
+        return tank[:1] + tank[-1:] if len(tank) > 1 else tank
+
+    def _tile_heat(self, base: dict) -> None:
+        """Speicher oben/unten, Solar, Vorlauf; Quelle Solarthermie, sonst die Felder der Heizungskarte (Einstellungen)."""
+        get = self.hass.states.get
+        S = st_entities(self.hass)
+        status = get(S["status"]) if S.get("status") else None
+        H = {**DEFAULT_LAYOUT["heating"], **(self.layout.get("heating") or {})}
+        src = (status.attributes.get("anlage_entities") or {}) if status else {}
+        tank = self.heat_tanks()
         vals = [num(get(e)) for e in tank]
         base.update(n="Heizung", i="radiator", f=C_HEAT)
         if vals and vals[0] is not None:
