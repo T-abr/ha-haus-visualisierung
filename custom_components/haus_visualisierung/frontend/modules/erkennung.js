@@ -21,6 +21,8 @@ const ROLLEN = {
   haus_kamin: ["Haus Kamin", "Kamin-Temperatur"],
   haus_kamin_pumpe: ["Haus Kamin Pumpe", "Kamin-Pumpe"],
   haus_vorlauf: ["Haus Vorlauf", "Vorlauf-Temperatur"],
+  haus_ruecklauf: ["Haus Rücklauf", "Rücklauf-Temperatur"],
+  haus_heizungspumpe: ["Haus Heizungspumpe", "Heizungspumpe (Drehzahl oder Schalter)"],
   haus_aussen: ["Haus Außen", "Außenbereich (Bereich) bzw. Außenfühler (Entität)"],
   haus_regensensor: ["Haus Regensensor", "Regensensor"],
   haus_markise: ["Haus Markise", "Markise (Sturmwarnung)"],

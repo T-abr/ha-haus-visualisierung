@@ -27,7 +27,7 @@ Raumseiten und Themenseiten. Was sie nicht selbst erkennt, ergänzt ein Assisten
 | **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima und Sicherheit, Seite „Pflege“ (Wartung und Batterien), Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“, Heizungs-Analyse mit Empfehlungen für Heizkurve, Nachtpause und Abgleich |
 | **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
-| **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
+| **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Heizkreis, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
 | **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push je Person mit Ruhezeiten, Aktionsknöpfen und Eskalation, Heimkommen, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
 | **Alltag** | Müllabfuhr und Termine, Familienkalender, Einkaufsliste und Pinnwand, Wartungsplaner, Automationen anlegen und schalten |
@@ -100,6 +100,8 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Kamin | `haus_kamin` | Kamin-Temperatur |
 | Haus Kamin Pumpe | `haus_kamin_pumpe` | Kamin-Pumpe |
 | Haus Vorlauf | `haus_vorlauf` | Vorlauf-Temperatur |
+| Haus Rücklauf | `haus_ruecklauf` | Rücklauf-Temperatur |
+| Haus Heizungspumpe | `haus_heizungspumpe` | Heizungspumpe (Drehzahl oder Schalter) |
 | Haus Außen | `haus_aussen` | am Bereich: Außenbereich; an Sensoren: Außenfühler |
 | Haus Regensensor | `haus_regensensor` | Regensensor |
 | Haus Markise | `haus_markise` | Markise (Sturmwarnung) |
@@ -122,8 +124,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 - **Übersicht** in fünf Varianten: Hausschnitt, Cockpit, Etagen-Spalten, Aktiv-Fokus und Grundriss. Ohne Wahl erscheint am
   Desktop das Cockpit, am Handy der Aktiv-Fokus. Darstellung Kompakt oder Komfort, vier Kopfzeilen zur Auswahl.
   Im Cockpit stehen rechts unter „Energie“ kurze Karten für **Heizung** (Speicher oben/unten, Solar mit Leistung,
-  Vorlauf Ist/Soll, Kamin, Störung; aus der Integration Solarthermie oder der Heizungskarte, Status/Solarleistung/Störung
-  ohne Integration frei zuordenbar) und **Lüftung** (Modus,
+  Vorlauf Ist/Soll, Rücklauf mit Spreizung, Heizungspumpe, Kamin, Störung; aus der Integration Solarthermie oder der
+  Heizungskarte, ohne Integration alle Werte frei zuordenbar) und **Lüftung** (Modus,
   Stellwert, Außenluft, Filter-Rest, Störung; Lüftung CW300), jeweils nur, wenn erkannt. Ein Klick öffnet deren Seite.
 - **Kopfzeile** mit Status als Symbol und Zahl (Licht an, offene Fenster, heizende Räume, schwache Batterien,
   nicht erreichbare Geräte …), Wetter, Müllabfuhr und Terminen; ein Tipp öffnet die passende Seite.
@@ -259,7 +261,8 @@ Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.
 ### Heizung, Wallbox und Haushaltsgeräte
 
 - **Heizungskarte** im Heizungsraum, aus Bausteinen: Speicher mit Schichtung und Ladung, Kamin mit Pumpe, Heizkurve
-  mit Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“, rechnet sonst selbst) und „Werte“
+  mit Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“, rechnet sonst selbst), Heizkreis
+  (Vorlauf, Rücklauf, Spreizung, Heizungspumpe; ohne Heizkurve als eigener Baustein) und „Werte“
   für beliebige Entitäten, z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
 - **Wallbox** in der Einfahrt: Ladeleistung, Ladestand, Reichweite, Lademodus und Ziel (EVCC, go-e, Easee, KEBA,
   openWB, OCPP und andere, erkannt über die Integration), dazu „Günstig laden“ und was das Laden gerade kostet.

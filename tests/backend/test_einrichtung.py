@@ -32,10 +32,12 @@ async def test_neue_installation_mit_assistent(hass: HomeAssistant) -> None:
 
 def test_bausteine_und_lademodi() -> None:
     d = sanitize({})
-    assert d["heating"]["parts"] == {"tank": True, "stove": True, "curve": True} and d["heating"]["extra"] == []
+    assert d["heating"]["parts"] == {"tank": True, "stove": True, "curve": True, "circuit": True} and d["heating"]["extra"] == []
     assert d["wallbox"]["mode_names"] == {}
     h = sanitize({"heating": {"parts": {"stove": False, "tank": "nein", "evil": True}, "extra": ["sensor.wp_leistung", "kein", 3]}})["heating"]
-    assert h["parts"] == {"tank": True, "stove": False, "curve": True} and h["extra"] == ["sensor.wp_leistung"]
+    assert h["parts"] == {"tank": True, "stove": False, "curve": True, "circuit": True} and h["extra"] == ["sensor.wp_leistung"]
+    h = sanitize({"heating": {"ret": "sensor.ruecklauf", "pump": "switch.heizungspumpe"}})["heating"]
+    assert h["ret"] == "sensor.ruecklauf" and h["pump"] == "switch.heizungspumpe"
     w = sanitize({"wallbox": {"mode_names": {"pv": " Sonne ", "now": "-", "leer": "  ", "zahl": 3}}})["wallbox"]
     assert w["mode_names"] == {"pv": "Sonne", "now": "-"}
 

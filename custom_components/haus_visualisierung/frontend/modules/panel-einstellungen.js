@@ -582,14 +582,14 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setWbModes(D, ew)}
     </div>`;
     return `<div class="set glass"><h2>${icon("mdi:heating-coil")}Heizung</h2>
-      <p class="hint">Die Karte „Heizung“ erscheint auf der Raumseite des Heizungsraums: Speicher mit Schichtung und Ladung, Kamin mit Pumpe, die Heizkurve mit Betriebspunkt und weitere Werte (z. B. einer Wärmepumpe) – jeder Baustein lässt sich abschalten. Die Heizkurve kommt aus der Integration „Heizkurve Fußbodenheizung“ (Sensor mit Kurvenpunkten), sonst aus den Werten unten. Leere Felder = automatisch.</p>
-      <p class="hint techfound">${esc(found(eh, [eh && `Raum ${areaName(eh.area)}`, tank.length && `${tank.length} Speicherfühler`, eh && eh.stove && "Kamin", eh && eh.curve && `Heizkurve ${eh.curve}`, eh && eh.mixer && "Mischer"]))}</p>
+      <p class="hint">Die Karte „Heizung“ erscheint auf der Raumseite des Heizungsraums: Speicher mit Schichtung und Ladung, Kamin mit Pumpe, die Heizkurve mit Betriebspunkt, der Heizkreis (Vorlauf, Rücklauf, Pumpe) und weitere Werte (z. B. einer Wärmepumpe) – jeder Baustein lässt sich abschalten. Die Heizkurve kommt aus der Integration „Heizkurve Fußbodenheizung“ (Sensor mit Kurvenpunkten), sonst aus den Werten unten. Leere Felder = automatisch.</p>
+      <p class="hint techfound">${esc(found(eh, [eh && `Raum ${areaName(eh.area)}`, tank.length && `${tank.length} Speicherfühler`, eh && eh.stove && "Kamin", eh && eh.curve && `Heizkurve ${eh.curve}`, eh && eh.mixer && "Mischer", eh && eh.ret && "Rücklauf", eh && eh.hpump && "Heizungspumpe"]))}</p>
       ${tg("heating.enabled", H.enabled !== false, "Heizungs-Karte anzeigen")}
       <div class="srow"><span class="lbl">Raum<small>auf dessen Raumseite die Karte steht</small></span>${areaSel("heating.area", H.area, AH.area)}</div>
-      <div class="srow"><span class="lbl">Bausteine<small>was die Karte zeigt – z. B. ohne Kamin oder ohne Schichtspeicher</small></span><div class="tchips">${[["tank", "Speicher", "mdi:storage-tank-outline"], ["stove", "Kamin", "mdi:fireplace"], ["curve", "Heizkurve", "mdi:chart-bell-curve-cumulative"]]
+      <div class="srow"><span class="lbl">Bausteine<small>was die Karte zeigt – z. B. ohne Kamin oder ohne Schichtspeicher</small></span><div class="tchips">${[["tank", "Speicher", "mdi:storage-tank-outline"], ["stove", "Kamin", "mdi:fireplace"], ["curve", "Heizkurve", "mdi:chart-bell-curve-cumulative"], ["circuit", "Heizkreis", "mdi:pipe"]]
         .map(([k, t, i]) => `<label class="tchip${(H.parts || {})[k] !== false ? " on" : ""}"><input type="checkbox" data-set="heating.parts.${k}" data-bool="1" ${(H.parts || {})[k] !== false ? "checked" : ""}>${icon(i)}${t}</label>`).join("")}</div></div>
-      <div class="srow"><span class="lbl">Weitere Werte<small>Baustein „Werte“ für Wärmepumpe, Gastherme, Rücklauf, Leistung …; leer = Entitäten mit dem Label „Haus Heizung“${eh && eh.extra && eh.extra.length && !(H.extra || []).length ? ` (${eh.extra.length} erkannt)` : ""}</small></span>
-        <input class="inp w" list="dl-all" data-set="heating.extra" data-csv="1" value="${esc((H.extra || []).join(", "))}" placeholder="sensor.waermepumpe_leistung, sensor.ruecklauf"></div>
+      <div class="srow"><span class="lbl">Weitere Werte<small>Baustein „Werte“ für Wärmepumpe, Gastherme, Leistung …; leer = Entitäten mit dem Label „Haus Heizung“${eh && eh.extra && eh.extra.length && !(H.extra || []).length ? ` (${eh.extra.length} erkannt)` : ""}</small></span>
+        <input class="inp w" list="dl-all" data-set="heating.extra" data-csv="1" value="${esc((H.extra || []).join(", "))}" placeholder="sensor.waermepumpe_leistung, sensor.gastherme_status"></div>
       <div class="fl-title">Speicher</div>
       <div class="srow">${tank.length ? `<div class="pins sortl" style="padding-left:0" data-sort="tank" data-axis="x">${tank.map((e) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen: von oben nach unten sortieren">${esc(entName(h, e))}<button data-act="s-tank-del" data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`).join("")}</div>` : '<span class="lbl"><small>Keine Speicherfühler gefunden.</small></span>'}</div>
       <div class="srow"><input class="inp w" list="dl-all" placeholder="Fühler hinzufügen, z. B. sensor.speicher_oben" data-tank-input="1"><button class="pbtn" data-act="s-tank-add">${icon("mdi:plus")}Hinzufügen</button>
@@ -603,14 +603,18 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${fld("heating", "stove_pump", "Kamin-Pumpe", "Drehzahl in % oder Schalter", AH.pump)}
       ${numf("heating.stove_hot", H.stove_hot, "Kamin heizt ab", "°C", 20, 120)}
       <div class="fl-title">Solarthermie</div>
-      <p class="hint">Zeilen „Solar“ und „Störung“ der Karte „Heizung“ in der Übersicht. Leer = Entitäten der Integration „Solarthermie“, ohne sie hier eigene eintragen.</p>
+      <p class="hint">Zeilen „Solar“ und „Störung“ der Karte „Heizung“ in der Übersicht. Leer = Entitäten der Integration „Solarthermie“, ohne sie hier eigene eintragen. Eigene Speicherfühler und Vorlauf gehen auch dort der Integration vor.</p>
       ${fld("heating", "solar_status", "Status", "Text-Sensor oder Schalter/Binärsensor, z. B. Solarpumpe läuft", AS.status)}
       ${fld("heating", "solar_power", "Solarleistung", "W oder kW", AS.solar_power)}
       ${fld("heating", "solar_fault", "Störung", "binary_sensor – an = Störung", AS.problem)}
+      <div class="fl-title">Heizkreis</div>
+      <p class="hint">Vorlauf, Rücklauf und Heizungspumpe für die Karte „Heizung“ in der Übersicht und auf der Raumseite – ohne Heizkurve als Baustein „Heizkreis“. Leer = Label („Haus Vorlauf“, „Haus Rücklauf“, „Haus Heizungspumpe“), sonst nach Namen.</p>
+      ${fld("heating", "flow", "Vorlauf Ist", "", AH.flow)}
+      ${fld("heating", "ret", "Rücklauf", "", AH.ret)}
+      ${fld("heating", "pump", "Heizungspumpe", "Drehzahl in % oder Schalter", AH.hpump)}
       <div class="fl-title">Heizkurve</div>
       ${fld("heating", "curve", "Heizkurve (Soll-Vorlauf)", "Sensor der Integration mit Attributen slope, level, curve …", AH.curve)}
-      ${fld("heating", "flow", "Vorlauf Ist", "", AH.flow)}
-      
+
       ${fld("heating", "outdoor", "Außentemperatur", "für die Heizungs-Analyse und die Heizkurve ohne Sensor", AH.outdoor)}
       ${fld("heating", "mixer", "Mischer-Stellgröße", "Sensor der Mischerregelung", AH.mixer)}
       ${tg("heating.manual_curve", H.manual_curve, "Heizkurve selbst berechnen", "ohne Integration: Werte unten, Formel wie in der Integration")}
