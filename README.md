@@ -498,6 +498,14 @@ Silk wieder öffnen, wenn der Echo neu gestartet hat oder Alexa die Startseite z
 Nach Updates von Amazon kann sich das Verhalten von Silk ändern; dann zuerst prüfen, ob die Seite nach dem Tipp
 weiterhin offen bleibt.
 
+## Fehler melden
+
+Fehler bitte als [Issue](https://github.com/T-abr/ha-haus-visualisierung/issues) melden und die Diagnose anhängen:
+Einstellungen → Geräte & Dienste → Haus Visualisierung → ⋮ → „Diagnose herunterladen“. Sie enthält die Versionen von
+Backend und Frontend, die Einstellungen, die Wanddisplays samt Firmware, die verbundenen Geräte und den Stand der
+Meldungen. PIN, Code der Alarmanlage, Link des iCloud-Albums und Benutzernamen sind darin geschwärzt, Entitäten-IDs
+bleiben (vor dem Hochladen kurz durchsehen).
+
 ## Verwandte Projekte
 
 - [ha-haus-display](https://github.com/T-abr/ha-haus-display): Firmware (ESPHome) für die Wanddisplays.
