@@ -16,7 +16,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 5 | Heizung je Raum: Sollwert und Wochenplan | niedrig | M–L | vorgemerkt |
 | 6 | Garten und Bewässerung mit Regenvorhersage | mittel | M | neu |
 | 7 | ~~Wartungsplaner fürs Haus~~ | mittel | M | umgesetzt |
-| 8 | ~~Rückblick und Vorjahresvergleich~~ | mittel | M | umgesetzt (Rest offen) |
+| 8 | ~~Rückblick und Vorjahresvergleich~~ | mittel | M | umgesetzt |
 | 9 | ~~Grundriss-Ansicht je Etage~~ | niedrig | L | umgesetzt |
 | 10 | ~~Anwesenheits-Simulation im Urlaub~~ | niedrig | M | umgesetzt |
 | 11 | Nachtmodus fürs Wandpanel | später | S | vorgemerkt |
@@ -105,7 +105,7 @@ Batteriewechsel (aus der Batterieseite übernommen), Wasserfilter, Auto/Wallbox.
 ### 8. ~~Rückblick und Vorjahresvergleich~~
 Umgesetzt als Karte „Rückblick“ auf der Energie-Seite (siehe `CHANGELOG.md`): Monat gegen Vormonat und Vorjahresmonat
 für PV, Verbrauch, Bezug, Einspeisung, Autarkie, Kosten, Temperaturen und Heizgradtage, dazu Rekorde des Jahres.
-Offen: Heizenergie mit Heizgradtagen bereinigt (braucht einen Wärme- bzw. Gaszähler) und Wasser im Rückblick (die Zähler gibt es seit Idee 4, Layout `water`).
+Dazu Wasser und Gas (Zähler der Karte „Wasser & Gas“, feste Preise) und Gas je Heizgradtag als nach Kälte bereinigter Heizverbrauch.
 
 ### 9. ~~Grundriss-Ansicht je Etage~~ (umgesetzt, siehe CHANGELOG)
 Eigenes Bild oder SVG des Grundrisses je Etage hochladen, Räume als Flächen markieren. Darauf Temperatur als
