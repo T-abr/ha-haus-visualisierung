@@ -10,12 +10,11 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from datetime import timedelta
 from typing import Any
 
 from homeassistant.const import EVENT_SERVICE_REGISTERED, EVENT_STATE_CHANGED
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -39,6 +38,7 @@ from .display_tippen import TippenMixin
 from .klingel import is_ring
 from .lueftung import vent_entities
 from .pin import Throttle
+from .takt import takt
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -101,7 +101,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin):
         if isinstance(data, dict) and data.get("date") == dt_util.now().date().isoformat():
             self._day.update({k: float(data.get(k) or 0) for k in ("pv", "imp", "exp", "use")}, date=data["date"])
         self._unsubs.append(self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
-        self._unsubs.append(async_track_time_interval(self.hass, self._on_tick, timedelta(seconds=30)))
+        self._unsubs.append(takt(self.hass).anmelden(self._on_tick))
         self._unsubs.append(self.monitor.store.async_add_listener(lambda _l: self.schedule(0)))
         self._unsubs.append(self.monitor.book.async_add_listener(lambda _s: (self._los_soon(), self.schedule())))
         self._unsubs.append(self.monitor.appliances.async_add_listener(lambda: self.schedule()))
