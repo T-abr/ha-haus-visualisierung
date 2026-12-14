@@ -72,7 +72,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
-  Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante, Editor in
+  Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante; bei Bedarf per `import()` nachgeladen:
+  `grundriss-3d.js` 3D-Ansicht mit Dach/PV über `load3d`, `grundriss-editor.js` Editor in
   Einstellungen → Haus; Erweiterungen in `FEATS`, langer Tipp über `data-long="gp"` → `basis.js` `_longPress`)
 - `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
   `async_track_time_interval` anlegen
