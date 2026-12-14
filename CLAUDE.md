@@ -73,6 +73,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
   Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante, Editor in
   Einstellungen → Haus; Erweiterungen in `FEATS`, langer Tipp über `data-long="gp"` → `basis.js` `_longPress`)
+- `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
+  `async_track_time_interval` anlegen
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf alle 6 h, Ablage, signierte Auslieferung)
 - Wanddisplay: `display.py` Schnittstelle (`PROTOCOL`, `DISPLAY_ICONS`), Konstanten, Hilfen, Bereinigen; `display_hub.py`
   (`DisplayHub`: Auslöser, Push) mit Mixins `display_daten.py` (Daten sammeln), `display_inhalte.py` (Seiten, Kacheln),

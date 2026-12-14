@@ -71,7 +71,8 @@ async def test_schalten_nach_schwellen(hass: HomeAssistant, hass_ws_client, monk
     await hass.async_block_till_done()
     assert not monitor.akku.alerts()
     t[0] += 31 * 60
-    await _tick(hass, 61)
+    await _tick(hass, 31)
+    await _tick(hass, 61)  # Akku läuft in jedem zweiten Schlag des Takts (60 s)
     alerts = monitor.akku.alerts()
     assert [a[1] for a in alerts] == ["Küche iPad lädt nicht"] and "40 %" in alerts[0][2]
     await _tick(hass, 2)

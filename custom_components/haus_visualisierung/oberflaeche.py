@@ -4,8 +4,8 @@ HACS (oder ein Kopieren von Hand) ersetzt die Dateien der Integration im laufend
 einem Neustart, das Frontend liefert der statische Pfad dagegen direkt von der Platte. Weil die Adresse die Version
 enthält und Browser sie lange zwischenspeichern, würden sie ohne Umstellen alte und neue Dateien mischen.
 
-Ablauf: alle PRUEF_ABSTAND schauen, ob sich die Version in manifest.json geändert hat. Erst wenn dieselbe neue Version
-zweimal hintereinander gelesen wird (Kopieren abgeschlossen), wird der Fingerabdruck des Backends mit dem beim Start
+Ablauf: im gemeinsamen Takt (``takt.py``, 30 s) schauen, ob sich die Version in manifest.json geändert hat. Erst wenn
+dieselbe neue Version zweimal hintereinander gelesen wird (Kopieren abgeschlossen), wird der Fingerabdruck des Backends mit dem beim Start
 verglichen (alle .py, .json und .yaml außerhalb von frontend/; aus const.py die Zeile VERSION und aus manifest.json
 der Eintrag "version" herausgerechnet, die ändern sich bei jedem Release):
 - gleich: neuen Pfad /haus_visualisierung_static/<neu> anmelden, Panel und Karten-Lader auf die neue Adresse umstellen
@@ -22,7 +22,7 @@ import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 from homeassistant.components import frontend
@@ -30,15 +30,14 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DOMAIN, STATIC_URL
+from .takt import takt
 
 _LOGGER = logging.getLogger(__name__)
 
 BASIS = Path(__file__).parent
 FRONTEND_DIR = BASIS / "frontend"
-PRUEF_ABSTAND = timedelta(seconds=30)
 SIGNAL_VERSION = f"{DOMAIN}_frontend_version"
 ISSUE_NEUSTART = "neustart_noetig"
 _VERSION_ZEILE = re.compile(rb"^VERSION\s*=.*$", re.M)
@@ -118,7 +117,7 @@ class FrontendTausch:
 
     async def async_start(self) -> None:
         self._fp = await self.hass.async_add_executor_job(fingerprint, self.basis)
-        self._unsub = async_track_time_interval(self.hass, self._async_tick, PRUEF_ABSTAND)
+        self._unsub = takt(self.hass).anmelden(self._async_tick)
 
     @callback
     def async_stop(self) -> None:
