@@ -2,6 +2,32 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.3.0 – 2026-12-14
+
+### Neu
+- Entitäten für Automationen: `binary_sensor.haus_post` (Post ist da), `binary_sensor.haus_anwesenheitssimulation`,
+  `binary_sensor.haus_wartung_faellig`, `binary_sensor.haus_pv_stoerung`, `sensor.haus_heimkommen_<person>` (Minuten bis
+  zur Ankunft), `sensor.haus_luft_<raum>` (gut/mittel/schlecht), `sensor.haus_grundlast` (W, letzte Nacht),
+  `sensor.haus_pv_ertrag` (% der Prognose) sowie die Knöpfe `button.haus_post_geleert` und `button.haus_alarme_quittieren`.
+
+### Geändert
+- Alle Entitäten der Integration (außer Szenen und Firmware-Updates) hängen am Gerät „Haus Visualisierung“; die Sensoren der
+  Wanddisplays stehen dort unter „Diagnose“. Entitäts-IDs bleiben gleich.
+- Grundlast und PV-Ertrag werden auch geladen, wenn die Regeln „Grundlast“ bzw. „PV-Ertrag“ aus sind (für die Sensoren).
+- README als kurze, übersichtliche Infoseite für GitHub und HACS: Bilder, „Darum“, Funktionen auf einen Blick,
+  Installation, erste Einrichtung und Verweise. Die Einzelheiten stehen jetzt auf eigenen Seiten unter `docs/`
+  (Funktionen, Erkennung und Labels, Kalender, Echo Show, Entwicklung). Links und Bilder im README sind absolut,
+  damit sie auch in HACS funktionieren.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` (ein Lauf): Aufbau Übersicht 28–41 ms, Raumseite 19 ms, Licht 51 ms, Klima 53 ms,
+  Energie 46 ms, Alarme 11 ms; hass-Setter Übersicht 25–33 µs, Unterseiten 1,4–29 µs; Aktualisierer auf der Übersicht
+  480 pro Minute, keine Neuaufbauten. Die neuen Entitäten betreffen nur das Backend; die Unterschiede zu 4.2.0 liegen im
+  Rahmen der Messschwankung des Containers, die Klimaseite bleibt langsamer als bei 4.1.1 (Ursache weiter offen).
+
+### Tests
+- `tests/backend/test_entitaeten.py`: Gerät, Post ist da und Knöpfe, Luftqualität, Grundlast, PV-Ertrag, Heimkommen.
+
 ## 4.2.0 – 2026-12-14
 
 ### Neu
