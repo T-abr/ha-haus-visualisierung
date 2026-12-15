@@ -14,6 +14,7 @@ import { priceWatch, updateWbPrice } from "./strompreis.js";
 import { termWatch, updateTermin } from "./termine.js";
 import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, updateList } from "./listen.js";
 import { updatePost } from "./briefkasten.js";
+import { msWatch, playerWatch, updateCard as updateMsCard, updateFavs as updateMsFavs, updateHead as updateMsHead, updatePlayer as updateMsPlayer } from "./musik.js";
 import { updateRback } from "./rueckblick.js";
 import { updateZl } from "./zeitleiste.js";
 import { headerOf } from "./solar.js";
@@ -50,6 +51,11 @@ Object.assign(UPD, {
   lslist: { watch: lsWatch, run: updateList },
   lscard: { watch: lsWatch, run: updateLsCard },
   lshead: { watch: lsWatch, run: updateLsHead },
+  // Musik: je Player, Favoriten (Ziel), Mini-Player in Kopfzeile und Karte auf der Übersicht
+  msplayer: { watch: (el, c) => [el.dataset.eid, ...((c._hass.states[el.dataset.eid] || {}).attributes?.group_members || [])], run: updateMsPlayer },
+  msfavs: { watch: msWatch, run: updateMsFavs },
+  mshead: { watch: msWatch, run: updateMsHead },
+  mscard: { watch: msWatch, run: updateMsCard },
   // Briefkasten: nur über den Alarm-Schnappschuss aktualisiert (_alRefresh)
   post: { watch: () => [], run: updatePost },
   shade: { watch: shadeWatch, run: updateShade },

@@ -13,6 +13,7 @@ import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
 import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
+import { msListen, msPageHTML, msPlayers, msUnlisten } from "./musik.js";
 import { planPageHTML } from "./grundriss.js";
 import { MAINT, maintDueCount, setMaint } from "./wartung.js";
 import { bellHTML, navHTML, OLD_VIEWS } from "./navigation.js";
@@ -123,6 +124,16 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       this._saverDirty = true;
     });
     lsListen(this._onListen);
+    // Musik: Player und Favoriten vom Backend – Seite neu aufbauen, wenn sich die Player geändert haben, sonst auffrischen
+    this._onMusik = this._onMusik || (() => {
+      if (!this._model) return;
+      const key = msPlayers(this._hass, this._layout, false).map((r) => `${r.eid}:${r.kind}`).join(",");
+      if (this._view === "musik" && this._msKey !== undefined && key !== this._msKey) { this._dirty = true; this._flush(); }
+      this._msKey = key;
+      this.shadowRoot.querySelectorAll('[data-u="msfavs"], [data-u="msplayer"], [data-u="mshead"], [data-u="mscard"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+      this._saverDirty = true;
+    });
+    msListen(this._onMusik);
     if (!this._alWired) {
       this._alWired = true;
       const r = this.shadowRoot;
@@ -204,6 +215,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     fcUnlisten(this._onForecast);
     termUnlisten(this._onTermine);
     lsUnlisten(this._onListen);
+    msUnlisten(this._onMusik);
     lsStop();
     clearInterval(this._wallT); this._wallT = 0;
     if (this._wallWired) {
@@ -500,6 +512,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "pflege": return this._vPflege();
       case "kalender": return kalPageHTML(this);
       case "listen": return lsPageHTML(this);
+      case "musik": return msPageHTML(this);
       case "grundriss": return planPageHTML(this);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : this._vOverview();
       case "einstellungen": return this._vSettings();

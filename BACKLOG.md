@@ -24,7 +24,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 13 | Kamera-Raster auf Sicherheit | später | M | vorgemerkt |
 | 14 | Täglicher bzw. wöchentlicher Push-Bericht | später | M | vorgemerkt |
 | 15 | Intelligentes Laden der Wallbox | später | L | vorgemerkt |
-| 16 | Musik- und Medienseite | später | L | vorgemerkt |
+| 16 | ~~Musik- und Medienseite~~ | später | L | umgesetzt |
 | 17 | ~~Display-Firmware aus GitHub-Releases statt mitgeliefert~~ | mittel | M | umgesetzt |
 | 18 | ~~Unwetter und „Regen kommt, Fenster offen“~~ | hoch | M | umgesetzt |
 | 19 | ~~Einstellungen sichern und wiederherstellen~~ | hoch | S | umgesetzt |
@@ -233,4 +233,4 @@ Luftqualität je Raum (Tobias, 2026-12-09: vorerst Backlog).
 - **Kamera-Raster:** alle Kameras als Kacheln auf der Seite Sicherheit, Tipp für Vollbild und Live.
 - **Push-Bericht:** täglich oder wöchentlich eine Zusammenfassung (Energie, Kosten, Alarme, Klima) aufs Handy.
 - **Intelligentes Wallbox-Laden:** Laden nach PV-Überschuss, günstigstem Strompreis und Abfahrtszeit planen.
-- **Musik und Medien:** Seite für Sonos/Media-Player mit Gruppen, Lautstärke, Favoriten.
+- ~~**Musik und Medien:**~~ umgesetzt (Tobias, 2026-12-15): Seite „Musik“ mit Music Assistant und allen Mediaplayern, Gruppen, Lautstärke, Favoriten, Mini-Player, Klingel/Hausmodus, Schoner, Display-Seite.

@@ -35,6 +35,7 @@ from .display_daten import DatenMixin
 from .display_detail import DetailMixin
 from .display_inhalte import InhalteMixin
 from .display_meldungen import MeldungenMixin
+from .display_musik import MusikMixin
 from .display_tippen import TippenMixin
 from .klingel import is_ring
 from .lueftung import vent_entities
@@ -44,7 +45,7 @@ from .takt import takt
 _LOGGER = logging.getLogger(__name__)
 
 
-class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin):
+class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin, MusikMixin):
     """Rechnet die Inhalte aller Displays und führt Tipps aus."""
 
     def __init__(self, hass: HomeAssistant, monitor) -> None:
@@ -189,6 +190,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
             ents |= {r.co2_id for r in self.monitor._rooms if r.co2_id}
         if any("einkauf" in d["pages"] for d in self.displays) and (shop := self.shop_list()):
             ents.add(shop)
+        ents |= self.musik_watch()
         keys = {k for d in self.displays for k in d["tiles"]}
         if "heizung" in keys:
             S = st_entities(self.hass)
@@ -264,6 +266,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
             "wecken": _dumps(self.wecken(d)),
             "detail": _dumps(self.detail(d)),
             "einkauf": _dumps(self.einkauf() if "einkauf" in d["pages"] else None),
+            "musik": _dumps(self.musik(d) if "musik" in d["pages"] else None),
             "popup": _dumps(self.popup(d) if d["popup"] else None),
             "haus": _dumps({"modus": mode, "modi": [[k, nm, ic] for k, nm, ic, _f in MODES],
                             "meldungen": [{"l": a.get("level"), "t": a.get("title", "")} for a in self._alerts()[:4]],

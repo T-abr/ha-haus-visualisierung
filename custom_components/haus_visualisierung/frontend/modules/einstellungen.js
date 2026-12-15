@@ -104,6 +104,7 @@ const SEC_DATA = {
   "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick, D.camera_interval],
   "muellabfuhr-und-termine": (D) => D.termine,
   "einkauf-und-pinnwand": (D) => D.listen,
+  "musik-und-medien": (D) => D.musik,
   verknuepfungen: (D) => D.links,
 };
 function secDirty(p, k) {

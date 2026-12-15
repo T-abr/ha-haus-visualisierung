@@ -40,6 +40,7 @@ from .clients import ClientBook
 from .fotos import FotoView, PhotoAlbum
 from .grundriss import GrundrissUploadView, GrundrissView, cleanup as grundriss_cleanup, img_dir as grundriss_dir
 from .klingel import KlingelBildView, RingBook
+from .musik import CoverView
 from .maintenance import MaintenanceBook
 from .oberflaeche import ISSUE_NEUSTART, FrontendTausch, cards_url, drop_stale_gz, frontend_url, module_url
 from .store import LayoutStore
@@ -106,6 +107,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # Grundriss je Etage: Bilder hochladen (Admins) und ausliefern
     hass.http.register_view(GrundrissView())
     hass.http.register_view(GrundrissUploadView())
+    # Cover der Musik-Player verkleinert fürs Wanddisplay (Zugang mit dem Schlüssel der Entität)
+    hass.http.register_view(CoverView())
 
     async_register_websocket(hass)
     _LOGGER.info("Haus Visualisierung v%s geladen", VERSION)

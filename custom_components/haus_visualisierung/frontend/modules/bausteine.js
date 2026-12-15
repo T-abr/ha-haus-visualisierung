@@ -61,10 +61,13 @@ function tileHTML(h, eid, area, opts = {}) {
           <span class="ttarget"></span>
           <button class="btn sm" data-act="clim" data-step="1" data-eid="${esc(eid)}" aria-label="Wärmer" title="Wärmer">${icon("mdi:plus")}</button></div>`);
     case "media_player":
-      return base("media wide", `${head(`<span class="sp"></span>
-          <button class="btn sm" data-act="media" data-svc="media_play_pause" data-eid="${esc(eid)}" title="Wiedergabe oder Pause" aria-label="Wiedergabe oder Pause">${icon("mdi:play-pause")}</button>
-          <button class="btn sm" data-act="media" data-svc="media_next_track" data-eid="${esc(eid)}" title="Nächster Titel" aria-label="Nächster Titel">${icon("mdi:skip-next")}</button>`)}
-        <span class="tname">${name}</span>${sub}<span class="tmeta"></span><span class="tstate"></span>`);
+      // Cover im Symbolfeld, Zurück und Lautstärke (musik.room; aktualisierer.js blendet aus, was der Player nicht kann)
+      return base("media wide", `<div class="trow"><span class="tic">${icon("mdi:circle-medium")}<img class="mcov" alt="" hidden></span><span class="sp"></span>
+          <button class="btn sm" data-act="media" data-svc="media_previous_track" data-ms="prev" data-eid="${esc(eid)}" title="Vorheriger Titel" aria-label="Vorheriger Titel" hidden>${icon("mdi:skip-previous")}</button>
+          <button class="btn sm" data-act="media" data-svc="media_play_pause" data-ms="play" data-eid="${esc(eid)}" title="Wiedergabe oder Pause" aria-label="Wiedergabe oder Pause">${icon("mdi:play-pause")}</button>
+          <button class="btn sm" data-act="media" data-svc="media_next_track" data-ms="next" data-eid="${esc(eid)}" title="Nächster Titel" aria-label="Nächster Titel">${icon("mdi:skip-next")}</button></div>
+        <span class="tname">${name}</span>${sub}<span class="tmeta"></span><span class="tstate"></span>
+        <input class="slider mvol" type="range" min="0" max="100" step="1" data-act="noop" data-vol="${esc(eid)}" aria-label="Lautstärke" hidden>`);
     case "lock":
       return base("lock", `${head()}<span class="tname">${name}</span>${sub}<span class="tstate"></span>
         <button class="btn lockbtn" data-act="lock" data-eid="${esc(eid)}"></button>`);
@@ -113,8 +116,8 @@ function rowHTML(h, eid, area, opts = {}) {
     case "climate": case "water_heater":
       return row("climate", `${ic}${nm}<span class="tval"></span><span class="rbtns">${b("clim", 'data-step="-1"', "mdi:minus", "Kälter")}<span class="ttarget"></span>${b("clim", 'data-step="1"', "mdi:plus", "Wärmer")}</span>`);
     case "media_player":
-      return row("media", `${ic}<span class="tn"><span class="tname">${name}</span><span class="tmeta"></span></span><span class="tstate"></span><span class="rbtns">
-        ${b("media", 'data-svc="media_play_pause"', "mdi:play-pause", "Play/Pause")}${b("media", 'data-svc="media_next_track"', "mdi:skip-next", "Weiter")}</span>`);
+      return row("media", `<span class="tic">${icon("mdi:circle-medium")}<img class="mcov" alt="" hidden></span><span class="tn"><span class="tname">${name}</span><span class="tmeta"></span></span><span class="tstate"></span><span class="rbtns">
+        ${b("media", 'data-svc="media_previous_track" data-ms="prev" hidden', "mdi:skip-previous", "Zurück")}${b("media", 'data-svc="media_play_pause" data-ms="play"', "mdi:play-pause", "Play/Pause")}${b("media", 'data-svc="media_next_track" data-ms="next"', "mdi:skip-next", "Weiter")}</span>`);
     case "lock":
       return row("lock", `${ic}${nm}<span class="tstate"></span><button class="btn lockbtn" data-act="lock" data-eid="${e}"></button>`);
     case "camera":

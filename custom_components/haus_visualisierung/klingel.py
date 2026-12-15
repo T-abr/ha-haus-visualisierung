@@ -28,6 +28,7 @@ from homeassistant.util import dt as dt_util
 from .alerts import UNAV
 from .const import DOMAIN
 from .erkennung import labelled
+from .musik import async_ring as musik_ring
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -141,6 +142,8 @@ class RingBook:
         """Klingeln eintragen und (falls eingeschaltet) ein Standbild der Kamera ablegen."""
         cfg = self.cfg
         now = time.time()
+        # Musik leiser bzw. pausieren (musik.py, Einstellungen → Musik und Medien)
+        self.hass.async_create_task(musik_ring(self.hass, self._layout()))
         cam = find_bell_camera(self.hass, cfg, eid or self.bell())
         entry: dict[str, Any] = {"ts": round(now, 1)}
         if cam:

@@ -80,7 +80,7 @@ Palette der Visualisierung.
 `schoner`: Minuten ohne Berührung bis zum Bildschirmschoner (0 = aus), `schoner_hell`: Helligkeit dabei in %
 (gilt die geringere aus Schoner und Tag/Nacht). Ab Firmware 0.4.0.
 
-`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, `einkauf` (Seite „Einkauf“) ab 0.12.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
+`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, `einkauf` (Seite „Einkauf“) ab 0.12.0, `musik` (Seite „Musik“) ab 0.13.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
 „Nacht“) wahr ist; 0 = dunkel bis zur Berührung. `wecken`: bei neuer Alarm-Meldung hell schalten.
 
 ### `kopf`
@@ -243,10 +243,12 @@ Liste mit 1–4 Kacheln für die Startseite, in der eingestellten Reihenfolge:
 | `u` | unterste Zeile (klein) |
 | `hot` | hervorheben (gelber Rahmen, z. B. Mülltonne am Vorabend) |
 | `a` | `true`: ein Tipp schaltet bzw. löst aus (`entity:`-Kacheln); die Firmware zeigt sofort „…“, bis der neue Zustand kommt (höchstens 4 s) |
-| `w`, `wa` | per langem Tippen stellbar: aktueller Wert 0–100 und Art (`hell` = Helligkeit eines dimmbaren Lichts, `pos` = Position eines Rollos); fehlt `w`, ist die Kachel nicht stellbar. Der Regler schickt beim Loslassen `wert:<ziel>:<0–100>` |
+| `w`, `wa` | per langem Tippen stellbar: aktueller Wert 0–100 und Art (`hell` = Helligkeit eines dimmbaren Lichts, `pos` = Position eines Rollos, `vol` = Lautstärke eines Mediaplayers, Firmware ab 0.13.0 zeigt „%“ bzw. „stumm“); fehlt `w`, ist die Kachel nicht stellbar. Der Regler schickt beim Loslassen `wert:<ziel>:<0–100>` |
 
 Kachelarten: `pv_jetzt`, `energie_heute`, `klima_mittel`, `morgen` (Müll und Termine), `wetter`, `meldungen`,
-`geraete`, `strompreis`, `entity:<entity_id>` (Zustand einer Entität; Tippen schaltet Licht, Schalter, Rollo, Schloss).
+`geraete`, `strompreis`, `musik` (ab 4.4.0: gewählter Player mit Titel und Lautstärke, Tipp = Play/Pause, langer Tipp =
+Lautstärke; Firmware ab 0.13.0 öffnet mit dem Tipp die Seite „Musik“, wenn sie im Dock steht), `entity:<entity_id>`
+(Zustand einer Entität; Tippen schaltet Licht, Schalter, Rollo, Schloss; Mediaplayer: Titel, Play/Pause, Lautstärke).
 Ab 2.9.0 (jede Firmware ab 0.4.0):
 
 | Kachel | `v` | `s` | `u` | `hot` |
@@ -370,6 +372,30 @@ nach Namen), höchstens 8, `mehr` = weitere:
 
 Ein Tipp schickt `ziel`; die Firmware zeigt den Eintrag sofort abgehakt, die Integration hakt ihn in der Liste ab.
 
+### `musik`
+
+Seite „Musik“ (ab 4.4.0, Firmware ab 0.13.0), `null`, solange `musik` nicht in `seiten` steht. Ein Player: der zuletzt
+mit `musik:wechseln` gewählte, sonst der, der im Raum des Displays spielt, dann irgendeiner, der spielt, einer im Raum,
+ein pausierter; Music-Assistant-Player vor den übrigen, Fernseher nicht:
+
+```json
+{"n": "Küche", "r": "Erdgeschoss", "t": "Song", "s": "Künstler · Album", "z": "Spielt", "play": true, "vol": 35,
+ "bild": "/api/haus_visualisierung/cover/media_player.kueche?token=…", "mehr": 2, "knoepfe": 7,
+ "f": [["Radio Bob", "musik:fav:0"], ["Lieblingssongs", "musik:fav:1"]], "leer": ""}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `n`, `r` | Player und Raum (leer, wenn gleich) |
+| `t`, `s`, `z` | Titel, Künstler · Album, Zustand („Spielt“, „Pausiert“, „Aus“ …) |
+| `play` | spielt gerade (Knopf zeigt Pause) |
+| `vol` | Lautstärke 0–100, `-1` = nicht stellbar (Regler aus) |
+| `bild` | Adresse des Covers (120 × 120 JPEG, ohne Anmeldung über den Zugriffsschlüssel der Entität), `""` = keins |
+| `mehr` | Zahl weiterer Player (Knopf „Wechseln“) |
+| `knoepfe` | Bits: 1 Zurück, 2 Play/Pause, 4 Weiter |
+| `f` | bis zu 4 Favoriten `[Name, Ziel]` (Music Assistant: Sender, Playlists, Alben; sonst eigene aus den Einstellungen) |
+| `leer` | Text ohne Player |
+
 ### `gute_nacht`
 
 ```json
@@ -419,6 +445,10 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `geraet_ok` | fertige Haushaltsgeräte quittieren |
 | `detail:<schlüssel>` | Detailansicht öffnen (Firmware ab 0.12.0): `pv`, `netz`, `akku`, `haus` (Kreise der Seite Energie), `kpi:<0–2>` (Kennzahlen: Preis → Strompreis, sonst Rückblick), `raum:<i>` (Seite Klima), `wetter`, `prognose` (Seite Wetter), `meldung:<i>`, `geraete`, `los:<i>` (Seite Haus), `termin:<i>` (Seite Heute, Index wie in `termine`); `zu` schließt |
 | `einkauf:<uid>` | Eintrag der Einkaufsliste abhaken (Seite „Einkauf“) |
+| `musik:play`, `musik:weiter`, `musik:zurueck` | Seite „Musik“: Play/Pause, nächster bzw. vorheriger Titel des gewählten Players |
+| `musik:wechseln` | nächsten Player wählen (je Display gemerkt) |
+| `musik:vol:<0–100>` | Lautstärke des gewählten Players |
+| `musik:fav:<i>` | Favorit `i` aus `musik.f` auf dem gewählten Player abspielen |
 | `lueftung` | Lüftung Normal ↔ Intensiv (Knopf in der Detailansicht eines Raums) |
 | `hallo` | Gerät ist (neu) verbunden: alle Bereiche neu schicken; nicht zugeordnetes Gerät bekommt `protokoll` = `""` |
 
@@ -431,6 +461,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Seite „Musik“, Kachel `musik`, Lautstärke `wa: "vol"`, Ziele `musik:*`) | ab 4.4.0 | ab 0.13.0 |
 | 1 (CO₂-Ampel im Kopf der Raumseite, Feld `l` in `eigene`) | ab 4.2.0 | ab 0.12.0 |
 | 1 (Seite „Termine“ wird „Heute“ mit Wetterzeile, Bereich `heute`) | ab 3.6.0 | ab 0.12.0 |
 | 1 (Seite „Wetter“, „Was war los?“ auf der Seite Haus, Tipp aufs Wetter öffnet die Seite Wetter; Firmware aus GitHub-Releases) | ab 3.0.0 | ab 0.11.0 |

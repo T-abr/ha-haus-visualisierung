@@ -397,6 +397,38 @@ def _listen(raw: dict) -> dict:
     return out
 
 
+_MEDIA_TYPES = ("music", "playlist", "album", "artist", "track", "radio", "channel", "url", "podcast", "audiobook", "video")
+
+
+def _musik(raw: dict) -> dict:
+    """Musik und Medien: Schalter, Art je Player, eigene Favoriten, Klingel- und Hausmodus-Kopplung."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["musik"])
+    for key in ("enabled", "page", "mini", "room", "saver", "ma_favs"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    players = raw.get("players") if isinstance(raw.get("players"), dict) else {}
+    for eid, kind in list(players.items())[:100]:
+        e = _entity(eid)
+        if e.startswith("media_player.") and kind in ("musik", "tv", "-"):
+            out["players"][e] = kind
+    favs = raw.get("favs") if isinstance(raw.get("favs"), list) else []
+    for f in favs[:30]:
+        if not isinstance(f, dict):
+            continue
+        cid = str(f.get("id", "")).strip()[:500] if isinstance(f.get("id"), str) else ""
+        if not cid:
+            continue
+        name = str(f.get("n", "")).strip()[:40] if isinstance(f.get("n"), str) else ""
+        typ = f.get("t") if f.get("t") in _MEDIA_TYPES else "music"
+        out["favs"].append({"n": name or cid[:40], "id": cid, "t": typ})
+    if raw.get("bell") in ("leiser", "pause", "aus"):
+        out["bell"] = raw["bell"]
+    out["bell_vol"] = _int(raw.get("bell_vol"), 0, 50, out["bell_vol"])
+    out["bell_s"] = _int(raw.get("bell_s"), 10, 600, out["bell_s"])
+    out["pause_modes"] = [m for m in HOUSE_MODES if isinstance(raw.get("pause_modes"), list) and m in raw["pause_modes"]]
+    return out
+
+
 def _termine(raw: dict) -> dict:
     """Müllabfuhr und Termine: Schalter, Vorlauf, Vorabend-Stunde, Art, Farbe und Name je Kalender."""
     out = copy.deepcopy(DEFAULT_LAYOUT["termine"])
@@ -758,6 +790,8 @@ def sanitize(raw: Any) -> dict:
         result["termine"] = _termine(raw["termine"])
     if isinstance(raw.get("listen"), dict):
         result["listen"] = _listen(raw["listen"])
+    if isinstance(raw.get("musik"), dict):
+        result["musik"] = _musik(raw["musik"])
     if isinstance(raw.get("appliances"), dict):
         result["appliances"] = _appliances(raw["appliances"])
     if isinstance(raw.get("maintenance"), dict):

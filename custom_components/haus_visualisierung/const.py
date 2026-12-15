@@ -279,6 +279,19 @@ DEFAULT_LAYOUT: dict = {
         "header": True, "saver": True, # „Einkauf 3“ in der Kopfzeile, „Einkauf: Milch, Brot“ im Bildschirmschoner
         "lists": {},                   # {todo_id: "shop"|"board"|"list"|"-"}, fehlt = nach Namen (Einkauf, Pinnwand, sonst Liste)
     },
+    "musik": {                     # Musik und Medien (musik.py, modules/musik.js): Seite „Musik“, Mini-Player, Kopplungen
+        "enabled": True, "page": True,
+        "mini": True,                  # Mini-Player in Kopfzeile und Cockpit der Übersicht, solange etwas läuft
+        "room": True,                  # Raumkachel/Raumseite: Cover, Zurück und Lautstärke
+        "saver": True,                 # Titel und Cover im Bildschirmschoner des Wandpanels
+        "players": {},                 # {media_player_id: "musik"|"tv"|"-"}, fehlt = automatisch (Fernseher an der Geräteklasse)
+        "favs": [],                    # eigene Favoriten [{n, id, t}] für media_player.play_media (Radio-URL, Playlist …)
+        "ma_favs": True,               # Favoriten aus Music Assistant (Radio, Playlists, Alben)
+        "bell": "leiser",              # beim Klingeln: "leiser" | "pause" | "aus"
+        "bell_vol": 10,                # Lautstärke in % beim Klingeln („leiser“)
+        "bell_s": 60,                  # so lange (s) bleibt es leiser bzw. pausiert, dann wie vorher
+        "pause_modes": [],             # Hausmodi, in denen alle laufenden Player pausieren (z. B. ["abwesend", "urlaub"])
+    },
     "appliances": {                # Haushaltsgeräte: „läuft“/„fertig“, Energie und Kosten je Durchgang (appliances.py)
         "enabled": True,
         "auto": True,                  # ohne Einträge: Leistungssensoren nach Namen (Waschmaschine, Trockner, Spülmaschine)

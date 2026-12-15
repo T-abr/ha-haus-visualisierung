@@ -427,6 +427,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         const own = Object.fromEntries(((layout.displays) || []).filter((d) => d.device).map((d) => [d.device, d.id]));
         return { devices: api.dispDevices.map((x) => ({ ...x, display: own[x.name] || null })), firmware: api.dispFirmware, service: "haus_daten" };
       }
+      // Musik (musik.py): Player (null = Erkennung im Panel) und Favoriten, gesetzt von den Tests
+      if (msg.type.endsWith("/musik")) { api.log.push(["ws", "musik", msg]); return { players: api.musikPlayers || null, favs: api.musikFavs || [] }; }
       if (msg.type.endsWith("/display_bell_test")) { api.log.push(["ws", "display_bell_test", msg]); return { ok: true }; }
       if (msg.type.endsWith("/display_firmware_check")) {
         api.log.push(["ws", "display_firmware_check", msg]);
@@ -667,6 +669,11 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       api.hass = hass; listeners.forEach((l) => l({ ...hass }));
       api.alarmSync();
     },
+    /** Entität neu anlegen (Zustand und Registereintrag, z. B. Player von Music Assistant) */
+    add(eid, state, attrs, area_id = null, reg = {}) {
+      hass.entities = { ...hass.entities, [eid]: { entity_id: eid, area_id, device_id: null, labels: [], hidden: false, entity_category: null, platform: "demo", ...reg } };
+      api.set(eid, state, attrs);
+    },
     /** Websocket getrennt bzw. wieder da: HA reicht ein neues hass-Objekt mit connected weiter. */
     setConnected(v) { hass.connected = !!v; api.hass = hass; listeners.forEach((l) => l({ ...hass })); },
     onChange(l) { listeners.push(l); },
@@ -765,6 +772,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         else if (svc === "close_valve") api.set(e, "closed");
         else if (svc === "select_option") api.set(e, data.option);
         else if (svc === "press") api.set(e, new Date().toISOString());
+        // Media-Player (Seite „Musik“, Raumkacheln)
+        else if (svc === "media_play_pause") api.set(e, st.state === "playing" ? "paused" : "playing");
+        else if (svc === "volume_set") api.set(e, st.state, { volume_level: data.volume_level });
+        else if (svc === "volume_mute") api.set(e, st.state, { is_volume_muted: data.is_volume_muted });
+        else if (svc === "select_source") api.set(e, st.state, { source: data.source });
+        else if (svc === "join") api.set(e, st.state, { group_members: [e, ...data.group_members] });
+        else if (svc === "unjoin") for (const [k, s] of Object.entries(hass.states)) { if ((s.attributes.group_members || []).includes(e)) api.set(k, s.state, { group_members: s.attributes.group_members.filter((x) => x !== e) }); }
       }
     },
   };

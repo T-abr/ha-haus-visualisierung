@@ -8,6 +8,7 @@ import { alertsByArea, alertWatch, CHIP_WATCH, CHIPS } from "./warnungen.js";
 import { heimBadge } from "./heimkommen.js";
 import { dewPoint, outdoorTemp, roomTarget, tempDev } from "./klima.js";
 import { heroAir, setDot, tileAir, updateRoomAir } from "./luft.js";
+import { MS_F } from "./musik.js";
 import { condIcon, condName, dayOf, fcDays, shadeHeadline, shadeHints, W_COND } from "./wetter.js";
 
 /* ------------------------------------------------------------------------ */
@@ -17,6 +18,29 @@ const COVER_TXT = { open: "Offen", closed: "Geschlossen", opening: "Öffnet …"
 const HVAC_TXT = { heating: "Heizt", cooling: "Kühlt", idle: "Bereit", off: "Aus", drying: "Trocknet", fan: "Lüftet", preheating: "Vorheizen" };
 const MEDIA_TXT = { playing: "Spielt", paused: "Pausiert", idle: "Bereit", off: "Aus", on: "An", standby: "Standby", buffering: "Lädt …" };
 const LOCK_TXT = { locked: "Verriegelt", unlocked: "Entriegelt", locking: "Verriegelt …", unlocking: "Entriegelt …", jammed: "Blockiert", open: "Offen", opening: "Öffnet …" };
+
+/** Media-Player in Kachel und Zeile: Cover, Zurück/Weiter nach Fähigkeiten, Play/Pause-Symbol, Lautstärke (Einstellung musik.room) */
+function updateMediaTile(el, ctx, st) {
+  const a = st.attributes, room = (((ctx._layout || {}).musik) || {}).room !== false, off = isUnav(st) || st.state === "off";
+  const ft = Number(a.supported_features) || 0, playing = st.state === "playing" || st.state === "buffering";
+  el.querySelectorAll("[data-ms]").forEach((b) => {
+    const k = b.dataset.ms;
+    if (k === "prev") setHidden(b, !room || off || !(ft & MS_F.PREV));
+    else if (k === "next") setHidden(b, off || !(ft & MS_F.NEXT));
+    else setIcon(b, "ha-icon", playing ? "mdi:pause" : "mdi:play");
+  });
+  const img = el.querySelector(".mcov"), url = room && !off ? a.entity_picture || "" : "";
+  if (img) {
+    if (url && img.getAttribute("src") !== url) { img.onerror = () => { img.hidden = true; }; img.setAttribute("src", url); }
+    setHidden(img, !url);
+  }
+  const s = el.querySelector(".mvol"), canVol = room && !off && !!(ft & MS_F.VOL) && a.volume_level != null;
+  if (s) {
+    setHidden(s, !canVol);
+    const v = String(Math.round(Number(a.volume_level) * 100));
+    if (canVol && ctx.shadowRoot.activeElement !== s && s.value !== v) s.value = v;
+  }
+}
 
 function updateTile(el, ctx) {
   const h = ctx._hass, eid = el.dataset.eid, st = h.states[eid];
@@ -59,6 +83,7 @@ function updateTile(el, ctx) {
       const meta = [a.media_title, a.media_artist].filter(Boolean).join(" · ");
       setText(el, ".tmeta", meta);
       text = MEDIA_TXT[st.state] || fmtState(h, st);
+      updateMediaTile(el, ctx, st);
       break;
     }
     case "lock": {

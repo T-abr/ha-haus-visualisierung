@@ -21,6 +21,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_chang
 
 from .const import DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES
 from .kameras import apply_house_mode as cam_house_mode
+from .musik import apply_house_mode as musik_house_mode
 from .lueftung import apply_house_mode
 
 if TYPE_CHECKING:
@@ -121,6 +122,7 @@ class HouseMode:
             self._cancel_away()
         apply_house_mode(self.hass, self.monitor.layout, mode, old)
         cam_house_mode(self.hass, self.monitor.layout, mode, old)
+        musik_house_mode(self.hass, self.monitor.layout, mode, old)
         # Regeln je Modus: neu auswerten
         self.monitor._rebuild()
         self.monitor._schedule(0)

@@ -37,5 +37,6 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 | Haus Frost | `haus_frost` | am Bereich: frostgefährdeter Raum; an Sensoren: Fühler für „Frostgefahr“ |
 | Haus Briefkasten | `haus_briefkasten` | Kontakt am Briefkasten („Post ist da“; Name mit Entnahme/Tür = Entnahmeklappe) |
 | Haus Lüftung | `haus_lueftung` | Lüftungsanlage ohne Integration „Lüftung CW300“ (Gerät oder Entitäten; Zuordnung nach Art und Name) |
+| Haus Musik | `haus_musik` | Mediaplayer, der als Musik-Player gilt (Seite „Musik“), auch wenn er wie ein Fernseher aussieht; ohne Label erkennt die Visualisierung Fernseher am Gerätetyp bzw. an der Integration |
 
 Entitäten mit dem Label `no_dboard` blendet die Visualisierung aus.

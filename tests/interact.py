@@ -2286,7 +2286,7 @@ def termine():
     st = sc.inner_text() if sc.count() else ""
     check("TE: Schoner – Abfuhr und Termine", "Morgen: Gelbe Tonne, Papier" in st and "Heute 20:00 Elternabend" in st and "Morgen 15:30 Zahnarzt" in st)
     check("TE: Schoner – Tonnenfarbe (gelb)", "#f2c230" in (sc.locator(".svwaste").get_attribute("style") or ""))
-    tp.evaluate(f"(() => {{ const p = {TP}; p._layout = {{ ...p._layout, termine: {{ ...p._layout.termine, saver: false }} }}; p._saverUpdate(5, true); }})()")
+    tp.evaluate(f"(() => {{ const p = {TP}; p._layout = {{ ...p._layout, termine: {{ ...p._layout.termine, saver: false }}, musik: {{ ...p._layout.musik, saver: false }} }}; p._saverUpdate(5, true); }})()")
     check("TE: Schoner abschaltbar", sc.inner_text().strip() == "")
     tp.evaluate(f"{TP}._saverHide()")
     # ohne Kalender-API: nächster Termin aus den Attributen
@@ -2475,6 +2475,100 @@ def listen():
     # Handy
     lp.set_viewport_size({"width": 390, "height": 844}); lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(500)
     check("LS: Handy – kein waagrechter Überstand", lp.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
+    ctx.close()
+
+@gruppe("musik")
+def musik():
+    # ---------- Musik und Medien: Seite „Musik“, Mini-Player, Raumkachel, Schoner, Einstellungen (musik.js) ----------
+    ctx = b.new_context(viewport={"width": 1440, "height": 1000}, locale="de-DE")
+    mp = ctx.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)))
+    LP = "document.querySelector('haus-visualisierung-panel')"
+    mp.goto(dense); mp.wait_for_timeout(500)
+    # Sonos im Wohnzimmer, derselbe Player in Music Assistant (gleicher Name, ohne Raum) und Küche nur in Music Assistant
+    ft = 1 | 4 | 8 | 16 | 32 | 512 | 2048 | 16384 | 524288
+    mp.evaluate("""(ft) => { const a = window.__api, now = new Date().toISOString();
+      a.set('media_player.wohnzimmer_sonos', 'playing', { supported_features: ft, volume_level: 0.4 });
+      a.add('media_player.wohnzimmer_sonos_2', 'playing', { friendly_name: 'Wohnzimmer Sonos', supported_features: ft, volume_level: 0.4,
+        media_title: 'Nachtflug', media_artist: 'Hörspiel', media_duration: 200, media_position: 50, media_position_updated_at: now,
+        source_list: ['Radio', 'Spotify'], source: 'Radio', group_members: ['media_player.wohnzimmer_sonos_2'] }, null, { platform: 'music_assistant' });
+      a.add('media_player.kuche_ma', 'idle', { friendly_name: 'Küche', supported_features: ft, volume_level: 0.2, group_members: [] }, 'kuche', { platform: 'music_assistant' });
+      a.musikFavs = [{ n: 'Radio Bob', id: 'library://radio/1', t: 'radio', q: 'ma', bild: '' }, { n: 'Eigener Stream', id: 'https://x/s.mp3', t: 'music', q: 'ha', bild: '' }];
+      const p = document.querySelector('haus-visualisierung-panel'); p._model = null; p._dirty = true; p._schedule();
+    }""", ft); mp.wait_for_timeout(600)
+    check("MU: Menüpunkt „Musik“", mp.locator(f"{P} .nav[data-to=musik]").count() >= 1)
+    head = mp.locator(f"{P} .mshead")
+    check("MU: Mini-Player in der Kopfzeile mit Titel", head.count() == 1 and head.is_visible() and "Nachtflug" in head.inner_text())
+    card = mp.locator(f"{P} .msov")
+    check("MU: Karte „Musik“ auf der Übersicht", card.count() == 1 and card.is_visible() and "Nachtflug" in card.inner_text() and "Hörspiel" in card.inner_text())
+    # Raumseite: nur der Player von Music Assistant (übernimmt den Raum des Zwillings), mit Lautstärke und Zurück
+    mp.evaluate(f"{LP}._go('raum/wohnzimmer')"); mp.wait_for_timeout(500)
+    room = mp.locator(f"{P} .main")
+    check("MU: Raum – Zwilling ausgeblendet, Music Assistant im Raum", room.locator('[data-eid="media_player.wohnzimmer_sonos"].tile').count() == 0 and room.locator('[data-eid="media_player.wohnzimmer_sonos_2"].tile').count() == 1)
+    t = room.locator('.tile[data-eid="media_player.wohnzimmer_sonos_2"]')
+    check("MU: Raumkachel – Zurück und Lautstärke sichtbar", t.locator('[data-ms=prev]').is_visible() and t.locator('input[data-vol]').count() in (0, 1))
+    # Seite
+    mp.evaluate(f"{LP}._go('musik')"); mp.wait_for_timeout(600)
+    cards = mp.locator(f"{P} .mscard")
+    eids = [cards.nth(i).get_attribute("data-eid") for i in range(cards.count())]
+    check("MU: Seite – Musik-Player, dann Fernseher", eids == ["media_player.kuche_ma", "media_player.wohnzimmer_sonos_2", "media_player.wohnzimmer_tv"] and mp.locator(f"{P} .mssub").count() == 1)
+    wz = mp.locator(f'{P} .mscard[data-eid="media_player.wohnzimmer_sonos_2"]')
+    check("MU: Karte – Titel, Interpret, Raum, Music Assistant, Fortschritt", "Nachtflug" in wz.locator(".mstitle").inner_text() and "Hörspiel" in wz.locator(".msartist").inner_text()
+          and wz.locator(".msma").count() == 1 and wz.locator(".msprog").is_visible() and wz.locator(".mstime .t1").inner_text() == "3:20")
+    check("MU: Lautstärke 40 %", wz.locator(".msvv").inner_text() == "40 %")
+    wz.locator("input[data-vol]").evaluate("e => { e.value = '70'; e.dispatchEvent(new Event('change', { bubbles: true })); }"); mp.wait_for_timeout(300)
+    log = mp.evaluate("window.__api.log")
+    check("MU: Regler stellt die Lautstärke (volume_set)", any(x[0] == "media_player" and x[1] == "volume_set" and x[2].get("volume_level") == 0.7 for x in log))
+    wz.locator("[data-ms=play]").click(); mp.wait_for_timeout(300)
+    check("MU: Play/Pause schaltet", mp.evaluate("window.__api.hass.states['media_player.wohnzimmer_sonos_2'].state") == "paused")
+    wz.locator("select[data-ms-src]").select_option("Spotify"); mp.wait_for_timeout(300)
+    check("MU: Quelle wählen (select_source)", mp.evaluate("window.__api.hass.states['media_player.wohnzimmer_sonos_2'].attributes.source") == "Spotify")
+    chip = wz.locator(".mschip", has_text="Küche")
+    check("MU: Gruppe – Küche als Chip (beide Music Assistant)", chip.count() == 1 and chip.get_attribute("aria-pressed") == "false")
+    chip.click(); mp.wait_for_timeout(300)
+    check("MU: Gruppe – zusammenschalten (join)", wz.locator(".mschip.on", has_text="Küche").count() == 1)
+    wz.locator(".mschip", has_text="Küche").click(); mp.wait_for_timeout(300)
+    check("MU: Gruppe – wieder trennen (unjoin)", wz.locator(".mschip.on").count() == 0)
+    # Favoriten: Music Assistant nur für Player von Music Assistant
+    fav = mp.locator(f"{P} .msfav")
+    fav.locator("[data-act=ms-reload]").click(); mp.wait_for_timeout(300)  # Favoriten kamen nach dem ersten Laden
+    check("MU: Favoriten – beide für den Player von Music Assistant", fav.locator(".msfb").count() == 2)
+    fav.locator(".msfb", has_text="Radio Bob").click(); mp.wait_for_timeout(300)
+    log = mp.evaluate("window.__api.log")
+    check("MU: Favorit spielt über Music Assistant", any(x[0] == "music_assistant" and x[1] == "play_media" and x[2].get("media_id") == "library://radio/1" for x in log))
+    mp.evaluate("""() => { const a = window.__api; a.set('media_player.wohnzimmer_tv', 'on', { supported_features: 512 }); }""")
+    fav.locator("select[data-ms-target]").select_option("media_player.kuche_ma"); mp.wait_for_timeout(300)
+    fav.locator(".msfb", has_text="Eigener Stream").click(); mp.wait_for_timeout(300)
+    log = mp.evaluate("window.__api.log")
+    check("MU: eigener Favorit auf gewähltem Player (play_media)", any(x[0] == "media_player" and x[1] == "play_media" and x[2].get("entity_id") == "media_player.kuche_ma" for x in log))
+    mp.evaluate(f"{LP}._go('')"); mp.wait_for_timeout(400)
+    check("MU: Mini-Player bleibt bei Pause (mit Titel) und zeigt Play", head.is_visible() and head.locator("[data-ms=play] ha-icon").get_attribute("icon") == "mdi:play")
+    # Bildschirmschoner
+    mp.evaluate("window.__api.set('media_player.wohnzimmer_sonos_2', 'playing')")
+    mp.evaluate(f"(() => {{ const p = {LP}; p._saverShow(); }})()"); mp.wait_for_timeout(400)
+    check("MU: Bildschirmschoner – Titel und Player", "Nachtflug" in mp.locator(f"{P} .saver .svcal").inner_text())
+    mp.evaluate(f"{LP}._saverHide()")
+    # Einstellungen: Fernseher ausblenden, Mini-Player aus
+    mp.evaluate(f"{LP}._go('einstellungen/musik-und-medien')"); mp.wait_for_timeout(500); auf(mp)
+    sec = mp.locator(f"{P} .set[data-sec=musik]")
+    check("MU: Einstellungen – eine Zeile je Player", sec.locator("select[data-ms-kind]").count() == 4)
+    check("MU: Einstellungen – Zwilling als „ausgeblendet“ erkennbar", "Zwilling" in sec.locator('select[data-ms-kind="media_player.wohnzimmer_sonos"]').inner_text())
+    sec.locator('select[data-ms-kind="media_player.wohnzimmer_tv"]').select_option("-"); mp.wait_for_timeout(200)
+    sec = mp.locator(f"{P} .set[data-sec=musik]")
+    sec.locator('input[data-set="musik.mini"]').evaluate("e => { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    sec.locator("[data-act=s-ms-mode][data-m=abwesend]").click(); mp.wait_for_timeout(200)
+    mp.locator(f"{P} [data-act=s-ms-fav-add]").click(); mp.wait_for_timeout(200)
+    mp.locator(f'{P} input[data-set="musik.favs.0.n"]').fill("Bob")
+    mp.locator(f'{P} input[data-set="musik.favs.0.id"]').fill("https://bob/stream.mp3")
+    mp.locator(f"{P} [data-act=s-save]").click(); mp.wait_for_timeout(400)
+    saved = mp.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.musik)")
+    check("MU: gespeichert (Art, Mini-Player, Hausmodus, Favorit)", saved and saved["players"].get("media_player.wohnzimmer_tv") == "-" and saved["mini"] is False
+          and saved["pause_modes"] == ["abwesend"] and saved["favs"][0]["id"] == "https://bob/stream.mp3")
+    mp.evaluate(f"{LP}._go('musik')"); mp.wait_for_timeout(500)
+    check("MU: ausgeblendeter Fernseher fehlt", mp.locator(f"{P} .mscard").count() == 2 and mp.locator(f"{P} .mssub").count() == 0)
+    check("MU: Mini-Player aus", mp.locator(f"{P} .mshead").count() == 0)
+    # Handy
+    mp.set_viewport_size({"width": 390, "height": 844}); mp.wait_for_timeout(400)
+    check("MU: Handy – kein waagrechter Überstand", mp.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
     ctx.close()
 
 @gruppe("prognose")

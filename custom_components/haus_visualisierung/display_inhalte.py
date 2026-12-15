@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .alerts import UNAV, is_on, num
+from .display_musik import STATE_TXT as MUSIK_TXT, meta as musik_meta
 from .const import DEFAULT_LAYOUT, DOMAIN
 from .display import (
     C_ACCENT,
@@ -225,6 +226,8 @@ class InhalteMixin:
             self._tile_water(base)
         elif key == "kameras":
             self._tile_cams(base)
+        elif key == "musik":
+            self._tile_musik(base)
         elif key.startswith("entity:"):
             eid = key[7:]
             st = get(eid)
@@ -236,6 +239,9 @@ class InhalteMixin:
                 base["v"] = (de(v, 1).removesuffix(",0") + (f" {unit}" if unit else "")) if v is not None else \
                     {"on": "an", "off": "aus", "open": "offen", "closed": "zu", "unavailable": "nicht erreichbar"}.get(st.state, st.state)
                 base["f"] = C_WARM if is_on(st) else C_DIM
+                if st.domain == "media_player":  # Titel statt Zustand
+                    title, sub = musik_meta(st)
+                    base.update(v=title or MUSIK_TXT.get(st.state, st.state), u=sub, f=C_WARM if st.state == "playing" else C_DIM)
             # Bedienung am Display: a = Tipp schaltet (sofort „…“ als Rückmeldung), w/wa = per langem Tippen stellbar
             if tap_service(eid, st):
                 base["a"] = True

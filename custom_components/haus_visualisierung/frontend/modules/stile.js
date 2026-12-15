@@ -198,6 +198,10 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .tile.climate.heating .tic{color:var(--hv-heat);background:rgba(255,138,61,.2)}
 .tile.climate.heating{border-color:rgba(255,138,61,.3)}
 .tile.media.on .tic{color:var(--hv-accent);background:rgba(90,160,255,.2)}
+.tile.media .tic{position:relative;overflow:hidden}
+.tile.media .tic .mcov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile.media [hidden]{display:none}
+.slider.mvol{accent-color:var(--hv-accent)}
 .tile.alert{border-color:rgba(255,107,91,.42)}
 .tile.alert .tic{color:var(--hv-alert);background:rgba(255,107,91,.2)}
 .tile.presence.on .tic{color:var(--hv-accent);background:rgba(90,160,255,.2)}

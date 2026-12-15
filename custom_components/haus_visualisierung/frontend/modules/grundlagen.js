@@ -33,6 +33,7 @@ const DEFAULT_LAYOUT = {
   weather_alerts: { enabled: true, dwd: [], dwd_min: 2, rain: true, rain_min: 60, rain_mm: 0.3, rain_sensor: "", wind: true, wind_kmh: 50, awnings: [] },
   termine: { enabled: true, header: true, saver: true, page: true, days: 7, evening: 17, cals: {}, colors: {}, names: {} },
   listen: { enabled: true, page: true, card: true, header: true, saver: true, lists: {} },
+  musik: { enabled: true, page: true, mini: true, room: true, saver: true, players: {}, favs: [], ma_favs: true, bell: "leiser", bell_vol: 10, bell_s: 60, pause_modes: [] },
   appliances: { enabled: true, auto: true, items: [] },
   maintenance: { enabled: true, lead_days: 14, cw300: true, tasks: [] },
   displays: [],
@@ -90,6 +91,8 @@ const withDefaults = (l) => {
     termine: { ...DEFAULT_LAYOUT.termine, ...((l && l.termine) || {}), cals: { ...((l && l.termine && l.termine.cals) || {}) },
       colors: { ...((l && l.termine && l.termine.colors) || {}) }, names: { ...((l && l.termine && l.termine.names) || {}) } },
     listen: { ...DEFAULT_LAYOUT.listen, ...((l && l.listen) || {}), lists: { ...((l && l.listen && l.listen.lists) || {}) } },
+    musik: { ...DEFAULT_LAYOUT.musik, ...((l && l.musik) || {}), players: { ...((l && l.musik && l.musik.players) || {}) },
+      favs: Array.isArray(l && l.musik && l.musik.favs) ? l.musik.favs : [], pause_modes: Array.isArray(l && l.musik && l.musik.pause_modes) ? l.musik.pause_modes : [] },
     appliances: { ...DEFAULT_LAYOUT.appliances, ...((l && l.appliances) || {}), items: Array.isArray(l && l.appliances && l.appliances.items) ? l.appliances.items : [] },
     displays: Array.isArray(l && l.displays) ? l.displays : [],
     maintenance: { ...DEFAULT_LAYOUT.maintenance, ...((l && l.maintenance) || {}), tasks: Array.isArray(l && l.maintenance && l.maintenance.tasks) ? l.maintenance.tasks : [] },
@@ -409,6 +412,7 @@ const NAV = [
   ["pflege", "Pflege", "mdi:toolbox-outline"], // Wartung + Batterien, nur mit Aufgaben oder Batterien
   ["kalender", "Kalender", "mdi:calendar-month"], // nur mit Kalendern (kalender.js)
   ["listen", "Listen", "mdi:format-list-checks"], // nur mit To-do-Listen (listen.js)
+  ["musik", "Musik", "mdi:music"], // nur mit Media-Playern (musik.js)
   ["automationen", "Automationen", "mdi:robot"], // nur Administratoren
 ];
 

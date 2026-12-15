@@ -56,8 +56,9 @@ TILES = {
     "lueftung": "Lüftung",
     "wasser": "Wasser heute",
     "kameras": "Kameras",
+    "musik": "Musik",
 }
-PAGES = ("start", "energie", "wetter", "klima", "haus", "termine", "einkauf")
+PAGES = ("start", "energie", "wetter", "klima", "haus", "termine", "einkauf", "musik")
 DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"]
 
 # Farben wie im Panel (stile.js)
@@ -196,6 +197,8 @@ def rc(text: Any, color: str) -> str:
 def tap_service(eid: str, st: State | None) -> tuple[str, str] | None:
     """Dienst für einen Tipp auf eine entity:-Kachel (None = nur anzeigen)."""
     domain = eid.split(".", 1)[0]
+    if domain == "media_player" and st is not None and st.state in ("playing", "paused", "buffering"):
+        return ("media_player", "media_play_pause")
     if domain == "lock":
         return ("lock", "lock" if st and st.state != "locked" else "unlock")
     if domain in PRESS:
@@ -207,7 +210,8 @@ def tap_service(eid: str, st: State | None) -> tuple[str, str] | None:
 
 # Symbole, die die Firmware kennt (tools/icons.txt im Repository ha-haus-display); andere zeigt sie als „?“
 def stell_info(st: State | None) -> tuple[int, str] | None:
-    """Stellbar per langem Tippen am Display? (Wert 0–100, "hell" für dimmbares Licht bzw. "pos" für Rollos mit Position)."""
+    """Stellbar per langem Tippen am Display? (Wert 0–100, "hell" für dimmbares Licht, "pos" für Rollos mit Position,
+    "vol" für die Lautstärke eines Media-Players)."""
     if st is None or st.state in UNAV:
         return None
     if st.domain == "light":
@@ -216,6 +220,9 @@ def stell_info(st: State | None) -> tuple[int, str] | None:
             return None
         b = st.attributes.get("brightness")
         return (round(b / 255 * 100) if st.state == "on" and isinstance(b, (int, float)) else 0), "hell"
+    if st.domain == "media_player" and int(st.attributes.get("supported_features") or 0) & 4:  # VOLUME_SET
+        v = st.attributes.get("volume_level")
+        return (round(float(v) * 100), "vol") if isinstance(v, (int, float)) and st.state != "off" else None
     if st.domain == "cover" and int(st.attributes.get("supported_features") or 0) & 4:  # SET_POSITION
         pos = st.attributes.get("current_position")
         return (int(pos) if isinstance(pos, (int, float)) else (0 if st.state == "closed" else 100)), "pos"
@@ -225,23 +232,23 @@ def stell_info(st: State | None) -> tuple[int, str] | None:
 DISPLAY_ICONS = frozenset({
     "air-conditioner", "airplane", "alarm-light", "alert", "alert-circle", "arrow-left", "battery", "battery-70",
     "bed", "bell", "bell-alert", "biohazard", "blinds", "bottle-wine-outline", "calendar", "calendar-clock", "car",
-    "cctv", "ceiling-light", "chart-donut", "check", "check-circle-outline", "circle-outline", "close", "coffee",
-    "currency-eur", "desk-lamp", "door", "door-closed", "door-open", "doorbell-video", "eye", "fan", "fan-off", "fire",
-    "flash", "floor-lamp", "flower", "garage", "garage-open-variant", "gate", "gauge", "gesture-tap-button", "heat-pump",
-    "help-circle-outline", "home", "home-account", "home-export-outline", "home-lightning-bolt", "home-thermometer",
-    "home-variant", "lamp", "lan-disconnect", "leaf", "led-strip-variant", "lightbulb", "lightbulb-group", "lightbulb-on",
-    "lightbulb-outline", "lightning-bolt", "lock", "lock-alert", "lock-open", "lock-open-variant", "motion-sensor",
-    "music", "newspaper-variant-outline", "palette", "pool", "power", "power-plug", "power-plug-outline",
-    "power-socket-eu", "radiator", "recycle", "robot-vacuum", "script-text", "shield-check", "shield-home",
-    "shield-lock", "shower", "silverware-fork-knife", "snowflake", "sofa", "sofa-outline", "solar-power-variant",
-    "speaker", "speaker-play", "sprinkler", "star", "string-lights", "television", "thermometer", "thermostat",
-    "toggle-switch", "toggle-switch-off-outline", "transmission-tower", "trash-can-outline", "tree-outline",
-    "update", "view-dashboard", "washing-machine", "water", "water-percent", "weather-cloudy", "weather-fog",
+    "cart", "cctv", "ceiling-light", "chart-bar", "chart-donut", "check", "check-circle-outline", "circle-outline",
+    "close", "coffee", "currency-eur", "desk-lamp", "door", "door-closed", "door-open", "doorbell-video", "eye",
+    "fan", "fan-off", "fire", "flash", "floor-lamp", "flower", "garage", "garage-open-variant", "gate", "gauge",
+    "gesture-tap-button", "heat-pump", "help-circle-outline", "home", "home-account", "home-export-outline",
+    "home-lightning-bolt", "home-thermometer", "home-variant", "information-outline", "lamp", "lan-disconnect",
+    "leaf", "led-strip-variant", "lightbulb", "lightbulb-group", "lightbulb-on", "lightbulb-outline",
+    "lightning-bolt", "lock", "lock-alert", "lock-open", "lock-open-variant", "molecule-co2", "motion-sensor",
+    "music", "newspaper-variant-outline", "palette", "pause", "play", "pool", "power", "power-plug",
+    "power-plug-outline", "power-socket-eu", "radiator", "recycle", "robot-vacuum", "script-text", "shield-check",
+    "shield-home", "shield-lock", "shower", "silverware-fork-knife", "skip-next", "skip-previous", "snowflake",
+    "sofa", "sofa-outline", "solar-power-variant", "speaker", "speaker-play", "sprinkler", "star", "string-lights",
+    "swap-horizontal", "television", "thermometer", "thermostat", "toggle-switch", "toggle-switch-off-outline",
+    "transmission-tower", "trash-can-outline", "tree-outline", "update", "view-dashboard", "volume-high",
+    "volume-low", "volume-off", "washing-machine", "water", "water-percent", "weather-cloudy", "weather-fog",
     "weather-hail", "weather-lightning", "weather-lightning-rainy", "weather-night", "weather-partly-cloudy",
     "weather-pouring", "weather-rainy", "weather-snowy", "weather-snowy-rainy", "weather-sunny", "weather-windy",
-    "weather-windy-variant", "window-closed", "window-open-variant", "window-shutter", "window-shutter-open",
-    "molecule-co2",  # CO₂-Ampel der Raumseite (Firmware ab 0.12.0)
-    "cart", "chart-bar", "information-outline",  # Detailansicht und Seite „Einkauf“ (Firmware ab 0.12.0)
+    "weather-windy-variant", "window-closed", "window-open-variant", "window-shutter", "window-shutter-open"
 })
 DOMAIN_ICON = {"light": "lightbulb", "switch": "toggle-switch", "fan": "fan", "cover": "window-shutter", "lock": "lock",
                "climate": "thermostat", "media_player": "television", "scene": "palette", "script": "script-text",

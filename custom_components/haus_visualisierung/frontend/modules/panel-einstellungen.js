@@ -13,6 +13,7 @@ import { heimSettingsHTML } from "./heimkommen.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
+import { localPlayers, msChange } from "./musik.js";
 import { kalCals } from "./kalender.js";
 import { applList } from "./geraete.js";
 import { maintSettingsHTML } from "./wartung.js";
@@ -321,7 +322,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}
         <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div></div>
       ${this._setTermine(D)}
-      ${this._setListen(D)}`;
+      ${this._setListen(D)}
+      ${this._setMusik(D)}`;
     else if (tab === "system") body = systemSettingsHTML(this, D);
 
     return body;
@@ -387,6 +389,51 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Vorausschau<small>Tage, für den Tooltip in der Kopfzeile</small></span><input class="inp s" type="number" min="1" max="14" data-set="termine.days" data-num="1" value="${esc(String(T.days ?? 7))}"><span class="rl">Tage</span></div>
       <div class="fl-title">Kalender</div>
       ${cals.length ? cals.map(row).join("") : '<p class="hint">Keine Kalender gefunden. Waste Collection Schedule oder eine andere Kalender-Integration in Home Assistant einrichten.</p>'}
+    </div>`;
+  }
+
+  /* Musik und Medien: Seite, Mini-Player, Raumkacheln, Schoner, Art je Player, eigene Favoriten, Klingel und Hausmodus */
+  _setMusik(D) {
+    const h = this._hass, S = D.musik || {}, P = S.players || {};
+    const tg = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span><label class="tgl"><input type="checkbox" data-set="musik.${key}" data-bool="1" ${S[key] !== false ? "checked" : ""}><span></span></label></div>`;
+    // automatische Art ohne Einstellung (Zwillinge von Music Assistant fehlen dort, daher alle Player einzeln)
+    const auto = Object.fromEntries(localPlayers(h, { musik: { players: {} } }).map((r) => [r.eid, r.kind]));
+    const all = Object.keys(h.states).filter((e) => e.startsWith("media_player.")).sort((a, b) => entName(h, a).localeCompare(entName(h, b), "de"));
+    const KIND = { musik: "Musik", tv: "Fernseher", "-": "Nicht anzeigen" };
+    const row = (e) => {
+      const plat = ((h.entities || {})[e] || {}).platform || "", a = auto[e] ? KIND[auto[e]] : "Zwilling, ausgeblendet";
+      return `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small class="st">${esc(e)}${plat === "music_assistant" ? " · Music Assistant" : plat ? ` · ${esc(plat)}` : ""}</small></span>
+        <select class="inp" data-ms-kind="${esc(e)}"><option value="">Automatisch (${a})</option>
+        ${Object.entries(KIND).map(([k, t]) => `<option value="${k}" ${P[e] === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+    };
+    const favs = S.favs || [];
+    const TYPES = [["music", "Musik/Stream"], ["playlist", "Playlist"], ["radio", "Radio"], ["album", "Album"], ["url", "Adresse"], ["channel", "Sender (TV)"]];
+    const favRow = (f, i) => `<div class="srow"><input class="inp" data-set="musik.favs.${i}.n" value="${esc(f.n || "")}" placeholder="Name, z. B. Radio Bob" aria-label="Name">
+      <input class="inp w" data-set="musik.favs.${i}.id" value="${esc(f.id || "")}" placeholder="Adresse oder ID, z. B. https://…/stream.mp3" aria-label="Adresse">
+      <select class="inp" data-set="musik.favs.${i}.t" aria-label="Art">${TYPES.map(([k, t]) => `<option value="${k}" ${(f.t || "music") === k ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <button class="btn sm" data-act="s-ms-fav-del" data-i="${i}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></div>`;
+    const pm = S.pause_modes || [];
+    const modes = `<span class="mchips">${HOUSE_MODES.map(([k, t, i]) => `<button class="mchip${pm.includes(k) ? " on" : ""}" data-act="s-ms-mode" data-m="${k}" title="${t}" aria-label="${t}" aria-pressed="${pm.includes(k)}">${icon(i)}</button>`).join("")}</span>`;
+    return `<div class="set glass" data-sec="musik"><h2>${icon("mdi:music")}Musik und Medien</h2>
+      <p class="hint">Alle Media-Player aus Home Assistant, Music Assistant zuerst: Steuert Music Assistant einen Player, den es auch direkt gibt (z. B. Sonos), erscheint er nur einmal. Fernseher erkennt die Visualisierung an der Geräteklasse bzw. Integration, das Label „Haus Musik“ macht einen Player zum Musik-Player.</p>
+      ${tg("enabled", "Musik zeigen")}
+      ${tg("page", "Seite „Musik“", "im Menü, sobald es einen Player gibt: Player je Raum mit Cover, Lautstärke, Quelle, Gruppen und Favoriten")}
+      ${tg("mini", "Mini-Player", "in der Kopfzeile und als Karte auf der Übersicht, solange etwas läuft")}
+      ${tg("room", "Raumkacheln", "Cover, Zurück und Lautstärke an Playern in Räumen")}
+      ${tg("saver", "Im Bildschirmschoner", "Titel und Cover, solange Musik läuft")}
+      <div class="fl-title">Beim Klingeln</div>
+      <div class="srow"><span class="lbl">Laufende Musik<small>danach wieder wie vorher</small></span><select class="inp" data-set="musik.bell">${[["leiser", "leiser stellen"], ["pause", "pausieren"], ["aus", "nichts tun"]].map(([k, t]) => `<option value="${k}" ${(S.bell || "leiser") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="srow"><span class="lbl">Lautstärke beim Klingeln<small>nur „leiser stellen“</small></span><input class="inp s" type="number" min="0" max="50" data-set="musik.bell_vol" data-num="1" value="${esc(String(S.bell_vol ?? 10))}"><span class="rl">%</span></div>
+      <div class="srow"><span class="lbl">Wieder wie vorher nach<small>Sekunden; erneutes Klingeln verlängert</small></span><input class="inp s" type="number" min="10" max="600" data-set="musik.bell_s" data-num="1" value="${esc(String(S.bell_s ?? 60))}"><span class="rl">s</span></div>
+      <div class="fl-title">Hausmodus</div>
+      <div class="srow"><span class="lbl">Alles pausieren bei<small>Musik und Fernseher; keiner gewählt = nie</small></span>${modes}</div>
+      <div class="fl-title">Favoriten</div>
+      ${tg("ma_favs", "Favoriten aus Music Assistant", "Sender, Playlists und Alben, die in Music Assistant mit ♥ markiert sind; spielen auf Playern von Music Assistant")}
+      <p class="hint">Eigene Favoriten spielen auf jedem Player über „Medien abspielen“ (media_player.play_media), z. B. die Adresse eines Radio-Streams.</p>
+      ${favs.map(favRow).join("")}
+      <div class="srow"><button class="pbtn sm" data-act="s-ms-fav-add">${icon("mdi:plus")}Favorit hinzufügen</button></div>
+      <div class="fl-title">Player</div>
+      ${all.length ? all.map(row).join("") : '<p class="hint">Kein Media-Player gefunden.</p>'}
     </div>`;
   }
 
@@ -1083,10 +1130,18 @@ const EinstellungenMixin = (Base) => class extends Base {
     super._onChange(e);
     const t = e.target;
     if (t.dataset && t.dataset.bkFile && e.type === "change") { systemFile(this, t); return; }
+    if (t.dataset && t.dataset.msTarget && e.type === "change") { msChange(this, t); return; }
     if (t.dataset && t.dataset.auto) { autoInput(this, t, e); return; }
     if (t.dataset && (t.dataset.pushExtra || t.dataset.pushPtarget) && e.type === "change" && pushInput(this, t)) return;
     if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
       setSensor(this._draft, t.dataset.sensTgl, t.dataset.eid, t.checked, !!t.dataset.det);
+      this._dirtySettings = true;
+      this._rerenderSettings();
+      return;
+    }
+    if (t.dataset && t.dataset.msKind && e.type === "change" && this._draft) {
+      const S = this._draft.musik = { ...(this._draft.musik || {}) }, P = S.players = { ...(S.players || {}) };
+      if (t.value) P[t.dataset.msKind] = t.value; else delete P[t.dataset.msKind];
       this._dirtySettings = true;
       this._rerenderSettings();
       return;

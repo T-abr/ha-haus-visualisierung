@@ -361,6 +361,13 @@ class HvBase extends HTMLElement {
     if (t.dataset && t.dataset.bri && e.type === "change") {
       this._call("light", "turn_on", { entity_id: t.dataset.bri, brightness_pct: Number(t.value) });
     }
+    // Lautstärke und Quelle eines Media-Players (Raumkachel, Seite „Musik“)
+    if (t.dataset && t.dataset.vol && e.type === "change") {
+      this._call("media_player", "volume_set", { entity_id: t.dataset.vol, volume_level: Math.round(Number(t.value)) / 100 });
+    }
+    if (t.dataset && t.dataset.msSrc && e.type === "change") {
+      this._call("media_player", "select_source", { entity_id: t.dataset.msSrc, source: t.value });
+    }
   }
 
   _more(entityId) {

@@ -19,6 +19,7 @@ import { terminBtnHTML } from "./termine.js";
 import { postBtnHTML } from "./briefkasten.js";
 import { applCardHTML } from "./geraete.js";
 import { lsCardHTML, lsHeadHTML } from "./listen.js";
+import { msCardHTML, msHeadHTML } from "./musik.js";
 import { enDayHTML, energyFlowHTML, enPriceCard, enTrendHTML } from "./energie.js";
 import { waterCardHTML } from "./wasser.js";
 import { ewCardHTML } from "./grundlast.js";
@@ -47,7 +48,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>
       <div><div class="greet"></div><div class="clock"></div><div class="date"></div></div>
       <span class="sp"></span>
-      ${bellHTML(false)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
+      ${bellHTML(false)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<div><div class="wt"></div><div class="wc"></div></div></button>` : ""}
       ${pers ? `<div class="persons">${pers}</div>` : ""}
     </div>`;
@@ -69,7 +70,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     // Handy, Kopfzeile „Kompakt“: Personen als letztes Feld im Raster der Badges, oben bleiben Glocke, Hausmodus und Wetter
     const persIn = !!this._isNarrow && style === "kompakt";
     const persHTML = pers ? `<div class="persons stack${persons.length > 2 ? " many" : ""}">${pers}</div>` : "";
-    const right = `<div class="hright">${bellHTML(false)}${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}
+    const right = `<div class="hright">${bellHTML(false)}${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<span class="wt"></span><span class="wf"></span></button>` : ""}
       ${persIn ? "" : persHTML}</div>`;
     const menu = `<button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>`;
@@ -110,12 +111,12 @@ const AnsichtenMixin = (Base) => class extends Base {
     if (isDense(L) && ov === "fokus") return this._ovFokus(fav);
     if (isDense(L)) {
       const tabs = this._isNarrow ? (this._floorTab && m.floors.some((f) => f.id === this._floorTab) ? this._floorTab : m.floors[0].id) : null;
-      return `${this._topbarDense()}${alertsCardHTML("slim")}${fcastCardHTML(h, L)}${applCardHTML(h, L)}${lsCardHTML(h, L)}${houseHTML(m, L, h, { dense: true, tab: tabs })}
+      return `${this._topbarDense()}${alertsCardHTML("slim")}${fcastCardHTML(h, L)}${applCardHTML(h, L)}${lsCardHTML(h, L)}${msCardHTML(h, L)}${houseHTML(m, L, h, { dense: true, tab: tabs })}
         ${fav.length ? `<div class="secttitle">${icon("mdi:star")}Favoriten</div><div class="glass"><div class="rows favrows">${fav.map((e) => rowHTML(h, e, null)).join("")}</div></div>` : ""}`;
     }
     return `${this._topbar()}${this._chips()}
       ${houseHTML(m, L, this._hass)}
-      ${fcastCardHTML(h, L)}${applCardHTML(h, L)}${lsCardHTML(h, L)}
+      ${fcastCardHTML(h, L)}${applCardHTML(h, L)}${lsCardHTML(h, L)}${msCardHTML(h, L)}
       ${fav.length ? `<div class="secttitle">${icon("mdi:star")}Favoriten</div><div class="glass"><div class="tiles">${fav.map((e) => tileHTML(h, e, null)).join("")}</div></div>` : ""}`;
   }
 
@@ -372,7 +373,7 @@ const AnsichtenMixin = (Base) => class extends Base {
           ${ventSideHTML(m.lueftung, h)}
           ${fcastCardHTML(h, L, "side")}
           ${applCardHTML(h, L, "side")}
-          ${lsCardHTML(h, L, "side")}
+          ${lsCardHTML(h, L, "side")}${msCardHTML(h, L, "side")}
           <div class="glass qcard"><div class="qhead">${icon("mdi:gesture-tap")}Schnellzugriff</div><div class="qbtns">${this._quickBtns()}</div>${scenes ? `<div class="qscenes">${scenes}</div>` : ""}</div>
           ${other.length ? `<div class="glass qcard"><div class="qhead">${icon("mdi:star")}Favoriten</div><div class="rows">${other.map((e) => rowHTML(h, e, null)).join("")}</div></div>` : ""}
         </aside>
@@ -382,7 +383,7 @@ const AnsichtenMixin = (Base) => class extends Base {
   _ovSpalten(fav) {
     const m = this._model, h = this._hass;
     const other = fav.filter((e) => !["scene", "script"].includes(dom(e)));
-    return `${this._topbarDense()}${this._ebar(fav)}${alertsCardHTML("slim")}${fcastCardHTML(h, this._layout)}${applCardHTML(h, this._layout)}${lsCardHTML(h, this._layout)}
+    return `${this._topbarDense()}${this._ebar(fav)}${alertsCardHTML("slim")}${fcastCardHTML(h, this._layout)}${applCardHTML(h, this._layout)}${lsCardHTML(h, this._layout)}${msCardHTML(h, this._layout)}
       <div class="fcols">${m.floors.map((f) => `<section class="fcol glass${f.outdoor ? " out" : ""}" data-u="floor" data-floor="${esc(f.id)}">${this._floorHead(f)}
         <div class="rrows">${f.areas.map(roomRowHTML).join("")}</div></section>`).join("")}</div>
       ${other.length ? `<div class="secttitle">${icon("mdi:star")}Favoriten</div><div class="glass"><div class="rows favrows">${other.map((e) => rowHTML(h, e, null)).join("")}</div></div>` : ""}`;
@@ -393,7 +394,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     const active = focusRooms(h, m, this._layout);
     const calm = m.floors.map((f) => [f, f.areas.filter((a) => !active.includes(a))]).filter(([, l]) => l.length);
     const other = fav.filter((e) => !["scene", "script"].includes(dom(e)));
-    return `${this._topbarDense()}${alertsCardHTML("fokus")}${this._ebar(fav)}${fcastCardHTML(h, this._layout)}${applCardHTML(h, this._layout)}${lsCardHTML(h, this._layout)}
+    return `${this._topbarDense()}${alertsCardHTML("fokus")}${this._ebar(fav)}${fcastCardHTML(h, this._layout)}${applCardHTML(h, this._layout)}${lsCardHTML(h, this._layout)}${msCardHTML(h, this._layout)}
       <div data-u="focus" data-ids="${esc(active.map((a) => a.id).join(","))}">
         ${active.length
           ? `<div class="secttitle">${icon("mdi:flash")}Jetzt aktiv<span class="gc">${active.length} ${active.length === 1 ? "Raum" : "Räume"}</span></div><div class="factive">${active.map((a) => roomTileHTML(a, true, { act: true })).join("")}</div>`
