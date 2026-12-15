@@ -29,7 +29,7 @@ function newDisplay(list) {
   const ids = new Set((list || []).map((d) => d.id));
   let id = "flur", n = 2;
   while (ids.has(id)) id = `flur_${n++}`;
-  return { id, name: n > 2 ? `Flur ${n - 1}` : "Flur", pages: ["start", "energie", "klima", "haus"], tiles: [...DEFAULT_TILES],
+  return { id, name: n > 2 ? `Flur ${n - 1}` : "Flur", pages: ["start", "energie", "klima", "haus"], dock_n: 4, dock: [], tiles: [...DEFAULT_TILES],
     hint: true, bright_day: 80, bright_night: 10, wake: true, device: "", custom: [], saver: false, saver_min: 5, saver_bright: 20, bell: true, alarm: true,
     area: "", motion: "", popup: true };
 }
@@ -41,6 +41,21 @@ function togglePage(d, page) {
   if (on.has(page)) on.delete(page); else on.add(page);
   on.add("start");
   return DISPLAY_PAGES.map(([k]) => k).filter((k) => on.has(k));
+}
+
+/** Dock wie am Handy (Firmware hd::dock_layout): Seiten in Dock-Reihenfolge [[schlüssel, name]], eigene Seiten als eigen:p */
+function dockPages(d) {
+  const on = new Set(d.pages || ["start"]);
+  const own = [...(d.area ? ["Raum"] : []), ...(d.custom || []).map((pg) => pg.name || "Seite")].slice(0, CUSTOM_PAGES);
+  return [...DISPLAY_PAGES.filter(([k]) => k === "start" || on.has(k)), ...own.map((n, p) => [`eigen:${p}`, n])];
+}
+/** Feste Plätze: gewählte Seiten zuerst, Rest in Reihenfolge aufgefüllt; passen alle (höchstens eine mehr), kein „Mehr“ */
+function dockFixed(d) {
+  const all = dockPages(d).map(([k]) => k), n = Math.max(3, Math.min(5, Number(d.dock_n) || 4));
+  const want = all.length <= n + 1 ? all.length : n;
+  const out = [];
+  for (const k of [...(d.dock || []), ...all]) if (out.length < want && all.includes(k) && !out.includes(k)) out.push(k);
+  return out;
 }
 
 /** Kennung beim Umbenennen nachziehen, solange das Display noch nicht gespeichert ist */
@@ -90,6 +105,15 @@ function displaySettingsHTML(ctx, D) {
   const areaList = Object.values(h.areas || {}).map((a) => [a.area_id, a.name || a.area_id]).sort((a, b) => a[1].localeCompare(b[1], "de"));
   const areaOpts = (v) => areaList.map(([id, n]) => `<option value="${esc(id)}" ${id === v ? "selected" : ""}>${esc(n)}</option>`).join("")
     + (v && !areaList.some(([id]) => id === v) ? `<option value="${esc(v)}" selected>${esc(v)} (fehlt)</option>` : "");
+  const dockHTML = (d, i) => {
+    const names = Object.fromEntries(dockPages(d)), fixed = dockFixed(d), n = Math.max(3, Math.min(5, Number(d.dock_n) || 4));
+    const more = Object.keys(names).length > fixed.length;
+    const slots = fixed.map((v, k) => `<div class="dslot"><span class="dsn">${k + 1}</span><select class="inp" data-disp-dock="${i}.${k}">
+      ${Object.entries(names).map(([key, t]) => `<option value="${esc(key)}" ${key === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`).join("");
+    return `<div class="srow dtiles"><span class="lbl">Feste Plätze im Dock<small>${more ? "alle übrigen Seiten öffnet „Mehr“" : "alle Seiten passen ins Dock, kein „Mehr“"}; belegte Seite wählen tauscht die Plätze</small></span>
+      <select class="inp s" data-disp-dock="${i}.n">${[3, 4, 5].map((k) => `<option value="${k}" ${k === n ? "selected" : ""}>${k}</option>`).join("")}</select>
+      <div class="dslots">${slots}</div></div>`;
+  };
   const rows = list.map((d, i) => {
     const eid = `sensor.haus_display_${d.id}`, st = h.states[eid];
     const status = (!saved.has(d.id) ? "noch nicht gespeichert" : st ? `${eid} · Protokoll ${esc(st.state)}` : `${eid} fehlt`)
@@ -99,7 +123,8 @@ function displaySettingsHTML(ctx, D) {
       <div class="srow"><span class="lbl">${icon("mdi:tablet-dashboard")} <b>${esc(d.name || d.id)}</b><small>Kennung <code>${esc(d.id)}</code> · ${status}</small></span>
         <button class="sbtn danger" data-act="s-disp-del" data-i="${i}" aria-label="Display entfernen" title="Display entfernen">${icon("mdi:delete-outline")}</button></div>
       <div class="srow"><span class="lbl">Name</span><input class="inp" data-set="displays.${i}.name" data-disp-name="${i}" value="${esc(d.name || "")}" placeholder="Flur"></div>
-      <div class="srow"><span class="lbl">Seiten<small>Start ist immer dabei; unten im Dock in dieser Reihenfolge</small></span><span class="dpages">${pages}</span></div>
+      <div class="srow"><span class="lbl">Seiten<small>Start ist immer dabei; Wischen blättert in dieser Reihenfolge</small></span><span class="dpages">${pages}</span></div>
+      ${dockHTML(d, i)}
       <div class="srow dtiles"><span class="lbl">Kacheln auf „Start“<small>bis zu vier; „Entität“ zeigt den Zustand und schaltet Licht, Schalter, Rollo oder Schloss</small></span>
         <div class="dslots">${[0, 1, 2, 3].map((k) => tileSel(d, i, k)).join("")}</div></div>
       ${customHTML(d, i)}
@@ -376,6 +401,16 @@ function displayInput(D, t, saved) {
     tiles[k] = `entity:${t.value.trim()}`;
     d.tiles = tiles;
     return false;
+  }
+  if (t.dataset.dispDock) {
+    const [i, k] = t.dataset.dispDock.split("."), d = list[Number(i)];
+    if (!d) return false;
+    if (k === "n") { d.dock_n = Math.max(3, Math.min(5, Number(t.value) || 4)); return true; }
+    const cur = dockFixed(d), j = cur.indexOf(t.value), slot = Number(k);
+    if (j >= 0) cur[j] = cur[slot];  // belegte Seite: Plätze tauschen
+    cur[slot] = t.value;
+    d.dock = cur;
+    return true;
   }
   if (t.dataset.dispName) {
     const d = list[Number(t.dataset.dispName)];

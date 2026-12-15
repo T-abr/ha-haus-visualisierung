@@ -3468,9 +3468,23 @@ def displays():
     mo = pg.locator(f"{P} [data-set='displays.0.motion']")
     mo.fill("binary_sensor.flur_bewegung"); mo.dispatch_event("change"); pg.wait_for_timeout(150)
     pg.locator(f"{P} .tgl:has([data-set='displays.0.popup'])").click(); pg.wait_for_timeout(150)
+    # Dock wie am Handy: 5 Seiten (Start, Energie, Haus, Raum, Wohnzimmer); bei 3 Plätzen kommt „Mehr“, bei 4 passen alle
+    slots = f"{P} [data-disp-dock^='0.']:not([data-disp-dock='0.n'])"
+    pg.locator(f"{P} [data-disp-dock='0.n']").select_option("3"); pg.wait_for_timeout(150)
+    check("WD: Dock – drei feste Plätze, eigene Seiten wählbar", pg.locator(slots).count() == 3
+          and pg.locator(f"{P} [data-disp-dock='0.0'] option").evaluate_all("os => os.map(o => o.value)")
+          == ["start", "energie", "haus", "eigen:0", "eigen:1"])
+    pg.locator(f"{P} [data-disp-dock='0.n']").select_option("4"); pg.wait_for_timeout(150)
+    check("WD: Dock – bei vier Plätzen passen alle, kein Mehr", pg.locator(slots).count() == 5)
+    pg.locator(f"{P} [data-disp-dock='0.n']").select_option("3"); pg.wait_for_timeout(150)
+    pg.locator(f"{P} [data-disp-dock='0.0']").select_option("eigen:1"); pg.wait_for_timeout(150)
+    pg.locator(f"{P} [data-disp-dock='0.2']").select_option("eigen:1"); pg.wait_for_timeout(150)
+    check("WD: Dock – belegte Seite tauscht die Plätze", pg.locator(f"{P} [data-disp-dock='0.0']").input_value() == "haus"
+          and pg.locator(f"{P} [data-disp-dock='0.2']").input_value() == "eigen:1")
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.displays)")
     d = saved[0] if saved else {}
+    check("WD: Dock gespeichert", d.get("dock_n") == 3 and d.get("dock") == ["haus", "energie", "eigen:1"])
     check("WD: Raum, Bewegungsmelder und Popups gespeichert", d.get("area") == "wohnzimmer"
           and d.get("motion") == "binary_sensor.flur_bewegung" and d.get("popup") is False)
     check("WD: gespeichert mit Kennung aus dem Namen, Seiten, Kacheln ohne Lücke", len(saved) == 1 and d["id"] == "kueche_oben" and d["name"] == "Küche Oben"
