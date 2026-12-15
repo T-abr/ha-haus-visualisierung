@@ -105,7 +105,8 @@ const AktionenMixin = (Base) => class extends Base {
       case "kal-shift": case "kal-today": case "kal-day": kalAction(this, act, t); return;
       case "ls-add": case "ls-done": case "ls-undo": case "ls-del": lsAction(this, act, t); return;
       case "ls-clear": lsClear(this, t); return;
-      case "ms-fav": case "ms-mute": case "ms-power": case "ms-join": case "ms-reload": msAction(this, act, t); return;
+      case "ms-fav": case "ms-mute": case "ms-power": case "ms-join": case "ms-reload": case "ms-stage": case "ms-target": case "ms-tab":
+      case "ms-pause-all": case "ms-all": case "ms-unjoin": case "ms-shuffle": case "ms-repeat": msAction(this, act, t); return;
       case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": case "gp-span": case "gp-3d": case "gp-roof": case "gp-front": case "gp-menu": case "gp-zoom":
         gpAction(this, act, t, this._pressAt); return;
       case "auto-set": autoSet(this, t); return;

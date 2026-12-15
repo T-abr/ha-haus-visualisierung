@@ -13,7 +13,7 @@ import { heimSettingsHTML } from "./heimkommen.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
-import { localPlayers, msChange } from "./musik.js";
+import { localPlayers } from "./musik.js";
 import { kalCals } from "./kalender.js";
 import { applList } from "./geraete.js";
 import { maintSettingsHTML } from "./wartung.js";
@@ -1130,7 +1130,6 @@ const EinstellungenMixin = (Base) => class extends Base {
     super._onChange(e);
     const t = e.target;
     if (t.dataset && t.dataset.bkFile && e.type === "change") { systemFile(this, t); return; }
-    if (t.dataset && t.dataset.msTarget && e.type === "change") { msChange(this, t); return; }
     if (t.dataset && t.dataset.auto) { autoInput(this, t, e); return; }
     if (t.dataset && (t.dataset.pushExtra || t.dataset.pushPtarget) && e.type === "change" && pushInput(this, t)) return;
     if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
