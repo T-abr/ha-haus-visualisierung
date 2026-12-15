@@ -178,7 +178,11 @@ const STIL = defCss("musik", `
 .msov .msctl .btn.big ha-icon{--mdc-icon-size:24px}
 .msov .msvol{flex:1;min-width:120px}
 .msov .msrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.sv .svmusik img{width:22px;height:22px;border-radius:5px;object-fit:cover;vertical-align:-5px;margin-right:6px}
+/* Schoner: eine Zeile wie Termine, Cover nur so groß wie die Symbole, Titel gekürzt; mit Fotos dunkler Glas-Chip */
+.saver .svmusik{max-width:min(36em,100%);min-width:0}
+.saver .svmusik img{width:1.2em;height:1.2em;flex:none;border-radius:4px;object-fit:cover}
+.saver .svmusik .svmt{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.saver.ph .svcal .svmusik{padding:4px 14px 4px 8px;border-radius:999px;background:rgba(0,0,0,.35);backdrop-filter:blur(8px)}
 .narrow .msgrid,.narrow .mstv .msgrid,.narrow .mspgrid{grid-template-columns:minmax(0,1fr)}
 `);
 
@@ -677,7 +681,7 @@ function updateCard(el, ctx) {
 }
 
 /* ---------- Bildschirmschoner ---------- */
-/** „♪ Titel – Interpret · Wohnzimmer“ mit kleinem Cover, solange etwas läuft */
+/** „♪ Titel – Interpret · Wohnzimmer“ mit kleinem Cover (Symbolgröße, eine Zeile), solange etwas läuft */
 function saverMusikHTML(h, L) {
   if (mc(L).enabled === false || mc(L).saver === false) return "";
   const r = activePlayer(h, L), st = r ? h.states[r.eid] : null;
@@ -685,7 +689,7 @@ function saverMusikHTML(h, L) {
   useCss(STIL);
   const { title, artist } = metaOf(st), url = coverOf(st);
   const txt = [title, artist].filter(Boolean).join(" – ") || "spielt";
-  return `<span class="svmusik">${url ? `<img src="${esc(url)}" alt="">` : icon("mdi:music")}${esc(`${txt} · ${r.name}`)}</span>`;
+  return `<span class="svmusik">${url ? `<img src="${esc(url)}" alt="">` : icon("mdi:music")}<span class="svmt">${esc(`${txt} · ${r.name}`)}</span></span>`;
 }
 
 /* ---------- Aktionen ---------- */
