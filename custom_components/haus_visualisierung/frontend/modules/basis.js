@@ -9,7 +9,7 @@ import { defCss, useCss } from "./stile.js";
 
 /* Rückmeldung beim Schalten und bei getrennter Verbindung (Kacheln, Knöpfe, Banner) */
 const BUSY_MS = 5000;  // so lange darf ein Gerät brauchen, bevor ein Hinweis kommt
-const VOL_STEP = 2;  // Lautstärke-Stufe in % beim Tipp neben den Regler (Sonos-Art)
+const VOL_STEP = 2;  // Lautstärke-Stufe in % je Druck auf − / + (wie die Sonos-App)
 const HHMM = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
 const STIL = defCss("rueckmeldung", `
 .busy{cursor:progress}
@@ -264,7 +264,6 @@ class HvBase extends HTMLElement {
 
   /* ---------- Bedienung ---------- */
   _onDown(e) {
-    this._volDown(e);
     const t = e.target.closest("[data-long]");
     if (!t || e.target.closest("button, input")) return;
     if (t.dataset.dim) {
@@ -276,41 +275,12 @@ class HvBase extends HTMLElement {
     const at = { clientX: e.clientX, clientY: e.clientY };
     this._longT = setTimeout(() => { this._suppress = true; this._longPress(t, at); }, 550);
   }
-  /**
-   * Lautstärke wie in der Sonos-App: Tipp links neben den Knopf des Reglers = eine Stufe leiser, rechts = lauter.
-   * Wer den Knopf greift oder nach dem Aufsetzen zieht, regelt wie gewohnt. Der Browser springt beim Tipp zuerst an die
-   * Stelle; _volUp setzt den alten Wert zurück, _onChange übergeht diesen Sprung.
-   */
-  _volDown(e) {
-    const t = e.target;
-    this._volTap = null;
-    if (!t || !t.matches || !t.matches("input[type=range][data-vol]") || e.button > 0) return;
-    const r = t.getBoundingClientRect(), min = Number(t.min) || 0, max = Number(t.max) || 100, v = Number(t.value);
-    const thumb = 18, x = r.left + thumb / 2 + ((v - min) / ((max - min) || 1)) * (r.width - thumb);
-    // Knopf großzügig treffen (Finger breiter als Maus)
-    if (Math.abs(e.clientX - x) <= (e.pointerType === "mouse" ? 12 : 20)) return;
-    this._volTap = { el: t, v0: v, dir: e.clientX > x ? 1 : -1, x0: e.clientX, y0: e.clientY };
-  }
-  _volUp(e) {
-    const vt = this._volTap;
-    if (!vt) return;
-    // gezogen: normales Regeln, der Wert beim Loslassen gilt
-    if (!e || e.type !== "pointerup" || Math.abs(e.clientX - vt.x0) > 8 || Math.abs(e.clientY - vt.y0) > 8) { this._volTap = null; return; }
-    const t = vt.el, n = Math.max(Number(t.min) || 0, Math.min(Number(t.max) || 100, vt.v0 + vt.dir * VOL_STEP));
-    t.value = String(vt.v0);
-    // change/input des Browsers folgen erst nach pointerup: bis dahin übergehen
-    setTimeout(() => { if (this._volTap === vt) this._volTap = null; t.value = String(n); }, 0);
-    if (n === vt.v0) return;
-    const ids = t.dataset.vol;
-    this._call("media_player", "volume_set", { entity_id: ids.includes(",") ? ids.split(",") : ids, volume_level: n / 100 });
-  }
   /** Langer Tipp: Detaildialog; im Grundriss (data-long="gp") das Menü des Raums */
   _longPress(t, at) {
     if (t.dataset.long === "gp") { this._pressAt = at; this._action("gp-menu", t); }
     else this._more(t.dataset.eid);
   }
-  _onUp(e) {
-    this._volUp(e);
+  _onUp() {
     clearTimeout(this._longT);
     this._downAt = null;
     const dm = this._dim;
@@ -392,16 +362,33 @@ class HvBase extends HTMLElement {
     if (t.dataset && t.dataset.bri && e.type === "change") {
       this._call("light", "turn_on", { entity_id: t.dataset.bri, brightness_pct: Number(t.value) });
     }
-    // Lautstärke und Quelle eines Media-Players (Raumkachel, Seite „Musik“)
-    // Tipp neben den Regler (Sonos-Art): der Sprung des Browsers zählt nicht, _volUp schaltet eine Stufe
-    if (t.dataset && t.dataset.vol && this._volTap && this._volTap.el === t) return;
-    if (t.dataset && t.dataset.vol && e.type === "change") {
-      // Gruppe (Seite „Musik“): mehrere Player, durch Komma getrennt
-      this._call("media_player", "volume_set", { entity_id: t.dataset.vol.includes(",") ? t.dataset.vol.split(",") : t.dataset.vol, volume_level: Math.round(Number(t.value)) / 100 });
-    }
+    // Quelle eines Media-Players (Seite „Musik“)
     if (t.dataset && t.dataset.msSrc && e.type === "change") {
       this._call("media_player", "select_source", { entity_id: t.dataset.msSrc, source: t.value });
     }
+  }
+
+  /**
+   * Lautstärke − / + (Raumkachel, Seite „Musik“): eine Stufe je Druck. data-vol = Player, bei Gruppen durch Komma
+   * getrennt (alle auf den gemeinsamen Mittelwert ± Stufe). Schnell hintereinander zählt vom zuletzt gesetzten Wert,
+   * nicht vom noch alten Zustand, damit kein Druck verloren geht; die Anzeige daneben folgt sofort.
+   */
+  _volStep(t) {
+    const key = t.dataset.vol || "", ids = key.split(",").filter(Boolean), now = Date.now();
+    const pend = (this._volPend ||= {})[key];
+    let cur;
+    if (pend && now - pend.t < 2500) cur = pend.v;
+    else {
+      const v = ids.map((e) => Number(((this._hass.states[e] || {}).attributes || {}).volume_level)).filter((x) => Number.isFinite(x));
+      if (!v.length) return;
+      cur = Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100);
+    }
+    const n = Math.max(0, Math.min(100, cur + Math.sign(Number(t.dataset.d) || 0) * VOL_STEP));
+    this._volPend[key] = { v: n, t: now };
+    const box = t.closest(".msvol, .mvol");
+    // _pend: Aktualisierer überschreiben die Anzeige erst, wenn der neue Zustand da sein kann
+    if (box) { box._pend = now; setText(box, ".msvv, .mvv", `${n} %`); }
+    if (n !== cur || !pend) this._call("media_player", "volume_set", { entity_id: ids.length > 1 ? ids : ids[0], volume_level: n / 100 });
   }
 
   _more(entityId) {
@@ -498,6 +485,7 @@ class HvBase extends HTMLElement {
         break;
       }
       case "media": this._call("media_player", t.dataset.svc, { entity_id: eid }); break;
+      case "vol": this._volStep(t); break;
       case "lock": {
         const st = h.states[eid];
         if (isOn(st)) { this._call("lock", "lock", { entity_id: eid }, tile, "verriegelt …"); break; }

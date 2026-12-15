@@ -201,7 +201,8 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .tile.media .tic{position:relative;overflow:hidden}
 .tile.media .tic .mcov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile.media [hidden]{display:none}
-.slider.mvol{accent-color:var(--hv-accent)}
+.mvol{position:relative;z-index:2;display:flex;align-items:center;gap:6px;margin-top:8px;color:var(--hv-dim)}
+.mvol .mvv{min-width:44px;text-align:center;font-size:13px;color:var(--hv-text);font-variant-numeric:tabular-nums}
 .tile.alert{border-color:rgba(255,107,91,.42)}
 .tile.alert .tic{color:var(--hv-alert);background:rgba(255,107,91,.2)}
 .tile.presence.on .tic{color:var(--hv-accent);background:rgba(90,160,255,.2)}
