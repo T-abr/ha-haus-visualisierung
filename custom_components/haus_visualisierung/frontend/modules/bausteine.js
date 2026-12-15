@@ -67,7 +67,7 @@ function tileHTML(h, eid, area, opts = {}) {
           <button class="btn sm" data-act="media" data-svc="media_play_pause" data-ms="play" data-eid="${esc(eid)}" title="Wiedergabe oder Pause" aria-label="Wiedergabe oder Pause">${icon("mdi:play-pause")}</button>
           <button class="btn sm" data-act="media" data-svc="media_next_track" data-ms="next" data-eid="${esc(eid)}" title="Nächster Titel" aria-label="Nächster Titel">${icon("mdi:skip-next")}</button></div>
         <span class="tname">${name}</span>${sub}<span class="tmeta"></span><span class="tstate"></span>
-        <input class="slider mvol" type="range" min="0" max="100" step="1" data-act="noop" data-vol="${esc(eid)}" aria-label="Lautstärke" hidden>`);
+        <div class="mvol" hidden>${icon("mdi:volume-high")}<button class="btn sm" data-act="vol" data-d="-1" data-vol="${esc(eid)}" title="Leiser" aria-label="Lautstärke leiser">${icon("mdi:minus")}</button><span class="mvv"></span><button class="btn sm" data-act="vol" data-d="1" data-vol="${esc(eid)}" title="Lauter" aria-label="Lautstärke lauter">${icon("mdi:plus")}</button></div>`);
     case "lock":
       return base("lock", `${head()}<span class="tname">${name}</span>${sub}<span class="tstate"></span>
         <button class="btn lockbtn" data-act="lock" data-eid="${esc(eid)}"></button>`);

@@ -62,8 +62,7 @@ const STIL = defCss("musik", `
 .msctl .btn.on{color:var(--hv-accent)}
 .msctl .btn[hidden],.msvol[hidden],.msx[hidden],.msgrp[hidden]{display:none}
 .msvol{display:flex;align-items:center;gap:8px}
-.msvol input{flex:1;min-width:0;accent-color:var(--hv-accent)}
-.msvol .msvv{width:40px;text-align:right;font-size:12.5px;color:var(--hv-dim);font-variant-numeric:tabular-nums}
+.msvol .msvv{min-width:44px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .msx{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .msx select{flex:1;min-width:140px}
 .msgrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -88,7 +87,7 @@ const STIL = defCss("musik", `
 .msfoot{grid-column:2;align-self:end;display:flex;flex-direction:column;gap:10px;margin-top:16px;min-width:0}
 .msstage .msrow{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .msstage .msctl{justify-content:flex-start;gap:10px}
-.msstage .msvol{flex:1;min-width:180px}
+.msstage .msvol{flex:none}
 .narrow .msstage{grid-template-columns:96px minmax(0,1fr);column-gap:14px;padding:16px;min-height:0}
 .narrow .msstage>.mscov{grid-row:1;width:96px;height:96px;border-radius:14px}
 .narrow .msstage>.mscov ha-icon{--mdc-icon-size:40px}
@@ -96,7 +95,7 @@ const STIL = defCss("musik", `
 .narrow .msstage .msartist{font-size:14px}
 .narrow .msfoot{grid-column:1/-1}
 .narrow .msstage .msctl{justify-content:center;width:100%}
-.narrow .msstage .msvol{min-width:0;width:100%}
+.narrow .msstage .msvol{justify-content:center;width:100%}
 .dense .msstage .msctl .btn{width:52px;height:52px}
 .dense .msstage .msctl .btn.big{width:68px;height:68px}
 .dense .msstage .msctl .btn.big ha-icon{--mdc-icon-size:36px}
@@ -115,7 +114,7 @@ const STIL = defCss("musik", `
 .mstile .mspb{width:38px;height:38px;border-radius:50%;flex:none}
 .mstile.on .mspb{background:var(--hv-accent);color:#0d1117}
 .mstile .msvol .btn{width:28px;height:28px;flex:none}
-.mstile .msvv{display:none}
+.mstile .msvv{min-width:36px;font-size:12.5px}
 .msgrpb{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--hv-accent) 8%,transparent);border:1px dashed color-mix(in srgb,var(--hv-accent) 40%,transparent)}
 .msgh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .msgh>ha-icon{--mdc-icon-size:18px;color:var(--hv-accent)}
@@ -176,7 +175,7 @@ const STIL = defCss("musik", `
 .msov .msctl .btn{width:38px;height:38px}
 .msov .msctl .btn.big{width:44px;height:44px}
 .msov .msctl .btn.big ha-icon{--mdc-icon-size:24px}
-.msov .msvol{flex:1;min-width:120px}
+.msov .msvol{flex:none}
 .msov .msrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 /* Schoner: eine Zeile wie Termine, Cover nur so groß wie die Symbole, Titel gekürzt; mit Fotos dunkler Glas-Chip */
 .saver .svmusik{max-width:min(36em,100%);min-width:0}
@@ -322,7 +321,7 @@ function ctlHTML(eid, big = true, extra = false) {
 function volHTML(eid) {
   const e = esc(eid);
   return `<div class="msvol"><button class="btn sm" data-act="ms-mute" data-eid="${e}" title="Stumm" aria-label="Stumm">${icon("mdi:volume-high")}</button>
-    <input type="range" min="0" max="100" step="1" data-act="noop" data-vol="${e}" aria-label="Lautstärke"><span class="msvv"></span></div>`;
+    <button class="btn sm" data-act="vol" data-d="-1" data-vol="${e}" title="Leiser" aria-label="Lautstärke leiser">${icon("mdi:minus")}</button><span class="msvv"></span><button class="btn sm" data-act="vol" data-d="1" data-vol="${e}" title="Lauter" aria-label="Lautstärke lauter">${icon("mdi:plus")}</button></div>`;
 }
 /** Knöpfe, Lautstärke und Stumm nach Fähigkeiten und Zustand */
 function updateCtl(el, st) {
@@ -351,9 +350,8 @@ function updateCtl(el, st) {
   const a = (st && st.attributes) || {}, canVol = !off && feat(st, F.VOL) && a.volume_level != null;
   setHidden(vol, !canVol);
   if (!canVol) return;
-  const v = Math.round(Number(a.volume_level) * 100), inp = vol.querySelector("input");
-  if (inp && document.activeElement !== inp && !inp.matches(":active") && Number(inp.value) !== v) inp.value = String(v);
-  setText(vol, ".msvv", a.is_volume_muted ? "stumm" : `${v} %`);
+  const v = Math.round(Number(a.volume_level) * 100);
+  if (!(vol._pend > Date.now() - 2500)) setText(vol, ".msvv", a.is_volume_muted ? "stumm" : `${v} %`);
   const mb = vol.querySelector('[data-act="ms-mute"]');
   setHidden(mb, !feat(st, F.MUTE));
   const mi = mb && mb.querySelector("ha-icon"), want = a.is_volume_muted ? "mdi:volume-off" : v < 35 ? "mdi:volume-low" : "mdi:volume-high";
@@ -444,7 +442,7 @@ function grpHTML(rows, list) {
   return `<div class="msgrpb" data-g="${esc(list[0])}"><div class="msgh">${icon("mdi:link-variant")}<b>${esc(namesOf(rows, list).join(" + "))}</b><small>Gruppe</small><span class="sp"></span>
       <button class="mschip" data-act="ms-unjoin" data-eids="${esc(list.slice(1).join(","))}" title="Gruppe auflösen">${icon("mdi:link-variant-off")}Trennen</button></div>
     <div class="mspgrid">${list.map((e) => (by.has(e) ? tileHTML(by.get(e)) : "")).join("")}</div>
-    <div class="msvol msgv"><small>Gemeinsam</small>${icon("mdi:volume-high")}<input type="range" min="0" max="100" step="1" data-act="noop" data-vol="${esc(list.join(","))}" aria-label="Lautstärke der Gruppe"><span class="msvv"></span></div></div>`;
+    <div class="msvol msgv"><small>Gemeinsam</small>${icon("mdi:volume-high")}<button class="btn sm" data-act="vol" data-d="-1" data-vol="${esc(list.join(","))}" title="Leiser" aria-label="Gruppe leiser">${icon("mdi:minus")}</button><span class="msvv"></span><button class="btn sm" data-act="vol" data-d="1" data-vol="${esc(list.join(","))}" title="Lauter" aria-label="Gruppe lauter">${icon("mdi:plus")}</button></div></div>`;
 }
 
 function msPageHTML(p) {
@@ -517,8 +515,7 @@ function updateStage(el, ctx) {
   if (el.dataset.eid !== r.eid) {
     el.dataset.eid = r.eid;
     el.querySelectorAll(".msfoot [data-eid], .mscrumb [data-eid]").forEach((b) => { b.dataset.eid = r.eid; });
-    const inp = el.querySelector(".msrow [data-vol]");
-    if (inp) inp.dataset.vol = r.eid;
+    el.querySelectorAll(".msrow [data-vol]").forEach((b) => { b.dataset.vol = r.eid; });
   }
   updatePlayer(el, ctx);
   const st = h.states[r.eid], rows = msMusic(h, L, false), groups = groupsOf(h, rows);
@@ -559,12 +556,11 @@ function updateFloorMs(el, ctx) {
   const sel = (stageOf(h, L) || {}).eid;
   el.querySelectorAll(".mstile").forEach((t) => updateTileMs(t, h, sel));
   el.querySelectorAll(".msgv").forEach((g) => {
-    const inp = g.querySelector("input"), v = inp.dataset.vol.split(",").map((e) => Number(((h.states[e] || {}).attributes || {}).volume_level)).filter((x) => Number.isFinite(x));
+    const b = g.querySelector("[data-vol]"), v = b.dataset.vol.split(",").map((e) => Number(((h.states[e] || {}).attributes || {}).volume_level)).filter((x) => Number.isFinite(x));
     setHidden(g, !v.length);
     if (!v.length) return;
     const avg = Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100);
-    if (document.activeElement !== inp && !inp.matches(":active") && Number(inp.value) !== avg) inp.value = String(avg);
-    setText(g, ".msvv", `${avg} %`);
+    if (!(g._pend > Date.now() - 2500)) setText(g, ".msvv", `${avg} %`);
   });
 }
 /** Zähler in der Kopfzeile („2 spielen“) bzw. bei den Fernsehern („2 · aus“) */
@@ -675,8 +671,7 @@ function updateCard(el, ctx) {
   setText(el, ".msartist", artist);
   setCover(el, st);
   el.querySelectorAll("[data-eid]").forEach((b) => { if (b.dataset.eid !== r.eid) b.dataset.eid = r.eid; });
-  const inp = el.querySelector("[data-vol]");
-  if (inp && inp.dataset.vol !== r.eid) inp.dataset.vol = r.eid;
+  el.querySelectorAll("[data-vol]").forEach((b) => { if (b.dataset.vol !== r.eid) b.dataset.vol = r.eid; });
   updateCtl(el, st);
 }
 

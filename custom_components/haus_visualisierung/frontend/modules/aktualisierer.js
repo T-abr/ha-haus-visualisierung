@@ -37,8 +37,7 @@ function updateMediaTile(el, ctx, st) {
   const s = el.querySelector(".mvol"), canVol = room && !off && !!(ft & MS_F.VOL) && a.volume_level != null;
   if (s) {
     setHidden(s, !canVol);
-    const v = String(Math.round(Number(a.volume_level) * 100));
-    if (canVol && ctx.shadowRoot.activeElement !== s && s.value !== v) s.value = v;
+    if (canVol && !(s._pend > Date.now() - 2500)) setText(s, ".mvv", a.is_volume_muted ? "stumm" : `${Math.round(Number(a.volume_level) * 100)} %`);
   }
 }
 
