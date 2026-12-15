@@ -75,6 +75,9 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `entitaeten.py` Gerät „Haus Visualisierung“ (`geraet`) und berechnete Entitäten für Automationen (`HausWert`: nach jeder
   Auswertung, Alarmbuch, Takt neu lesen; je Person/Raum über `async_je`); Plattformen `binary_sensor.py`, `button.py`, `sensor.py`
 - `erkennung.py` Rollen-Labels (wie `modules/erkennung.js`)
+- `musik.py` Mediaplayer (Erkennung Musik/TV, Zwillinge von Music Assistant, Favoriten über `music_assistant.get_library`,
+  Klingel leiser/Pause, Hausmodus, Cover 120 px für die Displays `CoverView`, Befehl `musik`); Frontend `modules/musik.js`
+  (Seite „Musik“, Mini-Player Kopfzeile, Karte Übersicht, Schoner; Einstellungen `_setMusik` in `panel-einstellungen.js`)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
   Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante; bei Bedarf per `import()` nachgeladen:
@@ -85,7 +88,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf alle 6 h, Ablage, signierte Auslieferung)
 - Wanddisplay: `display.py` Schnittstelle (`PROTOCOL`, `DISPLAY_ICONS`), Konstanten, Hilfen, Bereinigen; `display_hub.py`
   (`DisplayHub`: Auslöser, Push) mit Mixins `display_daten.py` (Daten sammeln), `display_inhalte.py` (Seiten, Kacheln),
-  `display_meldungen.py` (Wecken, Popups, Klingel), `display_tippen.py` (Tippen, PIN); `display_setup.py` Einrichten/Flashen,
+  `display_meldungen.py` (Wecken, Popups, Klingel), `display_musik.py` (Seite und Kachel Musik), `display_tippen.py` (Tippen, PIN); `display_setup.py` Einrichten/Flashen,
   `update.py` Firmware-Update je Display,
   `firmware.py` Firmware aus GitHub-Releases (prüfen, laden, zwischenspeichern, ausliefern)
 

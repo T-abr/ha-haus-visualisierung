@@ -13,8 +13,8 @@ import { DOMAIN } from "./version.js";
 const DISPLAY_PROTOCOL = 1;
 const DISPLAY_TILES = [["pv_jetzt", "PV jetzt"], ["energie_heute", "Energie heute"], ["klima_mittel", "Raumklima Ø"], ["morgen", "Müll und Termine"],
   ["wetter", "Wetter"], ["meldungen", "Meldungen"], ["geraete", "Haushaltsgeräte"], ["strompreis", "Strompreis"],
-  ["heizung", "Heizung"], ["lueftung", "Lüftung"], ["wasser", "Wasser heute"], ["kameras", "Kameras"]];
-const DISPLAY_PAGES = [["start", "Start"], ["energie", "Energie"], ["wetter", "Wetter"], ["klima", "Klima"], ["haus", "Haus"], ["termine", "Heute"], ["einkauf", "Einkauf"]];
+  ["heizung", "Heizung"], ["lueftung", "Lüftung"], ["wasser", "Wasser heute"], ["kameras", "Kameras"], ["musik", "Musik"]];
+const DISPLAY_PAGES = [["start", "Start"], ["energie", "Energie"], ["wetter", "Wetter"], ["klima", "Klima"], ["haus", "Haus"], ["termine", "Heute"], ["einkauf", "Einkauf"], ["musik", "Musik"]];
 const DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"];
 const FIRMWARE_URL = "https://github.com/T-abr/ha-haus-display";
 /* Eigene Seiten: Grenzen wie display.py (CUSTOM_PAGES, CUSTOM_TILES); Symbole nur aus der Firmware (DISPLAY_ICONS) */

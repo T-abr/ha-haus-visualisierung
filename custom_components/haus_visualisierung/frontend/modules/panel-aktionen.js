@@ -24,6 +24,7 @@ import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
 import { kalAction } from "./kalender.js";
 import { lsAction, lsClear } from "./listen.js";
+import { msAction, msLoad } from "./musik.js";
 import { gpAction } from "./grundriss.js";
 import { valveService } from "./wasser.js";
 import { postClear } from "./briefkasten.js";
@@ -104,6 +105,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "kal-shift": case "kal-today": case "kal-day": kalAction(this, act, t); return;
       case "ls-add": case "ls-done": case "ls-undo": case "ls-del": lsAction(this, act, t); return;
       case "ls-clear": lsClear(this, t); return;
+      case "ms-fav": case "ms-mute": case "ms-power": case "ms-join": case "ms-reload": msAction(this, act, t); return;
       case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": case "gp-span": case "gp-3d": case "gp-roof": case "gp-front": case "gp-menu": case "gp-zoom":
         gpAction(this, act, t, this._pressAt); return;
       case "auto-set": autoSet(this, t); return;
@@ -290,6 +292,14 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-disp-update": updateDevice(this, t); return;
       case "s-disp-fwcheck": checkFirmware(this); return;
       case "s-disp-bell": testBell(this); return;
+      case "s-ms-fav-add": D.musik = { ...D.musik, favs: [...((D.musik && D.musik.favs) || []), { n: "", id: "", t: "music" }] }; break;
+      case "s-ms-fav-del": D.musik = { ...D.musik, favs: ((D.musik && D.musik.favs) || []).filter((_, i) => i !== Number(t.dataset.i)) }; break;
+      case "s-ms-mode": {
+        const cur = (D.musik && D.musik.pause_modes) || [], m = t.dataset.m;
+        const next = cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m];
+        D.musik = { ...D.musik, pause_modes: HOUSE_MODES.map((x) => x[0]).filter((x) => next.includes(x)) };
+        break;
+      }
       case "s-link-add": D.links = [...(D.links || []), { title: "", icon: "mdi:link", path: "", embed: true, mode: "theme" }]; break;
       case "s-link-del": D.links = D.links.filter((_, i) => i !== Number(t.dataset.i)); break;
       case "s-tab": this._setGo(t.dataset.tab, t.dataset.sk); return;
@@ -307,6 +317,8 @@ const AktionenMixin = (Base) => class extends Base {
           this._draftBase = structuredClone(this._layout);
           this._dirtySettings = false;
           this._startCams();
+          // Musik: Player-Arten und eigene Favoriten vom Backend neu holen
+          if (changes.some((c) => c && Array.isArray(c.path) && c.path[0] === "musik")) msLoad(h, true);
           this._dirty = true;
           this._flush();
           this._toast("Gespeichert");

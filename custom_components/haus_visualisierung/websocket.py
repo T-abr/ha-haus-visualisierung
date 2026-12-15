@@ -22,6 +22,7 @@ from .oberflaeche import SIGNAL_VERSION
 from .scenes import async_apply, sanitize_scenes
 from .fotos import IMG_URL as FOTO_URL
 from .klingel import IMG_URL
+from .musik import async_favorites, players as musik_players
 from .zeitleiste import MAX_DAYS, async_timeline
 
 
@@ -56,6 +57,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_fotos_refresh)
     websocket_api.async_register_command(hass, ws_energie_wacht)
     websocket_api.async_register_command(hass, ws_heiz_analyse)
+    websocket_api.async_register_command(hass, ws_musik)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -301,6 +303,15 @@ def ws_appliance_ack(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         connection.send_error(msg["id"], "not_found", "Gerät ist nicht fertig")
         return
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/musik", vol.Optional("neu", default=False): bool})
+@websocket_api.async_response
+async def ws_musik(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Seite „Musik“: Player mit Art und Raum (Zwillinge von Music Assistant zusammengefasst) und Favoriten."""
+    layout = hass.data[DOMAIN]["store"].data
+    favs = await async_favorites(hass, layout, msg["neu"])
+    connection.send_result(msg["id"], {"players": musik_players(hass, layout), "favs": favs})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/post_clear"})

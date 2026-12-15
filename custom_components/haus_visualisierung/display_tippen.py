@@ -193,6 +193,10 @@ class TippenMixin:
                 key = d["tiles"][int(ziel[7:])]
             except (ValueError, IndexError):
                 return
+            if key == "musik":
+                await self.musik_tile_tap()
+                self.schedule(0.5)
+                return
             if key == "lueftung" and (vt := self.vent_target()):
                 try:
                     await self.hass.services.async_call(*vt, blocking=False)
@@ -230,6 +234,9 @@ class TippenMixin:
                 v = max(0, min(100, int(raw)))
                 if inner.startswith("kachel:"):
                     key = d["tiles"][int(inner[7:])]
+                    if key == "musik":
+                        await self.musik_tile_tap(v)
+                        return
                     eid = key[7:] if key.startswith("entity:") else ""
                 else:
                     _p, pi, ki = inner.split(":")
@@ -241,6 +248,8 @@ class TippenMixin:
                 return
             if info[1] == "hell":
                 call = ("light", "turn_on", {"entity_id": eid, "brightness_pct": v}) if v > 0 else ("light", "turn_off", {"entity_id": eid})
+            elif info[1] == "vol":
+                call = ("media_player", "volume_set", {"entity_id": eid, "volume_level": round(v / 100, 2)})
             else:
                 call = ("cover", "set_cover_position", {"entity_id": eid, "position": v})
             try:
@@ -279,6 +288,14 @@ class TippenMixin:
                 await self.hass.services.async_call(*vt, blocking=False)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Display %s: Lüftung nicht umgestellt: %s", did, err)
+        elif ziel.startswith("musik:"):
+            # Seite „Musik“: Play/Pause, Titel, Lautstärke, Favorit, anderer Player
+            await self.musik_tap(d, ziel)
+            if ziel == "musik:wechseln":
+                self.update()
+            else:
+                self.schedule(0.5)
+            return
         elif ziel.startswith("einkauf:"):
             try:
                 await self.shop_done(ziel[8:])

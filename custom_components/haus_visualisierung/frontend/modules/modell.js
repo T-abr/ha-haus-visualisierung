@@ -8,6 +8,7 @@ import { techCfg } from "./technik.js";
 import { outdoorHumId, outdoorTempId, weatherId } from "./klima.js";
 import { energyCfg } from "./energie.js";
 import { priceCfg } from "./strompreis.js";
+import { localPlayers } from "./musik.js";
 
 /* ------------------------------------------------------------------------ */
 /*  Strategy-Logik: aus Registern ein Hausmodell bauen                       */
@@ -89,6 +90,9 @@ function buildModel(h, L) {
     areas.get(a.area_id).icon = areaIcon({ name: a.name, icon: a.icon });
   }
 
+  // Media-Player: Zwillinge von Music Assistant und „nicht zeigen“ weglassen, der Player von Music Assistant übernimmt den Raum
+  const msOn = !L.musik || L.musik.enabled !== false;
+  const msRows = msOn ? new Map(localPlayers(h, L).map((r) => [r.eid, r])) : null;
   const batteries = [];
   for (const eid in h.states) {
     const st = h.states[eid];
@@ -100,7 +104,9 @@ function buildModel(h, L) {
       if (reg.hidden || (reg.entity_category && !isBattery) || hiddenEnts.has(eid)) continue;
       if (reg.labels && reg.labels.some((l) => hideLabels.has(l))) continue;
     }
-    const areaId = reg.area_id || (reg.device_id && devs[reg.device_id] && devs[reg.device_id].area_id) || null;
+    const ms = msRows && eid.startsWith("media_player.") ? msRows.get(eid) : undefined;
+    if (msRows && eid.startsWith("media_player.") && !ms && !pinned) continue;
+    const areaId = reg.area_id || (reg.device_id && devs[reg.device_id] && devs[reg.device_id].area_id) || (ms && ms.area) || null;
     const cat = classify(eid, st, L, pinned);
     if (!cat) continue;
     if (cat === "battery") { batteries.push({ eid, areaId }); continue; }
