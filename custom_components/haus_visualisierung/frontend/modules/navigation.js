@@ -1,7 +1,8 @@
 /* Haus Visualisierung – Navigation: Einträge der Leiste (Seiten, Verknüpfungen, Einstellungen). Am Computer stehen sie
  * links, sortiert und ohne Ausgeblendete (Layout `nav_desktop`); auf dem Handy stehen 4 bis 8 feste Seiten unten
- * (Layout `nav_mobile`), alle übrigen im Blatt „Mehr“. Beides steckt im selben HTML: Welche Einträge sichtbar sind,
- * regelt das CSS über die Klasse `narrow`. Die Alarme stehen nicht in der Leiste, sondern als Glocke oben rechts. */
+ * (Layout `nav_mobile`), alle übrigen im Blatt „Mehr“. Am Wandpanel ebenso, aber mit eigener Auswahl (Layout `nav_wall`)
+ * und, solange es breit genug ist, als Leiste links (Klasse `wnav`). Alles steckt im selben HTML: Welche Einträge
+ * sichtbar sind, regelt das CSS über die Klassen `narrow` und `wnav`. Die Alarme stehen als Glocke oben rechts. */
 
 import { esc, icon, NAV } from "./grundlagen.js";
 import { activeLinks, linkSeg } from "./erkennung.js";
@@ -15,7 +16,9 @@ const N_MIN = 4, N_MAX = 8;
 /** Frühere Seiten, die in „Pflege“ aufgegangen sind (Adressen, Startseite, gespeicherte Leisten) */
 const OLD_VIEWS = { batterien: "pflege", wartung: "pflege" };
 const oldKey = (k) => OLD_VIEWS[k] || k;
-const navCount = (L) => Math.max(N_MIN, Math.min(N_MAX, Math.round(Number(((L && L.nav_mobile) || {}).count)) || N_MIN));
+/** Layout-Schlüssel der festen Seiten: Handy oder Wandpanel */
+const fixKey = (wall) => (wall ? "nav_wall" : "nav_mobile");
+const navCount = (L, key = "nav_mobile") => Math.max(N_MIN, Math.min(N_MAX, Math.round(Number(((L && L[key]) || {}).count)) || N_MIN));
 
 /** Seite „Pflege“: Wartungsaufgaben, quittierte Batteriewechsel oder Batterie-Sensoren vorhanden */
 const careOn = (h, L, model) => maintVisible(L, h) || !!(model && model.batteries && model.batteries.length);
@@ -54,13 +57,13 @@ function desktopGroups(entries, L) {
 }
 const navHidden = (L, key) => key !== "overview" && key !== "einstellungen" && (navD(L).hidden || []).map(oldKey).includes(key);
 
-/** Schlüssel der festen Seiten unten auf dem Handy: gewählte Reihenfolge; was hier nicht verfügbar ist (z. B. Energie ohne
+/** Schlüssel der festen Seiten (Handy unten bzw. Wandpanel, key = nav_mobile | nav_wall): gewählte Reihenfolge; was hier nicht verfügbar ist (z. B. Energie ohne
  *  Daten), wird in Leisten-Reihenfolge aufgefüllt. Passen alle Einträge (höchstens einer mehr als feste Plätze), gibt es kein „Mehr“. */
-function mobileFixed(entries, L) {
-  const n = navCount(L), keys = entries.map((e) => e.key);
+function mobileFixed(entries, L, key = "nav_mobile") {
+  const n = navCount(L, key), keys = entries.map((e) => e.key);
   if (keys.length <= n + 1) return keys;
   const out = [];
-  for (const k of (((L && L.nav_mobile) || {}).pages || []).map(oldKey)) if (keys.includes(k) && !out.includes(k) && out.length < n) out.push(k);
+  for (const k of (((L && L[key]) || {}).pages || []).map(oldKey)) if (keys.includes(k) && !out.includes(k) && out.length < n) out.push(k);
   for (const k of keys) if (out.length < n && !out.includes(k)) out.push(k);
   return out;
 }
@@ -70,7 +73,7 @@ const attrs = (e) => (e.act === "link" ? `data-act="link" data-path="${esc(e.pat
 /** Leiste (links bzw. unten) und Blatt „Mehr“. o: { active, isLink(path), badge(key), wall } */
 function navHTML(h, L, model, isAdmin, o) {
   const entries = navEntries(h, L, model, isAdmin);
-  const fixed = mobileFixed(entries, L), more = entries.filter((e) => !fixed.includes(e.key));
+  const fixed = mobileFixed(entries, L, fixKey(o.wall)), more = entries.filter((e) => !fixed.includes(e.key));
   const on = (e) => (e.act === "link" ? o.isLink(e.path) : o.active === e.key);
   const btn = (e) => {
     const i = fixed.indexOf(e.key);
@@ -85,10 +88,10 @@ function navHTML(h, L, model, isAdmin, o) {
   const moreBadge = more.map((e) => o.badge(e.key)).find(Boolean) || "";
   const moreBtn = more.length ? `<button class="nav nmehr${moreOn ? " active" : ""}" data-act="nav-mehr" title="Weitere Seiten" aria-haspopup="true" aria-expanded="false">${icon("mdi:dots-horizontal-circle-outline")}${moreBadge}<span>Mehr</span></button>` : "";
   const tile = (e) => `<button class="mtile${on(e) ? " active" : ""}" ${attrs(e)}>${icon(e.icon)}${o.badge(e.key)}<span>${esc(e.title)}</span></button>`;
-  const sheet = more.length ? `<div class="msheet" data-act="nav-mehr-zu"><div class="mpanel" data-act="noop" role="dialog" aria-label="Weitere Seiten">
-      <div class="mgrid">${more.map(tile).join("")}${o.wall ? `<button class="mtile" data-act="saver">${icon("mdi:power-sleep")}<span>Ruhe</span></button>` : ""}</div></div></div>` : "";
+  const sheet = more.length ? `<div class="msheet${o.wall ? " wnav" : ""}" data-act="nav-mehr-zu"><div class="mpanel" data-act="noop" role="dialog" aria-label="Weitere Seiten">
+      <div class="mgrid">${more.map(tile).join("")}${o.wall ? `<button class="mtile mruhe" data-act="saver">${icon("mdi:power-sleep")}<span>Ruhe</span></button>` : ""}</div></div></div>` : "";
   const linksShown = G.links.some((e) => !navHidden(L, e.key));
-  return { rail: `<nav class="rail${fixed.length + (more.length ? 1 : 0) > 6 ? " many" : ""}">
+  return { rail: `<nav class="rail${fixed.length + (more.length ? 1 : 0) > 6 ? " many" : ""}${o.wall ? " wnav" : ""}">
           <div class="logo">${o.logo}</div>
           ${main}
           ${links ? `<hr${linksShown ? "" : ' class="nhide"'}>${links}` : ""}
@@ -119,26 +122,30 @@ function navSheet(root, open) {
   if (b) b.setAttribute("aria-expanded", String(o));
 }
 
-/* ---------- Einstellungen: Abschnitt „Navigation auf dem Handy“ ---------- */
-function navSettingsHTML(p, D) {
-  const entries = navEntries(p._hass, D, p._model, true), n = navCount(D);
-  const fixed = mobileFixed(entries, { ...D, nav_mobile: { ...(D.nav_mobile || {}), count: n } });
+/* ---------- Einstellungen: Abschnitte „Navigation auf dem Handy“ und „Navigation am Wandpanel“ ---------- */
+function navSettingsHTML(p, D, wall = false) {
+  const key = fixKey(wall), entries = navEntries(p._hass, D, p._model, true), n = navCount(D, key);
+  const fixed = mobileFixed(entries, { ...D, [key]: { ...(D[key] || {}), count: n } }, key);
   const slots = Array.from({ length: Math.min(n, entries.length) }, (_, i) => {
     const cur = fixed[i] || "";
-    return `<div class="srow"><span class="lbl">Platz ${i + 1}</span><select class="inp" data-navm="${i}">${entries.map((e) => `<option value="${esc(e.key)}" ${cur === e.key ? "selected" : ""}>${esc(e.title)}</option>`).join("")}</select></div>`;
+    return `<div class="srow"><span class="lbl">Platz ${i + 1}</span><select class="inp" data-navm="${i}"${wall ? ' data-wall="1"' : ""}>${entries.map((e) => `<option value="${esc(e.key)}" ${cur === e.key ? "selected" : ""}>${esc(e.title)}</option>`).join("")}</select></div>`;
   }).join("");
-  return `<div class="set glass"><h2>${icon("mdi:cellphone")}Navigation auf dem Handy</h2>
-    <div class="srow"><span class="lbl">Feste Seiten unten<small>alle übrigen Seiten öffnet „Mehr“; die Leiste am Computer stellt „Navigation am Computer“ ein</small></span><select class="inp s" data-navm="count">${Array.from({ length: N_MAX - N_MIN + 1 }, (_, i) => N_MIN + i).map((k) => `<option value="${k}" ${k === n ? "selected" : ""}>${k}</option>`).join("")}</select></div>
+  const head = wall
+    ? `${icon("mdi:tablet")}Navigation am Wandpanel</h2>
+    <div class="srow"><span class="lbl">Feste Seiten<small>gilt für alle Geräte im Wandpanel-Modus · links, im Hochformat unten · alle übrigen Seiten öffnet „Mehr“, „Ruhe“ bleibt immer sichtbar</small></span>`
+    : `${icon("mdi:cellphone")}Navigation auf dem Handy</h2>
+    <div class="srow"><span class="lbl">Feste Seiten unten<small>alle übrigen Seiten öffnet „Mehr“; die Leiste am Computer stellt „Navigation am Computer“ ein, Wandpanels „Navigation am Wandpanel“</small></span>`;
+  return `<div class="set glass"><h2>${head}<select class="inp s" data-navm="count"${wall ? ' data-wall="1"' : ""}>${Array.from({ length: N_MAX - N_MIN + 1 }, (_, i) => N_MIN + i).map((k) => `<option value="${k}" ${k === n ? "selected" : ""}>${k}</option>`).join("")}</select></div>
     ${slots}</div>`;
 }
 
 /** Auswahl im Abschnitt übernehmen: Anzahl ändern oder Platz belegen (schon belegte Seite tauscht den Platz). */
-function navSet(p, D, slot, value) {
-  const entries = navEntries(p._hass, D, p._model, true);
-  const N = D.nav_mobile = { ...(D.nav_mobile || {}) };
+function navSet(p, D, slot, value, wall = false) {
+  const key = fixKey(wall), entries = navEntries(p._hass, D, p._model, true);
+  const N = D[key] = { ...(D[key] || {}) };
   if (slot === "count") N.count = Math.max(N_MIN, Math.min(N_MAX, Number(value) || N_MIN));
-  N.count = navCount(D);
-  const cur = mobileFixed(entries, D).slice(0, N.count);
+  N.count = navCount(D, key);
+  const cur = mobileFixed(entries, D, key).slice(0, N.count);
   if (slot !== "count") {
     const i = Number(slot), j = cur.indexOf(value);
     if (j >= 0) cur[j] = cur[i];

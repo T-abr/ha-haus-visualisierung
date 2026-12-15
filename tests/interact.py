@@ -822,6 +822,38 @@ def handy_navigation():
     ctx.close()
 
 @gruppe("navigation")
+def wandpanel_navigation():
+    # ---------- Wandpanel: eigene feste Seiten links (nav_wall), übrige im Blatt „Mehr“ rechts daneben, „Ruhe“ immer sichtbar ----------
+    ctx = b.new_context(viewport={"width": 1280, "height": 800})
+    wp = ctx.new_page(); wp.on("pageerror", lambda e: errs.append(str(e)))
+    wp.goto(dense + "?wandpanel=1"); wp.wait_for_timeout(700)
+    VIS = f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(n => n.dataset.to ?? n.dataset.path ?? n.dataset.act)"
+    v = wp.evaluate(VIS)
+    check("NW: Standard – 6 feste Seiten, darunter Mehr, unten Ruhe", v[:4] == ["", "licht", "klima", "sicherheit"] and v[-2:] == ["nav-mehr", "saver"] and len(v) == 8
+          and "beschattung" not in v and "einstellungen" not in v and "/solar-visualisierung" not in v)
+    check("NW: Leiste bleibt links", wp.evaluate(f"(() => {{ const r = {R}.querySelector('.rail').getBoundingClientRect(); return r.left < 5 && r.height > 700; }})()"))
+    wp.locator(f"{P} .nmehr").click(); wp.wait_for_timeout(300)
+    tiles = [x.get_attribute("data-to") or x.get_attribute("data-path") for x in wp.locator(f"{P} .msheet .mtile").all() if x.is_visible()]
+    check("NW: Mehr öffnet Kacheln rechts der Leiste (ohne Ruhe)", "beschattung" in tiles and "einstellungen" in tiles and "licht" not in tiles and None not in tiles
+          and wp.evaluate(f"{R}.querySelector('.mpanel').getBoundingClientRect().left >= {R}.querySelector('.rail').getBoundingClientRect().right"))
+    wp.mouse.click(1200, 700); wp.wait_for_timeout(300)
+    check("NW: Tipp daneben schließt das Blatt", "open" not in wp.locator(f"{P} .msheet").get_attribute("class"))
+    wp.locator(f"{P} .nmehr").click(); wp.wait_for_timeout(250)
+    wp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); wp.wait_for_timeout(300); stab(wp, "darstellung", "navigation-am-wandpanel")
+    wp.locator(f'{P} select[data-navm=count][data-wall]').select_option("4"); wp.wait_for_timeout(250)
+    wp.locator(f'{P} select[data-navm="1"][data-wall]').select_option("beschattung"); wp.wait_for_timeout(250)
+    check("NW: eigener Abschnitt mit 4 Plätzen", wp.locator(f"{P} select[data-navm][data-wall]").count() == 5)
+    wp.locator(f"{P} [data-act=s-save]").click(); wp.wait_for_timeout(400)
+    saved = wp.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => [r.layout.nav_wall, r.layout.nav_mobile])")
+    check("NW: gespeichert als nav_wall, Handy unverändert", saved[0]["count"] == 4 and saved[0]["pages"][:2] == ["overview", "beschattung"] and saved[1]["pages"][1] == "licht")
+    v = wp.evaluate(VIS)
+    check("NW: Leiste folgt der Einstellung", v == ["", "beschattung", "klima", "sicherheit", "nav-mehr", "saver"])
+    wp.set_viewport_size({"width": 600, "height": 960}); wp.wait_for_timeout(500)
+    v = wp.evaluate(f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map(n => n.dataset.to ?? n.dataset.act)")
+    check("NW: Hochformat unten mit derselben Auswahl", v == ["", "beschattung", "klima", "sicherheit", "nav-mehr"])
+    ctx.close()
+
+@gruppe("navigation")
 def computer_navigation():
     # ---------- Computer: Leiste sortieren und ausblenden (nav_desktop), Glocke, Schnellzugriff und Sprünge in den Fachseiten ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})

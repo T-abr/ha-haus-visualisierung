@@ -703,7 +703,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .hvbell.active{color:var(--hv-text);box-shadow:inset 0 0 0 1.5px rgba(124,196,255,.5)}
 .dtop .hvbell,.hbar .hvbell,.hero .hvbell{width:34px;height:34px}.dtop .hvbell ha-icon,.hbar .hvbell ha-icon,.hero .hvbell ha-icon{--mdc-icon-size:20px}
 .wrap.bp{position:relative}.hvbell.float{position:absolute;top:0;right:0;z-index:2}.wrap.bp>.ptitle{padding-right:52px}
-.app:not(.narrow) .rail .nhide{display:none}
+.app:not(.narrow) .rail:not(.wnav) .nhide{display:none}
 .altab{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;background:var(--hv-surface);border:1px solid var(--hv-line);color:var(--hv-dim);font-size:13px}
 .altab ha-icon{--mdc-icon-size:16px}.altab.sm{padding:5px 11px;font-size:12px}
 .altab.on{background:rgba(124,196,255,.16);border-color:rgba(124,196,255,.4);color:var(--hv-text)}
@@ -757,6 +757,21 @@ details[open]>summary.shead{padding-bottom:2px}
 .mtile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mtile .nbadge{top:8px}
 @media (prefers-reduced-motion:reduce){.narrow .msheet,.mpanel{transition:none}}
+/* Wandpanel (navigation.js, Layout nav_wall): links nur die festen Seiten, darunter „Mehr“, unten „Ruhe“ und kein
+   Schnellzugriff; das Blatt „Mehr“ öffnet sich rechts neben der Leiste */
+.app:not(.narrow) .rail.wnav .nav{order:var(--o,60)}
+.app:not(.narrow) .rail.wnav .nav.nmore:not(.wallbtn),.app:not(.narrow) .rail.wnav hr{display:none}
+.app:not(.narrow) .rail.wnav .nmehr{display:flex;order:50}
+.app:not(.narrow) .rail.wnav .grow{order:55}
+.app:not(.narrow) .rail.wnav .wallbtn{order:70}
+.app:not(.narrow) .msheet.wnav{display:block;position:absolute;z-index:9;left:88px;top:0;right:0;bottom:0;background:rgba(0,0,0,.45);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.dense:not(.narrow) .msheet.wnav{left:66px}
+.app:not(.narrow) .msheet.wnav.open{opacity:1;visibility:visible}
+.app:not(.narrow) .msheet.wnav .mpanel{left:12px;right:auto;top:12px;bottom:auto;width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);transform:translateX(-14px)}
+.app:not(.narrow) .msheet.wnav.open .mpanel{transform:none}
+.app:not(.narrow) .msheet.wnav .mgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.app:not(.narrow) .msheet.wnav .mruhe{display:none}
+@media (prefers-reduced-motion:reduce){.msheet.wnav{transition:none}}
 /* Handy: Personen nebeneinander statt überlappend */
 .narrow .persons.stack{gap:4px}.narrow .persons.stack .person{margin-left:0;box-shadow:none}
 /* Handy: Energieleiste als festes Raster – nichts rutscht beim Umbrechen nach rechts */

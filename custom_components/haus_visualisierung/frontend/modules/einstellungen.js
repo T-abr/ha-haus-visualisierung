@@ -101,6 +101,7 @@ const SEC_DATA = {
   aussehen: (D) => [D.density, D.header_style, D.overview_style, D.glass],
   "navigation-am-computer": (D) => D.nav_desktop,
   "navigation-auf-dem-handy": (D) => D.nav_mobile,
+  "navigation-am-wandpanel": (D) => D.nav_wall,
   "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick, D.camera_interval],
   "muellabfuhr-und-termine": (D) => D.termine,
   "einkauf-und-pinnwand": (D) => D.listen,

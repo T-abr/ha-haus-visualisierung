@@ -537,9 +537,9 @@ def _lueftung(raw: dict) -> dict:
     return out
 
 
-def _nav_mobile(raw: dict) -> dict:
-    """Leiste unten auf dem Handy: Anzahl fester Seiten (4–8) und ihre Reihenfolge."""
-    out = copy.deepcopy(DEFAULT_LAYOUT["nav_mobile"])
+def _nav_mobile(raw: dict, key: str = "nav_mobile") -> dict:
+    """Feste Seiten auf dem Handy (nav_mobile) bzw. am Wandpanel (nav_wall): Anzahl (4–8) und Reihenfolge."""
+    out = copy.deepcopy(DEFAULT_LAYOUT[key])
     count = raw.get("count")
     if isinstance(count, (int, float)) and not isinstance(count, bool):
         out["count"] = max(4, min(8, int(count)))
@@ -778,6 +778,8 @@ def sanitize(raw: Any) -> dict:
         result["water"] = _water(raw["water"])
     if isinstance(raw.get("nav_mobile"), dict):
         result["nav_mobile"] = _nav_mobile(raw["nav_mobile"])
+    if isinstance(raw.get("nav_wall"), dict):
+        result["nav_wall"] = _nav_mobile(raw["nav_wall"], "nav_wall")
     if isinstance(raw.get("nav_desktop"), dict):
         result["nav_desktop"] = _nav_desktop(raw["nav_desktop"])
     if isinstance(raw.get("lueftung"), dict):
