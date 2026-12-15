@@ -73,14 +73,18 @@ Palette der Visualisierung.
 ### `einstellungen`
 
 ```json
-{"name": "Flur", "seiten": ["start", "energie", "klima", "haus"], "hinweis": true,
+{"name": "Flur", "seiten": ["start", "energie", "klima", "haus"], "dock_n": 4, "dock": ["start", "klima"], "hinweis": true,
  "hell_tag": 80, "hell_nacht": 10, "wecken": true, "nacht": false, "schoner": 5, "schoner_hell": 20}
 ```
 
 `schoner`: Minuten ohne Berührung bis zum Bildschirmschoner (0 = aus), `schoner_hell`: Helligkeit dabei in %
 (gilt die geringere aus Schoner und Tag/Nacht). Ab Firmware 0.4.0.
 
-`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, `einkauf` (Seite „Einkauf“) ab 0.12.0, `musik` (Seite „Musik“) ab 0.13.0, ältere ignorieren sie. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
+`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, `einkauf` (Seite „Einkauf“) ab 0.12.0, `musik` (Seite „Musik“) ab 0.13.0, ältere ignorieren sie.
+`dock_n` (3–5, Standard 4) feste Plätze im Dock, `dock` Seite je Platz (Schlüssel aus `seiten` oder `eigen:0`–`eigen:2`, die
+Raumseite ist `eigen:0`); fehlende Plätze füllt die Firmware in Seitenreihenfolge auf, alle übrigen eingeschalteten Seiten stehen
+im Blatt „Mehr“. Passen alle (höchstens eine mehr als `dock_n`), gibt es kein „Mehr“. Ab Firmware 0.14.0, ältere zeigen alle
+Seiten im Dock. `hell_*` in %, `hell_nacht` gilt, solange `nacht` (Hausmodus
 „Nacht“) wahr ist; 0 = dunkel bis zur Berührung. `wecken`: bei neuer Alarm-Meldung hell schalten.
 
 ### `kopf`
@@ -461,6 +465,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Dock wie am Handy: feste Plätze und „Mehr“, `dock_n`/`dock` in `einstellungen`) | ab 4.5.0 | ab 0.14.0 |
 | 1 (Seite „Musik“, Kachel `musik`, Lautstärke `wa: "vol"`, Ziele `musik:*`) | ab 4.4.0 | ab 0.13.0 |
 | 1 (CO₂-Ampel im Kopf der Raumseite, Feld `l` in `eigene`) | ab 4.2.0 | ab 0.12.0 |
 | 1 (Seite „Termine“ wird „Heute“ mit Wetterzeile, Bereich `heute`) | ab 3.6.0 | ab 0.12.0 |

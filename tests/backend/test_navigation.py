@@ -1,4 +1,4 @@
-"""Navigation: feste Seiten auf dem Handy (nav_mobile) und Leiste am Computer (nav_desktop) werden geprüft gespeichert (pytest tests/backend)."""
+"""Navigation: feste Seiten auf dem Handy (nav_mobile) und am Wandpanel (nav_wall) sowie Leiste am Computer (nav_desktop) werden geprüft gespeichert (pytest tests/backend)."""
 from custom_components.haus_visualisierung.store import sanitize
 
 
@@ -22,3 +22,10 @@ def test_nav_desktop_standard_und_grenzen():
     out = sanitize({"nav_desktop": {"order": ["klima", "klima", 3, "", "link:/protect"], "hidden": ["kalender", None], "foo": 1}})
     assert out["nav_desktop"] == {"order": ["klima", "link:/protect"], "hidden": ["kalender"]}
     assert sanitize({"nav_desktop": {"order": "klima"}})["nav_desktop"]["order"] == []
+
+
+def test_nav_wall_standard_und_grenzen():
+    assert sanitize({})["nav_wall"] == {"count": 6, "pages": ["overview", "licht", "klima", "sicherheit", "energie", "musik"]}
+    out = sanitize({"nav_wall": {"count": 3, "pages": ["musik", "musik", "kalender"]}, "nav_mobile": {"count": 5}})
+    assert out["nav_wall"] == {"count": 4, "pages": ["musik", "kalender"]}
+    assert out["nav_mobile"]["count"] == 5

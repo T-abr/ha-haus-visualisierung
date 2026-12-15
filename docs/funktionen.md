@@ -30,6 +30,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   über dem Seitentitel). Auf dem Handy stehen unten 4 bis 8 feste Seiten mit großen, beschrifteten Knöpfen (Standard:
   Übersicht, Licht, Klima, Sicherheit), alle übrigen Seiten, Verknüpfungen und die Einstellungen öffnet „Mehr“ als
   Kacheln. Anzahl und Seiten je Platz: Einstellungen → Darstellung → „Navigation auf dem Handy“.
+  Am **Wandpanel** bleibt die Leiste links, zeigt aber nur 4 bis 8 eigene feste Seiten (Standard: Übersicht, Licht,
+  Klima, Sicherheit, Energie, Musik), darunter „Mehr“ (übrige Seiten, Schnellzugriff und Einstellungen als Kacheln rechts
+  neben der Leiste) und unten „Ruhe“; im Hochformat steht dieselbe Auswahl unten wie am Handy. Einstellen:
+  Einstellungen → Darstellung → „Navigation am Wandpanel“ (gilt für alle Geräte im Wandpanel-Modus).
 - **Sprünge in den Fachseiten:** Energie hat Knöpfe zu Solar, Klima zu Heizung und Lüftung, Sicherheit zu Kameras
   (jeweils nur, wenn das Panel installiert ist).
 - **Lesbar und barrierearm:** Schrift mindestens 12 px, kräftigerer Kontrast für Nebentexte, sichtbarer Fokusrahmen
@@ -276,7 +280,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   nicht auf seiner Fehlerseite). Eine neue Version der Integration lädt es ebenfalls von selbst.
 - **Nach einem Neustart von Home Assistant** (jeder Browser): War die Visualisierung offen und bleibt Home Assistant
   nach dem Wiederverbinden im Ladekreis hängen, lädt die Seite einmal von selbst neu, sobald die Integration wieder läuft
-  (Panel angemeldet, Home Assistant gestartet) und das Panel nicht binnen weniger Sekunden erscheint. Höchstens einmal
+  (Panel angemeldet, Home Assistant gestartet) und das Panel nicht binnen weniger Sekunden zu sehen ist; ein Tab im
+  Hintergrund wird geprüft, sobald er wieder sichtbar ist. Höchstens einmal
   pro Minute, damit keine Schleife entsteht.
 - **Große Schrift** fürs Wandpanel (Einstellungen → Wandpanel, auch je Gerät): Seiten etwa 15 % größer zum Ablesen aus
   der Entfernung.
@@ -305,7 +310,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   keinen). Ohne Sensor oder unter 10 % wird immer geladen; lädt das Gerät trotz eingeschalteter Steckdose 30 Minuten
   nicht, erscheint eine Warnung. Die Steuerung läuft in Home Assistant, auch wenn am Panel nichts geöffnet ist.
 - **Eigene Wanddisplays** (z. B. 4-Zoll-ESP32-S3 mit ESPHome): Das Display ist ein Client der Visualisierung, Seiten
-  und Kacheln stehen in Einstellungen → Geräte → Wanddisplays. Einrichten ohne Handarbeit: Firmware aus dem Browser
+  und Kacheln stehen in Einstellungen → Geräte → Wanddisplays. Das Dock unten hat wie am Handy 3–5 feste Plätze (Seite je
+  Platz wählbar), alle übrigen Seiten öffnet „Mehr“; Wischen blättert weiter durch alle Seiten. Einrichten ohne Handarbeit: Firmware aus dem Browser
   flashen (Chrome/Edge über HTTPS), WLAN per Improv, Gerät übernehmen und zuordnen, Firmware-Updates über das Netz
   (Update-Entität je Display). Die Firmware lädt Home Assistant selbst aus den GitHub-Releases von ha-haus-display (alle
   6 Stunden und per Knopf „Nach Firmware suchen“), prüft Version, Protokoll und Prüfsummen und hält die zuletzt
@@ -324,7 +330,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   der nächsten Tage und PV-Prognose für morgen, dazu Meldungen mit „Quittieren“, Termine mit Ort und Notiz. Die Werte
   holt die Integration erst beim Antippen aus der Langzeitstatistik. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](../DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0, Seite „Musik“ ab 0.13.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0, Seite „Musik“ ab 0.13.0, Dock mit festen Plätzen und „Mehr“ ab 0.14.0).
 
 ## Einstellungen und Pflege
 

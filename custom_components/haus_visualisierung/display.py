@@ -233,7 +233,7 @@ DISPLAY_ICONS = frozenset({
     "air-conditioner", "airplane", "alarm-light", "alert", "alert-circle", "arrow-left", "battery", "battery-70",
     "bed", "bell", "bell-alert", "biohazard", "blinds", "bottle-wine-outline", "calendar", "calendar-clock", "car",
     "cart", "cctv", "ceiling-light", "chart-bar", "chart-donut", "check", "check-circle-outline", "circle-outline",
-    "close", "coffee", "currency-eur", "desk-lamp", "door", "door-closed", "door-open", "doorbell-video", "eye",
+    "close", "coffee", "currency-eur", "desk-lamp", "door", "door-closed", "door-open", "doorbell-video", "dots-horizontal", "eye",
     "fan", "fan-off", "fire", "flash", "floor-lamp", "flower", "garage", "garage-open-variant", "gate", "gauge",
     "gesture-tap-button", "heat-pump", "help-circle-outline", "home", "home-account", "home-export-outline",
     "home-lightning-bolt", "home-thermometer", "home-variant", "information-outline", "lamp", "lan-disconnect",
@@ -324,6 +324,10 @@ def sanitize_displays(raw: Any) -> list[dict]:
             "id": did,
             "name": str(d.get("name") or did)[:40],
             "pages": pages,
+            # Dock wie am Handy: feste Plätze (3–5), übrige Seiten unter „Mehr“; `dock` = Seite je Platz (Rest automatisch)
+            "dock_n": _int("dock_n", 3, 5, 4),
+            "dock": [k for k in dict.fromkeys(d.get("dock") if isinstance(d.get("dock"), list) else [])
+                     if isinstance(k, str) and (k in pages or re.match(r"^eigen:[0-2]$", k))][:5],
             "tiles": tiles,
             "hint": d.get("hint", True) is not False,
             "bright_day": _int("bright_day", 10, 100, 80),

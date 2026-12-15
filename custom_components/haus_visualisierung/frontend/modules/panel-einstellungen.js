@@ -314,6 +314,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
       ${navDesktopHTML(this, D)}
       ${navSettingsHTML(this, D)}
+      ${navSettingsHTML(this, D, true)}
       <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>
         <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
@@ -1171,7 +1172,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       markDirty(this, (k) => this._tabDirty(k));
       return;
     }
-    if (t.dataset && (t.dataset.dispTile || t.dataset.dispEnt) && e.type === "change" && this._draft) {
+    if (t.dataset && (t.dataset.dispTile || t.dataset.dispEnt || t.dataset.dispDock) && e.type === "change" && this._draft) {
       const redraw = displayInput(this._draft, t, this._layout.displays);
       this._dirtySettings = true;
       if (redraw) { this._rerenderSettings(); return; }
@@ -1197,7 +1198,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       return;
     }
     if (t.dataset && t.dataset.navm !== undefined && e.type === "change" && this._draft) {
-      navSet(this, this._draft, t.dataset.navm, t.value);
+      navSet(this, this._draft, t.dataset.navm, t.value, !!t.dataset.wall);
       this._dirtySettings = true;
       this._rerenderSettings();
       return;
