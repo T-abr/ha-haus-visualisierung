@@ -130,16 +130,37 @@ async def test_befehl_musik_mit_favoriten(hass: HomeAssistant, hass_ws_client) -
     await ws.send_json({"id": 1, "type": f"{DOMAIN}/musik"})
     res = (await ws.receive_json())["result"]
     assert [p["eid"] for p in res["players"]] == [H["ma_k"], H["ma"], H["tv"]]
-    assert {c.data["media_type"] for c in lib} == {"radio", "playlist", "album"} and lib[0].data["favorite"] is True
+    assert {c.data["media_type"] for c in lib} == {"radio", "playlist", "album", "artist", "track", "podcast"}
+    assert lib[0].data["favorite"] is True
     assert res["favs"][0] == {"n": "Radio Bob", "id": "library://radio/1", "t": "radio", "q": "ma", "bild": "http://ma/bob.jpg"}
     assert res["favs"][-1] == {"n": "Bob", "id": "https://bob/stream.mp3", "t": "music", "q": "ha", "bild": ""}
-    assert len(res["favs"]) == 4  # je Art ein Radio Bob (Mock) + eigener
+    assert len(res["favs"]) == 7  # je Art ein Radio Bob (Mock) + eigener
     # Zwischenspeicher: kein neuer Abruf ohne „neu“
     n = len(lib)
     await ws.send_json({"id": 2, "type": f"{DOMAIN}/musik"})
     await ws.receive_json()
     assert len(lib) == n
     ma.mock_state(hass, ConfigEntryState.NOT_LOADED)  # sonst lädt das Aufräumen die echte Integration
+
+
+async def test_favoriten_ohne_geladenes_music_assistant(hass: HomeAssistant, hass_ws_client) -> None:
+    """Music Assistant lädt nach der Visualisierung: die leere Liste wird nicht zwischengespeichert."""
+    _house(hass)
+    ma = MockConfigEntry(domain=MA_PLATFORM, title="Music Assistant")
+    ma.add_to_hass(hass)
+    ma.mock_state(hass, ConfigEntryState.SETUP_RETRY)  # Music Assistant wartet noch auf seinen Server
+    lib = async_mock_service(hass, MA_PLATFORM, "get_library", supports_response=SupportsResponse.ONLY,
+                             response={"items": [{"name": "Lieblingssong", "uri": "library://track/7", "media_type": "track", "image": None}]})
+    await _setup(hass)
+    _FAV.update(at=0.0, items=[], task=None)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": f"{DOMAIN}/musik"})
+    assert (await ws.receive_json())["result"]["favs"] == [] and lib == []
+    ma.mock_state(hass, ConfigEntryState.LOADED)
+    await ws.send_json({"id": 2, "type": f"{DOMAIN}/musik"})
+    favs = (await ws.receive_json())["result"]["favs"]
+    assert {"n": "Lieblingssong", "id": "library://track/7", "t": "track", "q": "ma", "bild": ""} in favs
+    ma.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
 async def test_display_musik(hass: HomeAssistant) -> None:

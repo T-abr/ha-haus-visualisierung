@@ -7,8 +7,9 @@
   denselben Player auch direkt (Sonos, Cast, AirPlay …: gleicher Name oder gleiche unique_id), zählt nur der von Music
   Assistant („Zwilling“); er übernimmt den Raum des Zwillings, falls er selbst keinen hat. Ausnahme: der Zwilling ist in
   den Einstellungen ausdrücklich als Musik oder Fernseher eingetragen.
-- Favoriten: aus Music Assistant (``music_assistant.get_library`` mit ``favorite``: Radio, Playlists, Alben; nur für
-  Player von Music Assistant) und eigene (``musik.favs``, gespielt per ``media_player.play_media``).
+- Favoriten: aus Music Assistant (``music_assistant.get_library`` mit ``favorite``: Sender, Playlists, Alben, Künstler,
+  Titel, Podcasts; nur für Player von Music Assistant; ist Music Assistant noch nicht geladen oder schlägt der Abruf fehl,
+  wird beim nächsten Mal erneut gefragt statt eine leere Liste zwischenzuspeichern) und eigene (``musik.favs``, gespielt per ``media_player.play_media``).
 - Klingel (``klingel.py`` ruft ``async_ring``): laufende Musik leiser bzw. pausieren, nach ``bell_s`` wieder wie vorher.
 - Hausmodus (``mode.py`` ruft ``apply_house_mode``): in den Modi aus ``pause_modes`` alle laufenden Player pausieren.
 - ``CoverView``: Cover eines Players verkleinert als JPEG (Wanddisplay, Seite „Musik“), mit dem Zugangsschlüssel der
@@ -42,9 +43,10 @@ PLAYING = ("playing", "buffering")
 TV_PLATFORMS = {"webostv", "samsungtv", "androidtv", "androidtv_remote", "bravia", "braviatv", "philips_js", "vizio",
                 "panasonic_viera", "roku", "apple_tv", "kodi", "plex", "jellyfin", "emby", "firetv", "lg_netcast", "hisense_aehdtv"}
 # Favoriten aus Music Assistant: diese Arten, je höchstens FAV_MAX
-FAV_TYPES = ("radio", "playlist", "album")
+FAV_TYPES = ("radio", "playlist", "album", "artist", "track", "podcast")
 FAV_MAX = 12
 FAV_TTL = 600  # Sekunden
+FAV_RETRY = 60  # Sekunden bis zum nächsten Versuch, wenn der Abruf fehlschlug
 COVER_EDGE = 120  # Kantenlänge des Covers am Display
 _NORM = re.compile(r"[^a-z0-9]+")
 # media_player.supported_features
@@ -162,23 +164,32 @@ async def _async_load_ma(hass: HomeAssistant) -> None:
     try:
         entries = [e for e in hass.config_entries.async_entries(MA) if e.state.value == "loaded"]
         if not entries or not hass.services.has_service(MA, "get_library"):
-            _FAV["items"] = []
+            # Music Assistant (noch) nicht geladen, z. B. kurz nach dem Start: nichts merken, beim nächsten Mal neu fragen
+            _FAV["items"], _FAV["at"] = [], 0.0
             return
-        out: list[dict] = []
-        for typ in FAV_TYPES:
+
+        async def lesen(typ: str) -> list[dict] | None:
             try:
                 res = await hass.services.async_call(MA, "get_library", {
                     "config_entry_id": entries[0].entry_id, "media_type": typ, "favorite": True, "limit": FAV_MAX,
                     "order_by": "name"}, blocking=True, return_response=True)
             except Exception as err:  # noqa: BLE001 – ältere Music-Assistant-Versionen, Server weg
                 _LOGGER.debug("Music Assistant: Favoriten (%s) nicht lesbar: %s", typ, err)
-                continue
+                return None
+            out: list[dict] = []
             for it in (res or {}).get("items") or []:
                 if isinstance(it, dict) and it.get("uri") and it.get("name"):
                     img = it.get("image")
                     out.append({"n": str(it["name"])[:60], "id": str(it["uri"]), "t": typ, "q": "ma",
                                 "bild": img if isinstance(img, str) else ""})
-        _FAV["items"] = out
+            return out
+
+        teile = await asyncio.gather(*(lesen(t) for t in FAV_TYPES))
+        if all(t is None for t in teile):
+            _LOGGER.warning("Music Assistant: Favoriten nicht lesbar, neuer Versuch in %s s", FAV_RETRY)
+            _FAV["at"] = time.time() - FAV_TTL + FAV_RETRY
+            return  # bisherige Liste behalten
+        _FAV["items"] = [f for t in teile for f in t or []]
     finally:
         _FAV["task"] = None
 

@@ -624,7 +624,7 @@ function updateFavs(el, ctx) {
   const list = all.filter((f) => !TAB || favKind(f) === TAB);
   if (!list.length) {
     const any = (DATA.favs || []).length;
-    setHtml(box, `<span class="msnone">${any ? "Die Favoriten von Music Assistant spielen nur auf Playern von Music Assistant." : "Noch keine Favoriten. In Music Assistant Sender, Playlists oder Alben mit ♥ markieren oder unter Einstellungen → Musik und Medien eigene eintragen."}</span>`);
+    setHtml(box, `<span class="msnone">${any ? "Die Favoriten von Music Assistant spielen nur auf Playern von Music Assistant." : "Noch keine Favoriten. In Music Assistant Sender, Playlists, Alben, Künstler oder Titel mit ♥ markieren oder unter Einstellungen → Musik und Medien eigene eintragen."}</span>`);
     return;
   }
   setHtml(box, list.map((f) => {
