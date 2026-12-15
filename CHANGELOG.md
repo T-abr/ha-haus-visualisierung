@@ -2,6 +2,28 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.4.1 – 2026-12-15
+
+### Behoben
+- Bildschirmschoner: Das Cover der laufenden Musik erschien in voller Größe und verdeckte das Foto. Die Musik steht jetzt
+  wie Termine und Einkauf als eine Zeile mit Cover in Symbolgröße, lange Titel werden gekürzt; mit Fotos als dunkler Glas-Chip.
+
+### Verbessert
+- Seite „Musik“ neu gestaltet wie Licht und Raumseite: Zähler mit „Alle pausieren“ und „Überall abspielen“, Bühne
+  „Läuft gerade“ mit großem Cover (unscharf im Hintergrund), Zufall und Wiederholen, Player je Etage als Kacheln
+  (Tipp holt sie auf die Bühne), Gruppen als ein Block mit gemeinsamer Lautstärke und „Trennen“, Favoriten mit Reitern
+  und Raum-Chips „Abspielen in“, Fernseher eingeklappt; große Monitore zweispaltig, am Handy wischbare Favoriten.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` (ein Lauf): Aufbau Übersicht 23–39 ms, Raumseite 14 ms, Licht 46 ms, Klima 71 ms,
+  Energie 25 ms, Alarme 18 ms; hass-Setter Übersicht 22–37 µs, Unterseiten 0,7–32 µs; Aktualisierer auf der Übersicht
+  480 pro Minute, keine Neuaufbauten. Der Musik-Eintrag im Schoner ändert die Messwerte nicht; Licht und Energie sind
+  schneller als bei 4.3.1, die Klimaseite langsamer (Einzelmessung, Container schwankt stark).
+
+### Tests
+- Bedienprüfung „musik“: Cover im Schoner höchstens Symbolgröße, langer Titel bleibt einzeilig.
+- Bedienprüfung „musik“ an die neue Seite angepasst (Bühne, Kacheln, Gruppe, gemeinsame Lautstärke, Reiter, „Überall“).
+
 ## 4.4.0 – 2026-12-15
 
 ### Neu
