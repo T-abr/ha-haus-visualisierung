@@ -266,6 +266,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Mini-Player** in der Kopfzeile und Karte „Musik“ auf der Übersicht: was gerade läuft, mit Play/Pause und Weiter,
   ein Tipp öffnet die Seite „Musik“. Gewählt wird der Player, der spielt (im Raum zuerst), sonst ein pausierter.
 - **Räume:** Kachel und Zeile eines Mediaplayers mit Cover, Titel, Zurück/Play/Weiter und Lautstärkeregler.
+- **Lautstärkeregler wie in der Sonos-App** (überall: Bühne, Kacheln, Gruppen, Räume): ein Tipp links neben den Knopf
+  macht eine Stufe (2 %) leiser, rechts eine Stufe lauter, statt an die Stelle zu springen; den Knopf ziehen regelt wie gewohnt.
 - **Kopplung:** Beim Klingeln wird Musik leiser (einstellbar, z. B. auf 10 % für 60 s, danach wie vorher) oder pausiert;
   in gewählten Hausmodi (z. B. Abwesend, Urlaub) pausieren alle Player. Gute Nacht und Abwesend schalten wie bisher.
 - **Bildschirmschoner** des Wandpanels zeigt Titel und Cover der laufenden Musik (abschaltbar).

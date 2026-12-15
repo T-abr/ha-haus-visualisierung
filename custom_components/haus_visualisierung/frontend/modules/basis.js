@@ -9,6 +9,7 @@ import { defCss, useCss } from "./stile.js";
 
 /* Rückmeldung beim Schalten und bei getrennter Verbindung (Kacheln, Knöpfe, Banner) */
 const BUSY_MS = 5000;  // so lange darf ein Gerät brauchen, bevor ein Hinweis kommt
+const VOL_STEP = 2;  // Lautstärke-Stufe in % beim Tipp neben den Regler (Sonos-Art)
 const HHMM = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
 const STIL = defCss("rueckmeldung", `
 .busy{cursor:progress}
@@ -263,6 +264,7 @@ class HvBase extends HTMLElement {
 
   /* ---------- Bedienung ---------- */
   _onDown(e) {
+    this._volDown(e);
     const t = e.target.closest("[data-long]");
     if (!t || e.target.closest("button, input")) return;
     if (t.dataset.dim) {
@@ -274,12 +276,41 @@ class HvBase extends HTMLElement {
     const at = { clientX: e.clientX, clientY: e.clientY };
     this._longT = setTimeout(() => { this._suppress = true; this._longPress(t, at); }, 550);
   }
+  /**
+   * Lautstärke wie in der Sonos-App: Tipp links neben den Knopf des Reglers = eine Stufe leiser, rechts = lauter.
+   * Wer den Knopf greift oder nach dem Aufsetzen zieht, regelt wie gewohnt. Der Browser springt beim Tipp zuerst an die
+   * Stelle; _volUp setzt den alten Wert zurück, _onChange übergeht diesen Sprung.
+   */
+  _volDown(e) {
+    const t = e.target;
+    this._volTap = null;
+    if (!t || !t.matches || !t.matches("input[type=range][data-vol]") || e.button > 0) return;
+    const r = t.getBoundingClientRect(), min = Number(t.min) || 0, max = Number(t.max) || 100, v = Number(t.value);
+    const thumb = 18, x = r.left + thumb / 2 + ((v - min) / ((max - min) || 1)) * (r.width - thumb);
+    // Knopf großzügig treffen (Finger breiter als Maus)
+    if (Math.abs(e.clientX - x) <= (e.pointerType === "mouse" ? 12 : 20)) return;
+    this._volTap = { el: t, v0: v, dir: e.clientX > x ? 1 : -1, x0: e.clientX, y0: e.clientY };
+  }
+  _volUp(e) {
+    const vt = this._volTap;
+    if (!vt) return;
+    // gezogen: normales Regeln, der Wert beim Loslassen gilt
+    if (!e || e.type !== "pointerup" || Math.abs(e.clientX - vt.x0) > 8 || Math.abs(e.clientY - vt.y0) > 8) { this._volTap = null; return; }
+    const t = vt.el, n = Math.max(Number(t.min) || 0, Math.min(Number(t.max) || 100, vt.v0 + vt.dir * VOL_STEP));
+    t.value = String(vt.v0);
+    // change/input des Browsers folgen erst nach pointerup: bis dahin übergehen
+    setTimeout(() => { if (this._volTap === vt) this._volTap = null; t.value = String(n); }, 0);
+    if (n === vt.v0) return;
+    const ids = t.dataset.vol;
+    this._call("media_player", "volume_set", { entity_id: ids.includes(",") ? ids.split(",") : ids, volume_level: n / 100 });
+  }
   /** Langer Tipp: Detaildialog; im Grundriss (data-long="gp") das Menü des Raums */
   _longPress(t, at) {
     if (t.dataset.long === "gp") { this._pressAt = at; this._action("gp-menu", t); }
     else this._more(t.dataset.eid);
   }
-  _onUp() {
+  _onUp(e) {
+    this._volUp(e);
     clearTimeout(this._longT);
     this._downAt = null;
     const dm = this._dim;
@@ -362,6 +393,8 @@ class HvBase extends HTMLElement {
       this._call("light", "turn_on", { entity_id: t.dataset.bri, brightness_pct: Number(t.value) });
     }
     // Lautstärke und Quelle eines Media-Players (Raumkachel, Seite „Musik“)
+    // Tipp neben den Regler (Sonos-Art): der Sprung des Browsers zählt nicht, _volUp schaltet eine Stufe
+    if (t.dataset && t.dataset.vol && this._volTap && this._volTap.el === t) return;
     if (t.dataset && t.dataset.vol && e.type === "change") {
       // Gruppe (Seite „Musik“): mehrere Player, durch Komma getrennt
       this._call("media_player", "volume_set", { entity_id: t.dataset.vol.includes(",") ? t.dataset.vol.split(",") : t.dataset.vol, volume_level: Math.round(Number(t.value)) / 100 });
