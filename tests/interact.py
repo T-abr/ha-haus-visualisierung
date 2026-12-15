@@ -2543,9 +2543,15 @@ def musik():
     mp.evaluate(f"{LP}._go('')"); mp.wait_for_timeout(400)
     check("MU: Mini-Player bleibt bei Pause (mit Titel) und zeigt Play", head.is_visible() and head.locator("[data-ms=play] ha-icon").get_attribute("icon") == "mdi:play")
     # Bildschirmschoner
-    mp.evaluate("window.__api.set('media_player.wohnzimmer_sonos_2', 'playing')")
+    # großes Cover (600 px wie bei Music Assistant) darf den Schoner nicht füllen
+    big = "data:image/svg+xml," + "%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Crect width='600' height='600' fill='%23c33'/%3E%3C/svg%3E"
+    mp.evaluate(f"window.__api.set('media_player.wohnzimmer_sonos_2', 'playing', {{ entity_picture: \"{big}\", media_title: 'Nachtflug ' + 'sehr lang '.repeat(20) }})")
     mp.evaluate(f"(() => {{ const p = {LP}; p._saverShow(); }})()"); mp.wait_for_timeout(400)
     check("MU: Bildschirmschoner – Titel und Player", "Nachtflug" in mp.locator(f"{P} .saver .svcal").inner_text())
+    mu = mp.locator(f"{P} .saver .svmusik")
+    ib, mb = mu.locator("img").bounding_box(), mu.bounding_box()
+    check("MU: Bildschirmschoner – Cover nur in Symbolgröße", ib is not None and ib["height"] <= 30 and ib["width"] <= 30)
+    check("MU: Bildschirmschoner – langer Titel bleibt eine Zeile", mb is not None and mb["height"] <= 40 and mb["width"] <= 1440)
     mp.evaluate(f"{LP}._saverHide()")
     # Einstellungen: Fernseher ausblenden, Mini-Player aus
     mp.evaluate(f"{LP}._go('einstellungen/musik-und-medien')"); mp.wait_for_timeout(500); auf(mp)
