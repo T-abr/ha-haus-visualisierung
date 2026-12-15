@@ -255,7 +255,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Zurück/Play/Weiter, Lautstärke, Quelle, Ein/Aus, Gruppen per Tipp auf die anderen Räume). Die Player stehen je Etage als
   Kacheln (Cover, Titel, Play/Pause, Lautstärke, „Etage pausieren“); ein Tipp auf eine Kachel holt den Player auf die Bühne.
   Zusammengeschaltete Player (Music Assistant, Sonos u. a.) erscheinen als ein Block mit gemeinsamer Lautstärke und „Trennen“.
-  Favoriten mit Reitern nach Art (Sender, Playlists, Alben, Eigene) und „Abspielen in“ als Raum-Chips (Gruppen als ein Chip,
+  Favoriten mit Reitern nach Art (Sender, Playlists, Alben, Künstler, Titel, Podcasts, Eigene) und „Abspielen in“ als Raum-Chips (Gruppen als ein Chip,
   „Überall“ schaltet vorher alle Player zusammen): aus Music Assistant (als Favorit markiert) oder eigene (Name + Adresse
   bzw. Medien-ID) aus den Einstellungen. Fernseher stehen eingeklappt darunter. Große Monitore zweispaltig (links Bühne und
   Etagen, rechts Favoriten und Fernseher), am Handy untereinander mit wischbaren Favoriten, am Wandpanel größere Knöpfe.

@@ -428,7 +428,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="fl-title">Hausmodus</div>
       <div class="srow"><span class="lbl">Alles pausieren bei<small>Musik und Fernseher; keiner gewählt = nie</small></span>${modes}</div>
       <div class="fl-title">Favoriten</div>
-      ${tg("ma_favs", "Favoriten aus Music Assistant", "Sender, Playlists und Alben, die in Music Assistant mit ♥ markiert sind; spielen auf Playern von Music Assistant")}
+      ${tg("ma_favs", "Favoriten aus Music Assistant", "Sender, Playlists, Alben, Künstler, Titel und Podcasts, die in Music Assistant mit ♥ markiert sind; spielen auf Playern von Music Assistant")}
       <p class="hint">Eigene Favoriten spielen auf jedem Player über „Medien abspielen“ (media_player.play_media), z. B. die Adresse eines Radio-Streams.</p>
       ${favs.map(favRow).join("")}
       <div class="srow"><button class="pbtn sm" data-act="s-ms-fav-add">${icon("mdi:plus")}Favorit hinzufügen</button></div>

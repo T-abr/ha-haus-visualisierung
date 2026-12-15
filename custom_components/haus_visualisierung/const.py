@@ -286,7 +286,7 @@ DEFAULT_LAYOUT: dict = {
         "saver": True,                 # Titel und Cover im Bildschirmschoner des Wandpanels
         "players": {},                 # {media_player_id: "musik"|"tv"|"-"}, fehlt = automatisch (Fernseher an der Geräteklasse)
         "favs": [],                    # eigene Favoriten [{n, id, t}] für media_player.play_media (Radio-URL, Playlist …)
-        "ma_favs": True,               # Favoriten aus Music Assistant (Radio, Playlists, Alben)
+        "ma_favs": True,               # Favoriten aus Music Assistant (Sender, Playlists, Alben, Künstler, Titel, Podcasts)
         "bell": "leiser",              # beim Klingeln: "leiser" | "pause" | "aus"
         "bell_vol": 10,                # Lautstärke in % beim Klingeln („leiser“)
         "bell_s": 60,                  # so lange (s) bleibt es leiser bzw. pausiert, dann wie vorher
