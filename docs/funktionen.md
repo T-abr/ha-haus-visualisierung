@@ -250,10 +250,15 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   `haus_musik` für Lautsprecher). Spiegelt Music Assistant einen Player einer anderen Integration, erscheint nur der von
   Music Assistant (mit dem Raum des Originals). Einstellungen → Darstellung → Musik und Medien: je Player Musik,
   Fernseher oder ausblenden.
-- **Seite „Musik“:** alle Player mit Cover, Titel, Fortschritt, Zurück/Play/Weiter, Lautstärke und Stumm, Quelle und
-  Ein/Aus; Gruppen bilden und lösen per Tipp auf die anderen Räume (Music Assistant, Sonos u. a.). Darüber die Favoriten
-  zum Abspielen auf einem wählbaren Player: aus Music Assistant (Sender, Playlists, Alben, als Favorit markiert) oder
-  eigene (Name + Adresse bzw. Medien-ID) aus den Einstellungen. Fernseher stehen darunter in einem eigenen Abschnitt.
+- **Seite „Musik“:** oben der Zähler („2 spielen“) mit „Alle pausieren“ und „Überall abspielen“. Darunter die Bühne
+  „Läuft gerade“ wie der Kopf der Raumseite (Cover groß und unscharf im Hintergrund, Titel, Fortschritt, Zufall/Wiederholen,
+  Zurück/Play/Weiter, Lautstärke, Quelle, Ein/Aus, Gruppen per Tipp auf die anderen Räume). Die Player stehen je Etage als
+  Kacheln (Cover, Titel, Play/Pause, Lautstärke, „Etage pausieren“); ein Tipp auf eine Kachel holt den Player auf die Bühne.
+  Zusammengeschaltete Player (Music Assistant, Sonos u. a.) erscheinen als ein Block mit gemeinsamer Lautstärke und „Trennen“.
+  Favoriten mit Reitern nach Art (Sender, Playlists, Alben, Eigene) und „Abspielen in“ als Raum-Chips (Gruppen als ein Chip,
+  „Überall“ schaltet vorher alle Player zusammen): aus Music Assistant (als Favorit markiert) oder eigene (Name + Adresse
+  bzw. Medien-ID) aus den Einstellungen. Fernseher stehen eingeklappt darunter. Große Monitore zweispaltig (links Bühne und
+  Etagen, rechts Favoriten und Fernseher), am Handy untereinander mit wischbaren Favoriten, am Wandpanel größere Knöpfe.
 - **Mini-Player** in der Kopfzeile und Karte „Musik“ auf der Übersicht: was gerade läuft, mit Play/Pause und Weiter,
   ein Tipp öffnet die Seite „Musik“. Gewählt wird der Player, der spielt (im Raum zuerst), sonst ein pausierter.
 - **Räume:** Kachel und Zeile eines Mediaplayers mit Cover, Titel, Zurück/Play/Weiter und Lautstärkeregler.

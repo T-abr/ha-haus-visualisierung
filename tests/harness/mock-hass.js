@@ -777,8 +777,17 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         else if (svc === "volume_set") api.set(e, st.state, { volume_level: data.volume_level });
         else if (svc === "volume_mute") api.set(e, st.state, { is_volume_muted: data.is_volume_muted });
         else if (svc === "select_source") api.set(e, st.state, { source: data.source });
-        else if (svc === "join") api.set(e, st.state, { group_members: [e, ...data.group_members] });
-        else if (svc === "unjoin") for (const [k, s] of Object.entries(hass.states)) { if ((s.attributes.group_members || []).includes(e)) api.set(k, s.state, { group_members: s.attributes.group_members.filter((x) => x !== e) }); }
+        else if (svc === "media_pause") api.set(e, st.state === "playing" ? "paused" : st.state);
+        else if (svc === "shuffle_set") api.set(e, st.state, { shuffle: data.shuffle });
+        else if (svc === "repeat_set") api.set(e, st.state, { repeat: data.repeat });
+        else if (svc === "join") {
+          // wie in HA: der Leiter zuerst, alle Mitglieder sehen dieselbe Liste
+          const list = [...new Set([e, ...(st.attributes.group_members || []), ...data.group_members])];
+          for (const m of list) if (hass.states[m]) api.set(m, hass.states[m].state, { group_members: list });
+        } else if (svc === "unjoin") {
+          for (const [k, s] of Object.entries(hass.states)) { if (k !== e && (s.attributes.group_members || []).includes(e)) api.set(k, s.state, { group_members: s.attributes.group_members.filter((x) => x !== e) }); }
+          api.set(e, hass.states[e].state, { group_members: [e] });
+        }
       }
     },
   };
