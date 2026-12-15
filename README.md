@@ -1,4 +1,4 @@
-# Haus Visualisierung 4.4.1
+# Haus Visualisierung 4.4.2
 
 **Das ganze Haus auf einen Blick – als eigenes Panel für Home Assistant.**
 Räume, Licht, Rollos, Klima, Energie, Sicherheit und Alarme in einem eigenen Design, mit Alarmmanager, Hausmodus und
