@@ -3789,7 +3789,11 @@ def karten_bei_bedarf():
     pg.evaluate("sessionStorage.clear()")
     wache = """(opts) => import('/karten-loader.js').then((m) => {
       Object.assign(m.WACHE, { takt: 40, gnade: 2 });
-      window.__HAUS_VIS_PANELS__ = opts.panels;
+      // Panel: 'zu sehen' = hängt im Dokument mit Höhe, 'leer' = hängt, aber ohne Höhe (Ladekreis davor), sonst keins
+      document.querySelectorAll('.testpanel').forEach((e) => e.remove());
+      const el = opts.panel ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'testpanel' })) : null;
+      if (el) el.style.height = opts.panel === 'zu sehen' ? '50px' : '0';
+      window.__HAUS_VIS_PANEL__ = el;
       const ha = document.querySelector('home-assistant') || document.body.appendChild(document.createElement('home-assistant'));
       ha.hass = { connected: true, config: { state: opts.state },
         panels: { 'mock-hass.js': { config: { _panel_custom: { name: 'haus-visualisierung-panel' } } } } };
@@ -3798,17 +3802,17 @@ def karten_bei_bedarf():
       return new Promise((r) => setTimeout(r, 500));
     })"""
     neu = "performance.getEntriesByType('navigation')[0].type"
-    pg.evaluate(wache, {"panels": 1, "state": "RUNNING"})
+    pg.evaluate(wache, {"panel": "zu sehen", "state": "RUNNING"})
     check("K: Panel steht nach dem Neustart → kein Neuladen", pg.evaluate(neu) == "navigate")
-    pg.evaluate(wache, {"panels": 0, "state": "NOT_RUNNING"})
+    pg.evaluate(wache, {"panel": None, "state": "NOT_RUNNING"})
     check("K: Home Assistant startet noch → warten", pg.evaluate(neu) == "navigate")
     try:
-        pg.evaluate(wache, {"panels": 0, "state": "RUNNING"})
+        pg.evaluate(wache, {"panel": "leer", "state": "RUNNING"})
     except Exception:
         pass  # Neuladen bricht die Auswertung ab
     pg.wait_for_load_state(); pg.wait_for_timeout(100)
-    check("K: Panel fehlt nach dem Neustart → Seite neu geladen", pg.evaluate(neu) == "reload" and bool(pg.evaluate("sessionStorage.getItem('haus_vis_neu')")))
-    pg.evaluate(wache, {"panels": 0, "state": "RUNNING"})
+    check("K: Panel nicht zu sehen nach dem Neustart → Seite neu geladen", pg.evaluate(neu) == "reload" and bool(pg.evaluate("sessionStorage.getItem('haus_vis_neu')")))
+    pg.evaluate(wache, {"panel": None, "state": "RUNNING"})
     check("K: kein zweites Neuladen innerhalb einer Minute", pg.evaluate(neu) == "reload" and pg.evaluate("!!document.querySelector('home-assistant')"))
 
 
