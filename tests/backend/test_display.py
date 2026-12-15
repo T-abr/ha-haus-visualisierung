@@ -24,7 +24,7 @@ def test_sanitize() -> None:
     assert sanitize({})["displays"] == []
     out = sanitize({"displays": [
         {"name": "Flur Oben", "pages": ["klima", "haus", "unsinn", "klima"], "tiles": ["pv_jetzt", "x", "entity:light.flur", "entity:<b>"],
-         "bright_day": 500, "bright_night": -3, "hint": False},
+         "bright_day": 500, "bright_night": -3, "hint": False, "dock_n": 9, "dock": ["haus", "unsinn", "eigen:1", "haus", "energie", 3]},
         {"name": "Flur Oben", "custom": [
             {"name": "Wohnzimmer mit sehr langem Namen", "icon": "mdi:sofa", "tiles": [
                 {"entity": "light.decke", "name": "Decke", "icon": "mdi:ceiling-light"}, {"entity": "<b>"}, "x",
@@ -32,11 +32,11 @@ def test_sanitize() -> None:
             {}, "kaputt", {"name": "B"}, {"name": "C"}, {"name": "D"}]}, "kaputt", {"id": "!!"},
     ] + [{"name": f"d{i}"} for i in range(9)]})["displays"]
     a, b, c = out[:3]
-    assert a == {"id": "flur_oben", "name": "Flur Oben", "pages": ["start", "klima", "haus"], "tiles": ["pv_jetzt", "entity:light.flur"],
+    assert a == {"id": "flur_oben", "name": "Flur Oben", "pages": ["start", "klima", "haus"], "dock_n": 5, "dock": ["haus", "eigen:1"], "tiles": ["pv_jetzt", "entity:light.flur"],
                  "hint": False, "bright_day": 100, "bright_night": 0, "wake": True, "device": "", "custom": [],
                  "saver": False, "saver_min": 5, "saver_bright": 20, "bell": True, "alarm": True,
                  "area": "", "motion": "", "popup": True}
-    assert b["id"] == "flur_oben_2" and b["tiles"] == ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"] and b["pages"] == ["start"]
+    assert b["id"] == "flur_oben_2" and b["dock_n"] == 4 and b["dock"] == [] and b["tiles"] == ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"] and b["pages"] == ["start"]
     wz, leer, b3 = b["custom"]
     assert wz["name"] == "Wohnzimmer mit sehr" and wz["icon"] == "sofa" and len(wz["tiles"]) == 6
     assert wz["tiles"][:2] == [{"entity": "light.decke", "name": "Decke", "icon": "ceiling-light"}, {"entity": "scene.abend", "name": "", "icon": ""}]
@@ -238,6 +238,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     await _tick(hass)
     sent = {c.data["bereich"]: c.data["daten"] for c in calls}
     assert sent["protokoll"] == str(PROTOCOL) and json.loads(sent["einstellungen"])["name"] == "Flur"
+    assert {k: json.loads(sent["einstellungen"])[k] for k in ("dock_n", "dock")} == {"dock_n": 4, "dock": []}
     # leeres Haus ohne Meldungen: ruhige Hinweiszeile statt leerer Fläche
     assert json.loads(sent["hinweis"]) == {"i": "shield-check", "f": "#4fd18b", "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
     assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "heute", "wetter", "detail", "einkauf", "musik"}

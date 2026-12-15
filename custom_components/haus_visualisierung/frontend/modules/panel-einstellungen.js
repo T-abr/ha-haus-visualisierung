@@ -1172,7 +1172,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       markDirty(this, (k) => this._tabDirty(k));
       return;
     }
-    if (t.dataset && (t.dataset.dispTile || t.dataset.dispEnt) && e.type === "change" && this._draft) {
+    if (t.dataset && (t.dataset.dispTile || t.dataset.dispEnt || t.dataset.dispDock) && e.type === "change" && this._draft) {
       const redraw = displayInput(this._draft, t, this._layout.displays);
       this._dirtySettings = true;
       if (redraw) { this._rerenderSettings(); return; }

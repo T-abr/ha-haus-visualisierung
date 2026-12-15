@@ -243,7 +243,8 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         n = len(items)
         return {
             "protokoll": PROTOCOL,
-            "einstellungen": _dumps({"name": d["name"], "seiten": d["pages"], "hinweis": d["hint"], "hell_tag": d["bright_day"],
+            "einstellungen": _dumps({"name": d["name"], "seiten": d["pages"], "dock_n": d.get("dock_n", 4), "dock": d.get("dock", []),
+                                     "hinweis": d["hint"], "hell_tag": d["bright_day"],
                                      "hell_nacht": d["bright_night"], "wecken": d["wake"], "nacht": mode == "nacht",
                                      "schoner": d["saver_min"] if d["saver"] else 0, "schoner_hell": d["saver_bright"]}),
             "kopf": _dumps(self.kopf()),

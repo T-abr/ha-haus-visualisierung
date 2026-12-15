@@ -309,7 +309,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   keinen). Ohne Sensor oder unter 10 % wird immer geladen; lädt das Gerät trotz eingeschalteter Steckdose 30 Minuten
   nicht, erscheint eine Warnung. Die Steuerung läuft in Home Assistant, auch wenn am Panel nichts geöffnet ist.
 - **Eigene Wanddisplays** (z. B. 4-Zoll-ESP32-S3 mit ESPHome): Das Display ist ein Client der Visualisierung, Seiten
-  und Kacheln stehen in Einstellungen → Geräte → Wanddisplays. Einrichten ohne Handarbeit: Firmware aus dem Browser
+  und Kacheln stehen in Einstellungen → Geräte → Wanddisplays. Das Dock unten hat wie am Handy 3–5 feste Plätze (Seite je
+  Platz wählbar), alle übrigen Seiten öffnet „Mehr“; Wischen blättert weiter durch alle Seiten. Einrichten ohne Handarbeit: Firmware aus dem Browser
   flashen (Chrome/Edge über HTTPS), WLAN per Improv, Gerät übernehmen und zuordnen, Firmware-Updates über das Netz
   (Update-Entität je Display). Die Firmware lädt Home Assistant selbst aus den GitHub-Releases von ha-haus-display (alle
   6 Stunden und per Knopf „Nach Firmware suchen“), prüft Version, Protokoll und Prüfsummen und hält die zuletzt
@@ -328,7 +329,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   der nächsten Tage und PV-Prognose für morgen, dazu Meldungen mit „Quittieren“, Termine mit Ort und Notiz. Die Werte
   holt die Integration erst beim Antippen aus der Langzeitstatistik. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](../DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0, Seite „Musik“ ab 0.13.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0, Seite „Musik“ ab 0.13.0, Dock mit festen Plätzen und „Mehr“ ab 0.14.0).
 
 ## Einstellungen und Pflege
 
