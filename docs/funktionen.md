@@ -276,7 +276,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   nicht auf seiner Fehlerseite). Eine neue Version der Integration lädt es ebenfalls von selbst.
 - **Nach einem Neustart von Home Assistant** (jeder Browser): War die Visualisierung offen und bleibt Home Assistant
   nach dem Wiederverbinden im Ladekreis hängen, lädt die Seite einmal von selbst neu, sobald die Integration wieder läuft
-  (Panel angemeldet, Home Assistant gestartet) und das Panel nicht binnen weniger Sekunden erscheint. Höchstens einmal
+  (Panel angemeldet, Home Assistant gestartet) und das Panel nicht binnen weniger Sekunden zu sehen ist; ein Tab im
+  Hintergrund wird geprüft, sobald er wieder sichtbar ist. Höchstens einmal
   pro Minute, damit keine Schleife entsteht.
 - **Große Schrift** fürs Wandpanel (Einstellungen → Wandpanel, auch je Gerät): Seiten etwa 15 % größer zum Ablesen aus
   der Entfernung.
