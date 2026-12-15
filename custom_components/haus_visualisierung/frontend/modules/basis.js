@@ -363,7 +363,8 @@ class HvBase extends HTMLElement {
     }
     // Lautstärke und Quelle eines Media-Players (Raumkachel, Seite „Musik“)
     if (t.dataset && t.dataset.vol && e.type === "change") {
-      this._call("media_player", "volume_set", { entity_id: t.dataset.vol, volume_level: Math.round(Number(t.value)) / 100 });
+      // Gruppe (Seite „Musik“): mehrere Player, durch Komma getrennt
+      this._call("media_player", "volume_set", { entity_id: t.dataset.vol.includes(",") ? t.dataset.vol.split(",") : t.dataset.vol, volume_level: Math.round(Number(t.value)) / 100 });
     }
     if (t.dataset && t.dataset.msSrc && e.type === "change") {
       this._call("media_player", "select_source", { entity_id: t.dataset.msSrc, source: t.value });

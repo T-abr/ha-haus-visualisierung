@@ -131,7 +131,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       const key = msPlayers(this._hass, this._layout, false).map((r) => `${r.eid}:${r.kind}`).join(",");
       if (this._view === "musik" && this._msKey !== undefined && key !== this._msKey) { this._dirty = true; this._flush(); }
       this._msKey = key;
-      this.shadowRoot.querySelectorAll('[data-u="msfavs"], [data-u="msplayer"], [data-u="mshead"], [data-u="mscard"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+      this.shadowRoot.querySelectorAll('[data-u="msfavs"], [data-u="msplayer"], [data-u="mshead"], [data-u="mscard"], [data-u="msstage"], [data-u="msfloor"], [data-u="mscount"]').forEach((el) => UPD[el.dataset.u].run(el, this));
       this._saverDirty = true;
     });
     msListen(this._onMusik);
