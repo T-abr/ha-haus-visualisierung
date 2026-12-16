@@ -56,6 +56,10 @@ const splitSecs = (html) => html.split(/(?=<div class="set glass)/);
 
 /* ---------- Was je Abschnitt gespeichert wird (für den Punkt „ungespeichert“) ---------- */
 const omit = (o, ks) => { const r = { ...(o || {}) }; ks.forEach((k) => delete r[k]); return r; };
+const pick = (o, ks) => Object.fromEntries(ks.map((k) => [k, (o || {})[k]]));
+/* Felder, die in einem eigenen Abschnitt stehen: Dach und 3D-Ansicht (Grundriss), Bildschirmschoner (Wandpanel) */
+const G3D = ["drei_d", "dach", "pv_dach", "dach_form", "dach_stil", "dach_dreh", "nord", "pv_strings", "pv_kwp", "pv_seite"];
+const SAVER = ["clock_size", "sv_date", "sv_weather", "sv_indoor", "sv_forecast", "sv_pv", "sv_mode", "sv_appl", "sv_shade", "sv_status", "wander", "weather", "photos", "photo_sec", "photo_caption"];
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
 const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag", "heizanalyse"];
@@ -68,7 +72,8 @@ const alertsHere = (D) => {
 const SEC_DATA = {
   "etagen-bereiche": (D) => [D.area_order, D.hidden_areas, D.floor_order, D.outdoor_floors, D.pins, D.hide_labels],
   favoriten: (D) => D.favorites,
-  grundriss: (D) => D.grundriss,
+  grundriss: (D) => omit(D.grundriss, G3D),
+  "dach-und-3d-ansicht": (D) => pick(D.grundriss, G3D),
   energie: (D) => [D.header, D.energy],
   "vorhersage-und-pv-prognose": (D) => D.forecast,
   "grundlast-und-pv-ertrag": (D) => [ruleOf(D, "grundlast"), ruleOf(D, "pv_ertrag"), WACHT.map((k) => (D.alerts || {})[k])],
@@ -76,7 +81,7 @@ const SEC_DATA = {
   "wasser-und-gas": (D) => [D.water, ruleOf(D, "water_flow"), FLOW.map((k) => (D.alerts || {})[k])],
   lueftung: (D) => [D.lueftung, ruleOf(D, "lueftung")],
   luftqualitaet: (D) => [D.luft, ruleOf(D, "luft")],
-  kameras: (D) => D.kameras,
+  kameras: (D) => [D.kameras, D.camera_interval],
   wallbox: (D) => D.wallbox,
   heizung: (D) => [D.heating, ruleOf(D, "heizanalyse")],
   haushaltsgeraete: (D) => [D.appliances, ruleOf(D, "appliances")],
@@ -92,13 +97,15 @@ const SEC_DATA = {
   "eskalation-und-aktionen": (D) => [D.escalation, D.alarm_actions],
   "push-benachrichtigungen": (D) => D.push,
   klingel: (D) => D.doorbell,
-  wandpanel: (D) => D.wallpanel,
+  wandpanel: (D) => omit(D.wallpanel, SAVER),
+  bildschirmschoner: (D) => pick(D.wallpanel, SAVER),
   wanddisplays: (D) => D.displays,
   aussehen: (D) => [D.density, D.header_style, D.overview_style, D.glass],
   "navigation-am-computer": (D) => D.nav_desktop,
   "navigation-auf-dem-handy": (D) => D.nav_mobile,
   "navigation-am-wandpanel": (D) => D.nav_wall,
-  "startseite-und-inhalte": (D) => [D.start_view, D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick, D.camera_interval],
+  startseite: (D) => D.start_view,
+  inhalte: (D) => [D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick],
   "muellabfuhr-und-termine": (D) => D.termine,
   "einkauf-und-pinnwand": (D) => D.listen,
   "musik-und-medien": (D) => D.musik,

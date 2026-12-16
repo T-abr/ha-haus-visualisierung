@@ -32,8 +32,9 @@ function panelTitle(p, h, path) {
   return (h.localize && h.localize(`panel.${pn.title}`)) || pn.title || (path === "lovelace" || path === "home" ? "Übersicht" : path);
 }
 
-/** Abschnitt „Beim Öffnen von Home Assistant“ im Bereich „Darstellung“. */
-function defaultSettingsHTML(p) {
+/** Abschnitt „Startseite“ im Bereich „Darstellung“: erste Seite der Visualisierung (extra, über die Speichern-Leiste)
+ *  und „Beim Öffnen von Home Assistant“ (wirkt sofort). */
+function defaultSettingsHTML(p, extra = "") {
   const h = p._hass, me = ownPath(p), srv = serverSupport(h);
   const user = srv && h.userData ? h.userData.default_panel : undefined;
   const sys = srv && h.systemData ? h.systemData.default_panel : undefined;
@@ -49,7 +50,10 @@ function defaultSettingsHTML(p) {
       `${admin ? "" : "nur für Administratoren · "}gilt für jeden, der im Profil nichts anderes gewählt hat${other(sys)}${p._panel && p._panel.require_admin ? "; die Visualisierung ist auf Administratoren beschränkt, alle anderen sehen weiter die Übersicht" : ""}`, !admin),
   ] : [];
   // Nur dieses Gerät: im Reiter „Geräte“ beim Gerät („Beim Öffnen von Home Assistant“)
-  return `<div class="set glass" data-sec="default-panel"><h2>${icon("mdi:home-import-outline")}Beim Öffnen von Home Assistant ${instant()}</h2>
+  return `<div class="set glass" data-sec="default-panel"><h2>${icon("mdi:home-outline")}Startseite</h2>
+      <p class="hint">Welche Seite der Visualisierung zuerst erscheint und ob Home Assistant gleich mit der Visualisierung startet.</p>
+      ${extra}
+      <div class="fl-title">Beim Öffnen von Home Assistant ${instant()}</div>
       <p class="hint">Die Haus Visualisierung statt der Übersicht zeigen, sobald Home Assistant geöffnet wird (Browser, Companion-App, Wandpanel). Das Profil und die Dashboard-Liste von Home Assistant bieten eigene Panels nicht zur Auswahl an, deshalb geht das hier. Wirkt sofort, ohne Speichern; zurück zur Übersicht mit demselben Knopf.${srv ? "" : " Diese Home-Assistant-Version merkt sich das Standard-Dashboard nur im Browser; ab einer neueren Version geht es auch je Benutzer und für alle."}</p>
       <div class="srow"><span class="lbl">Auf diesem Gerät öffnet Home Assistant<small class="st">${isMe ? "die Haus Visualisierung" : esc(panelTitle(p, h, eff))}</small></span>${icon(isMe ? "mdi:check-circle" : "mdi:circle-outline")}</div>
       ${rows.join("")}</div>`;

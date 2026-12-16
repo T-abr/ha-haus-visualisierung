@@ -70,7 +70,8 @@ const HILFE = {
   "alerts.contacts_min": "Verhindert Meldungen beim kurzen Lüften oder Durchgehen. 0 = sofort melden.",
   "alerts.mold_hum": "Ab etwa 65 % relativer Feuchte über längere Zeit steigt das Schimmelrisiko; in Bädern ist mehr normal.",
   "alerts.fridge_max": "Kühlschrank meist 7–8 °C, Gefriergerät −15 °C. Bei kurzem Öffnen steigt die Temperatur am Fühler kurz an, deshalb die Wartezeit darunter.",
-  "alerts.frost_min": "Frostgefahr meist unter 3 °C, Hitze im Raum ab etwa 28 °C.",
+  "alerts.frost_min": "Richtwert: 3 °C, damit noch Zeit zum Heizen bleibt, bevor Leitungen einfrieren.",
+  "alerts.heat_max": "Richtwert: 28 °C; ab da wird es zum Schlafen und Arbeiten unangenehm.",
 
   /* Push */
   "push.enabled": "Hauptschalter für Push-Meldungen an Handys mit der Companion-App. Aus = Meldungen erscheinen nur in der Visualisierung.",
@@ -244,11 +245,14 @@ const HILFE = {
   "wallpanel.sv_status": "Die wichtigste offene Warnung, sonst „Alles in Ordnung“.",
   "wallpanel.photos": "Fotos aus dem geteilten Album erscheinen im Bildschirmschoner; sie werden alle 6 Stunden geholt und bleiben in Home Assistant.",
   "wallpanel.weather": "Wetter-Entität für Bildschirmschoner und Vorhersage.",
+  "wallpanel.photo_sec": "So lange bleibt ein Foto stehen, bevor das nächste kommt.",
+  "wallpanel.photo_caption": "Blendet unten Titel, Ort und Datum ein, wenn das Album sie mitliefert.",
   "wallpanel.wake_entity": "Bewegungsmelder in der Nähe weckt das Panel, bevor man davorsteht.",
 
   /* Darstellung */
   header_style: "Kompakt zeigt Symbole mit Zahl, Chips zusätzlich kurzen Text, Satz eine Zeile wie „Alles zu, 22,5 °C“.",
-  start_view: "Seite, die beim Öffnen der Visualisierung erscheint; gilt für alle Geräte ohne eigene Vorgabe (Geräte → Verbundene Geräte).",
+  start_view: "Seite, die beim Öffnen der Visualisierung erscheint; gilt für alle Geräte ohne eigene Vorgabe (Geräte & Displays → Verbundene Geräte).",
+  density: "Kompakt passt für Computer und Handy, Komfort für Tablets an der Wand, die man aus etwas Abstand bedient. Einzelne Geräte können unter Verbundene Geräte abweichen.",
   show_trends: "Kleine Verlaufskurven in Raumkacheln und auf der Klimaseite. Aus spart Abfragen an den Recorder auf schwachen Tablets.",
   show_energy_sensors: "Aus = Leistungs- und Energiesensoren erscheinen nur auf der Seite „Energie“, nicht auf den Raumseiten.",
   show_other: "Entitäten, die keiner Rolle zugeordnet sind (z. B. Auswahlen, Zahlen, Tasten), unter „Weitere“ auf der Raumseite. Aus = nur Angeheftetes.",
@@ -264,11 +268,11 @@ const HILFE = {
 
 /* Einführung für Abschnitte ohne eigenen Hinweistext */
 const INTRO = {
-  aussehen: "Wie die Visualisierung aussieht: Dichte der Kacheln, Kopfzeile, Übersicht und Glas-Effekt. Gilt für alle Geräte; einzelne Geräte können unter Geräte → Verbundene Geräte eigene Vorgaben bekommen.",
+  aussehen: "Wie die Visualisierung aussieht: Kachelgröße, Kopfzeile, Übersicht und Glas-Effekt. Gilt für alle Geräte; einzelne Geräte können unter Geräte → Verbundene Geräte eigene Vorgaben bekommen.",
   "navigation-am-computer": "Reihenfolge und Sichtbarkeit der Seiten in der Leiste links auf breiten Bildschirmen. Ausgeblendete Seiten bleiben über ihre Adresse und den Schnellzugriff erreichbar.",
   "navigation-auf-dem-handy": "Welche Seiten unten in der Leiste am Handy fest stehen; alle anderen öffnet „Mehr“.",
   "navigation-am-wandpanel": "Welche Seiten am Wandpanel fest in der Leiste stehen; alle anderen öffnet „Mehr“.",
-  "startseite-und-inhalte": "Was beim Öffnen erscheint und welche Inhalte die Raumseiten zeigen.",
+  inhalte: "Was Raumseiten und Klimaseite zusätzlich zeigen und ob der Schnellzugriff nachfragt.",
 };
 
 /** Erklärtext zu einer Zeile: zuerst über die Pfade der Eingaben, sonst über den Namen der Zeile. */

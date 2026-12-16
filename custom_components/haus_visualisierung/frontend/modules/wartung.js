@@ -299,9 +299,9 @@ function maintSettingsHTML(D, ruleRow = "", h = null) {
   return `<div class="set glass"><h2>${icon("mdi:wrench-clock")}Wartungsplaner</h2>
     <p class="hint">Wiederkehrende Aufgaben wie Lüftungsfilter, Rauchmelder testen, Kaminkehrer oder Heizungswartung. Die Seite „Wartung“ zeigt, was fällig ist; „Erledigt“ setzt das nächste Datum und darf jeder Benutzer drücken. Fällig wird eine Aufgabe nach Zeit, nach Betriebsstunden (Stundenzähler in h, für Geräte mit Ein/Aus z. B. über den HA-Helfer „Verlaufsstatistik“) oder nach dem, was zuerst eintritt. Fällige Aufgaben erscheinen als <b>Hinweis</b> in den Meldungen (Schalter „Fällige Wartung melden“) und, wenn eingestellt, als Push.</p>
     <div class="srow"><span class="lbl">Wartungsplaner<small>Seite „Wartung“ in der Navigation, sobald es Aufgaben gibt</small></span><label class="tgl"><input type="checkbox" data-set="maintenance.enabled" data-bool="1" ${M.enabled !== false ? "checked" : ""}><span></span></label></div>
-    ${ruleRow}
     ${cwRowHTML(M, h)}
     <div class="srow"><span class="lbl">Demnächst<small>Tage vor der Fälligkeit, ab denen eine Aufgabe oben unter „Demnächst“ steht</small></span><input class="inp s" type="number" min="0" max="90" data-set="maintenance.lead_days" data-num="1" value="${M.lead_days ?? 14}"></div>
+    ${ruleRow}
     <div class="fl-title">Aufgaben</div>
     ${rows || '<p class="hint">Noch keine Aufgaben. Eine Vorlage wählen oder eine eigene Aufgabe anlegen.</p>'}
     <div class="srow"><button class="pbtn" data-act="s-wt-add">${icon("mdi:plus")}Aufgabe hinzufügen</button>

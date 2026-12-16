@@ -2,7 +2,7 @@
 
 Panel (panel-klingel.js), Wanddisplay (display.py) und Zeitleiste (zeitleiste.py) nutzen dieselbe Erkennung.
 Bei jedem Klingeln legt RingBook ein Standbild der Klingelkamera unter /config/haus_visualisierung/klingel ab
-(Einstellungen → Klingel → „Standbild bei jedem Klingeln merken“). Bilder und Einträge bleiben KEEP_DAYS Tage,
+(Einstellungen → Sicherheit → Klingel → „Standbild bei jedem Klingeln merken“). Bilder und Einträge bleiben KEEP_DAYS Tage,
 höchstens KEEP_MAX Stück; das Panel holt sie über eine signierte Adresse (KlingelBildView).
 """
 

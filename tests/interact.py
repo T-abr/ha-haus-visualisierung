@@ -37,7 +37,9 @@ def gruppe(name):
 
 def stab(pg, name, abschnitt=None):
     """Bereich in der Seitenleiste der Einstellungen wählen (zeigt seinen ersten Abschnitt), optional einen Abschnitt."""
-    pg.locator(f"haus-visualisierung-panel .stab[data-tab={name}]").click(); pg.wait_for_timeout(200)
+    t = pg.locator(f"haus-visualisierung-panel .stab[data-tab={name}]")
+    t.evaluate("e => e.scrollIntoView({ block: 'center' })")  # am Handy liegt sonst die Leiste unten darüber
+    t.click(); pg.wait_for_timeout(200)
     if abschnitt:
         sek(pg, abschnitt)
     auf(pg)
@@ -562,7 +564,7 @@ def push_einstellungen():
     lv = pg.locator(f'{P} input[data-set="push.levels.info"]'); lv.evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} select[data-set="push.resolved"]').select_option("notify"); pg.wait_for_timeout(100)
     check("S: Bereich mit ungespeicherten Änderungen markiert", "dirty" in pg.locator(f"{P} .stab[data-tab=meldungen]").get_attribute("class") and "dirty" not in pg.locator(f"{P} .stab[data-tab=darstellung]").get_attribute("class"))
-    stab(pg, "darstellung", "startseite-und-inhalte")
+    stab(pg, "darstellung", "inhalte")
     check("S: Entwurf bleibt beim Bereichswechsel erhalten", pg.locator(f"{P} .savebar .msg").inner_text() == "Ungespeicherte Änderungen")
     pg.locator(f'{P} input[data-set="confirm_quick"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
@@ -839,7 +841,7 @@ def wandpanel_navigation():
     wp.mouse.click(1200, 700); wp.wait_for_timeout(300)
     check("NW: Tipp daneben schließt das Blatt", "open" not in wp.locator(f"{P} .msheet").get_attribute("class"))
     wp.locator(f"{P} .nmehr").click(); wp.wait_for_timeout(250)
-    wp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); wp.wait_for_timeout(300); stab(wp, "darstellung", "navigation-am-wandpanel")
+    wp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); wp.wait_for_timeout(300); stab(wp, "displays", "navigation-am-wandpanel")
     wp.locator(f'{P} select[data-navm=count][data-wall]').select_option("4"); wp.wait_for_timeout(250)
     wp.locator(f'{P} select[data-navm="1"][data-wall]').select_option("beschattung"); wp.wait_for_timeout(250)
     check("NW: eigener Abschnitt mit 4 Plätzen", wp.locator(f"{P} select[data-navm][data-wall]").count() == 5)
@@ -1209,7 +1211,7 @@ def alarm_sensoren():
 def einstellungen_reiter():
     # ---------- Einstellungen mit Seitenleiste und Sortieren per Ziehen ----------
     pg.goto(dense + "?view=einstellungen/alarme"); pg.wait_for_timeout(600); auf(pg)
-    check("ST: acht Bereiche, Adresse wählt „Sicherheit“ mit erstem Abschnitt", pg.locator(f"{P} .stab").count() == 8 and "on" in pg.locator(f"{P} .stab[data-tab=alarme]").get_attribute("class")
+    check("ST: neun Bereiche, Adresse wählt „Sicherheit“ mit erstem Abschnitt", pg.locator(f"{P} .stab").count() == 9 and "on" in pg.locator(f"{P} .stab[data-tab=alarme]").get_attribute("class")
           and pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Hausmodus')").count() == 1)
     secs = lambda t: pg.evaluate(f"[...{R}.querySelectorAll('.stab[data-tab={t}] ~ .snav')].map(e => e.dataset.sk)")
     check("ST: nur der aktuelle Bereich ausgeklappt, ohne Kurzinfo", secs("alarme")[0] == "hausmodus" and "warnungen" in secs("alarme")
@@ -1223,8 +1225,10 @@ def einstellungen_reiter():
     check("ST: Energie mit Energie, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
-    check("ST: Geräte & Displays, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "wanddisplays"]
-          and "muellabfuhr-und-termine" in sec_of("darstellung") and sec_of("system") == ["einrichtungs-check", "sicherungen"])
+    check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "navigation-am-wandpanel", "wanddisplays"]
+          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen"]
+          and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "inhalte"]
+          and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
     stab(pg, "raeume")
     check("ST: Bereich wählen zeigt seinen ersten Abschnitt", pg.locator(f"{P} .smain .set h2:has-text('Etagen')").count() == 1 and pg.locator(f"{P} .smain .set").count() == 1)
@@ -1261,7 +1265,7 @@ def einstellungen_reiter():
     pg.goto(dense + "?view=einstellungen/verknuepfungen"); pg.wait_for_timeout(500); auf(pg)
     drag(pg.locator(f"{P} [data-sort=links] > .sitem[data-sort-id='1'] .drag"), pg.locator(f"{P} [data-sort=links] > .sitem[data-sort-id='0']"))
     check("ST: Verknüpfungen per Ziehen sortieren", [l["title"] for l in D("links")][:2] == ["Kameras", "Solar"])
-    stab(pg, "darstellung", "startseite-und-inhalte")
+    stab(pg, "darstellung", "inhalte")
     check("ST: Darstellung – Schalter „Verlauf auf Raumseiten“", pg.locator(f'{P} input[data-set="show_trends"]').count() == 1)
     stab(pg, "meldungen", "eskalation-und-aktionen")
     for t in ("knx", "siren", "tts"):
@@ -1271,7 +1275,7 @@ def einstellungen_reiter():
     check("ST: Entwurf über Bereiche hinweg (Verknüpfungen weiter geändert)", [l["title"] for l in D("links")][:2] == ["Kameras", "Solar"])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
     mp = ctx.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)))
-    for t in ("raeume", "alarme", "meldungen", "energie", "technik", "displays", "darstellung", "system"):
+    for t in ("raeume", "alarme", "meldungen", "energie", "technik", "alltag", "displays", "darstellung", "system"):
         mp.goto(base.split("?")[0] + f"?view=einstellungen/{t}"); mp.wait_for_timeout(500); auf(mp)
         wide = mp.evaluate(WIDE)
         check(f"ST-Handy: Bereich {t} – nichts breiter als der Bildschirm", not wide)
@@ -1345,12 +1349,14 @@ def einstellungen_uebersicht():
     check("SU: Warnzeichen am Abschnitt mit gelöschter Entität", pg.locator(f"{P} .set[data-sk=strompreis] h2 .smark.warn").count() == 1
           and pg.locator(f"{P} .snav[data-sk=strompreis] .smark.warn").count() == 1 and pg.locator(f"{P} .snav[data-sk=wallbox] .smark").count() == 0)
     # Darstellung ohne „Kameras und Batterien“, System eigener Bereich
-    stab(pg, "darstellung", "startseite-und-inhalte")
+    stab(pg, "darstellung", "inhalte")
     check("SU: Warnzeichen am eingeklappten Bereich", pg.locator(f"{P} .stab[data-tab=energie] .smark.warn").count() == 1
           and (pg.locator(f"{P} .stab[data-tab=energie] .smark").get_attribute("title") or "").startswith("Einrichtungs-Check")
           and pg.locator(f"{P} .stab[data-tab=darstellung] .smark").count() == 0)
-    check("SU: Darstellung aufgeteilt, ohne „Kameras und Batterien“", all(pg.locator(f"{P} .snav[data-sk={k}]").count() == 1 for k in ("aussehen", "startseite-und-inhalte"))
-          and pg.locator(f"{P} .snav[data-sk=kameras-und-batterien]").count() == 0 and pg.locator(f'{P} input[data-set="camera_interval"]').count() == 1)
+    check("SU: Darstellung aufgeteilt, ohne „Kameras und Batterien“", all(pg.locator(f"{P} .snav[data-sk={k}]").count() == 1 for k in ("startseite", "aussehen", "inhalte"))
+          and pg.locator(f"{P} .snav[data-sk=kameras-und-batterien]").count() == 0 and pg.locator(f'{P} input[data-set="camera_interval"]').count() == 0)
+    stab(pg, "alarme", "kameras")
+    check("SU: Kamera-Standbilder bei den Kameras", pg.locator(f'{P} .set[data-sk=kameras] input[data-set="camera_interval"]').count() == 1)
 
 
 @gruppe("einstellungen")
@@ -1372,8 +1378,9 @@ def einstellungen_speichern():
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout)")
     check("SP: Speichern schickt nur Geändertes – Wert des anderen Geräts bleibt", saved["camera_interval"] == 42 and saved["alerts"]["modes"]["contacts"] == ["zuhause", "abwesend", "urlaub"])
     check("SP: danach alles gespeichert", pg.locator(f"{P} .savebar .msg").inner_text() == "Alles gespeichert" and pg.locator(f"{P} .savebar .where").count() == 0)
-    stab(pg, "darstellung", "beim-oeffnen-von-home-assistant")
-    check("SP: Standard-Dashboard als „wirkt sofort“ gekennzeichnet", pg.locator(f"{P} [data-sec=default-panel] h2 .instant").count() == 1)
+    stab(pg, "darstellung", "startseite")
+    check("SP: Startseite und Standard-Dashboard in einem Abschnitt, Standard-Dashboard als „wirkt sofort“ gekennzeichnet",
+          pg.locator(f"{P} [data-sec=default-panel] .fl-title .instant").count() == 1 and pg.locator(f'{P} [data-sec=default-panel] select[data-set="start_view"]').count() == 1)
     # Karten und Panel: erneutes Einhängen (Ansichtswechsel im Dashboard) hängt keine Maus-Handler doppelt an
     pg.goto(dense); pg.wait_for_timeout(600)
     n = pg.evaluate(f"""(() => {{ const p = {PP}, par = p.parentNode, nx = p.nextSibling;
@@ -1534,7 +1541,7 @@ def standard_dashboard():
     pg.evaluate(f"document.querySelector('{P}')._hass.userData = {{ showAdvanced: true, default_panel: 'map' }}"); btn("system").click(); pg.wait_for_timeout(200)
     m = ws()[-1]
     check("SD: Für alle → frontend/set_system_data; fremde Wahl des Benutzers bleibt und wird genannt", m["type"] == "frontend/set_system_data" and m["value"]["default_panel"] == "haus-visualisierung"
-          and "bisher: Karte" in sec.text_content() and "Karte" in sec.locator(".srow").first.inner_text())
+          and "bisher: Karte" in sec.text_content() and "Karte" in sec.locator(".srow:has(small.st)").first.inner_text())
     # Ältere Home-Assistant-Version ohne Speicherung am Server: nur der Stand dieses Geräts
     pg.evaluate(f"(() => {{ const h = {{ ...window.__api.hass }}; delete h.systemData; delete h.userData; const p = document.querySelector('{P}'); p.hass = h; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
     check("SD: alte HA-Version → keine Knöpfe, nur der Stand", btn("user").count() == 0 and btn("system").count() == 0 and "öffnet Home Assistant" in sec.inner_text())
@@ -1696,18 +1703,21 @@ def wandpanel():
     pg.evaluate("window.__api.set('binary_sensor.flur_bewegung', 'on')"); pg.wait_for_timeout(100)
     pg.evaluate(f"{PP}._wallTick()"); pg.wait_for_timeout(100)
     check("WP: Bewegungsmelder am Panel weckt auf", saver().count() == 0)
-    pg.evaluate(f"{PP}._go('einstellungen/startseite-und-inhalte')"); pg.wait_for_timeout(400); auf(pg)
+    pg.evaluate(f"{PP}._go('einstellungen/kameras')"); pg.wait_for_timeout(400); auf(pg)
     pg.locator(f'{P} input[data-set="camera_interval"]').fill("12"); pg.locator(f'{P} input[data-set="camera_interval"]').dispatch_event("change")
     idle(3); pg.wait_for_timeout(200)
     check("WP: keine Rückkehr bei ungespeicherten Einstellungen", pg.evaluate(f"{PP}._view") == "einstellungen")
     stab(pg, "displays", "wandpanel")
-    check("WP: Einstellungen – Abschnitt Wandpanel", pg.locator(f"{P} .set h2:has-text('Wandpanel')").count() == 1)
+    check("WP: Einstellungen – Abschnitt Wandpanel mit Nachtzeit", pg.locator(f"{P} .set h2:has-text('Wandpanel')").count() == 1
+          and all(pg.locator(f'{P} [data-set="{k}"]').count() == 1 for k in ("wallpanel.night_from", "wallpanel.night_to", "wallpanel.wake_entity")))
+    sek(pg, "bildschirmschoner")
     check("WP: Einstellung „wandern lassen“, standardmäßig aus", pg.locator(f'{P} input[data-set="wallpanel.wander"]').count() == 1 and not pg.locator(f'{P} input[data-set="wallpanel.wander"]').is_checked())
-    check("WP: Einstellungen – Elemente des Schoners, Uhrgröße, Innentemperatur, Nachtzeit, Müll/Termine", all(pg.locator(f'{P} [data-set="{k}"]').count() == 1 for k in ("wallpanel.sv_date", "wallpanel.sv_status", "wallpanel.clock_size", "wallpanel.sv_indoor", "wallpanel.night_from", "wallpanel.night_to"))
+    check("WP: Einstellungen – Elemente des Schoners, Uhrgröße, Innentemperatur, Nachtzeit, Müll/Termine", all(pg.locator(f'{P} [data-set="{k}"]').count() == 1 for k in ("wallpanel.sv_date", "wallpanel.sv_status", "wallpanel.clock_size", "wallpanel.sv_indoor", "wallpanel.photos"))
           and pg.locator(f'{P} [data-set="termine.saver"]').count() == 0)
-    pg.locator(f'{P} input[data-set="wallpanel.saver_min"]').fill("10"); pg.locator(f'{P} input[data-set="wallpanel.saver_min"]').dispatch_event("change")
     pg.locator(f'{P} label.tgl:has([data-set="wallpanel.sv_pv"])').click(); pg.wait_for_timeout(100)
     pg.locator(f'{P} select[data-set="wallpanel.sv_indoor"]').select_option("avg")
+    sek(pg, "wandpanel")
+    pg.locator(f'{P} input[data-set="wallpanel.saver_min"]').fill("10"); pg.locator(f'{P} input[data-set="wallpanel.saver_min"]').dispatch_event("change")
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     check("WP: Zeiten gespeichert", pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.wallpanel.saver_min)") == 10)
     check("WP: Schoner-Auswahl gespeichert", pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => [r.layout.wallpanel.sv_pv, r.layout.wallpanel.sv_indoor])") == [False, "avg"])
@@ -1715,7 +1725,7 @@ def wandpanel():
     check("WP: neue Zeit gilt (10 Min.)", saver().count() == 0)
     check("WP: gespeichert – Rückkehr zur Übersicht wieder erlaubt", pg.evaluate(f"{PP}._view") is None)
     pg.mouse.click(640, 400)
-    pg.evaluate(f"{PP}._go('einstellungen/wandpanel')"); pg.wait_for_timeout(400); auf(pg)
+    pg.evaluate(f"{PP}._go('einstellungen/bildschirmschoner')"); pg.wait_for_timeout(400); auf(pg)
     pg.locator(f"{P} [data-act=s-saver-test]").click(); pg.wait_for_timeout(200)
     check("WP: „Bildschirmschoner zeigen“", saver().count() == 1)
     pg.mouse.click(640, 400); pg.wait_for_timeout(200)
@@ -1800,7 +1810,7 @@ def wandpanel_fotos():
     pg.mouse.click(640, 400); pg.wait_for_timeout(200)
     pg.evaluate("delete window.__api.fotos")
     # Einstellungen: Link, Wechsel, Beschriftung, Stand, „Jetzt laden“
-    pg.evaluate(f"(() => {{ const p = {PP}; p._fotos = null; p._go('einstellungen/wandpanel'); }})()"); pg.wait_for_timeout(400); auf(pg)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._fotos = null; p._go('einstellungen/bildschirmschoner'); }})()"); pg.wait_for_timeout(400); auf(pg)
     lnk = pg.locator(f'{P} input[data-set="wallpanel.photos"]')
     check("FO: Einstellung „Link zum geteilten iCloud-Album“", lnk.count() == 1 and "sharedalbum" in lnk.input_value())
     check("FO: Wechsel und Beschriftung einstellbar", pg.locator(f'{P} [data-set="wallpanel.photo_sec"]').count() == 1 and pg.locator(f'{P} [data-set="wallpanel.photo_caption"]').count() == 1)
@@ -3906,7 +3916,7 @@ def zeitleiste():
     mp.close()
     # Einstellungen → Klingel: Standbilder abschaltbar
     pg.goto(dense + "?view=einstellungen"); pg.wait_for_timeout(500)
-    stab(pg, "meldungen", "klingel")
+    stab(pg, "alarme", "klingel")
     tg = pg.locator(f'{P} [data-set="doorbell.snapshots"]')
     check("ZL: Einstellung „Standbild bei jedem Klingeln merken“, Standard an", tg.count() == 1 and tg.is_checked() and "7 Tage" in pg.locator(f"{P} .set:has([data-set='doorbell.snapshots'])").text_content())
 
@@ -5125,12 +5135,15 @@ def grundriss_erweiterungen():
     check("GR-Ext: 3D abschaltbar", pg.locator(f"{P} [data-act=gp-3d]").count() == 0)
     # Schalter in den Einstellungen
     pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
-    n = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
-    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“, Sensor und kWp je PV-String)", n == 20)
+    n1 = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
+    sek(pg, "dach-und-3d-ansicht")
+    n2 = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
+    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“, Sensor und kWp je PV-String), 3D und Dach eigener Abschnitt", n1 == 8 and n1 + n2 == 20)
     check("GR-Ext: Norden im Plan und Dachfläche der PV wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.nord\"] option')].map(o => o.value).join()") == "0,90,180,270"
           and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")
     check("GR-Ext: Dachstil wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_stil\"] option')].map(o => o.value).join()") == "glas,plan")
+    sek(pg, "grundriss")
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
 
 
