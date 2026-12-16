@@ -338,7 +338,7 @@ const WandpanelMixin = (Base) => class extends Base {
     const minute = Math.floor(now.getTime() / 60000);
     if (!force && this._saverMin === minute && !this._saverDirty) return;
     this._saverMin = minute; this._saverDirty = false;
-    // Elemente einzeln abschaltbar (Einstellungen → Wandpanel → Bildschirmschoner)
+    // Elemente einzeln abschaltbar (Einstellungen → Geräte & Displays → Bildschirmschoner)
     el.dataset.clock = ["s", "m"].includes(W.clock_size) ? W.clock_size : "l";
     setText(el, ".svclock", now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }));
     setText(el, ".svdate", W.sv_date ? now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) : "");

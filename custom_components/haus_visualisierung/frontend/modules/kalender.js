@@ -228,7 +228,7 @@ function kalPageHTML(p, now = new Date()) {
   const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/muellabfuhr-und-termine" title="Kalender, Farben und Namen">${icon("mdi:pencil")}Kalender wählen</button>` : "";
   const cals = kalCals(h, L);
   if (!cals.length) return `<style>${CSS}</style><div class="ptitle"><h1>Kalender</h1><span class="sp"></span>${edit}</div>
-    <div class="glass empty">${icon("mdi:calendar-question")}Noch kein Kalender gewählt.<br><small>Apple-Kalender: in Home Assistant die Integration „CalDAV“ mit dem Server https://caldav.icloud.com, der Apple-ID und einem app-spezifischen Passwort einrichten, dann unter Einstellungen → Darstellung → Müllabfuhr und Termine den Kalender auf „Termine“ stellen.</small></div>`;
+    <div class="glass empty">${icon("mdi:calendar-question")}Noch kein Kalender gewählt.<br><small>Apple-Kalender: in Home Assistant die Integration „CalDAV“ mit dem Server https://caldav.icloud.com, der Apple-ID und einem app-spezifischen Passwort einrichten, dann unter Einstellungen → Alltag → Müllabfuhr und Termine den Kalender auf „Termine“ stellen.</small></div>`;
   const range = kalRange(S.ref);
   if (!(S.sel >= range.start && S.sel < range.end)) S.sel = new Date(S.ref);
   // offene Seite (z. B. am Wandpanel) regelmäßig auffrischen: neue Termine und „heute“ nach Mitternacht

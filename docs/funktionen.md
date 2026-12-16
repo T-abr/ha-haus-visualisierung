@@ -33,7 +33,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Am **Wandpanel** bleibt die Leiste links, zeigt aber nur 4 bis 8 eigene feste Seiten (Standard: Übersicht, Licht,
   Klima, Sicherheit, Energie, Musik), darunter „Mehr“ (übrige Seiten, Schnellzugriff und Einstellungen als Kacheln rechts
   neben der Leiste) und unten „Ruhe“; im Hochformat steht dieselbe Auswahl unten wie am Handy. Einstellen:
-  Einstellungen → Darstellung → „Navigation am Wandpanel“ (gilt für alle Geräte im Wandpanel-Modus).
+  Einstellungen → Geräte & Displays → „Navigation am Wandpanel“ (gilt für alle Geräte im Wandpanel-Modus).
 - **Sprünge in den Fachseiten:** Energie hat Knöpfe zu Solar, Klima zu Heizung und Lüftung, Sicherheit zu Kameras
   (jeweils nur, wenn das Panel installiert ist).
 - **Lesbar und barrierearm:** Schrift mindestens 12 px, kräftigerer Kontrast für Nebentexte, sichtbarer Fokusrahmen
@@ -254,7 +254,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Alle Mediaplayer von Home Assistant**, vorrangig [Music Assistant](https://music-assistant.io): Lautsprecher (Sonos,
   Cast, AirPlay, Echo …) und Fernseher werden getrennt erkannt (Gerätetyp TV bzw. Fernseh-Integrationen, Label
   `haus_musik` für Lautsprecher). Spiegelt Music Assistant einen Player einer anderen Integration, erscheint nur der von
-  Music Assistant (mit dem Raum des Originals). Einstellungen → Darstellung → Musik und Medien: je Player Musik,
+  Music Assistant (mit dem Raum des Originals). Einstellungen → Alltag → Musik und Medien: je Player Musik,
   Fernseher oder ausblenden.
 - **Seite „Musik“:** oben der Zähler („2 spielen“) mit „Alle pausieren“ und „Überall abspielen“. Darunter die Bühne
   „Läuft gerade“ wie der Kopf der Raumseite (Cover groß und unscharf im Hintergrund, Titel, Fortschritt, Zufall/Wiederholen,
@@ -340,15 +340,16 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 
 - **Einrichtungsassistent** beim ersten Öffnen und jederzeit über Einstellungen → Assistent (siehe
   [Erste Einrichtung](../README.md#erste-einrichtung)).
-- **Einstellungen im Panel** mit Seitenleiste: acht Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik,
-  Geräte & Displays, Darstellung, System); nur der aktuelle Bereich ist mit seinen Abschnitten ausgeklappt. Rechts steht
+- **Einstellungen im Panel** mit Seitenleiste: neun Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik,
+  Alltag, Geräte & Displays, Darstellung, System); nur der aktuelle Bereich ist mit seinen Abschnitten ausgeklappt. Rechts steht
   immer nur der gewählte Abschnitt, am Handy erst die Liste, dann der Abschnitt. Sortieren per Ziehen. Jede
-  Einstellung gibt es nur an einer Stelle; Erklärungen stehen hinter dem Symbol ⓘ (Tippen zeigt sie, am Computer
-  auch als Tooltip). Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
+  Einstellung gibt es nur an einer Stelle, in jedem Abschnitt in derselben Reihenfolge (Hauptschalter, Quellen, Grenzwerte,
+  Melderegel; Grenzwerte einer Warnregel direkt darunter); jede Zeile hat hinter dem Symbol ⓘ eine Erklärung (was sie bewirkt, wo man
+  es sieht, Richtwerte), die beim Darüberfahren mit der Maus erscheint, am Handy beim Antippen. Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
 - **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei
   herunterladen und einspielen.
-- **Als Standard-Dashboard** (Einstellungen → Darstellung & System → „Beim Öffnen von Home Assistant“): Home Assistant
+- **Als Standard-Dashboard** (Einstellungen → Darstellung → „Startseite“): Home Assistant
   öffnet statt der Übersicht die Visualisierung, für den eigenen Benutzer oder für alle; nur für ein Gerät unter
   Einstellungen → Geräte → Verbundene Geräte → Bearbeiten.
 

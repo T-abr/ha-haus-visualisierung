@@ -1,4 +1,4 @@
-"""Heimkommen: „Tobias ist in etwa 10 min zuhause“ (Einstellungen → Sicherheit → Heimkommen).
+"""Heimkommen: „Tobias ist in etwa 10 min zuhause“ (Einstellungen → Alltag → Heimkommen).
 
 Erkennen: aus der GPS-Entfernung der Person zum Zuhause (``zone.home``, abzüglich Radius) und wie schnell sie
 kleiner wird. Kommt die Person seit mindestens zwei Minuten spürbar näher, gilt sie als „unterwegs nach Hause“;

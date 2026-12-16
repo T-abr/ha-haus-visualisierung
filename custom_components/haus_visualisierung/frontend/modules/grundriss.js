@@ -55,6 +55,8 @@ const FEATS = [
   ["dach", "Dach in der 3D-Ansicht", "Dach (Glasdach oder Bauplan) über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
   ["pv_dach", "PV-Anlage auf dem Dach", "Module je String auf der passenden Dachfläche (Strings aus der Solar-Visualisierung, sonst ein Feld mit der PV-Leistung); leuchten nach aktueller Leistung, Tipp öffnet die Solar-Visualisierung"],
 ];
+/** Erweiterungen im eigenen Abschnitt „Dach und 3D-Ansicht“ */
+const FEATS_3D = ["drei_d", "dach", "pv_dach"];
 /** Dachformen der 3D-Ansicht: Name, Neigung in Grad */
 const ROOFS = [["sattel", "Satteldach", 35], ["walm", "Walmdach", 35], ["pult", "Pultdach", 12], ["flach", "Flachdach", 0]];
 /** Darstellung des Dachs: Glas (Standard) oder Bauplan */
@@ -1365,12 +1367,16 @@ function planSettingsHTML(p, D) {
     <p class="hint">Je Etage ein Bild des Grundrisses hochladen (PNG, JPG, WebP oder SVG, höchstens 8 MB) oder ohne Bild auf dem Raster zeichnen, dann die Räume als Flächen markieren: Raum links wählen, Rechteck aufziehen oder beim Vieleck die Ecken nacheinander antippen (erste Ecke oder „Fertig“ schließt). Bei einem SVG übernimmt „Aus SVG“ eine Fläche per Klick. Ecken eines markierten Raums lassen sich verschieben. Mit „Türen“ die Türen auf die Wände setzen (bei einem SVG-Plan werden sie erkannt und zum Übernehmen vorgeschlagen) und die Treppe je Etage markieren; die Bewegungsspur läuft durch die Türen und beim Etagenwechsel zur Treppe. Der Plan erscheint als Seite „Grundriss“ und lässt sich unter Darstellung als Übersicht wählen.</p>
     <div class="srow"><span class="lbl">Temperatur als Farbe<small>Raumflächen nach Abweichung vom Soll des Thermostats (ohne Thermostat: 20–23°): grün im Ziel (±0,5°), türkis/blau zu kühl, gelb/orange zu warm</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.temp_color" data-bool="1" ${G.temp_color !== false ? "checked" : ""}><span></span></label></div>
     <h3 class="gpfh">Erweiterungen</h3>
-    ${FEATS.map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
+    ${FEATS.filter(([k]) => !FEATS_3D.includes(k)).map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
+    <div class="gped" data-u="gpedit"></div>
+    ${GP_CSS_TAG}<style>${SET_CSS}</style></div>
+  <div class="set glass"><h2>${icon("mdi:home-roof")}Dach und 3D-Ansicht</h2>
+    <p class="hint">Die 3D-Ansicht zeigt alle Etagen schräg übereinander, auf Wunsch mit skizziertem Dach und der PV-Anlage darauf. Grundlage sind die Räume, die im Abschnitt „Grundriss“ gezeichnet sind.</p>
+    ${FEATS.filter(([k]) => FEATS_3D.includes(k)).map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
     ${G.dach !== false && G.drei_d !== false ? `<div class="srow"><span class="lbl">Dachform</span><select class="inp" data-set="grundriss.dach_form">${ROOFS.map(([k, t]) => `<option value="${k}" ${(G.dach_form || "sattel") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="srow"><span class="lbl">Dachstil</span><select class="inp" data-set="grundriss.dach_stil">${ROOF_STYLES.map(([k, t]) => `<option value="${k}" ${(G.dach_stil || "glas") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>${atticSettingsHTML(p, G)}${G.pv_dach !== false ? pvSettingsHTML(p, G) : ""}` : ""}
-    <div class="gped" data-u="gpedit"></div>
-    ${GP_CSS_TAG}<style>${SET_CSS}</style></div>`;
+  </div>`;
 }
 
 /** Auswahl des Raums, der in der 3D-Ansicht als Dachboden im Dach liegt */
