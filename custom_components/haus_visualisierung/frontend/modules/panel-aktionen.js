@@ -18,7 +18,6 @@ import { clientAction } from "./verbunden.js";
 import { navDesktopAction, navSheet } from "./navigation.js";
 import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
-import { settingsNavAction } from "./einstellungen.js";
 import { applList } from "./geraete.js";
 import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet } from "./automationen.js";
@@ -306,7 +305,6 @@ const AktionenMixin = (Base) => class extends Base {
       case "s-tab": this._setGo(t.dataset.tab, t.dataset.sk); return;
       case "s-go": this._setGo(t.dataset.tab, t.dataset.sk); return;
       case "s-back": this._setList = true; this._dirty = true; this._flush(); return;
-      case "s-info": settingsNavAction(this, act, t); return;
       case "s-reset": this._draft = null; this._dirtySettings = false; this._dirty = true; this._flush(); return;
       case "s-save": {
         try {

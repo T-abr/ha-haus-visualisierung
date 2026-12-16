@@ -21,7 +21,7 @@ function layoutRefs(L) {
   add((L.price || {}).sensor, "Strompreis · Sensor", "energie");
   add((L.forecast || {}).solar_today, "Vorhersage · Solar heute", "energie");
   add((L.forecast || {}).solar_tomorrow, "Vorhersage · Solar morgen", "energie");
-  add((L.wallpanel || {}).weather, "Wandpanel · Wetter", "displays");
+  add((L.wallpanel || {}).weather, "Bildschirmschoner · Wetter", "displays");
   add((L.wallpanel || {}).wake_entity, "Wandpanel · Aufwecken", "displays");
   const HE = L.heating || {};
   ["stove", "stove_pump", "curve", "mixer", "flow", "outdoor", "ret", "pump", "solar_status", "solar_power", "solar_fault"].forEach((k) => add(HE[k], `Heizung · ${k}`, "technik"));
@@ -34,7 +34,7 @@ function layoutRefs(L) {
   add(WX.rain_sensor, "Wetterwarnungen · Regensensor", "technik");
   (WX.awnings || []).forEach((e) => add(e, "Wetterwarnungen · Markise", "technik"));
   const DB = L.doorbell || {};
-  add(DB.entity, "Klingel · Auslöser", "meldungen"); add(DB.camera, "Klingel · Kamera", "meldungen"); add(DB.lock, "Klingel · Türöffner", "meldungen");
+  add(DB.entity, "Klingel · Auslöser", "alarme"); add(DB.camera, "Klingel · Kamera", "alarme"); add(DB.lock, "Klingel · Türöffner", "alarme");
   const HM = L.house_mode || {};
   add(HM.alarmo, "Hausmodus · Alarmanlage", "alarme");
   (HM.check_devices || []).forEach((e) => add(e, "Gute-Nacht-Check", "alarme"));
@@ -42,7 +42,7 @@ function layoutRefs(L) {
   add(PS.switch, "Anwesenheits-Simulation · Schalter", "alarme");
   (PS.entities || []).forEach((e) => add(e, "Anwesenheits-Simulation", "alarme"));
   (((L.alerts || {}).rules) || []).forEach((r, i) => add(r.entity, `Eigene Regel ${r.title || i + 1}`, "alarme"));
-  (L.alarm_actions || []).forEach((a, i) => add(a.entity, `Aktion ${a.name || i + 1}`, "alarme"));
+  (L.alarm_actions || []).forEach((a, i) => add(a.entity, `Aktion ${a.name || i + 1}`, "meldungen"));
   Object.entries(L.pins || {}).forEach(([, l]) => (l || []).forEach((e) => add(e, "Raum-Pin", "raeume")));
   (L.favorites || []).forEach((e) => add(e, "Favorit", "raeume"));
   Object.values(L.scenes || {}).forEach((sc) => Object.keys(sc.ents || {}).forEach((e) => add(e, `Szene ${sc.name}`, "raeume")));
@@ -54,7 +54,7 @@ function layoutRefs(L) {
 }
 
 /* Abschnitt der Einstellungen zu einer Fundstelle aus layoutRefs (Schlüssel wie secKey in einstellungen.js) */
-const WHERE_SEC = [["Energie", "energie"], ["Strompreis", "strompreis"], ["Vorhersage", "vorhersage-und-pv-prognose"], ["Wandpanel", "wandpanel"],
+const WHERE_SEC = [["Energie", "energie"], ["Strompreis", "strompreis"], ["Vorhersage", "vorhersage-und-pv-prognose"], ["Wandpanel", "wandpanel"], ["Bildschirmschoner", "bildschirmschoner"],
   ["Heizung", "heizung"], ["Wallbox", "wallbox"], ["Haushaltsgerät", "haushaltsgeraete"], ["Wetterwarnungen", "wetterwarnungen"], ["Klingel", "klingel"],
   ["Hausmodus", "hausmodus"], ["Gute-Nacht", "gute-nacht-und-verlassen-check"], ["Anwesenheits", "anwesenheits-simulation"], ["Eigene Regel", "warnungen"],
   ["Aktion", "eskalation-und-aktionen"], ["Raum-Pin", "etagen-bereiche"], ["Favorit", "favoriten"], ["Display", "wanddisplays"]];
@@ -89,7 +89,7 @@ function setupChecks(h, L) {
 
   // Wetter, Beschattung, Wetterwarnungen
   const wid = weatherIdOf(h, L);
-  if (!wid) push("warn", "mdi:weather-cloudy-alert", "Keine Wetter-Entität", "Ohne Wetter gibt es keine Vorhersage, keine Beschattungs- und keine Regenhinweise (z. B. Integration „Met.no“ oder „DWD“ einrichten)", "displays", "wandpanel");
+  if (!wid) push("warn", "mdi:weather-cloudy-alert", "Keine Wetter-Entität", "Ohne Wetter gibt es keine Vorhersage, keine Beschattungs- und keine Regenhinweise (z. B. Integration „Met.no“ oder „DWD“ einrichten)", "displays", "bildschirmschoner");
   else if (L.weather_alerts && L.weather_alerts.rain !== false && !(Number(S[wid].attributes.supported_features) & 2) && !wxAuto(h).rain && !(L.weather_alerts.rain_sensor))
     push("info", "mdi:weather-pouring", "Regenhinweis nur nach aktueller Wetterlage", `${wid} liefert keine stündliche Vorhersage und es gibt keinen Regensensor – „Regen kommt“ geht erst mit einem von beiden`, "technik", "wetterwarnungen");
   if (L.weather_alerts && L.weather_alerts.enabled !== false && !wxAuto(h).dwd.length && !(L.weather_alerts.dwd || []).length)
@@ -104,7 +104,7 @@ function setupChecks(h, L) {
   // Termine
   const T = L.termine || {};
   if (T.enabled !== false && Object.keys(S).some((e) => e.startsWith("calendar.")) && !termCals(h, L).length)
-    push("info", "mdi:calendar-question", "Kein Kalender für Müll und Termine gewählt", "Kalender sind da, aber keiner zählt – Art je Kalender wählen (Kopfzeile, Schoner und Seite Kalender)", "darstellung", "muellabfuhr-und-termine");
+    push("info", "mdi:calendar-question", "Kein Kalender für Müll und Termine gewählt", "Kalender sind da, aber keiner zählt – Art je Kalender wählen (Kopfzeile, Schoner und Seite Kalender)", "alltag", "muellabfuhr-und-termine");
 
   // Meldungen
   const P = L.push || {}, notify = Object.keys((h.services && h.services.notify) || {});
@@ -133,7 +133,7 @@ function setupChecks(h, L) {
   return out.sort((a, b) => (a.lvl === b.lvl ? 0 : a.lvl === "warn" ? -1 : 1));
 }
 
-const TAB_NAME = { raeume: "Haus", alarme: "Sicherheit", meldungen: "Benachrichtigen", energie: "Energie", technik: "Haustechnik", displays: "Geräte & Displays", darstellung: "Darstellung", system: "System" };
+const TAB_NAME = { raeume: "Haus", alarme: "Sicherheit", meldungen: "Benachrichtigen", energie: "Energie", technik: "Haustechnik", alltag: "Alltag", displays: "Geräte & Displays", darstellung: "Darstellung", system: "System" };
 const REASON = { update: "vor dem Update", taeglich: "automatisch", wiederherstellen: "vor dem Wiederherstellen", manuell: "von Hand", import: "vor dem Import" };
 const dt = (ts) => new Date(ts * 1000).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 

@@ -23,7 +23,7 @@ import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
-import { markDirty, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
+import { markDirty, placeTip, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
 import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
@@ -47,6 +47,8 @@ const STIL = defCss("panel-einstellungen", `
 .sback{display:none;margin-bottom:12px}
 .narrow .sside{position:static;max-height:none;overflow:visible}
 .narrow .slist .smain,.narrow .sdetail .sside{display:none}
+/* Platz unter der Liste: sonst läge die Speichern-Leiste über den letzten Bereichen */
+.narrow .sgrid.slist,.narrow .sgrid.sdetail{padding-bottom:84px}
 .narrow .sdetail .sback{display:inline-flex}
 .drag{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:32px;margin:0 -2px 0 -6px;border-radius:8px;color:var(--hv-faint);cursor:grab;touch-action:none}
 .drag:hover,.drag:focus-visible{color:var(--hv-text);background:var(--hv-surface)}
@@ -98,7 +100,8 @@ const STIL = defCss("panel-einstellungen", `
 
 /* ---------- Einstellungen: Bereiche (Seitenleiste) und Sortieren ---------- */
 const SET_TABS = [["raeume", "Haus", "mdi:floor-plan"], ["alarme", "Sicherheit", "mdi:shield-home-outline"], ["meldungen", "Benachrichtigen", "mdi:cellphone-message"],
-  ["energie", "Energie", "mdi:solar-power-variant"], ["technik", "Haustechnik", "mdi:home-thermometer-outline"], ["displays", "Geräte & Displays", "mdi:tablet-dashboard"],
+  ["energie", "Energie", "mdi:solar-power-variant"], ["technik", "Haustechnik", "mdi:home-thermometer-outline"], ["alltag", "Alltag", "mdi:calendar-check-outline"],
+  ["displays", "Geräte & Displays", "mdi:tablet-dashboard"],
   ["darstellung", "Darstellung", "mdi:palette-outline"], ["system", "System", "mdi:cog-outline"]];
 const tabOf = (t) => (SET_TABS.some(([k]) => k === t) ? t : null);
 /* Feste Warnregeln. Die mit eigener Funktion stehen dort (Haushaltsgeräte, Wartung, Wetter, Wasser), nicht unter „Warnungen“. */
@@ -123,13 +126,14 @@ const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const WACHT_PATHS = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const SET_TAB_KEYS = {
   raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
-  alarme: ["house_mode", "heim", "pin", "presence_sim", "kameras", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
-  meldungen: ["push", "doorbell", "escalation", "alarm_actions"],
+  alarme: ["house_mode", "pin", "presence_sim", "kameras", "camera_interval", "doorbell", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
+  meldungen: ["push", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox",
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
-  displays: ["displays", "wallpanel"],
+  alltag: ["termine", "listen", "musik", "heim"],
+  displays: ["displays", "wallpanel", "nav_wall"],
   system: [],
 };
 const getPath = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
@@ -175,6 +179,13 @@ const EinstellungenMixin = (Base) => class extends Base {
     const nProb = problems(this._hass, this._layout);
     // Rechts steht immer nur ein Abschnitt: der gewählte, sonst der erste des Bereichs
     const { pre, secs } = sectionize(this, this._setBody(tab), D);
+    // ⓘ-Hinweise: Sprechblase beim Darüberfahren bzw. Fokus (Tippen am Handy) passend legen
+    if (!this._tipOn) {
+      this._tipOn = true;
+      const f = (e) => { const t = e.target.closest && e.target.closest(".itip"); if (t) placeTip(t); };
+      this.shadowRoot.addEventListener("pointerover", f);
+      this.shadowRoot.addEventListener("focusin", f);
+    }
     const cur = secs.find((s) => s.k === this._setSecSel) || secs[0];
     const badge = (k) => (k === "system" && nProb ? `<b class="tprob" title="${nProb} wichtige Punkte im Einrichtungs-Check">${nProb}</b>` : "");
     const side = sideHTML(SET_TABS, tab, secs, cur && cur.k, (k) => this._tabDirty(k), badge, this);
@@ -201,7 +212,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const m = buildModel(h, { ...D, hidden_areas: [] });
     const allIds = Object.keys(h.states).sort();
     const opt = (e) => `<option value="${esc(e)}">${esc(h.states[e].attributes.friendly_name || "")}</option>`;
-    const dlAll = tab === "raeume" || tab === "alarme" || tab === "energie" || tab === "technik" ? `<datalist id="dl-all">${allIds.map(opt).join("")}</datalist>` : "";
+    const dlAll = ["raeume", "alarme", "energie", "technik", "alltag"].includes(tab) ? `<datalist id="dl-all">${allIds.map(opt).join("")}</datalist>` : "";
     const dlSensor = tab === "energie" || tab === "technik" ? `<datalist id="dl-sensor">${allIds.filter((e) => e.startsWith("sensor.")).map(opt).join("")}</datalist>` : "";
     const chip = (e, del) => `<span class="pin sitem" data-sort-id="${esc(e)}" data-drag title="Ziehen zum Sortieren">${esc(h.states[e] ? entName(h, e) : e)}<button ${del} data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`;
     const pinChips = (list, area) => list.map((e) => chip(e, `data-act="s-pin-del" data-area="${esc(area)}"`)).join("");
@@ -266,15 +277,16 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${planSettingsHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
-      ${heimSettingsHTML(this, D)}
       ${pinSettingsHTML(D, this._alarmCodeRow())}
       ${this._setCheck ? this._setCheck(D) : ""}
       ${simSettingsHTML(this, D)}
       ${this._setKam(D)}
+      ${this._setBell(D)}
       ${this._setAlerts(D)}`;
     else if (tab === "energie") body = `${dlAll}${dlSensor}
       <div class="set glass"><h2>${icon("mdi:solar-power-variant")}Energie</h2>
         <p class="hint">Diese Werte stehen im Dach des Hausschnitts und auf der Seite „Energie“ (Energiefluss, Bilanz heute, Verlauf 24 h; die Wallbox steht weiter unten). Ein Tipp aufs Dach öffnet die Seite „Energie“; ohne Energiedaten die erste Verknüpfung.${autoH.pv || autoH.battery || autoH.power ? " Leere Felder füllt die Solar-Visualisierung automatisch (PV, Akku, AC-Hausverbrauch); der Netz-Sensor bleibt von Hand." : ""}</p>
+        <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div>
         ${ent("pv", "PV-Leistung", "z. B. sensor.growatt_modbus_…_pv_power")}
         ${ent("battery", "Akku-Ladestand", "in %")}
         ${ent("power", "Hausverbrauch", "z. B. dein AC-seitig berechneter Verbrauch; ohne Sensor weiter unten berechnen lassen")}
@@ -284,7 +296,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Netz: Vorzeichen umkehren<small>wenn dein Zähler Einspeisung positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.grid_invert" data-bool="1" ${D.energy.grid_invert ? "checked" : ""}><span></span></label></div>
         <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet${batAuto ? "; automatisch an, weil die Speicher-Leistung aus dem Energie-Dashboard kommt (dort ist Entladen positiv)" : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${batInv ? "checked" : ""}><span></span></label></div>
         ${calcSettingsHTML(this._hass, D)}
-        <div class="srow"><span class="lbl">Seite „Energie“ zeigen<small>in der Navigation, sobald Energiedaten da sind</small></span><label class="tgl"><input type="checkbox" data-set="energy.enabled" data-bool="1" ${D.energy.enabled !== false ? "checked" : ""}><span></span></label></div></div>
+</div>
       ${this._setForecast(D)}
       ${this._setWacht(D)}
       ${this._setPrice(D)}
@@ -300,31 +312,30 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"), h)}`;
     else if (tab === "displays") body = `${clientsHTML(this, D)}
       ${this._setWall(D)}
+      ${navSettingsHTML(this, D, true)}
       ${displaySettingsHTML(this, D)}`;
     else if (tab === "meldungen") body = `
       ${this._setPush(D)}
-      ${this._setActions(D)}
-      ${this._setBell(D)}`;
+      ${this._setActions(D)}`;
+    else if (tab === "alltag") body = `${dlAll}
+      ${this._setTermine(D)}
+      ${this._setListen(D)}
+      ${this._setMusik(D)}
+      ${heimSettingsHTML(this, D)}`;
     else if (tab === "darstellung") body = `
-      ${defaultSettingsHTML(this)}
+      ${defaultSettingsHTML(this, `<div class="srow"><span class="lbl">Startseite der Visualisierung</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`)}
       <div class="set glass"><h2>${icon("mdi:palette-outline")}Aussehen</h2>
-        <div class="srow"><span class="lbl">Darstellung<small>Kompakt: mehr auf einen Blick · Komfort: große Kacheln fürs Wandpanel</small></span><select class="inp" data-set="density"><option value="kompakt" ${D.density !== "komfort" ? "selected" : ""}>Kompakt</option><option value="komfort" ${D.density === "komfort" ? "selected" : ""}>Komfort</option></select></div>
+        <div class="srow"><span class="lbl">Kachelgröße<small>Kompakt: mehr auf einen Blick · Komfort: große Kacheln fürs Wandpanel</small></span><select class="inp" data-set="density"><option value="kompakt" ${D.density !== "komfort" ? "selected" : ""}>Kompakt</option><option value="komfort" ${D.density === "komfort" ? "selected" : ""}>Komfort</option></select></div>
         <div class="srow"><span class="lbl">Kopfzeile<small>nur in „Kompakt“</small></span><select class="inp" data-set="header_style">${[["kompakt", "Kompakt (Symbol + Zahl)"], ["chips", "Chips mit Text"], ["satz", "Satz + Hinweise"], ["leiste", "Kennzahlen-Leiste"]].map(([k, t]) => `<option value="${k}" ${(D.header_style || "kompakt") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <div class="srow"><span class="lbl">Übersicht<small>nur in „Kompakt“ (Grundriss immer) · Automatisch: Cockpit ab 760 px Breite, darunter Aktiv-Fokus · Grundriss: sobald unter Haus → Grundriss Räume markiert sind</small></span><select class="inp" data-set="overview_style">${[["auto", "Automatisch (Cockpit / Aktiv-Fokus)"], ["haus", "Hausschnitt"], ["cockpit", "Cockpit"], ["spalten", "Etagen-Spalten"], ["fokus", "Aktiv-Fokus"], ["grundriss", "Grundriss"]].map(([k, t]) => `<option value="${k}" ${(D.overview_style || "auto") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
       ${navDesktopHTML(this, D)}
       ${navSettingsHTML(this, D)}
-      ${navSettingsHTML(this, D, true)}
-      <div class="set glass"><h2>${icon("mdi:home-outline")}Startseite und Inhalte</h2>
-        <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="set glass"><h2>${icon("mdi:view-dashboard-outline")}Inhalte</h2>
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
         ${sw("show_energy_sensors", "Energie-Sensoren in Räumen", "Leistung, Energie, Strom, Spannung")}
         ${sw("show_other", "Bereich „Weitere“", "Auswahlen, Zahlen und Tasten")}
-        ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}
-        <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div></div>
-      ${this._setTermine(D)}
-      ${this._setListen(D)}
-      ${this._setMusik(D)}`;
+        ${sw("confirm_quick", "Schnellzugriff bestätigen", "Abfrage vor „Alle Lichter aus“, „Rollos auf/zu“ und Szenen im Schnellzugriff")}</div>`;
     else if (tab === "system") body = systemSettingsHTML(this, D);
 
     return body;
@@ -354,9 +365,9 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass" data-sec="wacht"><h2>${icon("mdi:home-lightning-bolt-outline")}Grundlast und PV-Ertrag</h2>
       <p class="hint">Karte „Grundlast &amp; Stromfresser“ auf der Seite „Energie“: je Nacht die ruhigste Stunde zwischen 0 und 5 Uhr (Hausverbrauch aus der Langzeitstatistik, wie im Energie-Dashboard), Verlauf der letzten 30 Nächte und die größten Verbraucher aus „Einzelne Geräte“ im Energie-Dashboard (sonst alle Energiezähler mit Gerät). Der PV-Ertrag bisher steht neben der Stundenprognose (Forecast.Solar, Solcast …) in der Karte „Vorhersage“.</p>
       ${this._ruleRow(D, "grundlast", "Grundlast gestiegen melden", "Hinweis")}
-      ${this._ruleRow(D, "pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung")}
       ${nm("base_pct", "Grundlast: Anstieg ab", "Schnitt der letzten 3 Nächte gegen die 4 Wochen davor", "%", 5, 200)}
       ${nm("base_w", "Grundlast: mindestens", "so viel mehr, damit kleine Schwankungen nicht melden", "W", 5, 2000)}
+      ${this._ruleRow(D, "pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung")}
       ${nm("pv_pct", "PV-Ertrag: melden unter", "Anteil der Prognose bis jetzt; Entwarnung 10 Punkte darüber", "%", 10, 95)}
       ${nm("pv_kwh", "PV-Ertrag: erst ab", "so viel muss bis jetzt erwartet sein (nicht am frühen Morgen oder an trüben Tagen)", "kWh", 1, 50)}
     </div>`;
@@ -490,9 +501,9 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${nm("price_m3", "Wasserpreis", "Frisch- und Abwasser zusammen", "€/m³", 0, 50, 0.01)}
         ${ent("gas", "Gaszähler", "Zählerstand in m³ oder kWh", c.gas)}
         ${nm("gas_ct", "Gaspreis", "Arbeitspreis", "ct/kWh", 0, 100, 0.1)}
+        ${nm("gas_kwh_m3", "Gas: kWh je m³", "Brennwert × Zustandszahl von der Gasrechnung; nur bei Zählern in m³", "kWh/m³", 1, 20, 0.01)}
         ${ent("valve", "Hauptventil", "an Meldungen „Dauerfluss“ und ausgelösten Wassermeldern: „Hauptventil schließen“, immer mit Rückfrage", c.valve, "dl-all")}
         ${this._ruleRow(D, "water_flow", "Dauerfluss nachts melden", "Warnung")}
-        ${nm("gas_kwh_m3", "Gas: kWh je m³", "Brennwert × Zustandszahl von der Gasrechnung; nur bei Zählern in m³", "kWh/m³", 1, 20, 0.01)}
         <div class="srow"><span class="lbl">Dauerfluss: Nachtfenster<small>von – bis, auch über Mitternacht; nur in dieser Zeit wird gezählt</small></span><input class="inp s" type="time" data-set="alerts.flow_from" value="${esc(A.flow_from || "00:00")}"><input class="inp s" type="time" data-set="alerts.flow_to" value="${esc(A.flow_to || "05:00")}"></div>
         <div class="srow"><span class="lbl">Dauerfluss melden ab<small>Minuten Wasserfluss am Stück; Zählerstand muss mindestens alle 5 Minuten steigen</small></span><input class="inp s" type="number" min="5" max="300" data-set="alerts.flow_min" data-num="1" value="${A.flow_min ?? 30}"></div></div>`;
   }
@@ -541,6 +552,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass" data-sec="kameras"><h2>${icon("mdi:cctv")}Kameras</h2>
         <p class="hint">${hint}</p>
         ${tgl("enabled", "Karte „Kameras“ zeigen", "aus = einfache Kamera-Kacheln wie früher", K.enabled !== false)}
+        <div class="srow"><span class="lbl">Kamera-Standbilder<small>Sekunden zwischen zwei Bildern, nur sichtbare Kameras</small></span><input class="inp s" type="number" min="3" max="120" data-set="camera_interval" data-num="1" value="${D.camera_interval}"></div>
         ${rows}
         ${withPriv.length ? `${tgl("house_mode", "Privatsphäre-Modus mit dem Hausmodus koppeln", "Abwesend und Urlaub schalten den Privatsphäre-Modus der gewählten Kameras aus (sie zeichnen auf), zurück zu Hause wieder ein", !!K.house_mode)}
         <div class="fl-title">Kameras mit Privatsphäre-Modus (meist die Innenkameras)</div>
@@ -567,8 +579,11 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${tg("night_dim", "Nachts dunkler", "im Hausmodus Nacht und in der Nachtzeit")}
       ${tg("big_font", "Große Schrift", "Seiten etwa 15 % größer, für das Ablesen aus der Entfernung; Leiste und Bildschirmschoner bleiben")}
       <div class="srow"><span class="lbl">Nachtzeit<small>von – bis, auch über Mitternacht</small></span><input class="inp s" type="time" data-set="wallpanel.night_from" value="${esc(W.night_from || "23:00")}"><input class="inp s" type="time" data-set="wallpanel.night_to" value="${esc(W.night_to || "06:00")}"></div>
-      <div class="fl-title">Bildschirmschoner</div>
-      <p class="hint">Was der Schoner zeigt. Gilt auch für die Wanddisplays (dort ohne Datum und Uhrgröße).</p>
+      <div class="srow"><span class="lbl">Bewegungsmelder am Panel<small>weckt wie eine Berührung, z. B. binary_sensor.flur_bewegung</small></span><input class="inp w" list="dl-motion" data-set="wallpanel.wake_entity" value="${esc(W.wake_entity || "")}" placeholder="binary_sensor.…"></div>
+    </div>
+    <div class="set glass"><h2>${icon("mdi:power-sleep")}Bildschirmschoner</h2>
+      <p class="hint">Was der Schoner am Wandpanel zeigt (wann er startet, steht unter „Wandpanel“). Gilt auch für die Wanddisplays (dort ohne Datum und Uhrgröße).</p>
+      <div class="fl-title">Inhalte</div>
       <div class="srow"><span class="lbl">Uhrgröße</span><select class="inp" data-set="wallpanel.clock_size">${[["l", "Groß"], ["m", "Mittel"], ["s", "Klein"]].map(([k, t]) => `<option value="${k}" ${(W.clock_size || "l") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       ${tg("sv_date", "Datum")}
       ${tg("sv_weather", "Wetter und Außentemperatur", "Außenfühler, sonst Wetter-Entität")}
@@ -579,15 +594,14 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${tg("sv_appl", "Fertige Geräte")}
       ${tg("sv_shade", "Beschattungshinweis")}
       ${tg("sv_status", "Meldungen", "wichtigste Meldung oder „Alles in Ordnung“")}
+      ${tg("wander", "Wandern lassen", "aus = Uhr und Infos bleiben mittig; an = jede Minute ein Stück versetzt gegen Einbrennen (bei OLED sinnvoll, LCDs wie im iPad brennen kaum ein)")}
+      <div class="srow"><span class="lbl">Wetter<small>leer = automatisch${autoW ? ` (${esc(autoW)})` : ""}</small></span><input class="inp w" list="dl-weather" data-set="wallpanel.weather" value="${esc(W.weather || "")}" placeholder="weather.…"></div>
       <div class="fl-title">Fotos</div>
       <p class="hint">Fotos aus Apple Fotos: in der Fotos-App ein geteiltes Album anlegen, unter „Personen“ → „Öffentliche Website“ einschalten und den Link hier eintragen. Die Integration holt die Bilder alle 6 Stunden und speichert sie in Home Assistant. Querformat füllt den Bildschirm und zoomt langsam, Hochformat steht im Rahmen vor einem weichgezeichneten Hintergrund. Nachts und im Schwarz-Modus bleiben die Fotos aus.</p>
       <div class="srow"><span class="lbl">Link zum geteilten iCloud-Album<small>https://photos.icloud.com/shared/album/… (ältere Alben: https://www.icloud.com/sharedalbum/#…); leer = ohne Fotos</small></span><input class="inp w" type="url" data-set="wallpanel.photos" value="${esc(W.photos || "")}" placeholder="https://photos.icloud.com/shared/album/…"></div>
       ${W.photos ? `<div class="srow"><span class="lbl">Bild wechseln alle</span><input class="inp s" type="number" min="5" max="3600" data-set="wallpanel.photo_sec" data-num="1" value="${W.photo_sec}"><span class="rl">s</span></div>
       ${tg("photo_caption", "Beschriftung", "Titel, Aufnahmeort und Datum des Fotos, falls vorhanden")}
       <div class="srow"><span class="lbl">Stand<small data-foto-status="1">${this._fotoStatusText()}</small></span><button class="pbtn" data-act="s-fotos-refresh">${icon("mdi:refresh")}Jetzt laden</button></div>` : ""}
-      ${tg("wander", "Wandern lassen", "aus = Uhr und Infos bleiben mittig; an = jede Minute ein Stück versetzt gegen Einbrennen (bei OLED sinnvoll, LCDs wie im iPad brennen kaum ein)")}
-            <div class="srow"><span class="lbl">Wetter<small>leer = automatisch${autoW ? ` (${esc(autoW)})` : ""}</small></span><input class="inp w" list="dl-weather" data-set="wallpanel.weather" value="${esc(W.weather || "")}" placeholder="weather.…"></div>
-      <div class="srow"><span class="lbl">Bewegungsmelder am Panel<small>weckt wie eine Berührung, z. B. binary_sensor.flur_bewegung</small></span><input class="inp w" list="dl-motion" data-set="wallpanel.wake_entity" value="${esc(W.wake_entity || "")}" placeholder="binary_sensor.…"></div>
       <div class="srow"><button class="pbtn" data-act="s-saver-test">${icon("mdi:power-sleep")}Bildschirmschoner zeigen</button><span class="lbl"><small>Tippen beendet ihn wieder.</small></span></div>
       <datalist id="dl-weather">${ids.filter((e) => e.startsWith("weather.")).map((e) => `<option value="${esc(e)}">`).join("")}</datalist>
       <datalist id="dl-motion">${ids.filter((e) => e.startsWith("binary_sensor.") && PRESENCE_DC.has(dc(h.states[e]))).map((e) => `<option value="${esc(e)}">`).join("")}</datalist>
@@ -709,8 +723,8 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass" data-sec="appliances"><h2>${icon("mdi:washing-machine")}Haushaltsgeräte</h2>
       <p class="hint">Karte „Geräte“ auf der Übersicht: läuft seit, Restzeit, „fertig seit …“, Energie und Kosten je Durchgang (Strompreis aus Energie → Strompreis; eigener PV-Strom zählt nicht). Bei „fertig“ kommt eine Meldung (Hinweis, auch als Push), bis jemand quittiert, die Tür öffnet oder das Gerät neu startet. Dazu ein Tipp, wann sich das Starten lohnt (PV-Überschuss, günstiges Zeitfenster, Solarprognose).</p>
       <div class="srow"><span class="lbl">Haushaltsgeräte auswerten</span><label class="tgl"><input type="checkbox" data-set="appliances.enabled" data-bool="1" ${A.enabled !== false ? "checked" : ""}><span></span></label></div>
-      ${this._ruleRow(D, "appliances", "Fertig melden", "Hinweis")}
       <div class="srow"><span class="lbl">Automatisch erkennen<small>ohne eigene Einträge: Leistungssensoren mit Waschmaschine, Trockner oder Spülmaschine im Namen${auto.length ? ` – erkannt: ${esc(auto.map((a) => `${a.name} (${a.power})`).join(", "))}` : " – zurzeit keine erkannt"}</small></span><label class="tgl"><input type="checkbox" data-set="appliances.auto" data-bool="1" ${A.auto !== false ? "checked" : ""}><span></span></label></div>
+      ${this._ruleRow(D, "appliances", "Fertig melden", "Hinweis")}
       ${rows ? `<div class="appllist">${rows}</div>` : ""}
       <div class="srow"><button class="pbtn" data-act="s-appl-add">${icon("mdi:plus")}Gerät hinzufügen</button>${auto.length && !A.items.length ? `<button class="pbtn" data-act="s-appl-add" data-auto="1">${icon("mdi:auto-fix")}Erkannte übernehmen und anpassen</button>` : ""}</div>
     </div>`;
@@ -795,9 +809,6 @@ const EinstellungenMixin = (Base) => class extends Base {
     return `<div class="set glass"><h2>${icon("mdi:cellphone-message")}Push-Benachrichtigungen</h2>
       <p class="hint">Home Assistant prüft die Warnungen im Hintergrund – auch wenn kein Panel offen ist – und schickt neue Warnungen, Alarme und Hinweise über die Companion-App aufs Handy. Ein Tipp auf die Meldung öffnet die passende Seite. Wer welche Meldungen bekommt, stellst du je Person ein; in ihrer Ruhezeit kommen Warnungen und Hinweise lautlos, Alarme immer laut. Nicht quittierte Alarme eskalieren an alle. Nach einem Neustart von Home Assistant werden bereits bestehende Warnungen still übernommen; Alarme kommen trotzdem.</p>
       ${tg("push.enabled", "Push-Benachrichtigungen senden")}
-      <div class="fl-title">Personen</div>
-      ${info && !services.length ? '<p class="hint">Keine notify-Dienste gefunden – ist die Companion-App eingerichtet?</p>' : ""}
-      ${pushPersonsHTML(this, D, info, services)}
       <div class="fl-title">Stufen für alle</div>
       ${tg("push.levels.alarm", "Alarme", "z. B. Rauch- oder Wassermelder")}
       ${tg("push.critical", "Alarme als kritische Meldung", "laut, auch bei „Nicht stören“ (iOS: kritische Hinweise erlauben; Android: Kanal „alarm_stream“)")}
@@ -809,6 +820,9 @@ const EinstellungenMixin = (Base) => class extends Base {
       
       <div class="srow"><span class="lbl">Sperrzeit<small>Minuten, bevor dieselbe Warnung erneut gemeldet wird (Alarme immer)</small></span><input class="inp s" type="number" min="0" max="1440" data-set="push.cooldown" data-num="1" value="${P.cooldown}"></div>
       ${tg("push.persistent", "Zusätzlich als Benachrichtigung in Home Assistant", "erscheint unter der Glocke in der Seitenleiste und verschwindet, wenn behoben")}
+      <div class="fl-title">Personen</div>
+      ${info && !services.length ? '<p class="hint">Keine notify-Dienste gefunden – ist die Companion-App eingerichtet?</p>' : ""}
+      ${pushPersonsHTML(this, D, info, services)}
       <div class="srow"><button class="pbtn" data-act="s-push-test">${icon("mdi:send")}Testmeldung senden</button>
         <span class="lbl"><small>${info ? (info.active.length ? `Im Hintergrund aktiv: ${info.active.map((a) => esc(a.title)).join(", ")}` : "Im Hintergrund ist gerade keine Warnung aktiv.") : ""} Einstellungen erst speichern, dann testen.</small></span></div>
     </div>`;
@@ -932,26 +946,26 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sel(`alerts.rules.${i}.level`, lv, r.level || "warn")}
         ${mchips(`alerts.rules.${i}.modes`, r.modes && r.modes.length ? r.modes : allM)}
         <button class="sbtn danger" data-act="s-rule-del" data-i="${i}" aria-label="Löschen" title="Löschen">${icon("mdi:delete-outline")}</button></div>`).join("");
+    // Grenzwerte stehen direkt unter ihrer Regel
+    const nr = (path, min, max, val) => `<input class="inp s" type="number" min="${min}" max="${max}" data-set="${path}" data-num="1" value="${val}">`;
+    const row = (label, hint, inputs) => `<div class="srow"><span class="lbl">${label}<small>${hint}</small></span>${inputs}</div>`;
+    const after = {
+      contacts: row("Fenster und Türen erst melden nach", "Minuten offen; 0 = sofort", nr("alerts.contacts_min", 0, 240, A.contacts_min || 0)),
+      battery: row("Batterie kritisch / schwach", "in %; „kritisch“ meldet, „schwach“ zeigt die Batterieliste", nr("battery_critical", 1, 99, D.battery_critical) + nr("battery_low", 1, 99, D.battery_low)),
+      mold: row("Schimmelrisiko ab", "% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter", nr("alerts.mold_hum", 50, 90, A.mold_hum || 65))
+        + row("Schimmelrisiko erst melden nach", "Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum", nr("alerts.mold_min", 0, 240, A.mold_min ?? 30)),
+      fridge: row("Kühlschrank / Gefriergerät zu warm über", "°C; Gefriergeräte erkennt der Name (Gefrier, Tiefkühl, Truhe)", nr("alerts.fridge_max", 0, 20, A.fridge_max ?? 8) + nr("alerts.freezer_max", -30, 0, A.freezer_max ?? -12)),
+      frost: row("Frostgefahr unter", "°C", nr("alerts.frost_min", -10, 10, A.frost_min ?? 3)),
+      heat: row("Hitze im Raum über", "°C", nr("alerts.heat_max", 20, 45, A.heat_max ?? 28))
+        + row("Temperaturen erst melden nach", "Minuten jenseits der Grenze (Kühlgerät, Frost, Hitze), damit eine kurz offene Kühlschranktür nicht meldet; Entwarnung 1 °C zurück", nr("alerts.temp_min", 0, 240, A.temp_min ?? 30)),
+    };
     const tpl = [["akku", "Akku fast leer"], ["speicher", "Speicher kalt"], ["kamin", "Kamin sehr heiß"], ["netz", "Hoher Netzbezug"], ["geraet", "Gerät läuft lange"], ["offline", "Gerät offline"]];
     return `<div class="set glass"><h2>${icon("mdi:bell-cog-outline")}Warnungen</h2>
       <p class="hint">Aktive Warnungen erscheinen in der Karte „Alles in Ordnung“ (Cockpit, Sicherheit), als Glocke in der Kopfzeile und oberhalb der anderen Übersichten. Stufen: <b>Alarm</b> (rot) vor <b>Warnung</b> (orange) vor <b>Hinweis</b> (blau, nicht in der Kopfzeile).</p>
       <div class="fl-title">Feste Regeln</div>
       <p class="hint">Die Symbole je Regel legen fest, in welchen Hausmodi sie gilt. Beispiel: Bewegung ist nur bei Abwesend und Urlaub ein Alarm. Der Knopf mit der Zahl zeigt, wie viele Sensoren die Regel prüft; dort lassen sich erkannte abwählen und weitere ergänzen.</p>
       ${modeLegend("Regel gilt in den markierten Hausmodi")}
-      ${bi.map(([k, t, l]) => this._ruleRow(D, k, t, l) + (k === "battery" ? `<div class="srow"><span class="lbl">Batterie kritisch / schwach<small>in %; „kritisch“ meldet, „schwach“ zeigt die Batterieliste</small></span>
-        <input class="inp s" type="number" min="1" max="99" data-set="battery_critical" data-num="1" value="${D.battery_critical}">
-        <input class="inp s" type="number" min="1" max="99" data-set="battery_low" data-num="1" value="${D.battery_low}"></div>` : "")).join("")}
-      
-      <div class="srow"><span class="lbl">Fenster und Türen erst melden nach<small>Minuten offen; 0 = sofort</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.contacts_min" data-num="1" value="${A.contacts_min || 0}"></div>
-      <div class="srow"><span class="lbl">Schimmelrisiko ab<small>% relative Raumfeuchte; Entwarnung 3 Prozentpunkte darunter</small></span><input class="inp s" type="number" min="50" max="90" data-set="alerts.mold_hum" data-num="1" value="${A.mold_hum || 65}"></div>
-      <div class="srow"><span class="lbl">Schimmelrisiko erst melden nach<small>Minuten über der Grenze, damit kurzes Duschen oder Kochen nicht meldet; nicht bei offenem Fenster im Raum</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.mold_min" data-num="1" value="${A.mold_min ?? 30}"></div>
-      <div class="srow"><span class="lbl">Kühlschrank / Gefriergerät zu warm über<small>°C; Gefriergeräte erkennt der Name (Gefrier, Tiefkühl, Truhe)</small></span>
-        <input class="inp s" type="number" min="0" max="20" data-set="alerts.fridge_max" data-num="1" value="${A.fridge_max ?? 8}">
-        <input class="inp s" type="number" min="-30" max="0" data-set="alerts.freezer_max" data-num="1" value="${A.freezer_max ?? -12}"></div>
-      <div class="srow"><span class="lbl">Frostgefahr unter / Hitze im Raum über<small>°C</small></span>
-        <input class="inp s" type="number" min="-10" max="10" data-set="alerts.frost_min" data-num="1" value="${A.frost_min ?? 3}">
-        <input class="inp s" type="number" min="20" max="45" data-set="alerts.heat_max" data-num="1" value="${A.heat_max ?? 28}"></div>
-      <div class="srow"><span class="lbl">Temperaturen erst melden nach<small>Minuten jenseits der Grenze, damit eine kurz offene Kühlschranktür nicht meldet; Entwarnung 1 °C zurück</small></span><input class="inp s" type="number" min="0" max="240" data-set="alerts.temp_min" data-num="1" value="${A.temp_min ?? 30}"></div>
+      ${bi.map(([k, t, l]) => this._ruleRow(D, k, t, l) + (after[k] || "")).join("")}
       <div class="fl-title">Eigene Regeln</div>
       ${rules ? modeLegend("Regel gilt in den markierten Hausmodi") : ""}
       ${rules || '<p class="hint">Noch keine eigenen Regeln. Beispiele: Speicher oben unter 45 °C, Kamin über 85 °C, Akku unter 15 %, Waschmaschine seit 3 Stunden an.</p>'}

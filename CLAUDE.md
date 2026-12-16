@@ -98,7 +98,8 @@ Frontend (`frontend/`):
 - Einstellungsseite: `panel-einstellungen.js` (Bereiche `SET_TABS`, Formulare je Bereich in `_setBody`) plus `einstellungen.js`
   (Seitenleiste `sideHTML`: Bereiche, nur der aktuelle mit seinen Abschnitten ausgeklappt, Schlüssel aus der Überschrift; rechts nur
   ein Abschnitt; Punkte ungespeichert, Warnzeichen aus `sec` des Einrichtungs-Checks, alle Zeilen direkt sichtbar (kein „Erweitert“), Hinweise als ⓘ
-  (`tipRows`/`tipHints`; `<small class="st">` = Status, bleibt sichtbar)). Adresse `einstellungen/<bereich|abschnitt>`. Neue
+  (`tipRows`/`tipHints`, Sprechblase per Maus/Fokus, nicht klickbar; `<small class="st">` = Status, bleibt sichtbar)).
+  Erklärtexte je Zeile (Schlüssel = `data-set`-Pfad) und Einführungen in `einstellungen-hilfe.js`: neue Einstellung → dort Text ergänzen. Adresse `einstellungen/<bereich|abschnitt>`. Neue
   Abschnitte: Daten in `SEC_DATA` und Bereichs-Daten in `SET_TAB_KEYS` eintragen.
   Bedienprüfungen: `stab(pg, bereich, abschnitt)` bzw. `sek(pg, abschnitt)` wählen aus und klappen Eingeklapptes (`details.sadv`) auf.
 - Erkennung: `erkennung.js` (Labels `haus_*`, Plattform, Gerät, Energie-Dashboard, Standard-Links nur mit Panel); Reihenfolge
