@@ -720,6 +720,14 @@ def tueroeffner():
     stab(pg, "raeume", "verknuepfungen")
     ov = pg.evaluate(f"(() => {{ const R = document.querySelector('{P}').shadowRoot; const e = R.querySelector('.lmode').getBoundingClientRect(); const d = R.querySelector('[data-act=s-link-del]').getBoundingClientRect(); return e.right <= d.left; }})()")
     check("T: Darstellungs-Auswahl überlappt nicht", ov)
+    # Verknüpfungen: Pfad-Feld bietet die Seiten von Home Assistant an, Auswahl füllt Titel und Symbol
+    opts = pg.evaluate(f"[...document.querySelector('{P}').shadowRoot.querySelectorAll('#dl-pages option')].map((o) => o.value)")
+    check("T: Verknüpfung – HA-Seiten zur Auswahl", "/dashboard-import" in opts and "/map" in opts and "/haus-visualisierung" not in opts)
+    pg.locator(f"{P} [data-act=s-link-add]").click(); pg.wait_for_timeout(200)
+    n = pg.locator(f"{P} [data-set$='.path'][list=dl-pages]").count() - 1
+    pi = pg.locator(f"{P} [data-set='links.{n}.path']")
+    pi.fill("/protect"); pi.dispatch_event("change"); pg.wait_for_timeout(250)
+    check("T: Verknüpfung – Seite füllt Titel und Symbol", pg.locator(f"{P} [data-set='links.{n}.title']").input_value() == "Kameras" and pg.locator(f"{P} [data-set='links.{n}.icon']").input_value() == "mdi:cctv")
 
 @gruppe("panels")
 def verknuepfte_seiten_farben():

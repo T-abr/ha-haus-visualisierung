@@ -6,6 +6,7 @@
 const HILFE = {
   /* Haus */
   hide_labels: "Praktisch für Technik, die in Home Assistant bleiben soll, aber nicht in die Visualisierung gehört (z. B. Steckdosen von Servern). Label in Home Assistant unter Einstellungen → Bereiche, Labels & Zonen anlegen und hier die ID eintragen.",
+  "links.*.path": "Seite aus der Liste wählen (alle Seiten der HA-Seitenleiste: Dashboards, eigene Panels, Karte, Energie …) oder einen Pfad von Hand eintragen, z. B. eine einzelne Ansicht wie /dashboard-kameras/garten.",
   "grundriss.dach_form": "Form des skizzierten Dachs in der 3D-Ansicht. Sie bestimmt auch, auf welchen Dachflächen die PV-Module liegen können.",
   "grundriss.dach_stil": "Glasdach zeigt die Räume darunter durchscheinend, Bauplan zeichnet nur die Kanten. Rein optisch, ohne Einfluss auf die Werte.",
   "grundriss.dach_dreh": "Nur nötig, wenn der First in der 3D-Ansicht quer zur echten Richtung liegt.",
@@ -278,7 +279,7 @@ const INTRO = {
 /** Erklärtext zu einer Zeile: zuerst über die Pfade der Eingaben, sonst über den Namen der Zeile. */
 function hilfe(keys, label) {
   for (const k of keys) {
-    const n = k.replace(/\.persons\.[^.]+\./, ".persons.*.").replace(/\.pv_strings\.\d+\./, ".pv_strings.*.");
+    const n = k.replace(/\.persons\.[^.]+\./, ".persons.*.").replace(/\.pv_strings\.\d+\./, ".pv_strings.*.").replace(/^links\.\d+\./, "links.*.");
     if (HILFE[n]) return HILFE[n];
   }
   return HILFE[`@${label}`] || "";

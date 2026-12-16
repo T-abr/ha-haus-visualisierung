@@ -42,6 +42,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Eingebettete Panels** (z. B. Solar, Protect, eigene Dashboards) mit fester Navigation und Haus-Farben.
   Verknüpfungen auf Panels, die nicht installiert sind, blendet das Menü aus. Solar, Solarthermie (Eintrag „Heizung“), Kameras (Protect
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
+  Beim Anlegen einer Verknüpfung (Einstellungen → Haus → Verknüpfungen) bietet das Pfad-Feld alle Seiten der
+  Home-Assistant-Seitenleiste zur Auswahl an; eine gewählte Seite füllt leeren Titel und Symbol.
 
 ## Räume und Sammelseiten
 
