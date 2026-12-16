@@ -28,6 +28,7 @@ import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navDesktopHTML, navSet, navSettingsHTML, OLD_VIEWS } from "./navigation.js";
+import { haPages } from "./erkennung.js";
 import { isCw300, LV_FIELDS, LV_MODES, lvPanel, MODES as LV_MODE_KEYS, modeOptions, ventEntities, ventMode } from "./lueftung.js";
 import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
@@ -247,7 +248,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const links = (D.links || []).map((l, i) => `<div class="srow sitem" data-sort-id="${i}">${D.links.length > 1 ? dragHandle("Verknüpfung verschieben") : ""}
         <input class="inp" style="width:130px" data-set="links.${i}.title" value="${esc(l.title)}" placeholder="Titel">
         <input class="inp" style="width:190px" data-set="links.${i}.icon" value="${esc(l.icon)}" placeholder="mdi:solar-power-variant">
-        <input class="inp w" data-set="links.${i}.path" value="${esc(l.path)}" placeholder="/solar-visualisierung">
+        <input class="inp w" list="dl-pages" data-set="links.${i}.path" value="${esc(l.path)}" placeholder="Seite wählen oder Pfad eingeben">
         <select class="inp lmode" data-set="links.${i}.mode" title="Darstellung der verknüpften Seite">${[["theme", "Haus-Farben"], ["embed", "Original-Farben"], ["open", "Eigene Seite"]].map(([k, t]) => `<option value="${k}" ${linkMode(l) === k ? "selected" : ""}>${t}</option>`).join("")}</select>
         <button class="sbtn danger" data-act="s-link-del" data-i="${i}" aria-label="Entfernen" title="Entfernen">${icon("mdi:delete-outline")}</button></div>`).join("");
     const sw = (key, label, hint) => `<div class="srow"><span class="lbl">${label}${hint ? `<small>${hint}</small>` : ""}</span>
@@ -272,7 +273,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow">${favs.length ? `<div class="pins sortl" style="padding-left:0" data-sort="favorites" data-axis="x">${favs.map((e) => chip(e, 'data-act="s-fav-del"')).join("")}</div>` : '<span class="lbl"><small>Noch keine Favoriten.</small></span>'}</div>
         <div class="srow"><input class="inp w" list="dl-all" placeholder="Entität hinzufügen" data-fav-input="1"><button class="pbtn" data-act="s-fav-add">${icon("mdi:plus")}Hinzufügen</button></div></div>
       <div class="set glass"><h2>${icon("mdi:link-variant")}Verknüpfungen</h2>
-        <p class="hint">Erscheinen in der Navigation, z. B. Solar Visualisierung, Protect Visualisierung oder Solarthermie. Die Seiten öffnen sich innerhalb der Haus Visualisierung, die Navigation links bleibt. Layout und Inhalt bleiben wie im Original. „Haus-Farben“ übernimmt Hintergrund, Karten- und Textfarben der Haus Visualisierung, „Original-Farben“ lässt das Design der Seite unverändert, „Eigene Seite“ öffnet sie außerhalb. Funktioniert für eigene Panels (z. B. Solar, Protect, Solarthermie) und für Dashboards (z. B. <code>/dashboard-kameras</code>).</p>
+        <p class="hint">Erscheinen in der Navigation, z. B. Solar Visualisierung, Protect Visualisierung oder Solarthermie. Die Seiten öffnen sich innerhalb der Haus Visualisierung, die Navigation links bleibt. Layout und Inhalt bleiben wie im Original. „Haus-Farben“ übernimmt Hintergrund, Karten- und Textfarben der Haus Visualisierung, „Original-Farben“ lässt das Design der Seite unverändert, „Eigene Seite“ öffnet sie außerhalb. Funktioniert für eigene Panels (z. B. Solar, Protect, Solarthermie) und für Dashboards (z. B. <code>/dashboard-kameras</code>). Im Feld für den Pfad stehen alle Seiten dieser Home-Assistant-Installation zur Auswahl; eine gewählte Seite füllt leeren Titel und Symbol.</p>
+        <datalist id="dl-pages">${haPages(this._hass, this._panel && this._panel.url_path).map((pg) => `<option value="${esc(pg.path)}">${esc(pg.title)}</option>`).join("")}</datalist>
         <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>
       ${planSettingsHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
@@ -1255,6 +1257,15 @@ const EinstellungenMixin = (Base) => class extends Base {
     if (/^maintenance\.tasks\.\d+\.sensor$/.test(t.dataset.set) && e.type === "change" && o.since_hours == null) {
       const n = parseFloat(this._hass.states[v] ? this._hass.states[v].state : "");
       if (Number.isFinite(n)) o.since_hours = Math.round(n * 100) / 100;
+    }
+    // Verknüpfung: gewählte HA-Seite füllt leeren Titel und Standard-Symbol
+    if (/^links\.\d+\.path$/.test(t.dataset.set) && e.type === "change") {
+      const pg = haPages(this._hass).find((x) => x.path === String(v).replace(/\/+$/, ""));
+      if (pg) {
+        if (!o.title) o.title = pg.title;
+        if (pg.icon && (!o.icon || o.icon === "mdi:link")) o.icon = pg.icon;
+        this._rerenderSettings(); return;
+      }
     }
     if ((/^(heating|wallbox)\./.test(t.dataset.set) && e.type === "change" && !/\.manual\./.test(t.dataset.set)) || (/^displays\.\d+\.saver$/.test(t.dataset.set) && e.type === "change") || (/^displays\.\d+\.custom\.\d+\.(icon|tiles\.\d+\.(icon|entity))$/.test(t.dataset.set) && e.type === "change") || /^alerts\.rules\.\d+\.op$/.test(t.dataset.set) || /^alarm_actions\.\d+\.type$/.test(t.dataset.set) || (t.dataset.set === "doorbell.lock" && e.type === "change") || (/^maintenance\.tasks\.\d+\.(mode|sensor)$/.test(t.dataset.set) && e.type === "change")) { this._rerenderSettings(); return; }
     const msg = this.shadowRoot.querySelector(".savebar .msg");

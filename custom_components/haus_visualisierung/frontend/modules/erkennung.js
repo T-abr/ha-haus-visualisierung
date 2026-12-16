@@ -179,6 +179,18 @@ function linkInstalled(h, path) {
   return !seg || !!h.panels[seg];
 }
 
+/** Seiten dieser Home-Assistant-Installation zum Verknüpfen (wie in der HA-Seitenleiste: nur Panels mit Titel),
+ *  ohne die Haus Visualisierung selbst: [{ path: "/<url_path>", title, icon }], nach Titel sortiert. */
+function haPages(h, own = "haus-visualisierung") {
+  const panels = (h && h.panels) || {};
+  return Object.values(panels).filter((pn) => pn && pn.url_path && pn.title && pn.url_path !== own)
+    .map((pn) => {
+      const loc = h.localize ? h.localize(`panel.${pn.title}`) : ""; // eingebaute Panels haben Schlüssel als Titel (z. B. „energy“)
+      return { path: `/${pn.url_path}`, title: loc && !loc.startsWith("panel.") ? loc : pn.title, icon: pn.icon || "" };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title, "de"));
+}
+
 /* Feste Menüeinträge der verzahnten Integrationen: erscheinen, sobald deren Panel installiert ist,
    unabhängig von der Linkliste (Reihenfolge = Reihenfolge im Menü). */
 const FIXED_LINKS = [
@@ -206,6 +218,6 @@ function findLink(h, L, re) {
 }
 
 export {
-  activeLinks, energieAuto, findLink, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
+  activeLinks, energieAuto, findLink, haPages, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
   labelled, labelledAreas, linkInstalled, linkSeg, platformOf, prefsSources, ROLLEN, sameDevice,
 };
