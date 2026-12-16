@@ -3,6 +3,7 @@
  * HTML der Bereiche: Ein Abschnitt ist jedes `<div class="set glass…"><h2>`; angezeigt wird immer nur einer. */
 
 import { esc, icon } from "./grundlagen.js";
+import { hilfe, INTRO } from "./einstellungen-hilfe.js";
 import { setupChecks } from "./system.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -31,21 +32,16 @@ const STIL = defCss("einstellungen", `
 .set h2 .smark{display:inline-flex}
 .narrow .snav{padding:11px 12px;background:var(--hv-surface)}
 .narrow .snav.on{background:var(--hv-surface)}
-.ibtn,.hbtn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;cursor:pointer;color:var(--hv-faint);border-radius:50%;vertical-align:middle}
-.ibtn{margin-left:4px;padding:2px}
-.ibtn ha-icon,.hbtn ha-icon{--mdc-icon-size:16px}
-.set h2 .ibtn ha-icon{--mdc-icon-size:18px;color:inherit}
-.ibtn:hover,.hbtn:hover,.ibtn[aria-expanded=true],.hbtn[aria-expanded=true]{color:var(--hv-accent)}
-.ibtn:focus-visible,.hbtn:focus-visible{outline:2px solid var(--hv-accent)}
-.hbtn{border-radius:6px;font-size:12.5px}
-.srow .lbl small.itip{display:none}
-.srow .lbl.iopen small.itip{display:block}
+.itip{position:relative;display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding:2px;border-radius:50%;color:var(--hv-faint);vertical-align:middle;cursor:help;outline:0}
+.itip ha-icon{--mdc-icon-size:16px}
+.set h2 .itip ha-icon{--mdc-icon-size:18px}
+.itip:hover,.itip:focus{color:var(--hv-accent)}
+.itip:focus-visible{outline:2px solid var(--hv-accent)}
+.itip.hbtn{margin-left:0;border-radius:6px;font-size:12.5px}
+.ipop{position:absolute;left:0;top:calc(100% + 6px);z-index:30;display:none;width:max-content;max-width:min(360px,calc(100vw - 32px));padding:9px 12px;border-radius:10px;background:rgba(18,24,38,.97);border:1px solid var(--hv-line);box-shadow:0 8px 24px rgba(0,0,0,.35);color:var(--hv-text);font-size:12.5px;font-weight:400;line-height:1.45;letter-spacing:0;text-transform:none;white-space:normal;text-align:left;pointer-events:none}
+.itip:hover>.ipop,.itip:focus>.ipop{display:block}
 .srow.navd{padding:4px 0}.srow.navd .lbl{display:flex;align-items:center;gap:8px}.srow.navd .lbl small{margin:0 0 0 4px}.srow.navd.off .lbl{color:var(--hv-faint)}
 .srow.navd .pbtn[disabled]{opacity:.35;pointer-events:none}
-.hint.hinfo .htxt{display:none}
-.hint.hinfo.iopen .htxt{display:inline}
-.set>.hint.hinfo.intro{display:none}
-.set.hopen>.hint.hinfo.intro{display:block}
 `);
 
 const UML = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
@@ -113,25 +109,75 @@ function secDirty(p, k) {
   return !!(f && D && B && p._dirtySettings && JSON.stringify(f(D) ?? null) !== JSON.stringify(f(B) ?? null));
 }
 
-/* ---------- Hinweise als ⓘ: Erklärungen erscheinen erst beim Tippen (am Computer auch als Tooltip) ---------- */
+/* ---------- Hinweise als ⓘ: Erklärungen erscheinen beim Darüberfahren mit der Maus (am Handy beim Antippen) ---------- */
 const TIP_MIN = 30;  // kürzere Unterzeilen (Einheiten wie „in %“, „Minuten; 0 = nie“) bleiben sichtbar
-const attr = (t) => esc(t.length > 600 ? `${t.slice(0, 597)}…` : t);
-const infoBtn = (txt, cls = "ibtn") => `<button class="${cls}" data-act="s-info" aria-expanded="false" aria-label="Hinweis anzeigen" title="${attr(plain(txt))}">${icon("mdi:information-outline")}</button>`;
-/** Unterzeile einer Zeile → ⓘ hinter dem Namen. Status vor „✓ – “ bleibt sichtbar; <small class="…"> (Status) bleibt unverändert. */
-const tipRows = (html) => html.replace(/(<span class="lbl">)((?:(?!<small|<span class="lbl"|<\/div>)[\s\S])*?)<small>([\s\S]*?)<\/small>/g, (a, open, label, txt) => {
-  const ok = txt.indexOf("✓ – "), keep = ok >= 0 ? txt.slice(0, ok + 1) : "", tip = ok >= 0 ? txt.slice(ok + 4) : txt;
-  if (plain(tip).length < TIP_MIN) return a;
-  return `${open}${label}${infoBtn(tip)}${keep ? `<small>${keep}</small>` : ""}<small class="itip">${tip}</small>`;
-});
+/** ⓘ mit Sprechblase; nicht klickbar, nur fokussierbar (Tastatur, Tippen am Handy). Platz der Blase: placeTip. */
+const infoTip = (txt, cls = "") => `<span class="itip${cls ? ` ${cls}` : ""}" tabindex="0" aria-label="Hinweis: ${esc(plain(txt.replace(/<br\s*\/?>/g, " ")))}">${icon("mdi:information-outline")}${cls.includes("hbtn") ? "Hinweis" : ""}<span class="ipop" role="tooltip">${txt}</span></span>`;
+const joinTip = (a, b) => (a && b ? `${a}<br><br>${b}` : a || b);
+/** Texte mit Links oder Knöpfen bleiben sichtbar: in der Sprechblase wären sie nicht erreichbar */
+const active = (html) => /<(a|button|input|select)\b/.test(html);
+/** Ende des Elements, das bei i öffnet (verschachtelte <span> mitgezählt) */
+function spanEnd(html, i) {
+  const re = /<span\b|<\/span>/g;
+  re.lastIndex = i;
+  let depth = 0, m;
+  while ((m = re.exec(html))) {
+    depth += m[0] === "</span>" ? -1 : 1;
+    if (!depth) return m.index;
+  }
+  return -1;
+}
+/** Zeilen: Unterzeile und Erklärtext (einstellungen-hilfe.js) → ⓘ hinter dem Namen. Status vor „✓ – “ und
+ *  kurze Unterzeilen bleiben sichtbar; <small class="…"> (Status) bleibt unverändert. */
+function tipRows(html) {
+  const OPEN = '<span class="lbl">';
+  let out = "", pos = 0, i;
+  while ((i = html.indexOf(OPEN, pos)) >= 0) {
+    const a = i + OPEN.length, e = spanEnd(html, i);
+    if (e < 0) break;
+    const inner = html.slice(a, e);
+    // Eingaben der Zeile: bis zur nächsten Zeile
+    const nx = html.indexOf(OPEN, e), seg = html.slice(e, nx < 0 ? undefined : nx);
+    const keys = [...seg.matchAll(/data-set="([^"]+)"/g)].map((m) => m[1]);
+    const sm = inner.indexOf("<small>"), label = sm >= 0 ? inner.slice(0, sm) : inner.replace(/<small\b[\s\S]*$/, "");
+    let rest = inner.slice(label.length), hint = "", show = "";
+    if (sm >= 0) {
+      const se = inner.indexOf("</small>", sm);
+      const txt = inner.slice(sm + 7, se), ok = txt.indexOf("✓ – ");
+      const keep = ok >= 0 ? txt.slice(0, ok + 1) : "", tip = ok >= 0 ? txt.slice(ok + 4) : txt;
+      rest = inner.slice(se + 8);
+      if (plain(tip).length < TIP_MIN || active(tip)) show = txt; else { hint = tip; show = keep; }
+    }
+    // Zeilen ohne Namen (Status, Hinweis „noch keine …“) behalten ihren Text sichtbar
+    const name = plain(noInstant(label)), full = name ? joinTip(hint, hilfe(keys, name)) : "";
+    out += html.slice(pos, a) + (full ? `${label}${infoTip(full)}${show ? `<small>${show}</small>` : ""}${rest}` : inner);
+    pos = e;
+  }
+  return out + html.slice(pos);
+}
 /** Hinweis-Absätze: der erste direkt unter der Überschrift wandert als ⓘ in die Überschrift, lange weitere werden zu „ⓘ Hinweis“. */
 function tipHints(rest) {
   useCss(STIL);
   let intro = "";
   const m = rest.match(/^\s*<p class="hint"([^>]*)>([\s\S]*?)<\/p>/);
-  if (m) { intro = m[2]; rest = rest.slice(m[0].length); }
-  rest = rest.replace(/<p class="hint"([^>]*)>([\s\S]*?)<\/p>/g, (a, at, txt) => (plain(txt).length < 120 ? a
-    : `<p class="hint hinfo"${at}><button class="hbtn" data-act="s-info" aria-expanded="false" title="${attr(plain(txt))}">${icon("mdi:information-outline")}Hinweis</button> <span class="htxt">${txt}</span></p>`));
-  return { intro, rest: intro ? `<p class="hint hinfo intro">${intro}</p>${rest}` : rest };
+  if (m && !active(m[2])) { intro = m[2]; rest = rest.slice(m[0].length); }
+  rest = rest.replace(/<p class="hint"([^>]*)>([\s\S]*?)<\/p>/g, (a, at, txt) => (plain(txt).length < 120 || active(txt) ? a
+    : `<p class="hint hinfo"${at}>${infoTip(txt, "hbtn")}</p>`));
+  return { intro, rest };
+}
+/** Sprechblase so legen, dass sie ganz sichtbar ist: unter dem ⓘ, unten zu wenig Platz → darüber. */
+function placeTip(t) {
+  const pop = t && t.querySelector(":scope > .ipop");
+  if (!pop) return;
+  const main = t.closest(".main"), box = main ? main.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  pop.style.left = "0px"; pop.style.top = "0px";
+  const r = t.getBoundingClientRect(), w = pop.offsetWidth, hgt = pop.offsetHeight;
+  const x = Math.max(box.left + 8, Math.min(r.left - 10, box.right - w - 8));
+  // Unten begrenzen Bildschirm, Bereich und die Speichern-Leiste (am Handy über der Leiste unten)
+  const bar = t.getRootNode().querySelector(".savebar"), bot = Math.min(box.bottom, innerHeight, bar ? bar.getBoundingClientRect().top : innerHeight);
+  const below = r.bottom + 6 + hgt <= bot - 8 || r.top - 6 - hgt < Math.max(box.top, 0);
+  pop.style.left = `${Math.round(x - r.left)}px`;
+  pop.style.top = `${Math.round(below ? r.height + 6 : -hgt - 6)}px`;
 }
 
 /* ---------- Abschnitte eines Bereichs ---------- */
@@ -149,7 +195,7 @@ function sectionize(p, body, D) {
     if (!m) { pre += chunk; continue; }
     const [all, cls, attrs, h2] = m, k = secKey(h2), w = marks.get(k);
     const { intro, rest: body2 } = tipHints(tipRows(chunk.slice(all.length)));
-    const ib = intro ? infoBtn(intro, "ibtn ihead") : "";
+    const it = intro || INTRO[k], ib = it ? infoTip(it, "ihead") : "";
     secs.push({ k, h2, mark: w,
       html: `<div class="set glass${cls}${secDirty(p, k) ? " dirty" : ""}"${attrs} data-sk="${k}"><h2>${h2}${markHTML(w)}${ib}</h2>${body2}` });
   }
@@ -216,19 +262,4 @@ function markDirty(p, tabDirty) {
   if (tabDirty) root.querySelectorAll(".stab[data-tab]").forEach((b) => b.classList.toggle("dirty", tabDirty(b.dataset.tab)));
 }
 
-/** Tipps auf ⓘ-Hinweise. true = erledigt. */
-function settingsNavAction(p, act, t) {
-  useCss(STIL);
-  switch (act) {
-    case "s-info": {
-      // ⓘ in der Überschrift: Einführung des Abschnitts; in einer Zeile: ihre Erklärung; „ⓘ Hinweis“: der Absatz
-      const sec = t.closest(".set"), box = t.classList.contains("ihead") ? sec : t.closest(".lbl, .hint");
-      const on = box.classList.toggle(t.classList.contains("ihead") ? "hopen" : "iopen");
-      t.setAttribute("aria-expanded", String(on));
-      return true;
-    }
-    default: return false;
-  }
-}
-
-export { markDirty, secIndex, secKey, sectionize, settingsNavAction, sideHTML, tabOfSec };
+export { markDirty, placeTip, secIndex, secKey, sectionize, sideHTML, tabOfSec };

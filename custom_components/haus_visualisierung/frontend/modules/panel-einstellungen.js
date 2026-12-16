@@ -23,7 +23,7 @@ import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
-import { markDirty, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
+import { markDirty, placeTip, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
 import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
 import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
@@ -175,6 +175,13 @@ const EinstellungenMixin = (Base) => class extends Base {
     const nProb = problems(this._hass, this._layout);
     // Rechts steht immer nur ein Abschnitt: der gewählte, sonst der erste des Bereichs
     const { pre, secs } = sectionize(this, this._setBody(tab), D);
+    // ⓘ-Hinweise: Sprechblase beim Darüberfahren bzw. Fokus (Tippen am Handy) passend legen
+    if (!this._tipOn) {
+      this._tipOn = true;
+      const f = (e) => { const t = e.target.closest && e.target.closest(".itip"); if (t) placeTip(t); };
+      this.shadowRoot.addEventListener("pointerover", f);
+      this.shadowRoot.addEventListener("focusin", f);
+    }
     const cur = secs.find((s) => s.k === this._setSecSel) || secs[0];
     const badge = (k) => (k === "system" && nProb ? `<b class="tprob" title="${nProb} wichtige Punkte im Einrichtungs-Check">${nProb}</b>` : "");
     const side = sideHTML(SET_TABS, tab, secs, cur && cur.k, (k) => this._tabDirty(k), badge, this);

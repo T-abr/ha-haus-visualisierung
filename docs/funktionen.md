@@ -341,8 +341,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Einstellungen im Panel** mit Seitenleiste: acht Bereiche (Haus, Sicherheit, Benachrichtigen, Energie, Haustechnik,
   Geräte & Displays, Darstellung, System); nur der aktuelle Bereich ist mit seinen Abschnitten ausgeklappt. Rechts steht
   immer nur der gewählte Abschnitt, am Handy erst die Liste, dann der Abschnitt. Sortieren per Ziehen. Jede
-  Einstellung gibt es nur an einer Stelle; Erklärungen stehen hinter dem Symbol ⓘ (Tippen zeigt sie, am Computer
-  auch als Tooltip). Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
+  Einstellung gibt es nur an einer Stelle; jede Zeile hat hinter dem Symbol ⓘ eine Erklärung (was sie bewirkt, wo man
+  es sieht, Richtwerte), die beim Darüberfahren mit der Maus erscheint, am Handy beim Antippen. Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
 - **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei
   herunterladen und einspielen.

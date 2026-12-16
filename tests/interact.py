@@ -1317,17 +1317,29 @@ def einstellungen_uebersicht():
           and "dirty" in pg.locator(f"{P} .snav[data-sk=wallbox]").get_attribute("class"))
     pg.locator(f"{P} [data-act=s-reset]").click(); pg.wait_for_timeout(200)
     check("SU: nach „Verwerfen“ keine Punkte", pg.locator(f"{P} .snav.dirty, {P} .set.dirty").count() == 0)
-    # Hinweise als ⓘ: Einführung in der Überschrift, Erklärung je Zeile, beide erst nach Tippen sichtbar
+    # Hinweise als ⓘ: Einführung in der Überschrift, Erklärung je Zeile, beide erst beim Darüberfahren sichtbar (nicht klickbar)
     pg.locator(f"{P} .snav[data-sk=strompreis]").click(); pg.wait_for_timeout(200)
-    intro = pg.locator(f"{P} .set[data-sk=strompreis] > p.hint.intro")
-    ib = pg.locator(f"{P} .set[data-sk=strompreis] h2 .ibtn")
-    check("SU: Einführung hinter ⓘ in der Überschrift", intro.count() == 1 and not intro.is_visible() and ib.count() == 1 and len(ib.get_attribute("title")) > 40)
-    ib.click(); pg.wait_for_timeout(100)
-    check("SU: ⓘ zeigt die Einführung", intro.is_visible() and ib.get_attribute("aria-expanded") == "true")
-    tip = pg.locator(f"{P} .set[data-sk=strompreis] .lbl:has(small.itip)").first
-    check("SU: Erklärung der Zeile verborgen, ⓘ dahinter", tip.count() == 1 and not tip.locator("small.itip").is_visible() and tip.locator(".ibtn").is_visible())
-    tip.locator(".ibtn").click(); pg.wait_for_timeout(100)
-    check("SU: ⓘ zeigt die Erklärung", tip.locator("small.itip").is_visible())
+    ib = pg.locator(f"{P} .set[data-sk=strompreis] h2 .itip")
+    check("SU: Einführung hinter ⓘ in der Überschrift, ohne Absatz", ib.count() == 1 and not ib.locator(".ipop").is_visible()
+          and len(ib.locator(".ipop").inner_text()) > 40 and pg.locator(f"{P} .set[data-sk=strompreis] > p.hint").count() == 0
+          and ib.get_attribute("data-act") is None and ib.evaluate("e => e.tagName") == "SPAN")
+    ib.hover(); pg.wait_for_timeout(100)
+    check("SU: Maus über ⓘ zeigt die Einführung", ib.locator(".ipop").is_visible())
+    tip = pg.locator(f'{P} .set[data-sk=strompreis] .srow:has([data-set="price.surcharge_ct"]) .lbl')
+    check("SU: Erklärung der Zeile verborgen, ⓘ dahinter", tip.count() == 1 and not tip.locator(".ipop").is_visible() and tip.locator(".itip").is_visible())
+    tip.locator(".itip").hover(); pg.wait_for_timeout(100)
+    pop = tip.locator(".ipop")
+    check("SU: Maus über ⓘ zeigt Unterzeile und Erklärtext", pop.is_visible() and "Netzentgelt" in pop.inner_text() and "brutto" in pop.inner_text())
+    bb, vw = pop.bounding_box(), pg.viewport_size
+    check("SU: Sprechblase ganz im Bild", bb and bb["x"] >= 0 and bb["x"] + bb["width"] <= vw["width"] and bb["y"] + bb["height"] <= vw["height"])
+    pg.mouse.move(5, 5); pg.wait_for_timeout(100)
+    check("SU: Sprechblase verschwindet wieder", not pop.is_visible())
+    # Zeilen ohne Unterzeile bekommen ein ⓘ aus den Erklärtexten, Abschnitte ohne Einführung eine aus INTRO
+    stab(pg, "energie", "wallbox")
+    check("SU: ⓘ auch an Zeilen ohne Unterzeile", pg.locator(f'{P} .srow:has([data-set="wallbox.enabled"]) .lbl .itip').count() == 1)
+    stab(pg, "darstellung", "aussehen")
+    check("SU: Einführung auch für „Aussehen“", pg.locator(f"{P} .set[data-sk=aussehen] h2 .itip").count() == 1)
+    stab(pg, "energie", "strompreis")
     # Warnzeichen aus dem Einrichtungs-Check an Abschnitt und Seitenleiste
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, price: {{ ...p._layout.price, sensor: 'sensor.gibt_es_nicht' }} }}; p._draft = null; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(300)
     check("SU: Warnzeichen am Abschnitt mit gelöschter Entität", pg.locator(f"{P} .set[data-sk=strompreis] h2 .smark.warn").count() == 1
@@ -4544,7 +4556,7 @@ def kameras_allgemein():
     sec = pg.locator(f"{P} .set[data-sec=kameras]")
     inp = sec.locator("[data-kamsw]")
     check("KO: Abschnitt ohne Protect mit Schalter je Kamera (je Gerät eine)", sec.count() == 1
-          and [x.get_attribute("data-kamsw") for x in inp.all()] == ["camera.g6_einfahrt", "camera.g6_entry"] and "nur mit UniFi Protect" in sec.locator(".hint").first.inner_text())
+          and [x.get_attribute("data-kamsw") for x in inp.all()] == ["camera.g6_einfahrt", "camera.g6_entry"] and "nur mit UniFi Protect" in sec.text_content())
     entry = sec.locator('[data-kamsw="camera.g6_entry"]')
     check("KO: Schalter am Gerät automatisch erkannt", "switch.g6_entry_privacy" in (entry.get_attribute("placeholder") or "")
           and sec.locator('[data-set="kameras.house_mode"]').count() == 1 and sec.locator("[data-kampriv]").count() == 1)
