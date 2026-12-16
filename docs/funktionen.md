@@ -33,7 +33,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Am **Wandpanel** bleibt die Leiste links, zeigt aber nur 4 bis 8 eigene feste Seiten (Standard: Übersicht, Licht,
   Klima, Sicherheit, Energie, Musik), darunter „Mehr“ (übrige Seiten, Schnellzugriff und Einstellungen als Kacheln rechts
   neben der Leiste) und unten „Ruhe“; im Hochformat steht dieselbe Auswahl unten wie am Handy. Einstellen:
-  Einstellungen → Geräte & Displays → „Navigation am Wandpanel“ (gilt für alle Geräte im Wandpanel-Modus).
+  Einstellungen → Darstellung → „Navigation am Wandpanel“ (gilt für alle Geräte im Wandpanel-Modus).
 - **Sprünge in den Fachseiten:** Energie hat Knöpfe zu Solar, Klima zu Heizung und Lüftung, Sicherheit zu Kameras
   (jeweils nur, wenn das Panel installiert ist).
 - **Lesbar und barrierearm:** Schrift mindestens 12 px, kräftigerer Kontrast für Nebentexte, sichtbarer Fokusrahmen

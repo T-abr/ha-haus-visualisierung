@@ -841,7 +841,7 @@ def wandpanel_navigation():
     wp.mouse.click(1200, 700); wp.wait_for_timeout(300)
     check("NW: Tipp daneben schließt das Blatt", "open" not in wp.locator(f"{P} .msheet").get_attribute("class"))
     wp.locator(f"{P} .nmehr").click(); wp.wait_for_timeout(250)
-    wp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); wp.wait_for_timeout(300); stab(wp, "displays", "navigation-am-wandpanel")
+    wp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); wp.wait_for_timeout(300); stab(wp, "darstellung", "navigation-am-wandpanel")
     wp.locator(f'{P} select[data-navm=count][data-wall]').select_option("4"); wp.wait_for_timeout(250)
     wp.locator(f'{P} select[data-navm="1"][data-wall]').select_option("beschattung"); wp.wait_for_timeout(250)
     check("NW: eigener Abschnitt mit 4 Plätzen", wp.locator(f"{P} select[data-navm][data-wall]").count() == 5)
@@ -1225,9 +1225,9 @@ def einstellungen_reiter():
     check("ST: Energie mit Energie, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
-    check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "navigation-am-wandpanel", "wanddisplays"]
+    check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
           and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen"]
-          and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "inhalte"]
+          and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
     stab(pg, "raeume")

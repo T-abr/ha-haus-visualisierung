@@ -133,7 +133,7 @@ const SET_TAB_KEYS = {
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
   alltag: ["termine", "listen", "musik", "heim"],
-  displays: ["displays", "wallpanel", "nav_wall"],
+  displays: ["displays", "wallpanel"],
   system: [],
 };
 const getPath = (o, path) => path.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
@@ -312,7 +312,6 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"), h)}`;
     else if (tab === "displays") body = `${clientsHTML(this, D)}
       ${this._setWall(D)}
-      ${navSettingsHTML(this, D, true)}
       ${displaySettingsHTML(this, D)}`;
     else if (tab === "meldungen") body = `
       ${this._setPush(D)}
@@ -331,6 +330,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${sw("glass", "Glas-Effekt", "Weichzeichner hinter Karten; auf schwachen Tablets ausschalten")}</div>
       ${navDesktopHTML(this, D)}
       ${navSettingsHTML(this, D)}
+      ${navSettingsHTML(this, D, true)}
       <div class="set glass"><h2>${icon("mdi:view-dashboard-outline")}Inhalte</h2>
         ${sw("show_trends", "Verläufe (Raumseiten und Klima)", "Temperatur und Luftfeuchte der letzten 24 Stunden aus dem Recorder")}
         ${sw("show_energy_sensors", "Energie-Sensoren in Räumen", "Leistung, Energie, Strom, Spannung")}
