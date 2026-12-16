@@ -2,6 +2,47 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 4.5.0 – 2026-12-16
+
+### Neu
+- Grundriss in 3D: Dachboden als Raum im Dach. In Einstellungen → Haus → Grundriss lässt sich wählen, welcher Raum als
+  Dachboden gilt; er liegt auf der Grundfläche des Dachs mit Temperaturfarbe, Licht, Fenstern und Warnungen wie die
+  Räume der Etagen, Tipp öffnet den Raum. Eine Etage, auf der nur der Dachboden gezeichnet ist, erscheint nicht mehr
+  gesondert; mit ausgeblendetem Dach („Dach“) ist alles wie bisher.
+
+### Behoben
+- Einstellungen am Handy: Die Speichern-Leiste konnte die letzten Bereiche der Liste verdecken.
+
+### Geändert
+- Einstellungen neu sortiert: neuer Bereich „Alltag“ (Müllabfuhr und Termine, Einkauf und Pinnwand, Musik und Medien,
+  Heimkommen); Klingel steht unter „Sicherheit“ bei den Kameras, „Kamera-Standbilder“ im Abschnitt „Kameras“.
+- Geräte & Displays: „Wandpanel“ und „Bildschirmschoner“ sind getrennte Abschnitte, „Navigation am Wandpanel“ steht dort.
+- Darstellung: „Startseite“ fasst die erste Seite der Visualisierung und „Beim Öffnen von Home Assistant“ zusammen,
+  der Rest heißt „Inhalte“; die Zeile „Darstellung“ unter „Aussehen“ heißt jetzt „Kachelgröße“.
+- Haus: „Dach und 3D-Ansicht“ ist ein eigener Abschnitt neben „Grundriss“.
+- Einheitliche Reihenfolge in den Abschnitten: Hauptschalter zuerst (z. B. „Seite Energie zeigen“), Melderegel zuletzt,
+  Grenzwerte direkt unter ihrer Regel (Warnungen, Grundlast und PV-Ertrag, Dauerfluss); bei Push stehen die Stufen für
+  alle vor den Personen.
+- Einstellungen: Das ⓘ ist nicht mehr klickbar. Die Erklärung erscheint als Sprechblase, solange die Maus darüber
+  steht (am Handy beim Antippen, per Tastatur beim Fokus), und liegt immer ganz im Bild.
+
+### Verbessert
+- Einstellungen: Jede Zeile mit einer Einstellung hat jetzt ein ⓘ mit einer aussagekräftigen Erklärung (was sie bewirkt,
+  wo man es sieht, Richtwerte); auch die Abschnitte „Aussehen“, „Navigation …“ und „Startseite und Inhalte“ haben eine
+  Einführung. Die Texte stehen gesammelt in `modules/einstellungen-hilfe.js`.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` (ein Lauf): Aufbau Übersicht 22–27 ms, Raumseite 14 ms, Licht 36 ms, Klima 28 ms,
+  Energie 47 ms, Alarme 13 ms; hass-Setter Übersicht 18–38 µs, Unterseiten 0,5–17 µs; Aktualisierer auf der Übersicht
+  480 pro Minute, keine Neuaufbauten. Die Erklärtexte und neu sortierten Einstellungen ändern die Seiten nicht messbar
+  (Übersicht, Licht und Klima schneller als bei 4.4.5, Energie langsamer; Einzelmessung, Container schwankt stark).
+
+### Tests
+- Grundriss: Dachboden im Dach, Etage nur mit Dachboden entfällt, Knopf „Dach“, Auswahl in den Einstellungen;
+  Backend prüft `grundriss.dachboden`.
+- Bedienprüfung „Einstellungen“: ⓘ per Maus, Text aus Unterzeile und Erklärtext, Sprechblase im Bild, ⓘ an Zeilen ohne
+  Unterzeile und Einführung für „Aussehen“; Prüfungen auf die neue Sortierung umgestellt (Bereiche und Abschnitte).
+
 ## 4.4.5 – 2026-12-15
 
 ### Geändert
