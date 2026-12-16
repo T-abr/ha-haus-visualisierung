@@ -28,6 +28,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .energierechner import more as more_energy
 from .energierechner import resolve as resolve_energy
 
 _LOGGER = logging.getLogger(__name__)
@@ -198,8 +199,10 @@ class EnergieWacht:
         # eingestellt, sonst die Rechen-Sensoren (getrennte Sensoren, Hausverbrauch; energierechner.py)
         r = resolve_energy(self.hass, self._layout())
         S = lambda e: e if e and self.hass.states.get(e) else ""  # noqa: E731
+        m = more_energy(self.hass, self._layout(), r, self._dash)  # weitere PV-Anlagen und Akkus (zählen in den Summen mit)
         return {"pv": S(r["pv"]), "grid": S(r["grid"]), "house": S(r["house"]), "bat": S(r["bat"]),
-                "grid_inv": r["grid_inv"], "bat_inv": r["bat_inv"]}
+                "grid_inv": r["grid_inv"], "bat_inv": r["bat_inv"],
+                "pv_more": [e for e in m["pv_more"] if S(e)], "bat_more": [(e, i) for e, i in m["bat_more"] if S(e)]}
 
     async def _stats(self, ids: set[str], start: datetime, period: str, types: set[str], units: dict) -> dict:
         from homeassistant.components.recorder import get_instance  # noqa: PLC0415
@@ -260,14 +263,15 @@ class EnergieWacht:
                 hours = {self._ts(r["start"]): float(r["mean"]) for r in res.get(S["house"], []) if r.get("mean") is not None}
                 src = "Hausverbrauch"
             elif S["grid"]:
-                ids = {e for e in (S["pv"], S["grid"], S["bat"]) if e}
+                bats = [(e, i) for e, i in [(S["bat"], S["bat_inv"]), *S["bat_more"]] if e]
+                pvs = [e for e in (S["pv"], *S["pv_more"]) if e]
+                ids = {S["grid"], *pvs, *(e for e, _i in bats)}
                 res = await self._stats(ids, start, "hour", {"mean"}, {"power": "W"})
                 by = {e: {self._ts(r["start"]): float(r["mean"]) for r in res.get(e, []) if r.get("mean") is not None} for e in ids}
                 for t, g in by.get(S["grid"], {}).items():
                     g = -g if S["grid_inv"] else g
-                    b = by.get(S["bat"], {}).get(t, 0.0) if S["bat"] else 0.0
-                    b = -b if S["bat_inv"] else b
-                    hours[t] = max(0.0, max(0.0, by.get(S["pv"], {}).get(t, 0.0) if S["pv"] else 0.0) + g - b)
+                    b = sum((-1 if i else 1) * by.get(e, {}).get(t, 0.0) for e, i in bats)
+                    hours[t] = max(0.0, sum(max(0.0, by.get(e, {}).get(t, 0.0)) for e in pvs) + g - b)
                 src = "PV + Netz − Speicher"
         self.base = {"at": time.time(), "day": now.date().isoformat(), "nights": base_nights(hours)[-BASE_NIGHTS:], "src": src}
 
@@ -284,7 +288,7 @@ class EnergieWacht:
         reg = er.async_get(self.hass)
         src_ids = set(D["imp"] + D["exp"] + D["solar"] + D["bat_out"] + D["bat_in"])
         S = self._sensors()
-        src_ids |= {e for e in (S["pv"], S["grid"], S["house"], S["bat"]) if e}
+        src_ids |= {e for e in (S["pv"], S["grid"], S["house"], S["bat"], *S["pv_more"], *(e for e, _i in S["bat_more"])) if e}
         E = self._layout().get("energy") or {}  # getrennte Sensoren der Rechen-Sensoren: deren Geräte sind auch Quellen
         src_ids |= {e for e in (E.get("grid_import"), E.get("grid_export"), E.get("battery_charge"), E.get("battery_discharge")) if e}
         skip_dev = {ent.device_id for e in src_ids if (ent := reg.async_get(e)) and ent.device_id}
@@ -349,9 +353,10 @@ class EnergieWacht:
             if vals:
                 actual, src = max(0.0, sum(vals)), "Energie-Dashboard"
         if actual is None and (pv := self._sensors()["pv"]):
-            # Stundenmittel der PV-Leistung (W) = Wh je Stunde; verglichen wird bis zum Beginn der laufenden Stunde
-            res = await self._stats({pv}, start, "hour", {"mean"}, {"power": "W"})
-            rows = [r for r in res.get(pv, []) if r.get("mean") is not None]
+            # Stundenmittel der PV-Leistung (W) = Wh je Stunde, alle PV-Anlagen; verglichen wird bis zum Beginn der laufenden Stunde
+            pvs = {pv, *self._sensors()["pv_more"]}
+            res = await self._stats(pvs, start, "hour", {"mean"}, {"power": "W"})
+            rows = [r for e in pvs for r in res.get(e, []) if r.get("mean") is not None]
             actual = sum(max(0.0, float(r["mean"])) for r in rows) / 1000
             upto, src = time.time() // 3600 * 3600, "PV-Leistung"
         self.pv = {"at": time.time(), "wh": wh, "actual": actual, "upto": upto, "src": src}

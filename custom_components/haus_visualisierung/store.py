@@ -252,7 +252,7 @@ _HEIM_DOMAINS = ("scene.", "script.", "light.", "switch.", "input_boolean.", "fa
 def _heim(raw: dict) -> dict:
     """Heimkommen (heimkommen.py): Schalter, Minuten, Meldung, Aktionen je Person."""
     out = copy.deepcopy(DEFAULT_LAYOUT["heim"])
-    for key in ("enabled", "notify", "only_empty"):
+    for key in ("enabled", "notify", "only_empty", "waze"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["minutes"] = _int(raw.get("minutes"), 1, 60, out["minutes"])
@@ -334,6 +334,26 @@ def _energy(raw: dict) -> dict:
     for key in ("battery_power", "grid_import", "grid_export", "battery_charge", "battery_discharge"):
         val = _entity(raw.get(key))
         out[key] = val if val.startswith("sensor.") and not val.startswith(("sensor.haus_netzleistung", "sensor.haus_speicherleistung", "sensor.haus_hausverbrauch")) else ""
+    # Bis zu 3 PV-Anlagen und Akkus (Eintrag 0 nutzt die Sensoren oben, hier nur Name und Kapazität)
+    def sens(v: Any) -> str:
+        e = _entity(v)
+        return e if e.startswith("sensor.") else ""
+
+    def name(v: Any) -> str:
+        return v.strip()[:24] if isinstance(v, str) else ""
+
+    pvs, bats = raw.get("pvs"), raw.get("bats")
+    # auch {"0": …, "1": …} annehmen (Pfad-Eingaben, die eine Liste als Objekt anlegen)
+    pvs, bats = ([v.get(str(i)) for i in range(3)] if isinstance(v, dict) else v for v in (pvs, bats))
+    for i, it in enumerate((pvs if isinstance(pvs, list) else [])[:3]):
+        if isinstance(it, dict):
+            out["pvs"][i] = {"name": name(it.get("name")), "e": sens(it.get("e")) if i else ""}
+    for i, it in enumerate((bats if isinstance(bats, list) else [])[:3]):
+        if isinstance(it, dict):
+            kwh = it.get("kwh")
+            out["bats"][i] = {"name": name(it.get("name")), "power": sens(it.get("power")) if i else "", "soc": sens(it.get("soc")) if i else "",
+                              "kwh": round(float(kwh), 1) if isinstance(kwh, (int, float)) and not isinstance(kwh, bool) and 0 < kwh <= 1000 else 0,
+                              "invert": it.get("invert") if i and isinstance(it.get("invert"), bool) else None}
     return out
 
 

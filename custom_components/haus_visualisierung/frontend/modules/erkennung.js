@@ -102,12 +102,14 @@ const energyPrefsReset = () => { _prefs = undefined; _prefsLoading = false; _mem
 const statOf = (x) => (typeof x === "string" && /^sensor\./.test(x) ? x : "");
 /** Aus den Einstellungen des Energie-Dashboards: Zähler und ggf. Leistungssensoren je Quelle. */
 function prefsSources(p) {
-  const out = { solar: [], grid: [], battery: [], water: [], gas: [], rate: {} };
+  // srcs: je Solar- bzw. Batteriequelle ihr Leistungssensor und ihre Zähler (mehrere PV-Anlagen und Akkus)
+  const out = { solar: [], grid: [], battery: [], water: [], gas: [], rate: {}, srcs: { solar: [], battery: [] } };
   for (const s of (p && p.energy_sources) || []) {
     const rate = statOf(s.stat_rate) || statOf(s.power && (Array.isArray(s.power) ? s.power[0] && s.power[0].stat_rate : s.power.stat_rate));
     if ((s.type === "water" || s.type === "gas") && statOf(s.stat_energy_from)) out[s.type].push(s.stat_energy_from);
     if (s.type === "solar") { if (statOf(s.stat_energy_from)) out.solar.push(s.stat_energy_from); if (rate) out.rate.solar = out.rate.solar || rate; }
     if (s.type === "battery") { [s.stat_energy_from, s.stat_energy_to].filter(statOf).forEach((e) => out.battery.push(e)); if (rate) out.rate.battery = out.rate.battery || rate; }
+    if (s.type === "solar" || s.type === "battery") out.srcs[s.type].push({ rate, meters: [s.stat_energy_from, s.stat_energy_to].filter(statOf) });
     if (s.type === "grid") {
       [s.stat_energy_from, s.stat_energy_to, ...((s.flow_from || []).map((f) => f.stat_energy_from)), ...((s.flow_to || []).map((f) => f.stat_energy_to))].filter(statOf).forEach((e) => out.grid.push(e));
       if (rate) out.rate.grid = out.rate.grid || rate;
@@ -125,10 +127,31 @@ function devicePower(h, meters, want) {
   return cand.sort((a, b) => score(a) - score(b) || a.localeCompare(b))[0];
 }
 
+/* ---------- Mehrere PV-Anlagen und Akkus ---------- */
+const socOfDevice = (h, list) => [...new Set(list.flatMap((m) => [m, ...sameDevice(h, m)]))].find((e) => e.startsWith("sensor.") && h.states[e] && dc(h.states[e]) === "battery" && unit(h.states[e]) === "%") || "";
+/** Listen von PV-Leistungssensoren je Quelle: [[Label…], [Energie-Dashboard…]] (nur Listen mit mehr als einem Eintrag). */
+function pvSources(h, P) {
+  const lab = labelled(h, "haus_pv").filter((e) => isPower(h.states[e]));
+  const dash = P ? P.srcs.solar.map((s) => (s.rate && isPower(h.states[s.rate]) ? s.rate : devicePower(h, s.meters, /(pv|solar|input|eingang|gesamt|total)/i))).filter(Boolean) : [];
+  return [lab, [...new Set(dash)]].filter((l) => l.length > 1).map((l) => l.slice(0, 3));
+}
+/** Akkus je Quelle: [[{e, soc, inv}…]…]; inv = Leistung aus dem Energie-Dashboard (dort Entladen positiv). */
+function batSources(h, P) {
+  const socs = labelled(h, "haus_akku").filter((e) => isPercentBattery(h.states[e]));
+  const lab = labelled(h, "haus_akku_leistung").filter((e) => isPower(h.states[e]))
+    .map((e, i) => ({ e, soc: socs.find((x) => sameDevice(h, e).includes(x)) || (socs.length > 1 ? socs[i] || "" : ""), inv: false }));
+  const dash = P ? P.srcs.battery.map((s) => {
+    const rate = s.rate && isPower(h.states[s.rate]) ? s.rate : "";
+    return { e: rate || devicePower(h, s.meters, /(batter|akku|speicher)/i), soc: socOfDevice(h, s.meters), inv: !!rate };
+  }).filter((b) => b.e) : [];
+  return [lab, dash].filter((l) => l.length > 1).map((l) => l.slice(0, 3));
+}
+
 /* ---------- Energiewerte ohne Namen ---------- */
 let _memo = {};
 /**
- * Automatisch erkannte Energiesensoren: { pv, grid, power, battery, battery_power, price } mit Herkunft in src.
+ * Automatisch erkannte Energiesensoren: { pv, grid, power, battery, battery_power, price } mit Herkunft in src,
+ * dazu pvAll/batAll: mehrere PV-Anlagen bzw. Akkus je Quelle (Label, Energie-Dashboard) für den Energiefluss.
  * Herkunft: "Label", "Energie-Dashboard" oder "Name". Leere Felder = nichts gefunden.
  */
 function energieAuto(h) {
@@ -159,6 +182,9 @@ function energieAuto(h) {
     const soc = [...new Set(P.battery.flatMap((m) => sameDevice(h, m)))].find((e) => e.startsWith("sensor.") && dc(S(e)) === "battery" && unit(S(e)) === "%");
     set("battery", soc, "Energie-Dashboard");
   }
+  // Mehrere PV-Anlagen bzw. Akkus derselben Quelle (alle mit Label oder alle Quellen im Energie-Dashboard), je höchstens 3
+  v.pvAll = pvSources(h, P);
+  v.batAll = batSources(h, P);
   // 3. Namen (letzte Stufe; nur eindeutige Leistungssensoren)
   const ids = Object.keys(h.states).filter((e) => e.startsWith("sensor."));
   const byName = (re, not, ok = isPower) => ids.filter((e) => ok(S(e)) && re.test(`${e} ${S(e).attributes.friendly_name || ""}`) && !(not && not.test(`${e} ${S(e).attributes.friendly_name || ""}`))).sort((a, b) => a.length - b.length)[0] || "";
@@ -177,6 +203,18 @@ function linkInstalled(h, path) {
   if (!path || !path.startsWith("/") || !h || !h.panels || !Object.keys(h.panels).length) return true;
   const seg = path.split(/[/?#]/)[1] || "";
   return !seg || !!h.panels[seg];
+}
+
+/** Seiten dieser Home-Assistant-Installation zum Verknüpfen (wie in der HA-Seitenleiste: nur Panels mit Titel),
+ *  ohne die Haus Visualisierung selbst: [{ path: "/<url_path>", title, icon }], nach Titel sortiert. */
+function haPages(h, own = "haus-visualisierung") {
+  const panels = (h && h.panels) || {};
+  return Object.values(panels).filter((pn) => pn && pn.url_path && pn.title && pn.url_path !== own)
+    .map((pn) => {
+      const loc = h.localize ? h.localize(`panel.${pn.title}`) : ""; // eingebaute Panels haben Schlüssel als Titel (z. B. „energy“)
+      return { path: `/${pn.url_path}`, title: loc && !loc.startsWith("panel.") ? loc : pn.title, icon: pn.icon || "" };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title, "de"));
 }
 
 /* Feste Menüeinträge der verzahnten Integrationen: erscheinen, sobald deren Panel installiert ist,
@@ -206,6 +244,6 @@ function findLink(h, L, re) {
 }
 
 export {
-  activeLinks, energieAuto, findLink, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
+  activeLinks, energieAuto, findLink, haPages, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
   labelled, labelledAreas, linkInstalled, linkSeg, platformOf, prefsSources, ROLLEN, sameDevice,
 };

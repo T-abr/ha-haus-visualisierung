@@ -33,7 +33,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Am **Wandpanel** bleibt die Leiste links, zeigt aber nur 4 bis 8 eigene feste Seiten (Standard: Übersicht, Licht,
   Klima, Sicherheit, Energie, Musik), darunter „Mehr“ (übrige Seiten, Schnellzugriff und Einstellungen als Kacheln rechts
   neben der Leiste) und unten „Ruhe“; im Hochformat steht dieselbe Auswahl unten wie am Handy. Einstellen:
-  Einstellungen → Geräte & Displays → „Navigation am Wandpanel“ (gilt für alle Geräte im Wandpanel-Modus).
+  Einstellungen → Darstellung → „Navigation am Wandpanel“ (gilt für alle Geräte im Wandpanel-Modus).
 - **Sprünge in den Fachseiten:** Energie hat Knöpfe zu Solar, Klima zu Heizung und Lüftung, Sicherheit zu Kameras
   (jeweils nur, wenn das Panel installiert ist).
 - **Lesbar und barrierearm:** Schrift mindestens 12 px, kräftigerer Kontrast für Nebentexte, sichtbarer Fokusrahmen
@@ -42,6 +42,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Eingebettete Panels** (z. B. Solar, Protect, eigene Dashboards) mit fester Navigation und Haus-Farben.
   Verknüpfungen auf Panels, die nicht installiert sind, blendet das Menü aus. Solar, Solarthermie (Eintrag „Heizung“), Kameras (Protect
   Visualisierung) und Lüftung (CW300) stehen fest im Menü, sobald ihr Panel installiert ist; ein eigener Link aufs selbe Panel ersetzt den Eintrag.
+  Beim Anlegen einer Verknüpfung (Einstellungen → Haus → Verknüpfungen) bietet das Pfad-Feld alle Seiten der
+  Home-Assistant-Seitenleiste zur Auswahl an; eine gewählte Seite füllt leeren Titel und Symbol.
 
 ## Räume und Sammelseiten
 
@@ -120,6 +122,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Energie-Seite:** Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie und Eigenverbrauch jetzt und
   heute, Leistung der letzten 24 Stunden, Energie je Tag für Woche und Monat bzw. je Monat fürs Jahr. Ein Tipp aufs
   Dach der Übersicht öffnet die Seite.
+- **Mehrere PV-Anlagen und Akkus:** bis zu 3 PV-Anlagen (oben in einer Reihe) und 3 Akkus (rechts untereinander), je mit
+  eigenem Knoten, Namen und eigener Linie zum Haus. Kopfzeile, Bilanz, Verlauf, berechneter Hausverbrauch, Wanddisplay
+  und Energiewacht rechnen mit der Summe; der Gesamt-Ladestand ist nach Kapazität gewichtet (sonst Mittelwert).
+  Einstellungen → Energie → „PV-Anlagen und Akkus“; ohne Eintrag kommen weitere Anlagen automatisch aus derselben
+  Quelle wie die erste (mehrere Labels `haus_pv`/`haus_akku_leistung` oder mehrere Quellen im Energie-Dashboard).
 - **Strompreis:** Preis jetzt mit Einordnung (günstig, mittel, teuer), Durchschnitt heute und das günstigste
   Zeitfenster der nächsten Stunden; bei dynamischen Tarifen Stundenpreise bis morgen als Balken. Ohne Preissensor
   rechnet die Visualisierung mit einem festen Preis, dazu Einspeisevergütung und Aufschlag für Börsenpreise.
@@ -196,8 +203,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   einstellbar: Stufen, „nur wenn zuhause“ bzw. „nur wenn unterwegs“, Themen und eine Ruhezeit (Uhrzeit oder solange
   der Hausmodus „Nacht“ ist), in der Warnungen und Hinweise lautlos ankommen. Alarme kommen immer laut, Eskalation
   an alle. Dienste ohne Person (z. B. Telegram) als weitere Empfänger.
-- **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt (optional mit Fahrzeit-Sensor, z. B. Waze),
-  zeigt „10′“ am Personenbild, im Schoner und als Popup am Wanddisplay. Vor der Ankunft auf Wunsch eine leise
+- **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt, und holt die Fahrzeit über die Straße mit
+  Live-Verkehr von Waze (Integration „Waze Travel Time“ einmal einrichten; kostenlos, ohne API-Schlüssel; abgefragt
+  nur während einer Heimfahrt, höchstens alle drei Minuten). Ohne Waze Schätzung aus Luftlinie und Annäherungstempo,
+  ein eigener Fahrzeit-Sensor je Person hat Vorrang. Zeigt „10′“ am Personenbild, im Schoner und als Popup am Wanddisplay. Vor der Ankunft auf Wunsch eine leise
   Meldung an alle, die zuhause sind, und je Person Szenen, Licht oder Lüftung, standardmäßig nur bei leerem Haus.
   Alarmanlage und Schloss werden nie automatisch geschaltet.
 - **Eskalation und Aktionen:** KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos) oder Skript, jeweils mit
@@ -368,7 +377,7 @@ Die Entitäten (außer Szenen und Firmware-Updates) gehören zum Gerät „Haus 
 | Entität | `binary_sensor.haus_anwesenheitssimulation` | Anwesenheits-Simulation läuft |
 | Entität | `binary_sensor.haus_wartung_faellig` | Wartungsaufgabe fällig (Aufgaben als Attribut) |
 | Entität | `binary_sensor.haus_pv_stoerung` | PV liefert nichts oder Ertrag zu niedrig (nur mit Regel „PV-Ertrag“) |
-| Entität | `sensor.haus_heimkommen_<person>` | Nur mit Heimkommen: Minuten bis zur Ankunft, sonst unbekannt (Ankunft, Entfernung als Attribute) |
+| Entität | `sensor.haus_heimkommen_<person>` | Nur mit Heimkommen: Minuten bis zur Ankunft, sonst unbekannt (Ankunft, Entfernung, Quelle waze/sensor/gps als Attribute) |
 | Entität | `sensor.haus_luft_<bereich>` | Luftqualität je Raum mit CO₂-Fühler: `gut`, `mittel`, `schlecht` (CO₂ als Attribut) |
 | Entität | `sensor.haus_grundlast` | Grundlast der letzten Nacht (W) |
 | Entität | `sensor.haus_pv_ertrag` | PV-Ertrag heute in % der Prognose bis jetzt |

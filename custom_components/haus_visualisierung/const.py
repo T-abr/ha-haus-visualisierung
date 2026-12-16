@@ -55,6 +55,11 @@ DEFAULT_LAYOUT: dict = {
         "grid_import": "", "grid_export": "",          # Netz: Bezug, Einspeisung → sensor.haus_netzleistung
         "battery_charge": "", "battery_discharge": "",  # Speicher: Laden, Entladen → sensor.haus_speicherleistung
         "house_calc": False,           # Hausverbrauch = PV + Netz − Speicher → sensor.haus_hausverbrauch
+        # Bis zu 3 PV-Anlagen und 3 Akkus, je ein Knoten im Energiefluss. Eintrag 0 = die Felder oben (header.pv bzw.
+        # battery_power, header.battery, battery_invert), hier nur Name und Kapazität; 1 und 2 mit eigenen Sensoren
+        # (leer = automatisch: weitere Quellen aus Label oder Energie-Dashboard). invert: None = automatisch
+        "pvs": [{"name": "", "e": ""} for _ in range(3)],
+        "bats": [{"name": "", "power": "", "soc": "", "kwh": 0, "invert": None} for _ in range(3)],
     },
     "price": {                 # Strompreis: Sensor (dynamisch) oder fester Preis, alles in ct/kWh
         "sensor": "",                  # leer = automatisch erkennen (Einheit …/kWh)
@@ -200,6 +205,7 @@ DEFAULT_LAYOUT: dict = {
         "minutes": 10,                 # ab … Minuten vor der Ankunft melden und schalten
         "notify": True,                # leise Push-Meldung an alle, die schon zuhause sind
         "only_empty": True,            # Aktionen nur, wenn gerade niemand zuhause ist
+        "waze": True,                  # Fahrzeit über Waze (waze_travel_time.get_travel_times), sonst Luftlinie
         "persons": {},                 # je Person (ohne „person.“): {enabled, travel, ents, vent}
     },
     "presence_sim": {              # Anwesenheits-Simulation (presence.py)

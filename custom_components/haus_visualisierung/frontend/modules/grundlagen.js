@@ -8,7 +8,8 @@ const DEFAULT_LAYOUT = {
   pins: {}, favorites: [], hidden_entities: [], hide_labels: ["no_dboard", "no-dboard"],
   header: { power: "", pv: "", battery: "", grid: "" },
   energy: { enabled: true, battery_power: "", grid_invert: false, battery_invert: null,
-    grid_import: "", grid_export: "", battery_charge: "", battery_discharge: "", house_calc: false },
+    grid_import: "", grid_export: "", battery_charge: "", battery_discharge: "", house_calc: false,
+    pvs: [0, 1, 2].map(() => ({ name: "", e: "" })), bats: [0, 1, 2].map(() => ({ name: "", power: "", soc: "", kwh: 0, invert: null })) },
   price: { sensor: "", use_sensor: true, fixed_ct: 30, feed_in_ct: 8, surcharge_ct: 0, window_h: 3 },
   water: { enabled: true, meter: "", gas: "", price_m3: 4.5, gas_ct: 11, gas_kwh_m3: 10.3, valve: "" },
   lueftung: { enabled: true, house_mode: false, ents: {}, modes: {} },
@@ -51,7 +52,7 @@ const DEFAULT_LAYOUT = {
   alarm_actions: [],
   house_mode: { enabled: true, auto_away: true, away_delay: 10, auto_night: false, night_start: "23:00", night_end: "06:30", alarmo: "", alarmo_sync: false, check: true, check_devices: [],
     arm: { zuhause: "disarm", nacht: "arm_night", abwesend: "arm_away", urlaub: "arm_vacation" } },
-  heim: { enabled: false, minutes: 10, notify: true, only_empty: true, persons: {} },
+  heim: { enabled: false, minutes: 10, notify: true, only_empty: true, waze: true, persons: {} },
   presence_sim: { enabled: false, modes: ["urlaub"], switch: "", entities: [], weeks: 2, jitter: 15 },
   pin: { door: true, disarm: true, arm: false, scope: "wall" },
 };

@@ -3,7 +3,7 @@
 import { batteryIcon, dc, dom, entIcon, entName, esc, fmtPower, fmtState, icon, isDense, isOn, isUnav, NF0, NF1, num, powerW, relTime, setHidden, setIcon, setText, setWidth, UNAV } from "./grundlagen.js";
 import { CONTACT_DC, PRESENCE_DC, SAFETY_DC } from "./modell.js";
 import { roomActive } from "./bausteine.js";
-import { headerOf } from "./solar.js";
+import { energyPvW, energySoc, headerOf } from "./solar.js";
 import { alertsByArea, alertWatch, CHIP_WATCH, CHIPS } from "./warnungen.js";
 import { heimBadge } from "./heimkommen.js";
 import { dewPoint, outdoorTemp, roomTarget, tempDev } from "./klima.js";
@@ -261,16 +261,20 @@ function updateChip(el, ctx) {
 
 function updateRoof(el, ctx) {
   const h = ctx._hass, H = headerOf(h, ctx._layout);
+  // mehrere PV-Anlagen bzw. Akkus: Summe bzw. Gesamt-Ladestand statt der ersten Anlage
+  const c = ctx._model && ctx._model.energy, pvSum = c && c.pvs.length > 1 ? energyPvW(h, c) : undefined, socAll = c && c.bats.length > 1 ? energySoc(h, c) : undefined;
   for (const k of ["pv", "battery", "power", "grid"]) {
     const p = el.querySelector(`.ep-${k}`);
     if (!p) continue;
     const st = h.states[H[k]];
-    let txt = "–";
-    if (st) txt = k === "battery" ? (num(st) !== null ? `${NF0.format(num(st))} %` : fmtState(h, st)) : fmtPower(st);
+    let txt = "–", soc = num(st);
+    if (k === "pv" && pvSum !== undefined) txt = pvSum === null ? "–" : fmtPower({ state: String(Math.round(pvSum)), attributes: { unit_of_measurement: "W" } });
+    else if (k === "battery" && socAll !== undefined) { soc = socAll; txt = soc === null ? "–" : `${NF0.format(soc)} %`; }
+    else if (st) txt = k === "battery" ? (num(st) !== null ? `${NF0.format(num(st))} %` : fmtState(h, st)) : fmtPower(st);
     setText(p, "b", txt);
-    if (k === "battery") setIcon(p, "ha-icon", batteryIcon(num(st)));
+    if (k === "battery") setIcon(p, "ha-icon", batteryIcon(soc));
   }
-  const pv = powerW(h.states[H.pv]);
+  const pv = pvSum !== undefined ? pvSum : powerW(h.states[H.pv]);
   el.classList.toggle("producing", pv !== null && pv > 20);
 }
 

@@ -4,7 +4,7 @@
  * Netz kommt aus Label oder Energie-Dashboard (Growatt meldet Bezug und Einspeisung getrennt, die Seite braucht einen Sensor mit Vorzeichen).
  * Dazu Sprünge von der Energie-Seite direkt auf die Ansichten der Solar-Visualisierung. */
 
-import { esc, icon } from "./grundlagen.js";
+import { esc, icon, num, powerW } from "./grundlagen.js";
 import { energieAuto } from "./erkennung.js";
 
 const SV_PANEL = "solar-visualisierung";
@@ -67,10 +67,24 @@ function headerAuto(h, L) {
   return { v: { ...H, pv: pick("pv"), battery: pick("battery"), power: pick("power"), grid: pick("grid") }, src };
 }
 
+/* Summen über mehrere PV-Anlagen und Akkus (c = Energie-Konfiguration aus energyCfg in energie.js); hier, damit
+   Kopfzeile und Schoner energie.js nicht laden müssen */
+/** Gesamt-Ladestand: nach Kapazität gewichtet, wenn alle Akkus eine haben, sonst Mittelwert; null = unbekannt. */
+function energySoc(h, c) {
+  const v = c.bats.map((b) => ({ s: b.soc ? num(h.states[b.soc]) : null, k: b.kwh })).filter((x) => x.s !== null);
+  if (!v.length) return c.bats.length ? null : c.soc ? num(h.states[c.soc]) : null;
+  return v.every((x) => x.k > 0) ? v.reduce((a, x) => a + x.s * x.k, 0) / v.reduce((a, x) => a + x.k, 0) : v.reduce((a, x) => a + x.s, 0) / v.length;
+}
+/** Summe der PV-Leistung aller Anlagen in W (null = unbekannt), z. B. für Kopfzeile und Schoner. */
+function energyPvW(h, c) {
+  const v = c.pvs.map((x) => powerW(h.states[x.e])).filter((w) => w !== null);
+  return v.length ? v.reduce((a, w) => a + Math.max(0, w), 0) : null;
+}
+
 /** Sprungknöpfe auf die Ansichten der Solar-Visualisierung (leer, wenn sie nicht installiert ist). */
 function svJumpsHTML(h) {
   if (!svPanel(h)) return "";
   return `<span class="svjump" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${SV_VIEWS.map(([id, t, ic]) => `<button class="pbtn" data-act="link" data-path="/${SV_PANEL}/${id}" title="Solar Visualisierung: ${esc(t)}">${icon(ic)}${esc(t)}</button>`).join("")}</span>`;
 }
 
-export { CALC_IDS, calcOwn, headerAuto, headerOf, svJumpsHTML, svPanel, SV_PANEL };
+export { energyPvW, energySoc, CALC_IDS, calcOwn, headerAuto, headerOf, svJumpsHTML, svPanel, SV_PANEL };

@@ -720,6 +720,14 @@ def tueroeffner():
     stab(pg, "raeume", "verknuepfungen")
     ov = pg.evaluate(f"(() => {{ const R = document.querySelector('{P}').shadowRoot; const e = R.querySelector('.lmode').getBoundingClientRect(); const d = R.querySelector('[data-act=s-link-del]').getBoundingClientRect(); return e.right <= d.left; }})()")
     check("T: Darstellungs-Auswahl überlappt nicht", ov)
+    # Verknüpfungen: Pfad-Feld bietet die Seiten von Home Assistant an, Auswahl füllt Titel und Symbol
+    opts = pg.evaluate(f"[...document.querySelector('{P}').shadowRoot.querySelectorAll('#dl-pages option')].map((o) => o.value)")
+    check("T: Verknüpfung – HA-Seiten zur Auswahl", "/dashboard-import" in opts and "/map" in opts and "/haus-visualisierung" not in opts)
+    pg.locator(f"{P} [data-act=s-link-add]").click(); pg.wait_for_timeout(200)
+    n = pg.locator(f"{P} [data-set$='.path'][list=dl-pages]").count() - 1
+    pi = pg.locator(f"{P} [data-set='links.{n}.path']")
+    pi.fill("/protect"); pi.dispatch_event("change"); pg.wait_for_timeout(250)
+    check("T: Verknüpfung – Seite füllt Titel und Symbol", pg.locator(f"{P} [data-set='links.{n}.title']").input_value() == "Kameras" and pg.locator(f"{P} [data-set='links.{n}.icon']").input_value() == "mdi:cctv")
 
 @gruppe("panels")
 def verknuepfte_seiten_farben():
@@ -841,7 +849,7 @@ def wandpanel_navigation():
     wp.mouse.click(1200, 700); wp.wait_for_timeout(300)
     check("NW: Tipp daneben schließt das Blatt", "open" not in wp.locator(f"{P} .msheet").get_attribute("class"))
     wp.locator(f"{P} .nmehr").click(); wp.wait_for_timeout(250)
-    wp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); wp.wait_for_timeout(300); stab(wp, "displays", "navigation-am-wandpanel")
+    wp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); wp.wait_for_timeout(300); stab(wp, "darstellung", "navigation-am-wandpanel")
     wp.locator(f'{P} select[data-navm=count][data-wall]').select_option("4"); wp.wait_for_timeout(250)
     wp.locator(f'{P} select[data-navm="1"][data-wall]').select_option("beschattung"); wp.wait_for_timeout(250)
     check("NW: eigener Abschnitt mit 4 Plätzen", wp.locator(f"{P} select[data-navm][data-wall]").count() == 5)
@@ -1222,12 +1230,12 @@ def einstellungen_reiter():
     check("ST: Abschnitt wählen zeigt nur ihn", pg.locator(f"{P} .smain .set").count() == 1 and pg.locator(f"{P} .smain .set h2:has-text('Warnungen')").count() == 1
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
     sec_of = lambda t: (stab(pg, t), secs(t))[1]
-    check("ST: Energie mit Energie, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
+    check("ST: Energie mit Energie, PV-Anlagen und Akkus, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "pv-anlagen-und-akkus", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
-    check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "navigation-am-wandpanel", "wanddisplays"]
+    check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
           and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen"]
-          and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "inhalte"]
+          and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
     stab(pg, "raeume")
@@ -2225,6 +2233,61 @@ def energie():
     mp.close()
 
 
+# Bis zu 3 PV-Anlagen und 3 Akkus, je ein Knoten im Energiefluss (Summen in Kopfzeile und Kennzahlen)
+MEHR_ANLAGEN = """(() => { const a = window.__api, h = a.hass, W = { device_class: 'power', unit_of_measurement: 'W', state_class: 'measurement' };
+  const st = (e, v, at) => ({ entity_id: e, state: v, attributes: at, last_changed: new Date().toISOString() });
+  h.states = { ...h.states, 'sensor.pv_carport': st('sensor.pv_carport', '1200', { ...W, friendly_name: 'PV Carport' }),
+    'sensor.pv_garage': st('sensor.pv_garage', '600', { ...W, friendly_name: 'PV Garage' }),
+    'sensor.akku2_leistung': st('sensor.akku2_leistung', '-300', { ...W, friendly_name: 'Akku 2' }),
+    'sensor.akku2_soc': st('sensor.akku2_soc', '40', { device_class: 'battery', unit_of_measurement: '%', friendly_name: 'Akku 2' }) };
+  a.set('sensor.growatt_modbus_battery_power', '800');
+  const p = document.querySelector('haus-visualisierung-panel');
+  p._layout = { ...p._layout, energy: { ...p._layout.energy, battery_invert: false,
+    pvs: [{ name: 'Dach', e: '' }, { name: 'Carport', e: 'sensor.pv_carport' }, { name: '', e: 'sensor.pv_garage' }],
+    bats: [{ name: 'Keller', power: '', soc: '', kwh: 10, invert: null }, { name: 'Garage', power: 'sensor.akku2_leistung', soc: 'sensor.akku2_soc', kwh: 5, invert: false }, { name: '', power: '', soc: '', kwh: 0, invert: null }] } };
+  p._dirty = true; p._flush(); })()"""
+UEBERLAPP = """(() => { const R = document.querySelector('haus-visualisierung-panel').shadowRoot; const m = R.querySelector('.main');
+  const n = [...R.querySelectorAll('.enode')].map(e => e.getBoundingClientRect()), w = R.querySelector('.efwrap').getBoundingClientRect();
+  let ov = 0; for (let i = 0; i < n.length; i++) for (let j = i + 1; j < n.length; j++) { const a = n[i], c = n[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) ov++; }
+  return [m.scrollWidth - m.clientWidth, ov, n.every(r => r.top >= w.top - 1 && r.bottom <= w.bottom + 1)]; })()"""
+
+
+@gruppe("energie")
+def energie_mehrere():
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(700)
+    pg.evaluate(MEHR_ANLAGEN); pg.wait_for_timeout(400)
+    nd = lambda k: pg.locator(f'{P} .enode[data-k="{k}"]').inner_text().replace("\n", " ")
+    check("EM: drei PV-Knoten und zwei Akku-Knoten", pg.locator(f"{P} .enode.pv").count() == 3 and pg.locator(f"{P} .enode.bat").count() == 2
+          and pg.locator(f"{P} .efwrap.tall").count() == 1)
+    check("EM: PV je Anlage mit Namen", "3,2 kW" in nd("pv0") and "Dach" in nd("pv0") and "1,2 kW" in nd("pv1") and "Carport" in nd("pv1") and "600 W" in nd("pv2") and "PV 3" in nd("pv2"))
+    check("EM: Akkus je Anlage – Ladestand, Name, Laden/Entladen", "78 %" in nd("bat0") and "Keller" in nd("bat0") and "lädt 800 W" in nd("bat0")
+          and "40 %" in nd("bat1") and "Garage" in nd("bat1") and "entlädt 300 W" in nd("bat1"))
+    dots = pg.evaluate(f"Object.fromEntries([...{R}.querySelectorAll('.efd')].map(d => [d.dataset.k, [!d.classList.contains('off'), d.classList.contains('rev')]]))")
+    check("EM: eigene Linie je Anlage in Flussrichtung", dots.get("pv1") == [True, False] and dots.get("pv2") == [True, False] and dots.get("bat0") == [True, True] and dots.get("bat1") == [True, False])
+    nw = pg.locator(f"{P} .ennow").inner_text()
+    check("EM: Gesamt-Ladestand nach Kapazität gewichtet", "Akkus gesamt" in nw and "65 %" in nw and "lädt 500 W" in nw)
+    check("EM: Desktop – nichts überlappt, alles im Fluss", pg.evaluate(UEBERLAPP) == [0, 0, True])
+    ws = [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and x[2].get("period") not in ("hour", "day")]
+    check("EM: Verlauf fragt alle Anlagen ab", bool(ws) and {"sensor.pv_carport", "sensor.pv_garage", "sensor.akku2_leistung"} <= set(ws[-1][2]["ids"]))
+    pg.locator(f'{P} .enode[data-k="pv1"]').click(); pg.wait_for_timeout(100)
+    check("EM: Tipp auf eine Anlage öffnet ihre Details", pg.evaluate("window.__moreInfo") == "sensor.pv_carport")
+    pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(400)
+    ep = lambda k: pg.locator(f"{P} .ep-{k} b").first.inner_text()
+    check("EM: Kopfzeile mit Summe PV und Gesamt-Ladestand", ep("pv") == "5,0 kW" and ep("battery") == "65 %")
+    pg.locator(f'{P} .nav[data-to=einstellungen]').click(); pg.wait_for_timeout(250); stab(pg, "energie"); sek(pg, "pv-anlagen-und-akkus")
+    check("EM: Einstellungen – Abschnitt PV-Anlagen und Akkus", pg.locator(f'{P} [data-set="energy.pvs.1.e"]').input_value() == "sensor.pv_carport"
+          and pg.locator(f'{P} [data-set="energy.bats.1.soc"]').input_value() == "sensor.akku2_soc" and pg.locator(f'{P} [data-set="energy.bats.0.kwh"]').input_value() == "10")
+    pg.locator(f'{P} [data-set="energy.pvs.2.name"]').fill("Gartenhaus"); pg.wait_for_timeout(100)
+    check("EM: Name landet im Entwurf", pg.evaluate(f"{PP}._draft.energy.pvs[2].name") == "Gartenhaus")
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(800)
+    mp.evaluate(MEHR_ANLAGEN); mp.wait_for_timeout(400)
+    check("EM: Handy 390 px – nichts überlappt, kein seitliches Scrollen", mp.evaluate(UEBERLAPP) == [0, 0, True])
+    mp.evaluate(f"(() => {{ const p = {PP}, E = p._layout.energy; p._layout = {{ ...p._layout, energy: {{ ...E, bats: [E.bats[0], E.bats[1], {{ name: 'Drei', power: '', soc: 'sensor.akku2_soc', kwh: 0, invert: null }}] }} }}; p._dirty = true; p._flush(); }})()")
+    mp.wait_for_timeout(400)
+    check("EM: Handy – drei PV-Anlagen und drei Akkus ohne Überlappung", mp.locator(f"{P} .enode.bat").count() == 3 and mp.evaluate(UEBERLAPP) == [0, 0, True])
+    mp.close()
+
 @gruppe("wetter")
 def wetter():
     # ---------- Wettervorhersage und Beschattungshinweise ----------
@@ -2925,6 +2988,19 @@ def speicher_aus_energie_dashboard():
     check("ED: Schalter in den Einstellungen steht automatisch an, mit Hinweis", tg.is_checked() and "Energie-Dashboard" in pg.locator(f'{P} .srow:has(input[data-set="energy.battery_invert"])').text_content())
     pg.locator(f'{P} [data-set="energy.battery_invert"] + span').click(); pg.wait_for_timeout(100)
     check("ED: Nutzer kann ihn ausschalten (landet im Entwurf)", pg.evaluate(f"{PP}._draft.energy.battery_invert") is False)
+    # mehrere Akkus und PV-Anlagen im Energie-Dashboard: weitere Akkus automatisch, PV nicht (erste PV kommt nicht von dort)
+    pg.goto(dense + "?view=energie"); pg.wait_for_timeout(600)
+    pg.evaluate("""(async () => { const a = window.__api, W = { device_class: 'power', unit_of_measurement: 'W' };
+      a.set('sensor.dashboard_speicher', 500, { ...W, friendly_name: 'Speicher' }); a.set('sensor.dashboard_speicher2', -200, { ...W, friendly_name: 'Speicher 2' });
+      a.set('sensor.dash_pv1', 900, { ...W, friendly_name: 'PV 1' }); a.set('sensor.dash_pv2', 400, { ...W, friendly_name: 'PV 2' });
+      a.prefs = { energy_sources: [{ type: 'battery', stat_energy_from: 'sensor.speicher_entladen_gesamt', stat_energy_to: 'sensor.speicher_laden_gesamt', stat_rate: 'sensor.dashboard_speicher' },
+        { type: 'battery', stat_energy_from: 'sensor.sp2_aus', stat_energy_to: 'sensor.sp2_ein', stat_rate: 'sensor.dashboard_speicher2' },
+        { type: 'solar', stat_energy_from: 'sensor.pv1_kwh', stat_rate: 'sensor.dash_pv1' }, { type: 'solar', stat_energy_from: 'sensor.pv2_kwh', stat_rate: 'sensor.dash_pv2' }], device_consumption: [] };
+      const m = await import('/modules/erkennung.js'); m.energyPrefsReset(); m.energyPrefs(a.hass); })()"""); pg.wait_for_timeout(300)
+    lay({"battery_invert": None})
+    en = pg.evaluate(f"(() => {{ const e = {PP}._model.energy; return [e.pvs.map(x => x.e), e.bats.map(x => [x.e, x.inv])]; }})()")
+    check("ED: zweiter Akku aus dem Energie-Dashboard automatisch, PV nicht aus fremder Quelle", en == [["sensor.growatt_modbus_pv_power"], [["sensor.dashboard_speicher", True], ["sensor.dashboard_speicher2", True]]])
+    check("ED: zwei Akku-Knoten, zweiter lädt (Dashboard negativ = Laden)", pg.locator(f"{P} .enode.bat").count() == 2 and "lädt 200 W" in pg.locator(f'{P} .enode[data-k="bat1"]').inner_text())
 
 
 @gruppe("energie")
