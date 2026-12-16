@@ -31,7 +31,7 @@ dort nach, wo die Erkennung nicht reicht.
 | --- | --- |
 | **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima und Sicherheit, Seite „Pflege“ (Wartung und Batterien), Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“, Heizungs-Analyse mit Empfehlungen für Heizkurve, Nachtpause und Abgleich |
-| **Energie** | Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
+| **Energie** | Energiefluss mit bis zu 3 PV-Anlagen und 3 Akkus, Netz, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Heizkreis, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine |
 | **Wetter** | Fünf-Tage-Vorhersage, Beschattungshinweise nach Sonnenstand, Unwetter-, Regen- und Sturmwarnungen |
 | **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push je Person mit Ruhezeiten, Aktionsknöpfen und Eskalation, Heimkommen, Hausmodus, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |

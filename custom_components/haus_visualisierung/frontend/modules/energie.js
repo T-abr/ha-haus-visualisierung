@@ -4,7 +4,7 @@ import { batteryIcon, dc, esc, icon, isOn, NF0, NF1, num, powerW, setHidden, set
 import { axisCut, axisKey, DAY_MS, finite, longEnsure, longSeries, rangeChips, rangeGet, RANGES, TREND_BUCKET, TREND_GAP, TREND_MS, trendAt, trendPath } from "./verlauf.js";
 import { trendEnsure, trendSeries } from "./klima.js";
 import { enPriceHTML, priceInfo, unitFactor, updateEnPrice } from "./strompreis.js";
-import { calcOwn, headerOf } from "./solar.js";
+import { calcOwn, energyPvW, energySoc, headerOf } from "./solar.js";
 import { energieAuto } from "./erkennung.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -37,6 +37,13 @@ const STIL = defCss("energie", `
 .enode.bat .enic{color:var(--hv-ok);background:rgba(79,209,139,.14)}
 .enode.wb .enic{color:var(--hv-cool);background:rgba(99,199,255,.14)}
 .enode.hub{width:128px;padding:10px 6px}
+/* Mehrere PV-Anlagen bzw. Akkus: kleinere Knoten, Leistung in einer Zeile darunter */
+.efwrap.tall{height:430px}
+.enode.sm{width:100px;padding:6px 5px;gap:1px}
+.enode.sm .enic{width:30px;height:30px}
+.enode.sm .enic ha-icon{--mdc-icon-size:18px}
+.enode.sm b{font-size:15px}
+.enode em{font-style:normal;font-size:11px;color:var(--hv-dim);white-space:nowrap;min-height:13px}
 .enode.hub .enic{width:48px;height:48px;color:var(--hv-text);background:rgba(255,255,255,.12)}
 .enode.hub b{font-size:20px}
 .enside .trh+.ctstats{margin-bottom:14px}
@@ -66,6 +73,8 @@ const STIL = defCss("energie", `
 .narrow .enode.hub{width:104px}
 .narrow .enic{width:34px;height:34px}
 .narrow .enode b{font-size:15px}
+.narrow .efwrap.tall{height:400px}
+.narrow .enode.sm{width:88px}
 `);
 
 /* ---------- Energie-Seite: Fluss, Kennzahlen, Bilanz heute, Verlauf 24 h bzw. Energie je Tag/Monat ---------- */
@@ -98,10 +107,38 @@ function energyCfg(h, L, tech, price) {
   const bat = S(E.battery_power) || calcBat || autoBat || Object.keys(h.states).find((e) => e.startsWith("sensor.") && dc(h.states[e]) === "power" && ![pv, grid, house, wb].includes(e)
     && BAT_RE.test(lbl(e)) && !BAT_NOT.test(lbl(e))) || "";
   if (!pv && !grid && !house && !bat) return null;
-  return { pv, grid, house, soc, bat, wb, wbOn: (tech && tech.wb && tech.wb.charging) || "", gridInv: !!E.grid_invert && !(grid && grid === calcGrid), batInv: batInvOf(E, A, bat) && !(bat && bat === calcBat), price: (price && price.sensor) || "" };
+  const batInv = batInvOf(E, A, bat) && !(bat && bat === calcBat);
+  return { pv, grid, house, soc, bat, wb, wbOn: (tech && tech.wb && tech.wb.charging) || "", gridInv: !!E.grid_invert && !(grid && grid === calcGrid), batInv, price: (price && price.sensor) || "",
+    ...plantsOf(h, E, A, pv, bat, soc, batInv) };
 }
-const energyWatch = (c) => (c ? [c.pv, c.grid, c.house, c.soc, c.bat, c.wb, c.wbOn].filter(Boolean) : []);
-const energyIds = (c) => (c ? [c.pv, c.grid, c.house, c.bat, c.price].filter(Boolean) : []);
+
+/** Bis zu 3 PV-Anlagen und 3 Akkus, je ein Knoten im Fluss. Die erste ist die Anlage von oben (pv bzw. bat/soc); weitere
+ *  eingestellt (`energy.pvs`/`energy.bats` ab Eintrag 2), sonst automatisch aus derselben Quelle wie die erste
+ *  (alle mit Label bzw. alle im Energie-Dashboard). Aus einer anderen Quelle nie, sonst zählte eine Anlage doppelt.
+ *  pvs: [{e, name}], bats: [{e, soc, inv, kwh, name}] */
+function plantsOf(h, E, A, pv, bat, soc, batInv) {
+  const S = (e) => (e && h.states[e] ? e : "");
+  const P = Array.isArray(E.pvs) ? E.pvs : [], B = Array.isArray(E.bats) ? E.bats : [];
+  const nm = (L, i) => ((L[i] && L[i].name) || "").trim();
+  let pvs = pv ? [{ e: pv, name: nm(P, 0) }] : [];
+  const pvSet = [1, 2].map((i) => ({ e: S(P[i] && P[i].e), name: nm(P, i) })).filter((x) => x.e && x.e !== pv);
+  if (pvSet.length) pvs = [...pvs, ...pvSet];
+  else if (pv) { const src = (A.pvAll || []).find((l) => l.includes(pv)); if (src) pvs = [...pvs, ...src.filter((e) => e !== pv).map((e) => ({ e, name: "" }))]; }
+  const kwh = (i) => Math.max(0, Number(B[i] && B[i].kwh) || 0);
+  let bats = bat || soc ? [{ e: bat, soc, inv: batInv, kwh: kwh(0), name: nm(B, 0) }] : [];
+  const batSet = [1, 2].map((i) => ({ e: S(B[i] && B[i].power), soc: S(B[i] && B[i].soc), inv: !!(B[i] && B[i].invert), kwh: kwh(i), name: nm(B, i) }))
+    .filter((x) => (x.e || x.soc) && x.e !== bat);
+  if (batSet.length) bats = [...bats, ...batSet];
+  else if (bat) {
+    const src = (A.batAll || []).find((l) => l.some((x) => x.e === bat));
+    // Umkehren wie bei der ersten Anlage: eingestellt gilt, sonst je Quelle (Energie-Dashboard: Entladen positiv)
+    if (src) bats = [...bats, ...src.filter((x) => x.e !== bat).map((x, i) => ({ e: x.e, soc: x.soc, inv: typeof E.battery_invert === "boolean" ? E.battery_invert : x.inv, kwh: kwh(i + 1), name: "" }))];
+    if (src && !soc) { const first = src.find((x) => x.e === bat); if (first && first.soc) bats[0].soc = first.soc; }
+  }
+  return { pvs: pvs.slice(0, 3), bats: bats.slice(0, 3) };
+}
+const energyWatch = (c) => (c ? [c.pv, c.grid, c.house, c.soc, c.bat, c.wb, c.wbOn, ...c.pvs.map((x) => x.e), ...c.bats.flatMap((x) => [x.e, x.soc])].filter(Boolean) : []);
+const energyIds = (c) => (c ? [...new Set([c.pv, c.grid, c.house, c.bat, c.price, ...c.pvs.map((x) => x.e), ...c.bats.map((x) => x.e)].filter(Boolean))] : []);
 const kwTxt = (w) => (w === null ? "–" : Math.abs(w) >= 1000 ? `${NF1.format(w / 1000)} kW` : `${NF0.format(w)} W`);
 const kwhTxt = (wh) => (wh === null ? "–" : `${NF1.format(wh / 1000)} kWh`);
 const pctTxt = (v) => (v === null ? "–" : `${NF0.format(Math.round(v * 100))} %`);
@@ -122,22 +159,37 @@ function energyFlows(pv, grid, bat, house, wb) {
 
 function energyNow(h, c) {
   const W = (e) => (e ? powerW(h.states[e]) : null);
-  const g = W(c.grid), b = W(c.bat);
-  return energyFlows(W(c.pv), g === null ? null : c.gridInv ? -g : g, b === null ? null : c.batInv ? -b : b, W(c.house), W(c.wb));
+  const g = W(c.grid);
+  // je Anlage (PV ≥ 0, Speicher mit Vorzeichen: Laden positiv) und Summen
+  const pvs = c.pvs.map((x) => { const w = W(x.e); return w === null ? null : Math.max(0, w); });
+  const bats = c.bats.map((x) => { const w = W(x.e); return w === null ? null : x.inv ? -w : w; });
+  const sum = (l) => (l.some((w) => w !== null) ? l.reduce((a, w) => a + (w || 0), 0) : null);
+  return { ...energyFlows(sum(pvs), g === null ? null : c.gridInv ? -g : g, sum(bats), W(c.house), W(c.wb)), pvs, bats };
+}
+
+/* Lage der Knoten in % (x, y): PV oben in einer Reihe, Akkus rechts untereinander; mit 2–3 Akkus wird der Fluss höher */
+const PV_X = [[50], [30, 70], [18, 50, 82]];
+const BAT_Y = [[50], [40, 66], [36, 60, 84]];
+/** Knoten des Flusses: [{k, cls, x, y, ic, lbl, eid}]; k = Schlüssel (pv0…pv2, grid, bat0…bat2, wb). */
+function flowNodes(c) {
+  const out = [], np = c.pvs.length, nb = c.bats.length, tall = nb > 1;
+  c.pvs.forEach((p, i) => out.push({ k: `pv${i}`, cls: "pv", x: PV_X[np - 1][i], y: tall ? 12 : 14, ic: "mdi:solar-power-variant", lbl: np > 1 ? p.name || `PV ${i + 1}` : p.name || "Erzeugung", eid: p.e }));
+  if (c.grid) out.push({ k: "grid", cls: "grid", x: 12, y: 50, ic: "mdi:transmission-tower", lbl: "Netz", eid: c.grid });
+  c.bats.forEach((b, i) => out.push({ k: `bat${i}`, cls: "bat", x: 88, y: BAT_Y[nb - 1][i], ic: "mdi:battery", lbl: nb > 1 ? b.name || `Akku ${i + 1}` : b.name || "Speicher", eid: b.soc || b.e }));
+  if (c.wb) out.push({ k: "wb", cls: "wb", x: 50, y: tall ? 88 : 86, ic: "mdi:ev-station", lbl: "Wallbox", eid: c.wb });
+  return out;
 }
 
 function energyFlowHTML(c) {
   useCss(STIL);
-  const has = { pv: !!c.pv, grid: !!c.grid, bat: !!(c.bat || c.soc), wb: !!c.wb };
-  const node = (k, ic, lbl, eid) => (has[k] ? `<button class="enode ${k}" style="left:${EN_POS[k][0]}%;top:${EN_POS[k][1]}%" data-act="more" data-eid="${esc(eid)}"><span class="enic">${icon(ic)}</span><b></b><small>${lbl}</small></button>` : "");
-  const line = (k) => (has[k] ? `<line class="eft ${k}" x1="${EN_POS[k][0]}" y1="${EN_POS[k][1]}" x2="50" y2="50"/><line class="efd ${k} off" x1="${EN_POS[k][0]}" y1="${EN_POS[k][1]}" x2="50" y2="50"/>` : "");
+  const N = flowNodes(c), many = c.pvs.length > 1 || c.bats.length > 1;
+  const sm = (n) => ((n.cls === "pv" && c.pvs.length > 1) || (n.cls === "bat" && c.bats.length > 1) ? " sm" : "");
+  const node = (n) => `<button class="enode ${n.cls}${sm(n)}" data-k="${n.k}" style="left:${n.x}%;top:${n.y}%" data-act="more" data-eid="${esc(n.eid)}" title="${esc(n.lbl)}"><span class="enic">${icon(n.ic)}</span><b></b><small>${esc(n.lbl)}</small>${many && (n.cls === "pv" || n.cls === "bat") ? "<em></em>" : ""}</button>`;
+  const line = (n) => `<line class="eft ${n.cls}" x1="${n.x}" y1="${n.y}" x2="50" y2="50"/><line class="efd ${n.cls} off" data-k="${n.k}" x1="${n.x}" y1="${n.y}" x2="50" y2="50"/>`;
   return `<div class="glass eflow" data-u="energy">
     <div class="trh"><span class="trt">${icon("mdi:transit-connection-variant")}Energiefluss</span></div>
-    <div class="efwrap"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${["pv", "grid", "bat", "wb"].map(line).join("")}</svg>
-      ${node("pv", "mdi:solar-power-variant", "Erzeugung", c.pv)}
-      ${node("grid", "mdi:transmission-tower", "Netz", c.grid)}
-      ${node("bat", "mdi:battery", "Speicher", c.soc || c.bat)}
-      ${node("wb", "mdi:ev-station", "Wallbox", c.wb)}
+    <div class="efwrap${c.bats.length > 1 ? " tall" : ""}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${N.map(line).join("")}</svg>
+      ${N.map(node).join("")}
       <button class="enode hub" style="left:50%;top:50%" data-act="more" data-eid="${esc(c.house || c.grid || c.pv)}"><span class="enic">${icon("mdi:home-lightning-bolt-outline")}</span><b></b><small>Haus</small></button>
     </div></div>`;
 }
@@ -147,23 +199,39 @@ function updateEnergy(el, ctx) {
   useCss(STIL);
   const c = ctx._model.energy;
   if (!c) return;
-  const h = ctx._hass, F = energyNow(h, c), soc = num(h.states[c.soc]);
+  const h = ctx._hass, F = energyNow(h, c), soc = energySoc(h, c);
   const sig = energyWatch(c).map((e) => { const s = h.states[e]; return s ? s.state : ""; }).join(";");
   if (el._sig === sig) return;
   el._sig = sig;
   const wbOn = c.wbOn ? isOn(h.states[c.wbOn]) : F.wb !== null && F.wb > 50;
-  const set = (k, val, sub) => { const n = el.querySelector(`.enode.${k}`); if (!n) return; setText(n, "b", val); setText(n, "small", sub); };
-  set("pv", kwTxt(F.pv), "Erzeugung");
+  const many = c.pvs.length > 1 || c.bats.length > 1;
+  const set = (k, val, sub, em) => { const n = el.querySelector(`.enode[data-k="${k}"]`) || el.querySelector(`.enode.${k}`); if (!n) return; setText(n, "b", val); setText(n, "small", sub); if (em !== undefined) setText(n, "em", em); };
+  const batTxt = (w) => (w === null || Math.abs(w) <= 20 ? "" : `${w > 0 ? "lädt" : "entlädt"} ${kwTxt(Math.abs(w))}`);
+  if (many) {
+    // je Anlage: Name bleibt stehen, Leistung bzw. Laden/Entladen in der Zeile darunter
+    const nodes = flowNodes(c);
+    c.pvs.forEach((p, i) => set(`pv${i}`, kwTxt(F.pvs[i]), nodes.find((n) => n.k === `pv${i}`).lbl, ""));
+    c.bats.forEach((b, i) => {
+      const s = b.soc ? num(h.states[b.soc]) : null;
+      set(`bat${i}`, s !== null ? `${NF0.format(s)} %` : kwTxt(F.bats[i] === null ? null : Math.abs(F.bats[i])), nodes.find((n) => n.k === `bat${i}`).lbl, s !== null ? batTxt(F.bats[i]) || "Ruhe" : batTxt(F.bats[i]));
+      if (s !== null) setIcon(el.querySelector(`.enode[data-k="bat${i}"]`) || el, ".enic ha-icon", batteryIcon(s));
+    });
+  } else {
+    set("pv0", kwTxt(F.pv), c.pvs[0] && c.pvs[0].name ? c.pvs[0].name : "Erzeugung");
+    const bs = c.bats[0] && c.bats[0].soc ? num(h.states[c.bats[0].soc]) : null;
+    set("bat0", bs !== null ? `${NF0.format(bs)} %` : kwTxt(F.bat === null ? null : Math.abs(F.bat)),
+      batTxt(F.bat) || (c.bats[0] && c.bats[0].name) || "Speicher");
+    if (bs !== null) setIcon(el.querySelector(".enode.bat") || el, ".enic ha-icon", batteryIcon(bs));
+  }
   set("grid", kwTxt(F.grid === null ? null : Math.abs(F.grid)), F.grid === null ? "Netz" : F.grid < -20 ? "Einspeisung" : F.grid > 20 ? "Bezug" : "Netz");
-  set("bat", soc !== null ? `${NF0.format(soc)} %` : kwTxt(F.bat === null ? null : Math.abs(F.bat)),
-    F.bat === null || Math.abs(F.bat) <= 20 ? "Speicher" : `${F.bat > 0 ? "lädt" : "entlädt"} ${kwTxt(Math.abs(F.bat))}`);
   set("wb", kwTxt(F.wb), wbOn ? "lädt" : "Wallbox");
   set("hub", kwTxt(F.home), "Haus");
-  if (soc !== null) setIcon(el.querySelector(".enode.bat") || el, ".enic ha-icon", batteryIcon(soc));
   // Punkte laufen in Flussrichtung; Richtung ist Knoten → Haus, rev = Haus → Knoten
-  const flow = { pv: F.pv, grid: F.grid, bat: F.bat === null ? null : -F.bat, wb: F.wb === null ? null : wbOn || F.wb > 50 ? -F.wb : 0 };
+  const flow = { grid: F.grid, wb: F.wb === null ? null : wbOn || F.wb > 50 ? -F.wb : 0 };
+  F.pvs.forEach((w, i) => { flow[`pv${i}`] = w; });
+  F.bats.forEach((w, i) => { flow[`bat${i}`] = w === null ? null : -w; });
   for (const [k, w] of Object.entries(flow)) {
-    const d = el.querySelector(`.efd.${k}`);
+    const d = el.querySelector(`.efd[data-k="${k}"]`);
     if (!d) continue;
     const on = w !== null && Math.abs(w) > 20;
     d.classList.toggle("off", !on);
@@ -182,7 +250,7 @@ function updateEnergy(el, ctx) {
       F.autark !== null ? stat("Autarkie", pctTxt(F.autark), "Verbrauch aus eigener Energie") : "",
       F.own !== null ? stat("Eigenverbrauch", pctTxt(F.own), "der PV-Leistung im Haus") : "",
       F.total !== null && c.grid ? stat("Verbrauch gesamt", kwTxt(F.total), c.wb && F.wb ? `davon Wallbox ${kwTxt(F.wb)}` : "") : "",
-      soc !== null ? stat("Speicher", `${NF0.format(soc)} %`, F.bat !== null && Math.abs(F.bat) > 20 ? `${F.bat > 0 ? "lädt" : "entlädt"} ${kwTxt(Math.abs(F.bat))}` : "Ruhe") : "",
+      soc !== null ? stat(c.bats.length > 1 ? "Akkus gesamt" : "Speicher", `${NF0.format(soc)} %`, F.bat !== null && Math.abs(F.bat) > 20 ? batTxt(F.bat) : "Ruhe") : "",
     ].join("") || `<span class="cts"><small>Jetzt</small><b>–</b></span>`);
   }
 }
@@ -208,8 +276,18 @@ function energySeries(ctx, force) {
   const start = now - TREND_MS;
   const unit = (e) => (e && h.states[e] && h.states[e].attributes.unit_of_measurement === "kW" ? 1000 : 1);
   const get = (e, inv) => (e ? rasterSeries(trendSeries(h, e), start, now, unit(e) * (inv ? -1 : 1)) : null);
-  const pv = get(c.pv), grid = get(c.grid, c.gridInv), bat = get(c.bat, c.batInv), house = get(c.house);
   const n = Math.ceil((now - start) / TREND_BUCKET) + 1;
+  // mehrere PV-Anlagen bzw. Akkus: Summe je 5 Minuten (NaN nur, wenn keine Anlage einen Wert hat)
+  const sumOf = (list) => {
+    const rows = list.filter(Boolean);
+    if (rows.length < 2) return rows[0] || null;
+    const out = new Float64Array(n).fill(NaN);
+    for (let k = 0; k < n; k++) for (const r of rows) if (finite(r[k])) out[k] = (finite(out[k]) ? out[k] : 0) + r[k];
+    return out;
+  };
+  const pv = c.pvs.length > 1 ? sumOf(c.pvs.map((x) => get(x.e)).map((r) => r && r.map((v) => (finite(v) ? Math.max(0, v) : v)))) : get(c.pv);
+  const bat = c.bats.length > 1 ? sumOf(c.bats.map((x) => get(x.e, x.inv))) : get(c.bat, c.batInv);
+  const grid = get(c.grid, c.gridInv), house = get(c.house);
   const use = new Float64Array(n).fill(NaN);
   for (let k = 0; k < n; k++) {
     const F = energyFlows(pv ? (finite(pv[k]) ? pv[k] : null) : null, grid && finite(grid[k]) ? grid[k] : null, bat && finite(bat[k]) ? bat[k] : null, house && finite(house[k]) ? house[k] : null, null);

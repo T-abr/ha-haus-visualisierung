@@ -121,3 +121,45 @@ def test_grundriss_eigene_strings() -> None:
     assert g["pv_seite"] == ["o", "w", "s", "auto"]
     # vom Formular als Objekt, wenn die Liste fehlte
     assert sanitize_grundriss({"pv_strings": {"2": {"e": "sensor.pv3", "kwp": 3}}})["pv_strings"][2] == {"e": "sensor.pv3", "kwp": 3.0}
+
+
+def test_mehrere_anlagen_bereinigt() -> None:
+    en = sanitize({"energy": {"pvs": [{"name": " Dach ", "e": "sensor.x"}, {"name": "Carport", "e": "sensor.pv2"}, {"e": "licht.x"}, {"e": "sensor.zu_viel"}],
+                              "bats": {"0": {"name": "Keller", "kwh": 10.04, "invert": True}, "1": {"power": "sensor.a2", "soc": "sensor.a2_soc", "kwh": "5", "invert": True}}}})["energy"]
+    # Eintrag 0 nutzt die Sensoren aus „Energie“ (hier nur Name und Kapazität), höchstens 3 Einträge
+    assert en["pvs"] == [{"name": "Dach", "e": ""}, {"name": "Carport", "e": "sensor.pv2"}, {"name": "", "e": ""}]
+    assert en["bats"][0] == {"name": "Keller", "power": "", "soc": "", "kwh": 10.0, "invert": None}
+    assert en["bats"][1] == {"name": "", "power": "sensor.a2", "soc": "sensor.a2_soc", "kwh": 0, "invert": True}
+    assert sanitize({})["energy"]["bats"][2] == {"name": "", "power": "", "soc": "", "kwh": 0, "invert": None}
+
+
+async def test_mehrere_anlagen_summen(hass: HomeAssistant) -> None:
+    """Weitere PV-Anlagen und Akkus zählen im Hausverbrauch und am Wanddisplay mit; automatisch nur aus derselben Quelle."""
+    hass.states.async_set("sensor.netz", "500", W)
+    for e, v in (("sensor.pv1", "2000"), ("sensor.pv2", "1"), ("sensor.akku1", "300"), ("sensor.akku2", "-100")):
+        hass.states.async_set(e, v, KW if e == "sensor.pv2" else W)
+    hass.states.async_set("sensor.akku1_soc", "80", {"unit_of_measurement": "%", "device_class": "battery"})
+    hass.states.async_set("sensor.akku2_soc", "20", {"unit_of_measurement": "%", "device_class": "battery"})
+    await _setup(hass)
+    store = hass.data[DOMAIN]["store"]
+    await _save(hass, {"house_calc": True, "battery_power": "sensor.akku1", "battery_invert": False,
+                       "pvs": [{"name": "", "e": ""}, {"name": "", "e": "sensor.pv2"}, {"name": "", "e": ""}],
+                       "bats": [{"kwh": 15}, {"power": "sensor.akku2", "soc": "sensor.akku2_soc", "kwh": 5, "invert": True}, {}]},
+                {"pv": "sensor.pv1", "grid": "sensor.netz", "battery": "sensor.akku1_soc"})
+    r = calc.resolve(hass, store.data)
+    assert (r["pv_more"], r["bat_more"]) == (["sensor.pv2"], [("sensor.akku2", True)])
+    # 2000 + 1000 PV + 500 Netz − (300 Laden + 100 Laden, Akku 2 umgekehrt)
+    val, src = calc.compute(hass, store.data, "house", None)
+    assert val == 3100 and src["pv"] == "sensor.pv1, sensor.pv2" and src["speicher"] == "sensor.akku1, sensor.akku2"
+    assert float(hass.states.get(calc.HOUSE_ID).state) == 3100
+    F = hass.data[DOMAIN]["displays"].energy_now()
+    assert (F["pv"], F["bat"], F["soc"]) == (3000, 400, 65)  # Ladestand (80·15 + 20·5) / 20
+    # automatisch: weitere Quellen aus dem Energie-Dashboard nur, wenn die erste Anlage von dort kommt
+    dash = {"energy_sources": [{"type": "solar", "stat_rate": "sensor.pv1"}, {"type": "solar", "stat_rate": "sensor.pv3"},
+                               {"type": "battery", "stat_rate": "sensor.akku1"}, {"type": "battery", "stat_rate": "sensor.akku3"}]}
+    hass.states.async_set("sensor.pv3", "700", W)
+    hass.states.async_set("sensor.akku3", "50", W)
+    lay = {**store.data, "energy": {**store.data["energy"], "pvs": [{}, {}, {}], "bats": [{}, {}, {}]}}
+    m = calc.more(hass, lay, {"pv": "sensor.pv1", "bat": "sensor.akku1"}, dash)
+    assert m == {"pv_more": ["sensor.pv3"], "bat_more": [("sensor.akku3", False)]}  # Umkehren wie eingestellt (aus)
+    assert calc.more(hass, lay, {"pv": "sensor.anders", "bat": ""}, dash) == {"pv_more": [], "bat_more": []}

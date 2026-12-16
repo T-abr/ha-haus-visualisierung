@@ -11,11 +11,11 @@ Namen: aus „Haus PV“ wird `haus_pv`.
 
 | Label | ID | Bedeutung |
 | --- | --- | --- |
-| Haus PV | `haus_pv` | PV-Leistung |
+| Haus PV | `haus_pv` | PV-Leistung (an bis zu 3 Sensoren: je eine PV-Anlage im Energiefluss) |
 | Haus Netz | `haus_netz` | Netz-Leistung (Bezug positiv) |
 | Haus Verbrauch | `haus_verbrauch` | Hausverbrauch |
-| Haus Akku | `haus_akku` | Akku-Ladestand |
-| Haus Akku Leistung | `haus_akku_leistung` | Speicher-Leistung (Laden positiv) |
+| Haus Akku | `haus_akku` | Akku-Ladestand (mehrere Akkus: Zuordnung über das Gerät) |
+| Haus Akku Leistung | `haus_akku_leistung` | Speicher-Leistung (Laden positiv; an bis zu 3 Sensoren: je ein Akku) |
 | Haus Strompreis | `haus_strompreis` | Strompreis-Sensor |
 | Haus Wallbox | `haus_wallbox` | Wallbox (am Gerät: alle seine Entitäten) |
 | Haus Heizung | `haus_heizung` | am Bereich: Heizungsraum; an Entitäten: Baustein „Werte“ der Heizungskarte |

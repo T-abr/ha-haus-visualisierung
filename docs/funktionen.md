@@ -120,6 +120,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Energie-Seite:** Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie und Eigenverbrauch jetzt und
   heute, Leistung der letzten 24 Stunden, Energie je Tag für Woche und Monat bzw. je Monat fürs Jahr. Ein Tipp aufs
   Dach der Übersicht öffnet die Seite.
+- **Mehrere PV-Anlagen und Akkus:** bis zu 3 PV-Anlagen (oben in einer Reihe) und 3 Akkus (rechts untereinander), je mit
+  eigenem Knoten, Namen und eigener Linie zum Haus. Kopfzeile, Bilanz, Verlauf, berechneter Hausverbrauch, Wanddisplay
+  und Energiewacht rechnen mit der Summe; der Gesamt-Ladestand ist nach Kapazität gewichtet (sonst Mittelwert).
+  Einstellungen → Energie → „PV-Anlagen und Akkus“; ohne Eintrag kommen weitere Anlagen automatisch aus derselben
+  Quelle wie die erste (mehrere Labels `haus_pv`/`haus_akku_leistung` oder mehrere Quellen im Energie-Dashboard).
 - **Strompreis:** Preis jetzt mit Einordnung (günstig, mittel, teuer), Durchschnitt heute und das günstigste
   Zeitfenster der nächsten Stunden; bei dynamischen Tarifen Stundenpreise bis morgen als Balken. Ohne Preissensor
   rechnet die Visualisierung mit einem festen Preis, dazu Einspeisevergütung und Aufschlag für Börsenpreise.

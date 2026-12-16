@@ -164,6 +164,27 @@ function calcSettingsHTML(h, D) {
     ${inp("battery_discharge", "Speicher: Entladen", "Leistung aus dem Speicher")}
     <div class="srow"><span class="lbl">Hausverbrauch berechnen<small>ohne eigenen Verbrauchssensor: PV + Netz − Speicher → ${CALC_IDS.house}${used ? `; genutzt: ${esc(used)}` : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.house_calc" data-bool="1" ${E.house_calc ? "checked" : ""}><span></span></label></div>`;
 }
+/** Abschnitt „PV-Anlagen und Akkus“: bis zu 3 je Art, jede als eigener Knoten im Energiefluss. Anlage 1 und Akku 1 sind die
+ *  Sensoren aus „Energie“ (hier nur Name und Kapazität); 2 und 3 leer = automatisch aus derselben Quelle wie die erste. */
+function plantsSettingsHTML(h, D, c) {
+  const E = D.energy || {}, P = E.pvs || [], B = E.bats || [];
+  const auto = (list, i, k) => { const x = c && list === "pv" ? c.pvs[i] : c && c.bats[i]; return x && x[k] ? `leer = ${x[k]}` : "sensor.…"; };
+  const setPv = [1, 2].some((i) => P[i] && P[i].e), setBat = [1, 2].some((i) => B[i] && (B[i].power || B[i].soc));
+  const name = (path, val, ph) => `<input class="inp" style="width:130px" data-set="${path}" value="${esc(val || "")}" placeholder="${ph}" maxlength="24" aria-label="Name">`;
+  const sens = (path, val, ph, lbl) => `<input class="inp w" list="dl-sensor" data-set="${path}" value="${esc(val || "")}" placeholder="${esc(ph)}" aria-label="${lbl}">`;
+  const kwh = (i) => `<input class="inp s" type="number" min="0" max="1000" step="0.1" data-set="energy.bats.${i}.kwh" data-num="1" value="${B[i] && B[i].kwh > 0 ? B[i].kwh : ""}" placeholder="kWh" aria-label="Kapazität Akku ${i + 1}"><span class="rl">kWh</span>`;
+  const pvRow = (i) => `<div class="srow"><span class="lbl">PV-Anlage ${i + 1}<small>${i ? "Leistung in W oder kW" : `Leistung aus „Energie“: ${esc((c && c.pv) || "keine erkannt")}`}</small></span>
+    ${name(`energy.pvs.${i}.name`, P[i] && P[i].name, i ? `PV ${i + 1}` : "Erzeugung")}${i ? sens(`energy.pvs.${i}.e`, P[i] && P[i].e, setPv ? "sensor.…" : auto("pv", i, "e"), `Leistung PV-Anlage ${i + 1}`) : ""}</div>`;
+  const batRow = (i) => `<div class="srow"><span class="lbl">Akku ${i + 1}<small>${i ? "Leistung (Laden positiv) und Ladestand in %" : `Sensoren aus „Energie“: ${esc([(c && c.bat) || "", (c && c.soc) || ""].filter(Boolean).join(", ") || "keine erkannt")}`}</small></span>
+    ${name(`energy.bats.${i}.name`, B[i] && B[i].name, i ? `Akku ${i + 1}` : "Speicher")}${kwh(i)}</div>
+    ${i ? `<div class="srow sub"><span class="lbl">Akku ${i + 1}: Sensoren<small>Leistung, Ladestand</small></span>${sens(`energy.bats.${i}.power`, B[i] && B[i].power, setBat ? "sensor.…" : auto("bat", i, "e"), `Leistung Akku ${i + 1}`)}${sens(`energy.bats.${i}.soc`, B[i] && B[i].soc, setBat ? "sensor.…" : auto("bat", i, "soc"), `Ladestand Akku ${i + 1}`)}</div>
+    <div class="srow sub"><span class="lbl">Akku ${i + 1}: Vorzeichen umkehren<small>wenn er Entladen positiv meldet</small></span><label class="tgl"><input type="checkbox" data-set="energy.bats.${i}.invert" data-bool="1" ${B[i] && B[i].invert ? "checked" : ""}><span></span></label></div>` : ""}`;
+  return `<div class="set glass"><h2>${icon("mdi:solar-panel-large")}PV-Anlagen und Akkus</h2>
+    <p class="hint">Bis zu 3 PV-Anlagen und 3 Akkus erscheinen je als eigener Knoten im Energiefluss; Kopfzeile, Bilanz, Verlauf und der berechnete Hausverbrauch rechnen mit der Summe. Anlage 1 und Akku 1 sind die Sensoren aus „Energie“. Leere Felder füllt die Erkennung, wenn die erste Anlage aus dem Energie-Dashboard oder einem Label kommt und es dort weitere gibt. Trag keinen Sensor ein, der schon die Summe ist.</p>
+    ${[0, 1, 2].map(pvRow).join("")}
+    ${[0, 1, 2].map(batRow).join("")}
+    <p class="hint">Mit Kapazität je Akku ist der Gesamt-Ladestand nach Kapazität gewichtet, sonst der Mittelwert.</p></div>`;
+}
 const floorGroup = (f) => (f.outdoor ? "outdoor" : f.level !== null && f.level < 0 ? "lower" : "upper");
 const sortIds = (list) => [...list.children].filter((c) => c.classList.contains("sitem")).map((c) => c.dataset.sortId);
 
@@ -297,6 +318,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <div class="srow"><span class="lbl">Speicher: Vorzeichen umkehren<small>wenn dein Wechselrichter Entladen positiv meldet${batAuto ? "; automatisch an, weil die Speicher-Leistung aus dem Energie-Dashboard kommt (dort ist Entladen positiv)" : ""}</small></span><label class="tgl"><input type="checkbox" data-set="energy.battery_invert" data-bool="1" ${batInv ? "checked" : ""}><span></span></label></div>
         ${calcSettingsHTML(this._hass, D)}
 </div>
+      ${plantsSettingsHTML(this._hass, D, this._model && this._model.energy)}
       ${this._setForecast(D)}
       ${this._setWacht(D)}
       ${this._setPrice(D)}
