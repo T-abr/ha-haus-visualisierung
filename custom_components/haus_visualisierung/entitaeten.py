@@ -183,7 +183,8 @@ class Heimkommen(HausSensor):
             return None, {"unterwegs": False}
         minuten = max(0, round((trip["arrive"] - time.time()) / 60))
         return minuten, {"unterwegs": True, "ankunft": dt_util.utc_from_timestamp(trip["arrive"]).isoformat(),
-                         "entfernung_km": trip.get("dist"), "gemeldet": trip.get("soon", False)}
+                         "entfernung_km": trip.get("dist"), "gemeldet": trip.get("soon", False),
+                         "quelle": trip.get("via", "gps")}
 
 
 class Luftqualitaet(HausSensor):

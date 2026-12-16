@@ -31,7 +31,8 @@ const HILFE = {
   "heim.minutes": "So viele Minuten vor der geschätzten Ankunft wird gemeldet und geschaltet. Kleine Werte sind genauer, große geben dem Haus Zeit (z. B. zum Heizen).",
   "heim.notify": "Alle, die laut Personen-Entität zuhause sind, bekommen die Meldung; die ankommende Person selbst nicht.",
   "heim.only_empty": "An = die Aktionen laufen nur, wenn das Haus leer ist (sonst ist ja schon jemand da, der Licht macht). Die Meldung kommt trotzdem.",
-  "heim.persons.*.travel": "Ein Fahrzeit-Sensor (z. B. Waze Travel Time oder Google Travel Time) ist genauer als die Schätzung aus Entfernung und Geschwindigkeit.",
+  "heim.waze": "Während einer Heimfahrt fragt die Visu alle drei Minuten bei Waze die Fahrzeit vom Handy-Standort nach Hause ab, mit Staus und Umwegen. Dafür die Integration „Waze Travel Time“ in Home Assistant einmal einrichten (Region, Fahrzeug und Mautstraßen kommen von dort). Aus oder ohne Waze: Schätzung aus Luftlinie und Annäherungstempo.",
+  "heim.persons.*.travel": "Nur nötig, wenn du einen eigenen Fahrzeit-Sensor nutzen willst (z. B. Google Travel Time); er hat Vorrang vor Waze.",
   "@Einschalten": "Was beim Heimkommen dieser Person eingeschaltet wird, z. B. Flurlicht, eine Szene oder ein Skript für die Heizung.",
 
   /* PIN */

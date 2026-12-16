@@ -2,8 +2,13 @@
 
 Erkennen: aus der GPS-Entfernung der Person zum Zuhause (``zone.home``, abzüglich Radius) und wie schnell sie
 kleiner wird. Kommt die Person seit mindestens zwei Minuten spürbar näher, gilt sie als „unterwegs nach Hause“;
-die Ankunft schätzt das Annäherungstempo. Ist je Person ein Fahrzeit-Sensor eingetragen (z. B. Waze), hat seine
-Fahrzeit Vorrang; ob sie unterwegs nach Hause ist, sagt weiterhin das GPS.
+die Ankunft kommt dann aus der Fahrzeit über die Straße:
+1. Fahrzeit-Sensor der Person (falls eingetragen) hat Vorrang;
+2. sonst fragt die Visu Waze (Aktion ``waze_travel_time.get_travel_times``, kostenlos, mit Live-Verkehr) mit dem
+   GPS-Standort, aber nur während einer Heimfahrt und höchstens alle ``ROUTE_EVERY_S`` Sekunden; dafür muss die
+   Waze-Integration in HA eingerichtet sein (Region, Fahrzeug und Mautstraßen kommen aus ihrem Eintrag);
+3. Rückfall: Luftlinie geteilt durch das Annäherungstempo.
+Ob die Person unterwegs nach Hause ist, sagt immer das GPS.
 
 Anzeige (Panel, Schoner, Wanddisplay) läuft über den Schnappschuss des Alarmmanagers (``heim``). Erreicht die
 geschätzte Ankunft die eingestellten Minuten, passiert einmal je Heimfahrt:
@@ -14,6 +19,7 @@ geschätzte Ankunft die eingestellten Minuten, passiert einmal je Heimfahrt:
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import math
@@ -37,6 +43,10 @@ WINDOW_S = 15 * 60       # Verlauf der Entfernung, aus dem das Tempo kommt
 MIN_SPAN_S = 120         # frühestens nach zwei Minuten Annäherung
 MIN_GAIN_KM = 0.3        # … und mindestens 300 m näher
 MIN_SPEED = 0.08         # km/min (≈ 5 km/h): langsamer zählt nicht als „unterwegs“
+ROUTE_EVERY_S = 180      # Waze höchstens alle drei Minuten je Person fragen
+ROUTE_MAX_AGE_S = 10 * 60  # ältere Waze-Antworten zählen nicht mehr
+ROUTE_TIMEOUT_S = 20
+WAZE = "waze_travel_time"
 STALE_S = 15 * 60        # ohne neue Annäherung verfällt die Heimfahrt
 MAX_ETA_MIN = 180
 MAX_DIST_KM = 300
@@ -75,6 +85,7 @@ class Heimkommen:
         self._track: dict[str, list[tuple[float, float]]] = {}  # Person → [(Zeit, Entfernung km)]
         self.trips: dict[str, dict[str, Any]] = {}  # Person → {arrive, dist, seen, fired, n}
         self._n = 0
+        self._route: dict[str, dict[str, Any]] = {}  # Person → {min, km, at, ask, busy}: letzte Waze-Fahrzeit
         self.fired: list[dict] = []  # zuletzt ausgelöste Heimfahrten (für Tests)
 
     @property
@@ -113,6 +124,7 @@ class Heimkommen:
         if not self.cfg.get("enabled") or pcfg.get("enabled") is False or st is None or st.state == "home":
             self._end(eid, arrived=st is not None and st.state == "home")
             self._track.pop(eid, None)
+            self._route.pop(eid, None)
             return
         home = self.hass.states.get("zone.home")
         try:
@@ -136,21 +148,99 @@ class Heimkommen:
             return
         if speed < MIN_SPEED:
             return  # steht (Stau, Ampel): Schätzung bleibt, bis sie verfällt
-        eta = travel_minutes(self.hass.states.get(pcfg.get("travel") or "")) if pcfg.get("travel") else None
+        eta, via = None, "gps"
+        if pcfg.get("travel"):
+            eta, via = travel_minutes(self.hass.states.get(pcfg["travel"])), "sensor"
+        elif self._waze_on():
+            self._ask_route(eid, lat, lon, now)
+            eta, via = self._route_eta(eid, now), "waze"
         if eta is None:
-            eta = dist / speed
+            eta, via = dist / speed, "gps"
         if eta > MAX_ETA_MIN:
             return
         trip = self.trips.get(eid)
-        arrive = now + eta * 60
         if trip is None:
             self._n += 1
             trip = self.trips[eid] = {"n": self._n, "fired": False, "start": now}
-        changed = abs(trip.get("arrive", 0) - arrive) >= 30 or trip.get("dist") is None
-        trip.update({"arrive": arrive, "dist": round(dist, 1), "seen": now})
+        trip["seen"] = now
+        # Erste Waze-Antwort abwarten, damit die Luftlinie nicht vorschnell meldet und schaltet
+        trip["wait"] = via == "gps" and bool(self._route.get(eid, {}).get("busy"))
+        self._set_arrive(eid, now + eta * 60, dist, via, now)
+
+    def _set_arrive(self, eid: str, arrive: float, dist: float, via: str, now: float) -> None:
+        trip = self.trips[eid]
+        if via == "waze":
+            dist = self._route[eid].get("km", dist)
+        changed = abs(trip.get("arrive", 0) - arrive) >= 30 or trip.get("dist") is None or trip.get("via") != via
+        trip.update({"arrive": arrive, "dist": round(dist, 1), "via": via})
         self._check(eid, now)
         if changed:
             self.monitor.book._notify()
+
+    # ---------- Fahrzeit über Waze ----------
+    def _waze_on(self) -> bool:
+        return self.cfg.get("waze", True) is not False and self.hass.services.has_service(WAZE, "get_travel_times")
+
+    def _route_eta(self, eid: str, now: float) -> float | None:
+        """Restliche Fahrzeit laut letzter Waze-Antwort (seitdem vergangene Zeit abgezogen)."""
+        r = self._route.get(eid)
+        if not r or "min" not in r or now - r["at"] > ROUTE_MAX_AGE_S:
+            return None
+        return max(0.0, r["min"] - (now - r["at"]) / 60)
+
+    def _waze_args(self) -> dict:
+        """Region, Fahrzeug und Mautstraßen aus dem Eintrag der Waze-Integration (Region sonst aus dem Land)."""
+        entries = self.hass.config_entries.async_entries(WAZE)
+        data = dict(entries[0].data) if entries else {}
+        opts = dict(entries[0].options) if entries else {}
+        region = str(data.get("region") or "").lower()
+        if not region:
+            country = (self.hass.config.country or "").upper()
+            region = {"US": "us", "CA": "na", "IL": "il", "AU": "au", "NZ": "au"}.get(country, "eu")
+        args = {"region": region, "realtime": opts.get("realtime", True) is not False,
+                "vehicle_type": str(opts.get("vehicle_type") or "car").lower()}
+        for key in ("avoid_toll_roads", "avoid_subscription_roads", "avoid_ferries"):
+            if key in opts:
+                args[key] = bool(opts[key])
+        return args
+
+    @callback
+    def _ask_route(self, eid: str, lat: float, lon: float, now: float) -> None:
+        r = self._route.setdefault(eid, {})
+        if r.get("busy") or now - r.get("ask", 0) < ROUTE_EVERY_S:
+            return
+        r.update({"busy": True, "ask": now})
+        self.hass.async_create_task(self._fetch_route(eid, lat, lon))
+
+    async def _fetch_route(self, eid: str, lat: float, lon: float) -> None:
+        r = self._route.get(eid)
+        minutes = km = None
+        try:
+            data = {"origin": f"{lat},{lon}", "destination": "zone.home", **self._waze_args()}
+            async with asyncio.timeout(ROUTE_TIMEOUT_S):
+                res = await self.hass.services.async_call(WAZE, "get_travel_times", data, blocking=True,
+                                                          return_response=True)
+            routes = [x for x in (res or {}).get("routes") or [] if isinstance(x, dict) and x.get("duration") is not None]
+            if routes:
+                best = min(routes, key=lambda x: float(x["duration"]))
+                minutes, km = float(best["duration"]), float(best.get("distance") or 0) or None
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Heimkommen: Waze-Abfrage für %s fehlgeschlagen: %s", eid, err)
+        if r is None or self._route.get(eid) is not r:
+            return  # inzwischen zuhause oder abgeschaltet
+        r["busy"] = False
+        now = time.time()
+        trip = self.trips.get(eid)
+        if minutes is None or minutes > MAX_ETA_MIN:
+            if trip is not None and trip.pop("wait", None):
+                self._check(eid, now)  # Rückfall Luftlinie darf jetzt melden
+            return
+        r.update({"min": minutes, "at": now})
+        if km is not None:
+            r["km"] = km
+        if trip is not None:
+            trip["wait"] = False
+            self._set_arrive(eid, now + minutes * 60, trip.get("dist") or 0.0, "waze", now)
 
     @staticmethod
     def _speed(track: list[tuple[float, float]], now: float) -> float | None:
@@ -171,6 +261,7 @@ class Heimkommen:
             trip = self.trips[eid]
             if now - trip["seen"] > STALE_S or now - trip["arrive"] > STALE_S:
                 self._end(eid, notify=False)
+                self._route.pop(eid, None)
                 changed = True
             else:
                 changed |= self._check(eid, now)
@@ -180,7 +271,7 @@ class Heimkommen:
     def _check(self, eid: str, now: float) -> bool:
         """Ankunft innerhalb der eingestellten Minuten: einmal je Heimfahrt melden und schalten."""
         trip = self.trips.get(eid)
-        if trip is None or trip["fired"] or (trip["arrive"] - now) / 60 > self.cfg.get("minutes", 10):
+        if trip is None or trip["fired"] or trip.get("wait") or (trip["arrive"] - now) / 60 > self.cfg.get("minutes", 10):
             return False
         trip["fired"] = True
         self._fire(eid, trip, now)
@@ -259,9 +350,12 @@ class Heimkommen:
 
     # ---------- Ausgabe ----------
     def snapshot(self) -> dict:
-        """Für Panel, Schoner und Wanddisplay: {Person-Entität: {name, arrive, dist, soon}}."""
+        """Für Panel, Schoner und Wanddisplay: {Person-Entität: {name, arrive, dist, soon, via}}.
+
+        ``via``: woher die Ankunft kommt – ``waze``, ``sensor`` (Fahrzeit-Sensor) oder ``gps`` (Luftlinie).
+        """
         if not self.cfg.get("enabled"):
             return {}
         return {eid: {"name": self._name(eid), "arrive": round(t["arrive"]), "dist": t.get("dist"),
-                      "soon": bool(t.get("fired")), "n": t["n"]}
+                      "soon": bool(t.get("fired")), "n": t["n"], "via": t.get("via", "gps")}
                 for eid, t in self.trips.items() if "arrive" in t}

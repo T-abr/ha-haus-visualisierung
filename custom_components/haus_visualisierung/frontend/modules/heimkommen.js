@@ -48,13 +48,14 @@ function heimSettingsHTML(p, D) {
   const opt = (e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`;
   const tg = (path, on) => `<label class="tgl"><input type="checkbox" data-set="${path}" data-bool="1" ${on ? "checked" : ""}><span></span></label>`;
   const VM = ventMode(h, ventEntities(h, D), D), vopts = modeOptions(VM.st);
+  const wazeOk = !!(h.services && h.services.waze_travel_time && h.services.waze_travel_time.get_travel_times);
   const card = (eid) => {
     const id = pid(eid), P = (H.persons && H.persons[id]) || {}, on = P.enabled !== false, base = `heim.persons.${id}`;
     const st = h.states[eid], gps = st && st.attributes.latitude !== undefined;
     const chips = (P.ents || []).map((e) => `<span class="pin">${esc(h.states[e] ? entName(h, e) : e)}<button data-act="s-heim-del" data-p="${esc(id)}" data-eid="${esc(e)}" aria-label="Entfernen" title="Entfernen">${icon("mdi:close")}</button></span>`).join("");
     return `<div class="hmpers${on ? "" : " off"}">
       <div class="hmhead">${icon("mdi:account")}<span>${esc(entName(h, eid))}</span><span class="sp"></span>${gps ? "" : '<small class="st">kein GPS-Standort</small>'}${tg(`${base}.enabled`, on)}</div>
-      <div class="srow"><span class="lbl">Fahrzeit-Sensor<small>optional, z. B. von Waze; hat Vorrang vor der Schätzung aus dem GPS</small></span>
+      <div class="srow"><span class="lbl">Fahrzeit-Sensor<small>optional; hat Vorrang vor Waze und der Schätzung aus dem GPS</small></span>
         <input class="inp w" list="dl-heim-sensor" data-set="${base}.travel" value="${esc(P.travel || "")}" placeholder="sensor.…"></div>
       <div class="srow"><span class="lbl">Einschalten<small>Szenen, Lichter, Schalter oder Skripte</small></span>${chips ? `<div class="pins" style="padding-left:0">${chips}</div>` : ""}</div>
       <div class="srow"><input class="inp w" list="dl-heim-act" placeholder="z. B. scene.ankommen oder light.flur" data-heim-input="${esc(id)}">
@@ -63,8 +64,9 @@ function heimSettingsHTML(p, D) {
     </div>`;
   };
   return `<div class="set glass" data-sec="heim"><h2>${icon("mdi:home-import-outline")}Heimkommen</h2>
-    <p class="hint">Erkennt aus dem GPS-Standort der Companion-App, wer gerade nach Hause kommt, und schätzt die Ankunft. Die Personen in der Kopfzeile bekommen ein Schild mit den Minuten, der Bildschirmschoner und die Wanddisplays zeigen „kommt heim“. Rechtzeitig vor der Ankunft gibt es auf Wunsch eine leise Meldung an alle, die schon zuhause sind, und Licht oder Lüftung gehen an. Alarmanlage und Türschloss werden nie automatisch geschaltet.</p>
+    <p class="hint">Erkennt aus dem GPS-Standort der Companion-App, wer gerade nach Hause kommt, und schätzt die Ankunft (über Waze mit Verkehr, sonst aus der Luftlinie). Die Personen in der Kopfzeile bekommen ein Schild mit den Minuten, der Bildschirmschoner und die Wanddisplays zeigen „kommt heim“. Rechtzeitig vor der Ankunft gibt es auf Wunsch eine leise Meldung an alle, die schon zuhause sind, und Licht oder Lüftung gehen an. Alarmanlage und Türschloss werden nie automatisch geschaltet.</p>
     <div class="srow"><span class="lbl">Heimkommen erkennen</span>${tg("heim.enabled", H.enabled)}</div>
+    <div class="srow"><span class="lbl">Fahrzeit über Waze<small>mit Live-Verkehr, kostenlos, ohne API-Schlüssel</small>${wazeOk ? "" : '<small class="st">Waze-Integration nicht eingerichtet: Schätzung aus der Luftlinie</small>'}</span>${tg("heim.waze", H.waze !== false)}</div>
     <div class="srow"><span class="lbl">Melden und schalten ab<small>Minuten vor der geschätzten Ankunft</small></span><input class="inp s" type="number" min="1" max="60" data-set="heim.minutes" data-num="1" value="${H.minutes}"><span class="rl">min</span></div>
     <div class="srow"><span class="lbl">Meldung an alle, die zuhause sind<small>leise Push-Meldung „… kommt heim“, verschwindet bei der Ankunft</small></span>${tg("heim.notify", H.notify !== false)}</div>
     <div class="srow"><span class="lbl">Aktionen nur, wenn niemand zuhause ist</span>${tg("heim.only_empty", H.only_empty !== false)}</div>

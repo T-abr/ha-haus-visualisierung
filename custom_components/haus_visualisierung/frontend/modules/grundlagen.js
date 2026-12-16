@@ -51,7 +51,7 @@ const DEFAULT_LAYOUT = {
   alarm_actions: [],
   house_mode: { enabled: true, auto_away: true, away_delay: 10, auto_night: false, night_start: "23:00", night_end: "06:30", alarmo: "", alarmo_sync: false, check: true, check_devices: [],
     arm: { zuhause: "disarm", nacht: "arm_night", abwesend: "arm_away", urlaub: "arm_vacation" } },
-  heim: { enabled: false, minutes: 10, notify: true, only_empty: true, persons: {} },
+  heim: { enabled: false, minutes: 10, notify: true, only_empty: true, waze: true, persons: {} },
   presence_sim: { enabled: false, modes: ["urlaub"], switch: "", entities: [], weeks: 2, jitter: 15 },
   pin: { door: true, disarm: true, arm: false, scope: "wall" },
 };
