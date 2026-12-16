@@ -5082,6 +5082,17 @@ def grundriss_erweiterungen():
     check("GR-Ext: Pultdach mit flacher Neigung", r and r[0] == "pult" and r[5] == "rotateX(-12deg)")
     d3('{ dach_form: "flach" }'); r = roof()
     check("GR-Ext: Flachdach mit Attika", r and r[0] == "flach" and r[3] == 5)
+    # Dachboden: Raum im Dach (Grundfläche des Dachs), Live-Werte wie auf den Etagen, Tipp öffnet den Raum
+    att = lambda: pg.evaluate(f"""(() => {{ const r = {R}.querySelector('.gp3r .gpbox[data-floor="_dachboden"]'), g = r && r.querySelector('.gpr');
+      return r && [g.dataset.area, g.dataset.to, getComputedStyle(g).pointerEvents, r.querySelector('.gpl .gpn').textContent, r.querySelector('.gpl .gpt').textContent !== '',
+        [...{R}.querySelectorAll('.gp3l[data-floor]')].map(l => l.dataset.floor).join(), {R}.querySelectorAll('.gp3r .gp3f').length > 0]; }})()""")
+    d3('{ dachboden: "gastezimmer" }'); pg.wait_for_timeout(300); r = att()
+    check(f"GR-Ext: Dachboden liegt als Raum im Dach {r}", r is not None and r[:4] == ["gastezimmer", "raum/gastezimmer", "auto", "Gästezimmer"] and r[5:] == ["eg,og", True])
+    d3(f'{{ dachboden: "heizungsraum", floors: Object.assign({plan}.floors, {{ kg: {{ img: "", w: 1000, h: 700, look: "dim", rooms: [{{ area: "heizungsraum", pts: [[0,0],[400,0],[400,300],[0,300]] }}], items: [] }} }}) }}'); r = att()
+    check(f"GR-Ext: Etage nur mit dem Dachboden erscheint nicht gesondert {r}", r is not None and r[0] == "heizungsraum" and r[5] == "eg,og")
+    pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
+    check("GR-Ext: ohne Dach kein Dachboden, seine Etage erscheint wieder", att() is None and pg.evaluate(f"[...{R}.querySelectorAll('.gp3l[data-floor]')].map(l => l.dataset.floor).join()") == "kg,eg,og")
+    pg.locator(f"{P} .ptitle [data-act=gp-roof]").click(); pg.wait_for_timeout(300)
     d3("{ dach: false }")
     check("GR-Ext: Dach abschaltbar", pg.locator(f"{P} .gp3r").count() == 0 and pg.locator(f"{P} [data-act=gp-roof]").count() == 0 and pg.locator(f"{P} .gp3l").count() == 2)
     d3("{}")
@@ -5118,6 +5129,8 @@ def grundriss_erweiterungen():
     check("GR-Ext: Norden im Plan und Dachfläche der PV wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.nord\"] option')].map(o => o.value).join()") == "0,90,180,270"
           and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")
+    check("GR-Ext: Dachboden wählbar (nur Innenräume)", pg.evaluate(f"""(() => {{ const o = [...{R}.querySelectorAll('select[data-set="grundriss.dachboden"] option')].map(o => o.value);
+      return o[0] === '' && o.includes('gastezimmer') && !o.includes('garten'); }})()"""))
     check("GR-Ext: Dachstil wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_stil\"] option')].map(o => o.value).join()") == "glas,plan")
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
 

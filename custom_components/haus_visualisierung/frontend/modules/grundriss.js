@@ -118,7 +118,17 @@ function planViews(m, L) {
 }
 const _views = { key: null, m: null, aussen: null, map: null };
 /** Ausschnitt einer Etage (siehe planViews) */
-const planView = (p, f, c) => planViews(p._model, p._layout).get(f.id) || [0, 0, c.w || GRID[0], c.h || GRID[1]];
+const planView = (p, f, c) => c.view || planViews(p._model, p._layout).get(f.id) || [0, 0, c.w || GRID[0], c.h || GRID[1]];
+
+/** Dachboden der 3D-Ansicht: Raum aus `grundriss.dachboden` (nur Innenräume); als eigener Plan im Dach mit dieser Etagen-ID.
+ *  Den Plan dazu (Fläche = Grundfläche des Dachs) legt grundriss-3d.js beim Aufbau in p._gpAttic ab. */
+const ATTIC = "_dachboden";
+function atticArea(m, L) {
+  const id = gpCfg(L).dachboden, a = id && m ? m.areas.get(id) : null;
+  return a && !outdoorIds(m).has(id) ? a : null;
+}
+/** Plan einer Etage aus dem Layout bzw. der Dachboden */
+const floorPlan = (c, fid) => (fid === ATTIC ? c._gpAttic || null : gpFloorCfg(c._layout, fid));
 
 /** Energie-Symbole (frei platzierbar, gehören zu keinem Raum): PV, Speicher, Wallbox */
 function energyDevs(m) {
@@ -1057,7 +1067,7 @@ function updateAlarmBanner(el, p) {
 /*  Live-Zustände                                                            */
 /* ------------------------------------------------------------------------ */
 const gpWatch = (el, c) => {
-  const cfg = gpFloorCfg(c._layout, el.dataset.floor), h = c._hass;
+  const cfg = floorPlan(c, el.dataset.floor), h = c._hass;
   if (!cfg) return [];
   const out = new Set();
   for (const r of cfg.rooms) {
@@ -1087,7 +1097,7 @@ const bri = (st) => { const b = st && st.attributes.brightness; return typeof b 
 const heating = (st) => !!st && st.attributes.hvac_action === "heating";
 
 function updatePlan(el, c) {
-  const live = c._hass, h = timeHass(c), past = h !== live, m = c._model, cfg = gpCfg(c._layout), fc = cfg.floors[el.dataset.floor];
+  const live = c._hass, h = timeHass(c), past = h !== live, m = c._model, cfg = gpCfg(c._layout), fc = floorPlan(c, el.dataset.floor);
   if (!fc) return;
   if (!el._img && fc.img) {
     el._img = true;
@@ -1358,9 +1368,17 @@ function planSettingsHTML(p, D) {
     ${FEATS.map(([k, t, hint]) => `<div class="srow"><span class="lbl">${esc(t)}<small>${esc(hint)}</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.${k}" data-bool="1" ${G[k] !== false ? "checked" : ""}><span></span></label></div>`).join("")}
     ${G.dach !== false && G.drei_d !== false ? `<div class="srow"><span class="lbl">Dachform</span><select class="inp" data-set="grundriss.dach_form">${ROOFS.map(([k, t]) => `<option value="${k}" ${(G.dach_form || "sattel") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="srow"><span class="lbl">Dachstil</span><select class="inp" data-set="grundriss.dach_stil">${ROOF_STYLES.map(([k, t]) => `<option value="${k}" ${(G.dach_stil || "glas") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-    <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>${G.pv_dach !== false ? pvSettingsHTML(p, G) : ""}` : ""}
+    <div class="srow"><span class="lbl">First drehen<small>Satteldach und Pultdach: First bzw. hohe Seite entlang der kürzeren statt der längeren Seite</small></span><label class="tgl"><input type="checkbox" data-set="grundriss.dach_dreh" data-bool="1" ${G.dach_dreh ? "checked" : ""}><span></span></label></div>${atticSettingsHTML(p, G)}${G.pv_dach !== false ? pvSettingsHTML(p, G) : ""}` : ""}
     <div class="gped" data-u="gpedit"></div>
     ${GP_CSS_TAG}<style>${SET_CSS}</style></div>`;
+}
+
+/** Auswahl des Raums, der in der 3D-Ansicht als Dachboden im Dach liegt */
+function atticSettingsHTML(p, G) {
+  const m = p._model, out = m ? outdoorIds(m) : new Set();
+  const list = m ? [...m.areas.values()].filter((a) => !out.has(a.id)).sort((a, b) => a.name.localeCompare(b.name, "de")) : [];
+  const cur = G.dachboden || "", miss = cur && !list.some((a) => a.id === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (nicht gefunden)</option>` : "";
+  return `<div class="srow"><span class="lbl">Dachboden<small>Raum, der in der 3D-Ansicht als Dachboden im Dach liegt (Fläche = Grundfläche des Dachs, mit Temperatur, Licht, Fenstern und Warnungen wie auf den Etagen; Tipp öffnet den Raum). Eine Etage, auf der nur dieser Raum gezeichnet ist, erscheint dann nicht mehr gesondert.</small></span><select class="inp" data-set="grundriss.dachboden"><option value="" ${cur ? "" : "selected"}>Kein Dachboden</option>${list.map((a) => `<option value="${esc(a.id)}" ${a.id === cur ? "selected" : ""}>${esc(a.name)}</option>`).join("")}${miss}</select></div>`;
 }
 
 /** Einstellungen der PV auf dem Dach: Norden im Plan, Dachfläche je String; ohne Solar-Visualisierung bis zu vier eigene
@@ -1390,6 +1408,6 @@ function pvSettingsHTML(p, G) {
 const SET_CSS = `.gpfh{font-size:14px;margin:14px 0 4px;color:var(--hv-dim);font-weight:600}.gped{margin-top:6px}`;
 
 // für grundriss-3d.js und grundriss-editor.js
-export { azTxt, devIcon, devList, doorNodes, edgeDist, energyDevs, feat, GRID, IMG_URL, imgURL, inside, kwTxt, labelPoint, lookCls, lookFx, outdoorIds,
+export { ATTIC, atticArea, azTxt, devIcon, devList, doorNodes, edgeDist, energyDevs, feat, GRID, IMG_URL, imgURL, inside, kwTxt, labelPoint, lookCls, lookFx, outdoorIds,
   planHTML, planView, ptsAttr, pvStrings, r1, ROOF_STYLES, ROOFS, segDist, shownRooms, timeHass, wallRect, wallsFilter };
 export { gpAction, gpAlarmHold, gpAlarmJump, gpCfg, gpWatch, mountEditor, planFloors, planOn, planPageHTML, planSettingsHTML, pvRoofWatch, tempColor, tempDev, updateAlarmBanner, updatePlan, updatePvRoof, updateTime };
