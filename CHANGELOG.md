@@ -2,6 +2,39 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.0.0 – 2026-12-16
+
+### Neu
+- Energie: bis zu 3 PV-Anlagen und 3 Akkus, je als eigener Knoten mit Namen und eigener Linie im Energiefluss (PV oben
+  in einer Reihe, Akkus rechts untereinander). Einstellungen → Energie → „PV-Anlagen und Akkus“ (Name, Leistung,
+  Ladestand, Kapazität, Vorzeichen); ohne Eintrag automatisch aus mehreren Labels bzw. Quellen im Energie-Dashboard,
+  wenn die erste Anlage von dort kommt.
+- Kopfzeile, Kennzahlen, Bilanz, Verlauf 24 h, berechneter Hausverbrauch, Wanddisplays und Energiewacht rechnen mit der
+  Summe aller Anlagen; Gesamt-Ladestand nach Kapazität gewichtet (ohne Kapazität Mittelwert).
+- Verknüpfungen: Das Pfad-Feld bietet alle Seiten der Home-Assistant-Seitenleiste zur Auswahl an (Dashboards, eigene Panels, Karte, Energie …); eine gewählte Seite füllt leeren Titel und Symbol. Eigene Pfade lassen sich weiter eintippen.
+
+### Geändert
+- Einstellungen: „Navigation am Wandpanel“ steht jetzt unter „Darstellung“ bei den anderen Navigationen (vorher unter „Geräte & Displays“).
+
+### Verbessert
+- Heimkommen rechnet die Ankunft jetzt mit der Fahrzeit über die Straße inklusive Verkehr von Waze statt mit der
+  Luftlinie. Dafür reicht die HA-Integration „Waze Travel Time“ (kostenlos, ohne API-Schlüssel); abgefragt wird nur
+  während einer Heimfahrt, höchstens alle drei Minuten. Schalter „Fahrzeit über Waze“ im Abschnitt Heimkommen;
+  ohne Waze bleibt die Schätzung aus der Luftlinie, ein eigener Fahrzeit-Sensor hat weiter Vorrang.
+- Entität `sensor.haus_heimkommen_<person>` mit Attribut `quelle` (waze, sensor oder gps).
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` (ein Lauf): Aufbau Übersicht 28–37 ms, Raumseite 17 ms, Licht 71 ms, Klima 47 ms,
+  Energie 25 ms, Alarme 9 ms; hass-Setter Übersicht 21–41 µs, Unterseiten 0,4–20 µs; Aktualisierer auf der Übersicht
+  480 pro Minute, keine Neuaufbauten. Energie trotz bis zu 3 PV-Anlagen und Akkus schneller als bei 4.5.0, Übersicht,
+  Licht und Klima langsamer (Einzelmessung, der Container schwankt stark).
+
+### Tests
+- Backend: Waze-Abfrage, Drosselung auf drei Minuten, kein vorschnelles Melden nach Luftlinie, Rückfall ohne Waze.
+- Bedienprüfungen „EM“ (Fluss mit mehreren Anlagen, Summen, Einstellungen, Handy ohne Überlappung) und „ED“ (zweiter Akku
+  aus dem Energie-Dashboard); Backend-Tests für Bereinigen, Summen und automatische Erkennung.
+- Bedienprüfung: Seitenauswahl im Pfad-Feld und Übernahme von Titel und Symbol.
+
 ## 4.5.0 – 2026-12-16
 
 ### Neu
