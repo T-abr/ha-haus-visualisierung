@@ -62,6 +62,9 @@ def test_sanitize() -> None:
     # Dachstil: Glas (Standard) oder Bauplan
     assert sw["dach_stil"] == "glas" and sanitize_grundriss({"dach_stil": "plan"})["dach_stil"] == "plan"
     assert sanitize_grundriss({"dach_stil": "ziegel"})["dach_stil"] == "glas"
+    # Dachboden: Bereichs-ID oder leer
+    assert sw["dachboden"] == "" and sanitize_grundriss({"dachboden": "dachboden"})["dachboden"] == "dachboden"
+    assert sanitize_grundriss({"dachboden": "x y"})["dachboden"] == "" and sanitize_grundriss({"dachboden": 3})["dachboden"] == ""
     # PV auf dem Dach: Norden nur in 90°-Schritten, Fläche je String aus der Liste (aufgefüllt), kWp begrenzt
     assert (sw["nord"], sw["pv_seite"], sw["pv_kwp"]) == (0, ["auto"] * 4, 0)
     pv = sanitize_grundriss({"nord": 90, "pv_seite": ["w", "dach", "s"], "pv_kwp": 9.84})

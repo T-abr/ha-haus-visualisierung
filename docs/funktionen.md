@@ -73,7 +73,9 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   und vorgeschlagen) und eine gestapelte 3D-Ansicht aller
   Etagen am breiten Monitor (dort Standard), auf Wunsch mit Dach (Sattel-, Walm-, Pult- oder Flachdach, Stil Glasdach oder Bauplan, Knopf „Dach“) und der PV-Anlage darauf
   (Module je String der Solar-Visualisierung auf der passenden Dachfläche, leuchten nach aktueller Leistung; ohne sie
-  bis zu vier eigene Strings mit Sensor, kWp und Dachfläche).
+  bis zu vier eigene Strings mit Sensor, kWp und Dachfläche). Ein in den Einstellungen gewählter Raum liegt als
+  Dachboden im Dach (Fläche = Grundfläche des Dachs, mit Temperatur, Licht, Fenstern und Warnungen; Tipp öffnet den Raum);
+  eine Etage, auf der nur er gezeichnet ist, erscheint dann nicht mehr gesondert.
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.

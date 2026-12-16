@@ -1,25 +1,51 @@
 /* Haus Visualisierung – Grundriss in 3D: alle Etagen schräg übereinander, skizziertes Dach (Glas oder Bauplan) mit
- * PV-Modulen, Linien der Bewegungsspur zwischen den Etagen, Einpassen des Stapels in die Seite.
+ * PV-Modulen und dem Dachboden als Raum im Dach, Linien der Bewegungsspur zwischen den Etagen, Einpassen des Stapels in die Seite.
  * Eigenes Modul, damit das Panel es erst lädt, wenn die 3D-Ansicht gezeigt wird (grundriss.js: load3d). */
 
 import { esc, NF1, powerW } from "./grundlagen.js";
 import { svPanel, SV_PANEL } from "./solar.js";
 import { defCss, useCss } from "./stile.js";
-import { azTxt, feat, gpCfg, kwTxt, outdoorIds, planHTML, planView, pvStrings, r1, ROOF_STYLES, ROOFS, shownRooms, timeHass } from "./grundriss.js";
+import { ATTIC, atticArea, azTxt, feat, gpCfg, kwTxt, outdoorIds, planHTML, planView, pvStrings, r1, ROOF_STYLES, ROOFS, shownRooms, timeHass } from "./grundriss.js";
 
 /** Stapel aller Etagen (unten die tiefste, Außen-Etagen ganz unten), darüber das Dach, wenn RF */
 function stackHTML(p, list, RF) {
   useCss(STIL);
   // unten die tiefste Etage, Außen-Etagen ganz unten; Tipp holt eine Etage als normalen Plan nach vorn
   const ar = (x) => { const v = planView(p, x.f, x.c); return v[2] / v[3]; };
-  const lv = (x) => (x.f.outdoor ? -99 : x.f.level ?? 0), st = [...list].sort((x, y) => lv(x) - lv(y));
-  // skizziertes Dach als eigene Ebene über der obersten Innen-Etage
+  const lv = (x) => (x.f.outdoor ? -99 : x.f.level ?? 0);
+  let st = [...list].sort((x, y) => lv(x) - lv(y));
+  // Dachboden (nur mit Dach): liegt als Raum im Dach; eine Etage nur mit ihm entfällt, auf anderen Etagen wird er nicht gezeichnet
+  const att = RF ? atticArea(p._model, p._layout) : null;
+  if (att) {
+    const rest = st.filter((x) => !x.c.rooms.every((r) => r.area === att.id));
+    if (rest.length) st = rest.map((x) => ({ f: x.f, c: { ...x.c, rooms: x.c.rooms.filter((r) => r.area !== att.id) } }));
+  }
+  // skizziertes Dach als eigene Ebene über der obersten Innen-Etage, darin der Dachboden
   const top = st[st.length - 1], roof = RF && !top.f.outdoor ? roofHTML(p, top.f, top.c) : "";
-  const rl = roof ? `<div class="gp3l gp3r"${roof.includes("gppv") ? ' data-u="gproof"' : ""} style="--i:${st.length};--gpar:${ar(top)}">${roof}</div>` : "";
+  const attic = roof && att ? atticHTML(p, top, att) : "";
+  const rl = roof ? `<div class="gp3l gp3r${attic ? " att" : ""}"${roof.includes("gppv") ? ' data-u="gproof"' : ""} style="--i:${st.length};--gpar:${ar(top)}">${attic}${roof}</div>` : "";
   // Maßstab und Versatz der letzten Messung übernehmen, damit der Stapel beim Neuaufbau nicht springt (fit3d)
   const F = p._gp3fit || { f: 1, dy: 0, h: 0 };
   return `<div class="gp3d" style="--n:${st.length + (roof ? 1 : 0)};--fit:${F.f};--dy:${F.dy}px${F.h ? `;height:${F.h}px` : ""}">${st.map((x, k) => `<div class="gp3l" data-act="gp-front" data-floor="${esc(x.f.id)}" style="--i:${k};--gpar:${ar(x)}" title="${esc(x.f.name)} öffnen">
     <span class="gp3n">${esc(x.f.name)}</span>${planHTML(p, x.f, x.c)}</div>`).join("")}${rl}</div>`;
+}
+
+/** Dachboden als Plan mit einem Raum in der Grundfläche des Dachs (gleicher Ausschnitt wie die oberste Etage, damit er
+ *  deckungsgleich unter dem Dach liegt). Live-Werte wie auf den Etagen über updatePlan (Plan in p._gpAttic, Etage ATTIC). */
+function atticHTML(p, top, a) {
+  const R = roofBase(p, top.f, top.c);
+  if (!R) return "";
+  const [x0, y0, bw, bh] = R, c = top.c;
+  p._gpAttic = { w: c.w, h: c.h, view: planView(p, top.f, top.c), rooms: [{ area: a.id, pts: [[x0, y0], [x0 + bw, y0], [x0 + bw, y0 + bh], [x0, y0 + bh]] }], items: [], doors: [] };
+  return planHTML(p, { id: ATTIC, name: a.name, level: (top.f.level ?? 0) + 1 }, p._gpAttic);
+}
+/** Grundfläche des Dachs [x, y, Breite, Höhe]: Rechteck um die Innenräume der Etage (ohne Außenbereiche) */
+function roofBase(p, f, c) {
+  const m = p._model, out = outdoorIds(m);
+  const pts = shownRooms(m, p._layout, f, c).filter((r) => !out.has(r.area)).flatMap((r) => r.pts);
+  if (!pts.length) return null;
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+  return bw > 0 && bh > 0 ? [x0, y0, bw, bh] : null;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -89,12 +115,9 @@ function roofPvFaces(form, k) {
 /** Dach über dem Rechteck, das die Innenräume der Etage umschließt; First entlang der längeren Seite
  *  (Satteldach/Pultdach mit „First drehen“ entlang der kürzeren) */
 function roofHTML(p, f, c) {
-  const m = p._model, L = p._layout, G = gpCfg(L), out = outdoorIds(m);
-  const pts = shownRooms(m, L, f, c).filter((r) => !out.has(r.area)).flatMap((r) => r.pts);
-  if (!pts.length) return "";
-  const [vx, vy, W, H] = planView(p, f, c), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
-  if (bw <= 0 || bh <= 0) return "";
+  const L = p._layout, G = gpCfg(L), B = roofBase(p, f, c);
+  if (!B) return "";
+  const [vx, vy, W, H] = planView(p, f, c), [x0, y0, bw, bh] = B;
   const form = ROOFS.some((r) => r[0] === G.dach_form) ? G.dach_form : "sattel";
   const along = form === "walm" ? bw >= bh : (bw >= bh) !== !!G.dach_dreh;
   // Innenbox: x-Achse = First; quer gedreht um 90° um die Mitte
@@ -281,6 +304,8 @@ const STIL = defCss("grundriss-3d", `
 .gp3l:hover{transform:translateY(var(--dy,0px)) scale3d(var(--fit,1),var(--fit,1),var(--fit,1)) translateY(calc(((var(--n) - 1) / 2 - var(--i)) * var(--gap) - 14px)) rotateX(55deg) rotateZ(-30deg)}
 .gp3l{transform-style:preserve-3d}
 .gp3r{pointer-events:none;aspect-ratio:var(--gpar)}
+.gp3r .gpwrap{position:absolute;inset:0}.gp3r .gpbox{height:100%;background:none;border:0;box-shadow:none}
+.gp3r .gpbox .gpr,.gp3r .gpbox .gpl{pointer-events:auto}
 .gp3rb,.gp3ri{position:absolute;transform-style:preserve-3d}
 .gp3f{position:absolute}.gp3f svg{display:block;width:100%;height:100%;overflow:visible}
 .gp3f polygon{stroke-linejoin:round;vector-effect:non-scaling-stroke}.gp3sp,.gp3fi{fill:none;vector-effect:non-scaling-stroke}
