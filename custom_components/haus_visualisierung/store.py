@@ -252,7 +252,7 @@ _HEIM_DOMAINS = ("scene.", "script.", "light.", "switch.", "input_boolean.", "fa
 def _heim(raw: dict) -> dict:
     """Heimkommen (heimkommen.py): Schalter, Minuten, Meldung, Aktionen je Person."""
     out = copy.deepcopy(DEFAULT_LAYOUT["heim"])
-    for key in ("enabled", "notify", "only_empty"):
+    for key in ("enabled", "notify", "only_empty", "waze"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["minutes"] = _int(raw.get("minutes"), 1, 60, out["minutes"])

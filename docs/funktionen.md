@@ -203,8 +203,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   einstellbar: Stufen, „nur wenn zuhause“ bzw. „nur wenn unterwegs“, Themen und eine Ruhezeit (Uhrzeit oder solange
   der Hausmodus „Nacht“ ist), in der Warnungen und Hinweise lautlos ankommen. Alarme kommen immer laut, Eskalation
   an alle. Dienste ohne Person (z. B. Telegram) als weitere Empfänger.
-- **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt (optional mit Fahrzeit-Sensor, z. B. Waze),
-  zeigt „10′“ am Personenbild, im Schoner und als Popup am Wanddisplay. Vor der Ankunft auf Wunsch eine leise
+- **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt, und holt die Fahrzeit über die Straße mit
+  Live-Verkehr von Waze (Integration „Waze Travel Time“ einmal einrichten; kostenlos, ohne API-Schlüssel; abgefragt
+  nur während einer Heimfahrt, höchstens alle drei Minuten). Ohne Waze Schätzung aus Luftlinie und Annäherungstempo,
+  ein eigener Fahrzeit-Sensor je Person hat Vorrang. Zeigt „10′“ am Personenbild, im Schoner und als Popup am Wanddisplay. Vor der Ankunft auf Wunsch eine leise
   Meldung an alle, die zuhause sind, und je Person Szenen, Licht oder Lüftung, standardmäßig nur bei leerem Haus.
   Alarmanlage und Schloss werden nie automatisch geschaltet.
 - **Eskalation und Aktionen:** KNX-Telegramm, Schalter, Sirene, Durchsage (Sonos) oder Skript, jeweils mit
@@ -375,7 +377,7 @@ Die Entitäten (außer Szenen und Firmware-Updates) gehören zum Gerät „Haus 
 | Entität | `binary_sensor.haus_anwesenheitssimulation` | Anwesenheits-Simulation läuft |
 | Entität | `binary_sensor.haus_wartung_faellig` | Wartungsaufgabe fällig (Aufgaben als Attribut) |
 | Entität | `binary_sensor.haus_pv_stoerung` | PV liefert nichts oder Ertrag zu niedrig (nur mit Regel „PV-Ertrag“) |
-| Entität | `sensor.haus_heimkommen_<person>` | Nur mit Heimkommen: Minuten bis zur Ankunft, sonst unbekannt (Ankunft, Entfernung als Attribute) |
+| Entität | `sensor.haus_heimkommen_<person>` | Nur mit Heimkommen: Minuten bis zur Ankunft, sonst unbekannt (Ankunft, Entfernung, Quelle waze/sensor/gps als Attribute) |
 | Entität | `sensor.haus_luft_<bereich>` | Luftqualität je Raum mit CO₂-Fühler: `gut`, `mittel`, `schlecht` (CO₂ als Attribut) |
 | Entität | `sensor.haus_grundlast` | Grundlast der letzten Nacht (W) |
 | Entität | `sensor.haus_pv_ertrag` | PV-Ertrag heute in % der Prognose bis jetzt |

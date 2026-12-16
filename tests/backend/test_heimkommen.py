@@ -106,3 +106,64 @@ async def test_only_when_empty_and_turning_back(hass: HomeAssistant, hass_ws_cli
         await hass.async_block_till_done()
         freezer.tick(timedelta(minutes=2))
     assert heim.snapshot() == {}
+
+
+async def test_waze_fahrzeit(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """Ohne Fahrzeit-Sensor fragt die Visu Waze (Straße, Verkehr) statt der Luftlinie."""
+    from homeassistant.core import ServiceCall, SupportsResponse
+
+    hass.states.async_set("zone.home", "0", {"latitude": HOME[0], "longitude": HOME[1], "radius": 100})
+    async_mock_service(hass, "notify", "mobile_app_handy_tobias")
+    _phone(hass, "person.tobias", "Handy Tobias", "not_home")
+    hass.states.async_set("person.anna", "home", {})
+    calls: list[dict] = []
+    antwort = {"routes": [{"duration": 21.0, "distance": 14.2, "name": "A5", "street_names": []},
+                          {"duration": 18.0, "distance": 12.4, "name": "B3", "street_names": []}]}
+
+    async def waze(call: ServiceCall) -> dict:
+        calls.append(dict(call.data))
+        if antwort is None:
+            raise RuntimeError("Waze nicht erreichbar")
+        return antwort
+
+    hass.services.async_register("waze_travel_time", "get_travel_times", waze, supports_response=SupportsResponse.ONLY)
+    monitor = await _setup(hass)
+    heim = monitor.heim
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "changes": aenderungen({"heim": {
+        "enabled": True, "minutes": 10, "persons": {"tobias": {}}}})})
+    await client.receive_json()
+    await hass.async_block_till_done()
+
+    # Luftlinie 9 → 7 km bei 1 km/min wären 7 min und würden melden; Waze sagt 18 min über die Straße
+    for km in (11, 9, 7):
+        _at(hass, "person.tobias", km)
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=1))
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    assert calls[0]["destination"] == "zone.home" and calls[0]["region"] == "eu" and calls[0]["realtime"] is True
+    lat, lon = (float(x) for x in calls[0]["origin"].split(","))
+    assert abs(distance_km(lat, lon, *HOME) - 7) < 0.05
+    snap = heim.snapshot()["person.tobias"]
+    assert snap["via"] == "waze" and snap["dist"] == 12.4 and not heim.fired
+
+    # nächste Abfrage frühestens nach drei Minuten; bis dahin zählt die Waze-Zeit herunter
+    _at(hass, "person.tobias", 6)
+    await hass.async_block_till_done()
+    assert len(calls) == 1
+    freezer.tick(timedelta(minutes=3))
+    antwort = {"routes": [{"duration": 9.0, "distance": 6.0, "name": "B3", "street_names": []}]}
+    _at(hass, "person.tobias", 4)
+    await hass.async_block_till_done()
+    assert len(calls) == 2 and len(heim.fired) == 1 and heim.fired[0]["minutes"] == 9
+
+    # Waze nicht erreichbar → Rückfall Luftlinie
+    _at(hass, "person.tobias", 0, "home")
+    await hass.async_block_till_done()
+    antwort = None
+    for km in (30, 28, 26):
+        freezer.tick(timedelta(minutes=4))
+        _at(hass, "person.tobias", km)
+        await hass.async_block_till_done()
+    assert heim.snapshot()["person.tobias"]["via"] == "gps"

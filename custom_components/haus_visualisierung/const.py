@@ -205,6 +205,7 @@ DEFAULT_LAYOUT: dict = {
         "minutes": 10,                 # ab … Minuten vor der Ankunft melden und schalten
         "notify": True,                # leise Push-Meldung an alle, die schon zuhause sind
         "only_empty": True,            # Aktionen nur, wenn gerade niemand zuhause ist
+        "waze": True,                  # Fahrzeit über Waze (waze_travel_time.get_travel_times), sonst Luftlinie
         "persons": {},                 # je Person (ohne „person.“): {enabled, travel, ents, vent}
     },
     "presence_sim": {              # Anwesenheits-Simulation (presence.py)
