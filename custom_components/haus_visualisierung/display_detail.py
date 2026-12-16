@@ -263,8 +263,10 @@ class DetailMixin:
         if c is None or F is None:
             return None
         if which == "pv":
-            start, H = await self.stat_hours({c["pv"]})
-            vals = [None if v is None else max(0.0, v) for v in H.get(c["pv"], [])]
+            ids = [e for e in (c["pv"], *c["pv_more"]) if e]  # alle PV-Anlagen zusammen
+            start, H = await self.stat_hours(set(ids))
+            rows = [H.get(e, []) for e in ids]
+            vals = [None if all(v is None for v in col) else sum(max(0.0, v) for v in col if v is not None) for col in zip(*rows)] if rows else []
             out = {"i": "solar-power-variant", "f": C_WARM, "t": "PV", "v": kw(F["pv"]), "s": "Leistung je Stunde, letzte 24 h",
                    "bf": C_WARM, **self._bars(start, vals, lo=0)}
             fc = self.monitor.energie.pv_summary()

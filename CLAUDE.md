@@ -57,7 +57,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `modules/kameras.js` (Karte auf Sicherheit, Sprünge `/protect/<live|ereignisse>/<Kamera>`)
 - `energierechner.py` Rechen-Sensoren für Anlagen ohne Solar-Visualisierung (Netz/Speicher aus getrennten Sensoren,
   Hausverbrauch = PV + Netz − Speicher; Entitäten in `sensor.py`, nur wenn eingestellt); `resolve()` liefert die
-  Energie-Sensoren fürs Backend (Displays, Energiewacht), im Panel `calcOwn` in `modules/solar.js`
+  Energie-Sensoren fürs Backend (Displays, Energiewacht), im Panel `calcOwn` in `modules/solar.js`; weitere PV-Anlagen/Akkus
+  (`energy.pvs`/`bats`, bis zu 3) über `more()`, im Panel `plantsOf` in `modules/energie.js` (Summen `energyPvW`/`energySoc` in `solar.js`)
 - `energiewacht.py` Grundlast je Nacht, Stromfresser, PV-Ertrag gegen Stundenprognose (Recorder-Statistik, Energie-Dashboard;
   Regeln „Grundlast“ und „PV-Ertrag“, Befehl `energie_wacht`, `async_pv_forecast` auch für die Displays); Frontend
   `modules/grundlast.js` (Karte auf der Energie-Seite, Zeile in der Vorhersage-Karte)

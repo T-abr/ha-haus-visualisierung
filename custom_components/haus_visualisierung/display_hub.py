@@ -180,6 +180,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
     def _watch(self) -> set[str]:
         c = self.energy_cfg()
         ents = {v for v in (c or {}).values() if isinstance(v, str) and "." in v}
+        ents |= {x if isinstance(x, str) else x[0] for k in ("pv_more", "bat_more", "socs") for x in (c or {}).get(k, [])}
         ents |= set(self.monitor._all)
         ents |= {e for k, e in self.monitor._outdoor.items() if k == "temperature"}
         ents |= {e for d in self.displays for t in d["tiles"] if t.startswith("entity:") for e in [t[7:]]}

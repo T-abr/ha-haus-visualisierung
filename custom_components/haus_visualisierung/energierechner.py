@@ -9,7 +9,8 @@
   ``haus_akku_leistung``), zuletzt die Leistung aus dem Energie-Dashboard; Vorzeichen wie auf der Seite „Energie“
   (``energy.grid_invert``/``battery_invert`` gelten nicht für die eigenen Sensoren oben; ``battery_invert`` = None heißt
   automatisch: an für die Speicherleistung aus dem Energie-Dashboard, dort ist Entladen positiv). Die genutzten Sensoren stehen
-  im Attribut ``quellen``.
+  im Attribut ``quellen``. Weitere PV-Anlagen und Akkus (``energy.pvs``/``energy.bats`` ab Eintrag 2, sonst automatisch
+  aus derselben Quelle wie die erste Anlage, siehe ``more``) zählen in der Summe mit.
 
 Einen Sensor gibt es nur, solange er eingestellt ist; ohne Einstellung wird er entfernt. Bestehende Einrichtungen
 (Solar-Visualisierung, Sensoren mit Vorzeichen) bleiben so unverändert. Das Panel (solar.js, energie.js), die
@@ -61,8 +62,8 @@ def own(hass: HomeAssistant, layout: dict, kind: str) -> str:
 def resolve(hass: HomeAssistant, layout: dict, dash: dict | None = None) -> dict:
     """Leistungssensoren der Seite „Energie“ im Backend: eingestellt, sonst die eigenen Sensoren.
 
-    Ergebnis {pv, grid, house, bat, grid_inv, bat_inv}; die Umkehr gilt nicht für die eigenen Sensoren (schon richtig).
-    Mit ``dash`` (Energie-Dashboard) und für den Hausverbrauch kommen Label und Energie-Dashboard dazu.
+    Ergebnis {pv, grid, house, bat, grid_inv, bat_inv, pv_more, bat_more}; die Umkehr gilt nicht für die eigenen Sensoren
+    (schon richtig). Mit ``dash`` (Energie-Dashboard) und für den Hausverbrauch kommen Label und Energie-Dashboard dazu.
     """
     H, E = layout.get("header") or {}, layout.get("energy") or {}
     grid, bat = _ok(hass, H.get("grid")), _ok(hass, E.get("battery_power"))
@@ -82,7 +83,41 @@ def resolve(hass: HomeAssistant, layout: dict, dash: dict | None = None) -> dict
             # Energie-Dashboard: positiv = Entladen → umkehren, solange der Nutzer nichts anderes eingestellt hat
             if out["bat"] and out["bat"] == rate.get("battery") and not isinstance(E.get("battery_invert"), bool):
                 out["bat_inv"] = True
+    out.update(more(hass, layout, out, dash))
     return out
+
+
+def _labelled_power(hass: HomeAssistant, lid: str) -> list[str]:
+    return [e for e in labelled(hass, lid, ("sensor",)) if _is_power(hass.states.get(e))]
+
+
+def more(hass: HomeAssistant, layout: dict, r: dict, dash: dict | None = None) -> dict:
+    """Weitere PV-Anlagen und Akkus (je bis zu 2) zur ersten Anlage aus ``resolve``: {pv_more: [e], bat_more: [(e, umkehren)]}.
+
+    Eingestellt (``energy.pvs``/``energy.bats`` Eintrag 1 und 2) geht vor. Sonst, mit ``dash``, automatisch die übrigen
+    Sensoren derselben Quelle wie die erste Anlage (alle mit Label ``haus_pv`` bzw. ``haus_akku_leistung`` oder alle
+    Quellen im Energie-Dashboard; dort ist Entladen positiv). Aus einer anderen Quelle nie, sonst zählte eine Anlage doppelt.
+    """
+    E = layout.get("energy") or {}
+    first_pv, first_bat = r.get("pv") or "", r.get("bat") or ""
+    pvs = [e for it in (E.get("pvs") or [])[1:3] if isinstance(it, dict) and (e := _ok(hass, it.get("e"))) and e != first_pv]
+    bats = [(e, it.get("invert") is True) for it in (E.get("bats") or [])[1:3]
+            if isinstance(it, dict) and (e := _ok(hass, it.get("power"))) and e != first_bat]
+    if dash is not None:
+        rates = _dash_all(hass, dash)
+        if not pvs and first_pv:
+            for cand in (_labelled_power(hass, "haus_pv"), rates["solar"]):
+                if first_pv in cand:
+                    pvs = [e for e in cand if e != first_pv]
+                    break
+        if not bats and first_bat:
+            # Umkehren wie bei der ersten Anlage: eingestellt gilt, sonst Energie-Dashboard an (Entladen positiv), Label aus
+            for cand, inv in ((_labelled_power(hass, "haus_akku_leistung"), False), (rates["battery"], True)):
+                if first_bat in cand:
+                    inv = E["battery_invert"] if isinstance(E.get("battery_invert"), bool) else inv
+                    bats = [(e, inv) for e in cand if e != first_bat]
+                    break
+    return {"pv_more": list(dict.fromkeys(pvs))[:2], "bat_more": bats[:2]}
 
 
 def power_w(st: State | None) -> float | None:
@@ -113,6 +148,39 @@ def _dash_rates(hass: HomeAssistant, dash: dict) -> dict[str, str]:
     return out
 
 
+def _dash_all(hass: HomeAssistant, dash: dict) -> dict[str, list[str]]:
+    """Alle Leistungssensoren je Quelle aus dem Energie-Dashboard (mehrere PV-Anlagen bzw. Akkus)."""
+    out: dict[str, list[str]] = {"solar": [], "battery": []}
+    for src in dash.get("energy_sources") or []:
+        if (typ := src.get("type")) not in out:
+            continue
+        rates = [src.get("stat_rate")] + [p.get("stat_rate") for p in (src.get("power") or []) if isinstance(p, dict)]
+        rate = next((r for r in rates if isinstance(r, str) and _is_power(hass.states.get(r))), "")
+        if rate and rate not in out[typ]:
+            out[typ].append(rate)
+    return out
+
+
+def total(hass: HomeAssistant, first: str, more_: list, inv: bool = False) -> float | None:
+    """Summe in W über die erste Anlage und die weiteren (Liste von Sensoren oder (Sensor, umkehren)); None = keiner bekannt."""
+    vals = []
+    for e, i in [(first, inv)] + [(m, False) if isinstance(m, str) else m for m in more_]:
+        v = power_w(hass.states.get(e)) if e else None
+        if v is not None:
+            vals.append(-v if i else v)
+    return sum(vals) if vals else None
+
+
+def soc_mean(vals: list[tuple[float | None, float]]) -> float | None:
+    """Gesamt-Ladestand aus (Ladestand %, Kapazität kWh): nach Kapazität gewichtet, wenn alle eine haben, sonst Mittelwert."""
+    v = [(s, k) for s, k in vals if s is not None]
+    if not v:
+        return None
+    if all(k > 0 for _s, k in v):
+        return sum(s * k for s, k in v) / sum(k for _s, k in v)
+    return sum(s for s, _k in v) / len(v)
+
+
 def compute(hass: HomeAssistant, layout: dict, kind: str, dash: dict | None) -> tuple[float | None, dict]:
     """Wert in W und genutzte Quellen."""
     E = layout.get("energy") or {}
@@ -123,14 +191,16 @@ def compute(hass: HomeAssistant, layout: dict, kind: str, dash: dict | None) -> 
         src = {"plus": a, "minus": b}
         return (None if va is None or vb is None else round(abs(va) - abs(vb), 1)), src
     r = resolve(hass, {**layout, "energy": {**E, "house_calc": False}}, dash)
-    pv, grid, bat = W(r["pv"]), W(r["grid"]), W(r["bat"])
-    src = {"pv": r["pv"], "netz": r["grid"], "speicher": r["bat"]}
+    grid = W(r["grid"])
+    pv_vals = [v for e in [r["pv"], *r["pv_more"]] if (v := W(e)) is not None]
+    pv = sum(max(0.0, v) for v in pv_vals) if pv_vals else None
+    bat = total(hass, r["bat"], r["bat_more"], r["bat_inv"])
+    src = {"pv": ", ".join(filter(None, [r["pv"], *r["pv_more"]])), "netz": r["grid"],
+           "speicher": ", ".join(filter(None, [r["bat"], *(e for e, _i in r["bat_more"])]))}
     if grid is None:
         return None, src
     if r["grid_inv"]:
         grid = -grid
-    if bat is not None and r["bat_inv"]:
-        bat = -bat
     return round(max(0.0, max(0.0, pv or 0.0) + grid - (bat or 0.0)), 1), src
 
 
@@ -140,6 +210,6 @@ def inputs(hass: HomeAssistant, layout: dict, dash: dict | None) -> set[str]:
     out = {e for e in (E.get("grid_import"), E.get("grid_export"), E.get("battery_charge"), E.get("battery_discharge")) if e}
     if E.get("house_calc"):
         r = resolve(hass, {**layout, "energy": {**E, "house_calc": False}}, dash)
-        out |= {r["pv"], r["grid"], r["bat"]} - {""}
+        out |= {r["pv"], r["grid"], r["bat"], *r["pv_more"], *(e for e, _i in r["bat_more"])} - {""}
     return out
 

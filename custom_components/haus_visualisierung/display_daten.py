@@ -47,7 +47,10 @@ from .display import (
     power_w,
 )
 from .energierechner import BAT_ID
+from .energierechner import more as more_energy
 from .energierechner import resolve as resolve_energy
+from .energierechner import soc_mean
+from .energierechner import total as energy_total
 from .energiewacht import async_pv_forecast
 from .erkennung import WASTE_PLATFORMS, labelled, platform_of
 from .wasser import is_flow, water_meters
@@ -78,6 +81,7 @@ class DatenMixin:
         S = lambda e: e if e and get(e) else ""
         # eingestellt, sonst die Rechen-Sensoren (getrennte Sensoren, Hausverbrauch; energierechner.py)
         r = resolve_energy(self.hass, L)
+        r.update(more_energy(self.hass, L, r, getattr(self.monitor.energie, "_dash", None)))
         pv, grid, house, soc, bat = S(r["pv"]), S(r["grid"]), S(r["house"]), S(H.get("battery")), S(r["bat"])
         if not bat:
             for st in self.hass.states.async_all("sensor"):
@@ -88,8 +92,14 @@ class DatenMixin:
                     break
         if not (pv or grid or house or bat):
             return None
+        # weitere PV-Anlagen und Akkus (Summen; Ladestand nur aus den Einstellungen, nach Kapazität gewichtet)
+        B = [it if isinstance(it, dict) else {} for it in (E.get("bats") or [])[:3]]
+        kwh = lambda i: float(B[i].get("kwh") or 0) if i < len(B) else 0.0  # noqa: E731
+        socs = [(soc, kwh(0))] if soc else []
+        socs += [(e, kwh(i)) for i in (1, 2) if i < len(B) and (e := S(B[i].get("soc")))]
         return {"pv": pv, "grid": grid, "house": house, "soc": soc, "bat": bat,
-                "grid_inv": r["grid_inv"], "bat_inv": E.get("battery_invert") is True and bat != BAT_ID}
+                "grid_inv": r["grid_inv"], "bat_inv": E.get("battery_invert") is True and bat != BAT_ID,
+                "pv_more": [e for e in r["pv_more"] if S(e)], "bat_more": [(e, i) for e, i in r["bat_more"] if S(e)], "socs": socs}
 
     def energy_now(self) -> dict | None:
         c = self.energy_cfg()
@@ -97,19 +107,19 @@ class DatenMixin:
             return None
         get = self.hass.states.get
         W = lambda e: power_w(get(e)) if e else None
-        pv, grid, bat, house = W(c["pv"]), W(c["grid"]), W(c["bat"]), W(c["house"])
+        grid, house = W(c["grid"]), W(c["house"])
         if grid is not None and c["grid_inv"]:
             grid = -grid
-        if bat is not None and c["bat_inv"]:
-            bat = -bat
-        p = None if pv is None else max(0.0, pv)
+        pvs = [v for e in [c["pv"], *c["pv_more"]] if (v := W(e)) is not None]
+        bat = energy_total(self.hass, c["bat"], c["bat_more"], c["bat_inv"])
+        p = sum(max(0.0, v) for v in pvs) if pvs else None
         total = max(0.0, (p or 0) + grid - (bat or 0)) if grid is not None else house
         home = max(0.0, house) if house is not None else total
         imp = None if grid is None else max(0.0, grid)
         exp = None if grid is None else max(0.0, -grid)
         autark = (min(1.0, max(0.0, 1 - imp / total)) if total else 1.0 if total == 0 and imp is not None else None) if imp is not None else None
         own = min(1.0, max(0.0, 1 - exp / p)) if p is not None and p > 50 and exp is not None else None
-        soc = num(get(c["soc"])) if c["soc"] else None
+        soc = soc_mean([(num(get(e)), k) for e, k in c["socs"]])
         return {"pv": p, "grid": grid, "bat": bat, "home": home, "total": total, "imp": imp, "exp": exp,
                 "autark": autark, "own": own, "soc": soc}
 

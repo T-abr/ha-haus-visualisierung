@@ -45,7 +45,7 @@ Object.assign(UPD, {
   hero: { watch: (el, c) => (c._model.areas.get(el.dataset.area) || { watch: [] }).watch, run: updateHero },
   floor: { watch: (el, c) => (c._model.floors.find((f) => f.id === el.dataset.floor) || { watch: [] }).watch, run: updateFloor },
   chip: { watch: chipWatch, run: updateChip },
-  roof: { watch: (el, c) => Object.values(headerOf(c._hass, c._layout)).filter((e) => typeof e === "string" && e), run: updateRoof },
+  roof: { watch: (el, c) => [...Object.values(headerOf(c._hass, c._layout)).filter((e) => typeof e === "string" && e), ...(c._model && c._model.energy ? energyWatch(c._model.energy) : [])], run: updateRoof },
   weather: { watch: (el, c) => [el.dataset.eid, c._model && c._model._oc && c._model._oc.tId].filter(Boolean), run: updateWeather },
   termin: { watch: (el, c) => termWatch(c._hass, c._layout), run: updateTermin },
   lslist: { watch: lsWatch, run: updateList },

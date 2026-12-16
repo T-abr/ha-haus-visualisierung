@@ -18,6 +18,8 @@ function layoutRefs(L) {
   const H = L.header || {};
   [["pv", "PV-Leistung"], ["battery", "Akku-Ladestand"], ["power", "Hausverbrauch"], ["grid", "Netz"]].forEach(([k, t]) => add(H[k], `Energie · ${t}`, "energie"));
   add((L.energy || {}).battery_power, "Energie · Speicher-Leistung", "energie");
+  ((L.energy || {}).pvs || []).forEach((x, i) => add(x && x.e, `PV-Anlage ${i + 1} · Leistung`, "energie"));
+  ((L.energy || {}).bats || []).forEach((x, i) => { add(x && x.power, `Akku ${i + 1} · Leistung`, "energie"); add(x && x.soc, `Akku ${i + 1} · Ladestand`, "energie"); });
   add((L.price || {}).sensor, "Strompreis · Sensor", "energie");
   add((L.forecast || {}).solar_today, "Vorhersage · Solar heute", "energie");
   add((L.forecast || {}).solar_tomorrow, "Vorhersage · Solar morgen", "energie");

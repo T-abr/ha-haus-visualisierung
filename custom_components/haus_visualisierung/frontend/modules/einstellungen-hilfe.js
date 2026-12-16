@@ -116,6 +116,13 @@ const HILFE = {
   "energy.grid_export": "Gegenstück zu „Netz: Bezug“: Leistung, die ins Netz geht, ohne Vorzeichen.",
   "energy.battery_charge": "Nur nötig, wenn Laden und Entladen als zwei getrennte Sensoren ohne Vorzeichen kommen.",
   "energy.battery_discharge": "Gegenstück zu „Speicher: Laden“: Leistung aus dem Speicher ins Haus, ohne Vorzeichen.",
+  "energy.pvs.*.name": "Name im Energiefluss, z. B. „Dach Süd“ oder „Carport“. Leer = „PV 1“, „PV 2“ …",
+  "energy.pvs.*.e": "Leistung dieser Anlage. Leer = automatisch: weitere Anlagen aus dem Energie-Dashboard oder mit Label haus_pv, wenn Anlage 1 von dort kommt.",
+  "energy.bats.*.name": "Name im Energiefluss, z. B. „Keller“ oder „Garage“. Leer = „Akku 1“, „Akku 2“ …",
+  "energy.bats.*.kwh": "Nutzbare Kapazität. Haben alle Akkus eine, ist der Gesamt-Ladestand danach gewichtet, sonst der Mittelwert.",
+  "energy.bats.*.power": "Lade- bzw. Entladeleistung dieses Akkus mit Vorzeichen (Laden positiv). Leer = automatisch wie bei den PV-Anlagen.",
+  "energy.bats.*.soc": "Ladestand dieses Akkus in %.",
+  "energy.bats.*.invert": "Prüfen: Lädt der Akku bei Sonne, muss der Pfeil zu ihm zeigen.",
   "energy.house_calc": "Legt einen Rechen-Sensor an, der auch in Automationen und im Energie-Dashboard nutzbar ist.",
   "energy.enabled": "Aus = keine Seite „Energie“, die Kopfzeile zeigt weiter PV und Verbrauch.",
   "forecast.enabled": "Karte auf der Übersicht mit Wetter der nächsten Stunden und Tage und, wenn vorhanden, der Solarprognose.",
@@ -279,7 +286,7 @@ const INTRO = {
 /** Erklärtext zu einer Zeile: zuerst über die Pfade der Eingaben, sonst über den Namen der Zeile. */
 function hilfe(keys, label) {
   for (const k of keys) {
-    const n = k.replace(/\.persons\.[^.]+\./, ".persons.*.").replace(/\.pv_strings\.\d+\./, ".pv_strings.*.").replace(/^links\.\d+\./, "links.*.");
+    const n = k.replace(/\.persons\.[^.]+\./, ".persons.*.").replace(/\.pv_strings\.\d+\./, ".pv_strings.*.").replace(/^links\.\d+\./, "links.*.").replace(/^energy\.(pvs|bats)\.\d+\./, "energy.$1.*.");
     if (HILFE[n]) return HILFE[n];
   }
   return HILFE[`@${label}`] || "";
