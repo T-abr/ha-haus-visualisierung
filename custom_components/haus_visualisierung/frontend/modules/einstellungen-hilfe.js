@@ -36,6 +36,16 @@ const HILFE = {
   "heim.persons.*.travel": "Nur nötig, wenn du einen eigenen Fahrzeit-Sensor nutzen willst (z. B. Google Travel Time); er hat Vorrang vor Waze.",
   "@Einschalten": "Was beim Heimkommen dieser Person eingeschaltet wird, z. B. Flurlicht, eine Szene oder ein Skript für die Heizung.",
 
+  /* Verkehr */
+  "verkehr.enabled": "Fragt Waze nach der Fahrzeit von zuhause zu deinen Zielen, mit Live-Verkehr und im Vergleich zur üblichen Fahrzeit zu dieser Uhrzeit. Kostenlos und ohne API-Schlüssel, aber die Integration „Waze Travel Time“ muss in Home Assistant einmal eingerichtet sein (Region, Fahrzeug und Mautstraßen kommen von dort).",
+  "@Ziele": "Am besten Zonen (z. B. zone.arbeit), alternativ eine Adresse wie „Hauptstraße 1, Musterstadt“. Der Name ist frei wählbar; leer = Name der Zone. Höchstens vier Ziele.",
+  "verkehr.von": "Nur in diesem Zeitfenster fragt die Visu regelmäßig bei Waze nach (z. B. vor der Fahrt zur Arbeit). Über Mitternacht geht auch (22:00–02:00). Beide Felder leer = rund um die Uhr. Außerhalb bleibt der letzte Stand stehen; der Knopf ⟳ an der Karte fragt sofort.",
+  "verkehr.tage": "Montag bis Freitag passt für den Weg zur Arbeit; Feiertage werden nicht erkannt.",
+  "verkehr.every": "Abstand zwischen zwei Abfragen im Zeitfenster. Je Ziel sind es zwei Anfragen (jetzt und üblich), die übliche Zeit aber höchstens stündlich.",
+  "verkehr.card": "Karte „Verkehr“ auf der Übersicht: je Ziel Fahrzeit, Strecke und wie viel länger als üblich (grün frei, gelb zäh, rot Stau). Ein Tipp öffnet die Waze-Live-Karte.",
+  "verkehr.saver": "Im Zeitfenster zeigt der Bildschirmschoner am Wandpanel die Fahrzeiten, z. B. „Arbeit 25 min (+8 min)“.",
+  "verkehr.zoom": "Ausschnitt der Waze-Live-Karte rund um dein Zuhause beim Öffnen; 12 zeigt etwa die Stadt, 10 die Region. In der Karte lässt sich weiter zoomen und verschieben.",
+
   /* PIN */
   "pin.door": "Fragt vor „Tür öffnen“ im Klingelfenster und vor dem Entriegeln von Schlössern nach der PIN.",
   "pin.disarm": "Schützt das Unscharfschalten: Wer den Hausmodus aus Nacht, Abwesend oder Urlaub zurücksetzt, braucht die PIN.",

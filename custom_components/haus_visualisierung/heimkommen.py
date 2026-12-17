@@ -75,6 +75,23 @@ def travel_minutes(st: State | None) -> float | None:
     return v if 0 <= v <= MAX_ETA_MIN else None
 
 
+def waze_args(hass: HomeAssistant) -> dict:
+    """Region, Fahrzeug und Mautstraßen aus dem Eintrag der Waze-Integration (Region sonst aus dem Land)."""
+    entries = hass.config_entries.async_entries(WAZE)
+    data = dict(entries[0].data) if entries else {}
+    opts = dict(entries[0].options) if entries else {}
+    region = str(data.get("region") or "").lower()
+    if not region:
+        country = (hass.config.country or "").upper()
+        region = {"US": "us", "CA": "na", "IL": "il", "AU": "au", "NZ": "au"}.get(country, "eu")
+    args = {"region": region, "realtime": opts.get("realtime", True) is not False,
+            "vehicle_type": str(opts.get("vehicle_type") or "car").lower()}
+    for key in ("avoid_toll_roads", "avoid_subscription_roads", "avoid_ferries"):
+        if key in opts:
+            args[key] = bool(opts[key])
+    return args
+
+
 class Heimkommen:
     """Beobachtet die Personen und schätzt, wer wann nach Hause kommt."""
 
@@ -188,22 +205,6 @@ class Heimkommen:
             return None
         return max(0.0, r["min"] - (now - r["at"]) / 60)
 
-    def _waze_args(self) -> dict:
-        """Region, Fahrzeug und Mautstraßen aus dem Eintrag der Waze-Integration (Region sonst aus dem Land)."""
-        entries = self.hass.config_entries.async_entries(WAZE)
-        data = dict(entries[0].data) if entries else {}
-        opts = dict(entries[0].options) if entries else {}
-        region = str(data.get("region") or "").lower()
-        if not region:
-            country = (self.hass.config.country or "").upper()
-            region = {"US": "us", "CA": "na", "IL": "il", "AU": "au", "NZ": "au"}.get(country, "eu")
-        args = {"region": region, "realtime": opts.get("realtime", True) is not False,
-                "vehicle_type": str(opts.get("vehicle_type") or "car").lower()}
-        for key in ("avoid_toll_roads", "avoid_subscription_roads", "avoid_ferries"):
-            if key in opts:
-                args[key] = bool(opts[key])
-        return args
-
     @callback
     def _ask_route(self, eid: str, lat: float, lon: float, now: float) -> None:
         r = self._route.setdefault(eid, {})
@@ -216,7 +217,7 @@ class Heimkommen:
         r = self._route.get(eid)
         minutes = km = None
         try:
-            data = {"origin": f"{lat},{lon}", "destination": "zone.home", **self._waze_args()}
+            data = {"origin": f"{lat},{lon}", "destination": "zone.home", **waze_args(self.hass)}
             async with asyncio.timeout(ROUTE_TIMEOUT_S):
                 res = await self.hass.services.async_call(WAZE, "get_travel_times", data, blocking=True,
                                                           return_response=True)

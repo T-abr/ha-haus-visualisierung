@@ -48,6 +48,7 @@ from .lueftung import is_cw300, vent_alerts, vent_entities
 from .luft import AirWatch, air_alert_detail, air_cfg, room_co2
 from .maintenance import CW300, counter, task_due
 from .heimkommen import Heimkommen
+from .verkehr import Verkehr
 from .mode import HouseMode
 from .personen import Empfaenger, quiet_payload
 from .takt import takt
@@ -283,6 +284,7 @@ class AlertMonitor:
         self.heizung = HeizAnalyse(hass, self, self._schedule)
         self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
         self.heim = Heimkommen(hass, self)
+        self.verkehr = Verkehr(hass, self)
         self.air = AirWatch()
 
     # ---------- Lebenszyklus ----------
@@ -293,9 +295,11 @@ class AlertMonitor:
         await self.post.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
+        self.book.verkehr_info = self.verkehr.snapshot
         self.house.async_start()
         self.sim.async_start()
         self.heim.async_start()
+        self.verkehr.async_start()
         self.akku.async_start()
         self._rebuild()
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state))
@@ -316,6 +320,7 @@ class AlertMonitor:
         self.house.async_stop()
         self.sim.async_stop()
         self.heim.async_stop()
+        self.verkehr.async_stop()
         self.akku.async_stop()
         for unsub in self._unsubs:
             with contextlib.suppress(Exception):

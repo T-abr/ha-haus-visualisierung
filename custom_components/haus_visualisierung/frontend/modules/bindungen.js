@@ -14,6 +14,7 @@ import { priceWatch, updateWbPrice } from "./strompreis.js";
 import { termWatch, updateTermin } from "./termine.js";
 import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, updateList } from "./listen.js";
 import { updatePost } from "./briefkasten.js";
+import { updateVerkehr } from "./verkehr.js";
 import { msAllWatch, msWatch, playerWatch, updateCard as updateMsCard, updateCount as updateMsCount, updateFloorMs, updateStage as updateMsStage, updateFavs as updateMsFavs, updateHead as updateMsHead, updatePlayer as updateMsPlayer } from "./musik.js";
 import { updateRback } from "./rueckblick.js";
 import { updateZl } from "./zeitleiste.js";
@@ -61,6 +62,7 @@ Object.assign(UPD, {
   mscount: { watch: msAllWatch, run: updateMsCount },
   // Briefkasten: nur über den Alarm-Schnappschuss aktualisiert (_alRefresh)
   post: { watch: () => [], run: updatePost },
+  verkehr: { watch: () => [], run: updateVerkehr },
   shade: { watch: shadeWatch, run: updateShade },
   fcast: { watch: fcastWatch, run: updateFcast },
   appl: { watch: applWatch, run: updateAppl },

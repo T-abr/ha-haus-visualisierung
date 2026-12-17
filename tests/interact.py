@@ -600,6 +600,54 @@ def heimkommen():
     heim = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.heim)")
     check("H: gespeichert", heim["enabled"] is True and heim["persons"]["tobias"]["ents"] == [scene] and heim["minutes"] == 10)
 
+@gruppe("verkehr")
+def verkehr():
+    # ---------- Verkehr: Einstellungen, Karte auf der Übersicht, Waze-Live-Karte, Schoner ----------
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    pg.goto(dense + "?ov=cockpit&view=einstellungen/verkehr"); pg.wait_for_timeout(600); auf(pg)
+    pg.evaluate("window.__api.set('zone.arbeit', '0', { friendly_name: 'Arbeit', latitude: 50.1, longitude: 8.6 }); window.__api.set('zone.home', '0', { friendly_name: 'Zuhause', latitude: 50.01234, longitude: 8.98765 })")
+    sec = pg.locator(f"{P} .set", has_text="Verkehr")
+    check("V: Abschnitt mit Hinweis auf Waze-Integration", "Waze Travel Time" in sec.text_content() and pg.locator(f"{P} .vkziel").count() == 0)
+    pg.locator(f'{P} input[data-set="verkehr.enabled"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
+    inp = pg.locator(f"{P} [data-vk-input]"); inp.fill("zone.gibtsnicht"); pg.locator(f"{P} [data-act=s-vk-add]").click(); pg.wait_for_timeout(150)
+    check("V: unbekannte Zone abgelehnt", pg.locator(f"{P} .vkziel").count() == 0)
+    pg.locator(f"{P} [data-vk-input]").fill("zone.arbeit"); pg.locator(f"{P} [data-act=s-vk-add]").click(); pg.wait_for_timeout(150)
+    pg.locator(f"{P} [data-vk-input]").fill("Hauptstraße 1, Musterstadt"); pg.locator(f"{P} [data-act=s-vk-add]").click(); pg.wait_for_timeout(150)
+    check("V: zwei Ziele (Zone und Adresse)", pg.locator(f"{P} .vkziel").count() == 2)
+    nm = pg.locator(f'{P} input[data-set="verkehr.ziele.1.name"]'); nm.fill("Oma"); nm.dispatch_event("input"); nm.dispatch_event("change")
+    pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
+    vk = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.verkehr)")
+    check("V: gespeichert", vk["enabled"] is True and vk["ziele"] == [{"ziel": "zone.arbeit", "name": ""}, {"ziel": "Hauptstraße 1, Musterstadt", "name": "Oma"}])
+    # Karte auf der Übersicht aus dem Schnappschuss des Alarmmanagers (ohne Neuladen, das Mock vergisst sonst das Layout)
+    pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(500)
+    card = pg.locator(f'{P} [data-u="verkehr"]')
+    check("V: ohne Schnappschuss keine Karte", card.count() == 0 or card.is_hidden())
+    pg.evaluate("""window.__api.alarmSnap.verkehr = { fenster: true, waze: true, ziele: [
+      { name: 'Arbeit', ziel: 'zone.arbeit', min: 41, usual: 28, km: 38.5, route: 'A3', at: Math.round(Date.now() / 1000), lvl: 'stau' },
+      { name: 'Oma', ziel: 'Hauptstraße 1, Musterstadt' }] }; window.__api.alarmPush()"""); pg.wait_for_timeout(300)
+    card = pg.locator(f'{P} [data-u="verkehr"]')
+    rows = card.locator(".vkrow")
+    check("V: Karte mit Fahrzeit, Strecke und Verspätung", card.is_visible() and rows.count() == 2 and "41 min" in rows.nth(0).inner_text()
+          and "+13 min" in rows.nth(0).inner_text() and "über A3" in rows.nth(0).inner_text() and "stau" in rows.nth(0).get_attribute("class"))
+    check("V: Ziel ohne Antwort mit Strich", "–" in rows.nth(1).inner_text() and "leer" in rows.nth(1).get_attribute("class") and "Stand" in card.locator(".vkat").inner_text())
+    card.locator("[data-act=vk-refresh]").click(); pg.wait_for_timeout(200)
+    check("V: Aktualisieren fragt das Backend", pg.evaluate("window.__api.log.at(-1)")[1] == "verkehr_refresh")
+    pg.context.route("**/embed.waze.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Waze</p>"))
+    rows.nth(0).click(); pg.wait_for_timeout(300)
+    fr = pg.locator(f"{P} .vkbg iframe")
+    check("V: Tipp öffnet die Waze-Live-Karte um Zuhause", fr.count() == 1 and fr.get_attribute("src") == "https://embed.waze.com/de/iframe?zoom=12&lat=50.0123&lon=8.9877&pin=1")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+    check("V: Esc schließt die Live-Karte", pg.locator(f"{P} .vkbg").count() == 0)
+    # Schoner: nur im Zeitfenster
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverShow(); }})()"); pg.wait_for_timeout(300)
+    sv = pg.locator(f"{P} .saver .svhint").inner_text()
+    check("V: Schoner zeigt Fahrzeit im Zeitfenster", " ".join(sv.split()) == "Arbeit 41 min (+13 min)")
+    pg.evaluate(f"{PP}._saverHide()")
+    pg.evaluate("window.__api.alarmSnap.verkehr.fenster = false; window.__api.alarmPush()"); pg.wait_for_timeout(200)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverShow(); }})()"); pg.wait_for_timeout(300)
+    check("V: außerhalb des Zeitfensters nicht im Schoner", "Arbeit" not in pg.locator(f"{P} .saver .svhint").inner_text())
+    pg.evaluate(f"{PP}._saverHide()")
+
 @gruppe("klingel")
 def klingel_overlay():
     # ---------- Klingel-Overlay ----------
@@ -1234,7 +1282,7 @@ def einstellungen_reiter():
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
-          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen"]
+          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen", "verkehr"]
           and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)

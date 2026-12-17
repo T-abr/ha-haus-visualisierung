@@ -53,6 +53,7 @@ const DEFAULT_LAYOUT = {
   house_mode: { enabled: true, auto_away: true, away_delay: 10, auto_night: false, night_start: "23:00", night_end: "06:30", alarmo: "", alarmo_sync: false, check: true, check_devices: [],
     arm: { zuhause: "disarm", nacht: "arm_night", abwesend: "arm_away", urlaub: "arm_vacation" } },
   heim: { enabled: false, minutes: 10, notify: true, only_empty: true, waze: true, persons: {} },
+  verkehr: { enabled: false, ziele: [], von: "06:00", bis: "09:00", tage: "werktags", every: 10, card: true, saver: true, zoom: 12 },
   presence_sim: { enabled: false, modes: ["urlaub"], switch: "", entities: [], weeks: 2, jitter: 15 },
   pin: { door: true, disarm: true, arm: false, scope: "wall" },
 };
@@ -72,6 +73,7 @@ const withDefaults = (l) => {
     house_mode: { ...structuredClone(DEFAULT_LAYOUT.house_mode), ...((l && l.house_mode) || {}), arm: { ...DEFAULT_LAYOUT.house_mode.arm, ...((l && l.house_mode && l.house_mode.arm) || {}) } },
     presence_sim: { ...structuredClone(DEFAULT_LAYOUT.presence_sim), ...((l && l.presence_sim) || {}) },
     heim: { ...structuredClone(DEFAULT_LAYOUT.heim), ...((l && l.heim) || {}) },
+    verkehr: { ...structuredClone(DEFAULT_LAYOUT.verkehr), ...((l && l.verkehr) || {}) },
     doorbell: { ...DEFAULT_LAYOUT.doorbell, ...((l && l.doorbell) || {}) },
     nav_mobile: { ...structuredClone(DEFAULT_LAYOUT.nav_mobile), ...((l && l.nav_mobile) || {}) },
     nav_wall: { ...structuredClone(DEFAULT_LAYOUT.nav_wall), ...((l && l.nav_wall) || {}) },

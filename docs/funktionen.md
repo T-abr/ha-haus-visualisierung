@@ -238,6 +238,12 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 
 ## Alltag: Termine, Kalender, Wartung, Automationen
 
+- **Verkehr:** Fahrzeit von zuhause zu bis zu vier Zielen (Zonen wie „Arbeit“ oder Adressen) mit Live-Verkehr von
+  Waze, verglichen mit der üblichen Fahrzeit zu dieser Uhrzeit (grün frei, gelb zäh, rot Stau, „+8 min“). Karte
+  „Verkehr“ auf der Übersicht, im Zeitfenster auch im Bildschirmschoner; ein Tipp öffnet die Waze-Live-Karte rund um
+  das Zuhause (offizielles Einbetten von Waze, hell, Staus und Meldungen live). Abgefragt nur im Zeitfenster
+  (Standard Mo–Fr 6–9 Uhr, alle 10 min, die übliche Zeit höchstens stündlich), sonst auf Knopfdruck. Braucht wie
+  Heimkommen die Integration „Waze Travel Time“. Einstellungen → Alltag → Verkehr.
 - **Müllabfuhr und Termine:** „Morgen: Gelbe Tonne“ in der Kopfzeile und im Bildschirmschoner, am Vorabend
   hervorgehoben, dazu Termine von heute und morgen; aus Kalendern in Home Assistant (z. B. Waste Collection Schedule).
 - **Familienkalender:** Seite „Kalender“ als Monatsraster mit mehrtägigen Terminen als Balken und allen Terminen des

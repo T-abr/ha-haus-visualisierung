@@ -12,6 +12,7 @@ import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
 import { simAction } from "./anwesenheit.js";
 import { heimAction } from "./heimkommen.js";
+import { vkAction } from "./verkehr.js";
 import { pushAction } from "./personen.js";
 import { defaultAction } from "./standard.js";
 import { clientAction } from "./verbunden.js";
@@ -74,6 +75,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "saver": navSheet(this.shadowRoot, false); this._saverShow(); return;
       case "nav-mehr": navSheet(this.shadowRoot); return;
       case "post-clear": postClear(this, t); return;
+      case "vk-map": case "vk-close": case "vk-refresh": vkAction(this, act, t); return;
       case "nav-mehr-zu": navSheet(this.shadowRoot, false); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }
@@ -143,6 +145,7 @@ const AktionenMixin = (Base) => class extends Base {
     }
     if (act.startsWith("s-sim-") && simAction(this, act, t)) return;
     if (act.startsWith("s-heim-") && heimAction(this, act, t)) return;
+    if (act.startsWith("s-vk-") && vkAction(this, act, t)) return;
     if ((act === "s-push-plevel" || act === "s-push-topic") && pushAction(this, act, t)) return;
     if (act.startsWith("s-std-") && await defaultAction(this, act)) return;
     if (act.startsWith("s-cl-") && await clientAction(this, act, t)) return;
