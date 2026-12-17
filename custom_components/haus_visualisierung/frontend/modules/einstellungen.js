@@ -92,6 +92,7 @@ const SEC_DATA = {
   hausmodus: (D) => omit(D.house_mode, ["check", "check_devices"]),
   "gute-nacht-und-verlassen-check": (D) => [(D.house_mode || {}).check, (D.house_mode || {}).check_devices],
   heimkommen: (D) => D.heim,
+  verkehr: (D) => D.verkehr,
   "pin-fuer-heikle-aktionen": (D) => D.pin,
   "anwesenheits-simulation": (D) => D.presence_sim,
   warnungen: (D) => [alertsHere(D), D.battery_critical, D.battery_low],

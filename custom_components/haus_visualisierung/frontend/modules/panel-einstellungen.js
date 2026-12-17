@@ -10,6 +10,7 @@ import { FACES, guessFace, homeLoc, weatherIdOf } from "./wetter.js";
 import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
 import { heimSettingsHTML } from "./heimkommen.js";
+import { vkSettingsHTML } from "./verkehr.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
@@ -133,7 +134,7 @@ const SET_TAB_KEYS = {
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
-  alltag: ["termine", "listen", "musik", "heim"],
+  alltag: ["termine", "listen", "musik", "heim", "verkehr"],
   displays: ["displays", "wallpanel"],
   system: [],
 };
@@ -344,7 +345,8 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setTermine(D)}
       ${this._setListen(D)}
       ${this._setMusik(D)}
-      ${heimSettingsHTML(this, D)}`;
+      ${heimSettingsHTML(this, D)}
+      ${vkSettingsHTML(this, D)}`;
     else if (tab === "darstellung") body = `
       ${defaultSettingsHTML(this, `<div class="srow"><span class="lbl">Startseite der Visualisierung</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`)}
       <div class="set glass"><h2>${icon("mdi:palette-outline")}Aussehen</h2>

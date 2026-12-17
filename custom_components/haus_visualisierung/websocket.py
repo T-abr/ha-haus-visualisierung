@@ -58,6 +58,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_energie_wacht)
     websocket_api.async_register_command(hass, ws_heiz_analyse)
     websocket_api.async_register_command(hass, ws_musik)
+    websocket_api.async_register_command(hass, ws_verkehr_refresh)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -611,3 +612,15 @@ async def ws_heiz_analyse(hass: HomeAssistant, connection: websocket_api.ActiveC
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
     connection.send_result(msg["id"], await monitor.heizung.async_info(bool(msg.get("force"))))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/verkehr_refresh"})
+@callback
+def ws_verkehr_refresh(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Karte „Verkehr“: Fahrzeiten sofort bei Waze abfragen (auch außerhalb des Zeitfensters, höchstens einmal je
+    Minute); die Antwort kommt über den Schnappschuss des Alarmmanagers."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], {"ok": monitor.verkehr.refresh()})

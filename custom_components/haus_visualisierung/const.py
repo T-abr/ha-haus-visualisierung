@@ -208,6 +208,17 @@ DEFAULT_LAYOUT: dict = {
         "waze": True,                  # Fahrzeit über Waze (waze_travel_time.get_travel_times), sonst Luftlinie
         "persons": {},                 # je Person (ohne „person.“): {enabled, travel, ents, vent}
     },
+    "verkehr": {                   # Verkehr (verkehr.py): Fahrzeit zu Zielen über Waze, Karte mit Live-Karte
+        "enabled": False,
+        "ziele": [],                   # bis zu 4: {ziel: zone.* oder Adresse, name}
+        "von": "06:00",                # Zeitfenster der Abfragen (leer = immer), über Mitternacht möglich
+        "bis": "09:00",
+        "tage": "werktags",            # werktags (Mo–Fr) | alle
+        "every": 10,                   # Minuten zwischen zwei Abfragen im Zeitfenster
+        "card": True,                  # Karte auf der Übersicht
+        "saver": True,                 # Zeile im Bildschirmschoner (nur im Zeitfenster)
+        "zoom": 12,                    # Zoom der Waze-Live-Karte (3–17)
+    },
     "presence_sim": {              # Anwesenheits-Simulation (presence.py)
         "enabled": False,
         "modes": ["urlaub"],           # läuft in diesen Hausmodi …

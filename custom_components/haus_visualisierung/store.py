@@ -271,6 +271,34 @@ def _heim(raw: dict) -> dict:
     return out
 
 
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _verkehr(raw: dict) -> dict:
+    """Verkehr (verkehr.py): Ziele (Zone/Entität oder Adresse), Zeitfenster, Abstand, Anzeige, Zoom der Live-Karte."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["verkehr"])
+    for key in ("enabled", "card", "saver"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    for key in ("von", "bis"):
+        v = raw.get(key)
+        if isinstance(v, str) and (v == "" or _HHMM.match(v)):
+            out[key] = v
+    if raw.get("tage") in ("werktags", "alle"):
+        out["tage"] = raw["tage"]
+    out["every"] = _int(raw.get("every"), 5, 60, out["every"])
+    out["zoom"] = _int(raw.get("zoom"), 3, 17, out["zoom"])
+    ziele = []
+    for z in raw.get("ziele", []) if isinstance(raw.get("ziele"), list) else []:
+        if not isinstance(z, dict):
+            continue
+        ziel = " ".join(str(z.get("ziel") or "").split())[:120] if isinstance(z.get("ziel"), str) else ""
+        if ziel and ziel not in (x["ziel"] for x in ziele):
+            ziele.append({"ziel": ziel, "name": str(z.get("name") or "").strip()[:40] if isinstance(z.get("name"), str) else ""})
+    out["ziele"] = ziele[:4]
+    return out
+
+
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 _MANUAL = {"slope": (0.1, 3.0), "level": (-15.0, 15.0), "room": (15.0, 28.0), "min": (15.0, 45.0), "max": (25.0, 70.0), "limit": (5.0, 25.0)}
 
@@ -766,6 +794,8 @@ def sanitize(raw: Any) -> dict:
         result["presence_sim"] = _presence_sim(raw["presence_sim"])
     if isinstance(raw.get("heim"), dict):
         result["heim"] = _heim(raw["heim"])
+    if isinstance(raw.get("verkehr"), dict):
+        result["verkehr"] = _verkehr(raw["verkehr"])
     if isinstance(raw.get("doorbell"), dict):
         db = raw["doorbell"]
         out = copy.deepcopy(DEFAULT_LAYOUT["doorbell"])
