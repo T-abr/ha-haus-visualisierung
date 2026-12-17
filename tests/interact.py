@@ -1447,6 +1447,15 @@ def einstellungen_speichern():
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout)")
     check("SP: Speichern schickt nur Geändertes – Wert des anderen Geräts bleibt", saved["camera_interval"] == 42 and saved["alerts"]["modes"]["contacts"] == ["zuhause", "abwesend", "urlaub"])
     check("SP: danach alles gespeichert", pg.locator(f"{P} .savebar .msg").inner_text() == "Alles gespeichert" and pg.locator(f"{P} .savebar .where").count() == 0)
+    # Handy: Leiste klebt direkt über der Navigation, nicht mitten im Bild, und verdeckt das Ende des Abschnitts nicht
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+    lage = pg.evaluate(f"""(() => {{ const s = {PP}.shadowRoot, b = s.querySelector('.savebar').getBoundingClientRect(),
+      r = s.querySelector('.rail').getBoundingClientRect(), m = s.querySelector('.main'); m.scrollTop = m.scrollHeight;
+      const g = s.querySelector('.smain').lastElementChild.getBoundingClientRect();
+      return {{ abst: r.top - b.bottom, ende: s.querySelector('.savebar').getBoundingClientRect().top - g.bottom }}; }})()""")
+    check("SP: Handy – Speichern-Leiste direkt über der Navigation", 0 <= lage["abst"] <= 16)
+    check("SP: Handy – Ende des Abschnitts nicht verdeckt", lage["ende"] >= 0)
+    pg.set_viewport_size({"width": 1440, "height": 1000}); pg.wait_for_timeout(300)
     stab(pg, "darstellung", "startseite")
     check("SP: Startseite und Standard-Dashboard in einem Abschnitt, Standard-Dashboard als „wirkt sofort“ gekennzeichnet",
           pg.locator(f"{P} [data-sec=default-panel] .fl-title .instant").count() == 1 and pg.locator(f'{P} [data-sec=default-panel] select[data-set="start_view"]').count() == 1)

@@ -78,7 +78,9 @@ const STIL = defCss("panel-einstellungen", `
 /* ====== Eingebettete Panels ====== */
 .lmode{width:auto;min-width:150px}
 /* Schmal (Handy, kleines Tablet) */
-.narrow .savebar{bottom:calc(76px + env(safe-area-inset-bottom))}
+/* Handy: fest über der Navigationsleiste (sticky hing wegen des Innenabstands von .main mitten im Bild) */
+.narrow .savebar{position:fixed;left:calc(var(--hv-rail-left,0px) + 8px);width:calc(var(--hv-rail-width,100%) - 16px);box-sizing:border-box;bottom:calc(74px + env(safe-area-inset-bottom));margin:0}
+.narrow .sgrid{padding-bottom:76px}
 .narrow .savebar .where{display:none}
 .narrow .savebar .msg{min-width:0;font-size:12px}
 .narrow .savebar.dirty .msg{flex:1}
