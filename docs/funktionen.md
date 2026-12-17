@@ -240,8 +240,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 
 - **Verkehr:** Fahrzeit von zuhause zu bis zu vier Zielen (Zonen wie „Arbeit“ oder Adressen) mit Live-Verkehr von
   Waze, verglichen mit der üblichen Fahrzeit zu dieser Uhrzeit (grün frei, gelb zäh, rot Stau, „+8 min“). Karte
-  „Verkehr“ auf der Übersicht, im Zeitfenster auch im Bildschirmschoner; ein Tipp öffnet die Waze-Live-Karte rund um
-  das Zuhause (offizielles Einbetten von Waze, hell, Staus und Meldungen live). Abgefragt nur im Zeitfenster
+  „Verkehr“ auf der Übersicht, im Zeitfenster auch im Bildschirmschoner; der Kartenknopf öffnet die Waze-Live-Karte
+  rund um das Zuhause (offizielles Einbetten von Waze, hell, Staus und Meldungen live). Mit eigenem, kostenlosem
+  Google-Schlüssel („Maps Embed API“, auf die Adresse von Home Assistant eingeschränkt) zeigt ein Tipp auf ein Ziel die
+  Route auf einer eingebetteten Google-Karte, sonst ebenfalls die Waze-Live-Karte. Die volle Waze-Live-Map mit Route
+  lässt sich nicht einbetten (Waze verbietet es). Abgefragt nur im Zeitfenster
   (Standard Mo–Fr 6–9 Uhr, alle 10 min, die übliche Zeit höchstens stündlich), sonst auf Knopfdruck. Braucht wie
   Heimkommen die Integration „Waze Travel Time“. Einstellungen → Alltag → Verkehr.
 - **Müllabfuhr und Termine:** „Morgen: Gelbe Tonne“ in der Kopfzeile und im Bildschirmschoner, am Vorabend

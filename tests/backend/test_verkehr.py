@@ -34,6 +34,8 @@ def test_store() -> None:
     assert [z["ziel"] for z in v["ziele"]] == ["zone.arbeit", "Hauptstraße 1, Musterstadt", "zone.a", "zone.b"]
     assert v["ziele"][0]["name"] == "Arbeit" and v["ziele"][1]["name"] == ""
     assert sanitize({"verkehr": {"von": "", "bis": ""}})["verkehr"]["von"] == ""
+    assert sanitize({"verkehr": {"gkey": " AIzaSyA-abc_DEF1234567890 "}})["verkehr"]["gkey"] == "AIzaSyA-abc_DEF1234567890"
+    assert sanitize({"verkehr": {"gkey": "<script>"}})["verkehr"]["gkey"] == ""
 
 
 async def test_verkehr(hass: HomeAssistant, hass_ws_client, freezer) -> None:

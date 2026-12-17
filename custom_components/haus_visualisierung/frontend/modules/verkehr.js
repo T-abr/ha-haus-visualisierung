@@ -1,7 +1,9 @@
 /* Haus Visualisierung – Verkehr: Fahrzeit von zuhause zu festen Zielen (z. B. Arbeit) über Waze.
  * Gefragt wird im Backend (verkehr.py), hier nur Anzeige aus dem Schnappschuss des Alarmmanagers: Karte „Verkehr“
  * auf der Übersicht, Zeile im Bildschirmschoner, die Waze-Live-Karte (offizielles Einbetten, embed.waze.com) als
- * Fenster und der Abschnitt in den Einstellungen. Waze-Fahrzeiten stehen nie auf einer fremden Karte. */
+ * Fenster und der Abschnitt in den Einstellungen. Mit eigenem Google-Schlüssel zeigt ein Tipp auf ein Ziel die Route
+ * eingebettet (Maps Embed API, Modus „directions“; Google rechnet die Route selbst). Waze-Fahrzeiten stehen nie auf
+ * einer fremden Karte. */
 
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon, NF0, NF1, setHidden, setHtml, setText } from "./grundlagen.js";
@@ -68,7 +70,7 @@ function updateVerkehr(el) {
     const has = z.min != null, lvl = has ? z.lvl || "ok" : "leer";
     const sub = [z.route ? `über ${z.route}` : "", z.km ? `${NF1.format(z.km)} km` : ""].filter(Boolean).join(" · ");
     const note = has ? plus(z) || (z.usual ? "wie üblich" : "") : "";
-    return `<div class="vkrow ${lvl}" data-act="vk-map" role="button" tabindex="0" title="${esc(has ? `${z.name}: ${z.min} min, ${LVL_TXT[lvl] || ""}${z.usual ? `, üblich ${z.usual} min` : ""}` : z.name)}">
+    return `<div class="vkrow ${lvl}" data-act="vk-route" data-ziel="${esc(z.ziel)}" data-name="${esc(z.name)}" role="button" tabindex="0" title="${esc(has ? `${z.name}: ${z.min} min, ${LVL_TXT[lvl] || ""}${z.usual ? `, üblich ${z.usual} min` : ""}` : z.name)}">
       <i></i><span class="vkn"><b>${esc(z.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>
       <span class="vkt"><b>${has ? `${NF0.format(z.min)} min` : "–"}</b>${note ? `<small>${esc(note)}</small>` : ""}</span></div>`;
   }).join("");
@@ -99,17 +101,29 @@ function mapUrl(h, L) {
   const p = homeOf(h), zoom = Math.min(17, Math.max(3, Number(cfgOf(L).zoom) || 12));
   return p ? `https://embed.waze.com/de/iframe?zoom=${zoom}&lat=${p.lat.toFixed(4)}&lon=${p.lon.toFixed(4)}&pin=1` : "";
 }
-function openMap(p) {
+/** Route von zuhause zum Ziel als eingebettete Google-Karte (nur mit Schlüssel); Zone → Koordinaten, sonst Adresse. */
+function routeUrl(h, L, ziel) {
+  const key = String(cfgOf(L).gkey || ""), p = homeOf(h);
+  if (!key || !p || !ziel) return "";
+  const a = (h.states[ziel] || {}).attributes || {};
+  const dest = Number.isFinite(Number(a.latitude)) && Number.isFinite(Number(a.longitude)) && a.latitude != null ? `${Number(a.latitude).toFixed(5)},${Number(a.longitude).toFixed(5)}` : ziel;
+  if (/^[a-z_]+\.[a-z0-9_]+$/.test(dest)) return "";  // Entität ohne Standort
+  const q = new URLSearchParams({ key, origin: `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, destination: dest, mode: "driving", language: "de", region: "de" });
+  return `https://www.google.com/maps/embed/v1/directions?${q}`;
+}
+function openMap(p, route) {
   closeMap(p);
-  const url = mapUrl(p._hass, p._layout);
+  const url = route ? route.url : mapUrl(p._hass, p._layout);
   if (!url) { p._toast("Kein Standort für Zuhause eingestellt"); return; }
   useCss(STIL);
   const m = document.createElement("div");
   m.className = "mbg vkbg";
-  m.innerHTML = `<div class="modal glass vkmap" role="dialog" aria-modal="true" aria-label="Verkehr – Waze-Live-Karte">
-    <div class="vkhd">${icon("mdi:map-outline")}<b>Verkehr live</b><small>Waze</small><span class="sp"></span>
+  const title = route ? `Route nach ${route.name}` : "Verkehr live";
+  m.innerHTML = `<div class="modal glass vkmap" role="dialog" aria-modal="true" aria-label="${esc(route ? title : "Verkehr – Waze-Live-Karte")}">
+    <div class="vkhd">${icon(route ? "mdi:directions" : "mdi:map-outline")}<b>${esc(title)}</b><small>${route ? "Google Maps" : "Waze"}</small><span class="sp"></span>
+      ${route ? `<button class="pbtn sm" data-act="vk-map" title="Waze-Live-Karte mit Staus und Meldungen">${icon("mdi:map-outline")}Verkehr live</button>` : ""}
       <button class="iconbtn" data-act="vk-close" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button></div>
-    <iframe src="${esc(url)}" title="Waze-Live-Karte" allowfullscreen referrerpolicy="no-referrer"></iframe></div>`;
+    <iframe src="${esc(url)}" title="${esc(route ? title : "Waze-Live-Karte")}" allowfullscreen referrerpolicy="${route ? "no-referrer-when-downgrade" : "no-referrer"}"></iframe></div>`;
   m.addEventListener("click", (ev) => { if (ev.target === m) closeMap(p); });
   p._vkKey = (ev) => { if (ev.key === "Escape") closeMap(p); };
   window.addEventListener("keydown", p._vkKey);
@@ -143,6 +157,7 @@ function vkSettingsHTML(p, D) {
     <div class="srow"><span class="lbl">Abfrage alle</span><input class="inp s" type="number" min="5" max="60" data-set="verkehr.every" data-num="1" value="${V.every}"><span class="rl">min</span></div>
     <div class="srow"><span class="lbl">Karte auf der Übersicht</span>${tg("verkehr.card", V.card !== false)}</div>
     <div class="srow"><span class="lbl">Im Bildschirmschoner<small>nur im Zeitfenster</small></span>${tg("verkehr.saver", V.saver !== false)}</div>
+    <div class="srow"><span class="lbl">Google-Schlüssel für Routen<small>optional: Tipp auf ein Ziel zeigt die Route auf einer Google-Karte, sonst die Waze-Live-Karte</small>${V.gkey ? '<small class="st">eingetragen</small>' : ""}</span><input class="inp w" data-set="verkehr.gkey" value="${esc(V.gkey || "")}" placeholder="AIza…" autocomplete="off" spellcheck="false"></div>
     <div class="srow"><span class="lbl">Zoom der Live-Karte<small>3 = Land, 17 = Straße</small></span><input class="inp s" type="number" min="3" max="17" data-set="verkehr.zoom" data-num="1" value="${V.zoom}"></div>
     <datalist id="dl-vk-ziel">${ids.filter((e) => e.startsWith("zone.") && e !== "zone.home").map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
   </div>`;
@@ -151,6 +166,12 @@ function vkSettingsHTML(p, D) {
 /** Klicks: Karte (Live-Karte, Aktualisieren) und Einstellungen (Ziel hinzufügen/entfernen); true = erledigt. */
 function vkAction(p, act, t) {
   if (act === "vk-map") { openMap(p); return true; }
+  if (act === "vk-route") {
+    // Mit Google-Schlüssel die Route, sonst die Waze-Live-Karte
+    const url = routeUrl(p._hass, p._layout, t.dataset.ziel);
+    openMap(p, url ? { url, name: t.dataset.name || t.dataset.ziel } : null);
+    return true;
+  }
   if (act === "vk-close") { closeMap(p); return true; }
   if (act === "vk-refresh") {
     p._hass.callWS({ type: `${DOMAIN}/verkehr_refresh` })
@@ -174,4 +195,4 @@ function vkAction(p, act, t) {
   return true;
 }
 
-export { closeMap as vkCloseMap, mapUrl as vkMapUrl, vkAction, vkCardHTML, vkSaverHTML, vkSettingsHTML, updateVerkehr };
+export { closeMap as vkCloseMap, mapUrl as vkMapUrl, routeUrl as vkRouteUrl, vkAction, vkCardHTML, vkSaverHTML, vkSettingsHTML, updateVerkehr };

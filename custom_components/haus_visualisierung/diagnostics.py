@@ -20,7 +20,7 @@ from .const import DOMAIN, VERSION
 from .display_setup import list_devices
 
 # Schlüssel, deren Werte in der Diagnose durch „**REDACTED**“ ersetzt werden (auf jeder Ebene)
-TO_REDACT = {"pin", "code", "photos", "user", "token", "password", "api_key", "ziel"}  # ziel: Adressen der Verkehr-Ziele
+TO_REDACT = {"pin", "code", "photos", "user", "token", "password", "api_key", "ziel", "gkey"}  # ziel/gkey: Verkehr (Adressen, Google-Schlüssel)
 LOG_MAX = 50      # letzte Einträge des Meldungs-Protokolls
 
 

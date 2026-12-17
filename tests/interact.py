@@ -638,6 +638,19 @@ def verkehr():
     check("V: Tipp öffnet die Waze-Live-Karte um Zuhause", fr.count() == 1 and fr.get_attribute("src") == "https://embed.waze.com/de/iframe?zoom=12&lat=50.0123&lon=8.9877&pin=1")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
     check("V: Esc schließt die Live-Karte", pg.locator(f"{P} .vkbg").count() == 0)
+    # mit Google-Schlüssel: Route von zuhause zum Ziel (Zone als Koordinaten, sonst Adresse), Knopf wechselt zu Waze
+    pg.context.route("**/www.google.com/maps/embed/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Google</p>"))
+    pg.evaluate(f"{PP}._layout.verkehr.gkey = 'AIzaTestSchluessel_1234567890'")
+    rows.nth(0).click(); pg.wait_for_timeout(300)
+    src = pg.locator(f"{P} .vkbg iframe").get_attribute("src")
+    check("V: Tipp zeigt die Google-Route zur Zone", src == "https://www.google.com/maps/embed/v1/directions?key=AIzaTestSchluessel_1234567890&origin=50.01234%2C8.98765&destination=50.10000%2C8.60000&mode=driving&language=de&region=de"
+          and "Route nach Arbeit" in pg.locator(f"{P} .vkbg .vkhd").inner_text())
+    pg.locator(f"{P} .vkbg [data-act=vk-map]").click(); pg.wait_for_timeout(300)
+    check("V: Knopf „Verkehr live“ wechselt zur Waze-Karte", pg.locator(f"{P} .vkbg").count() == 1 and "embed.waze.com" in pg.locator(f"{P} .vkbg iframe").get_attribute("src"))
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+    rows.nth(1).click(); pg.wait_for_timeout(300)
+    check("V: Route zur Adresse", "destination=Hauptstra%C3%9Fe+1%2C+Musterstadt" in pg.locator(f"{P} .vkbg iframe").get_attribute("src"))
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
     # Schoner: nur im Zeitfenster
     pg.evaluate(f"(() => {{ const p = {PP}; p._saverShow(); }})()"); pg.wait_for_timeout(300)
     sv = pg.locator(f"{P} .saver .svhint").inner_text()
