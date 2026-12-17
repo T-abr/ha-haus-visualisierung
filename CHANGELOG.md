@@ -2,6 +2,32 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.1.1 – 2026-12-17
+
+### Neu
+- Heizungs-Analyse: Auswahl „Heizungsart“ (Fußbodenheizung oder Heizkörper) unter Einstellungen → Haustechnik → Heizung.
+  Bei Heizkörpern zählt der Tag schon 2 Stunden nach der Pause, Aufheizen über 1 Stunde gilt als zu lang, das Niveau
+  rechnet mit 3 K Vorlauf je K Raum, Kurven-Tipps erinnern an weit offene Thermostatventile und der Abgleich empfiehlt
+  Thermostatventil bzw. Voreinstellung statt Durchfluss am Heizkreisverteiler. Vorgabe bleibt Fußbodenheizung.
+- Verkehr: Mit eigenem Google-Schlüssel (Maps Embed API, kostenlos) zeigt ein Tipp auf ein Ziel der Karte „Verkehr“
+  die Route von zuhause dorthin auf einer eingebetteten Google-Karte; „Verkehr live“ wechselt zur Waze-Karte. Ohne
+  Schlüssel wie bisher die Waze-Live-Karte. Einstellungen → Alltag → Verkehr.
+
+### Behoben
+- Einstellungen am Handy: Die Leiste mit „Verwerfen“ und „Speichern“ hing mitten im Bild (rund 90 px über der Navigation). Sie sitzt jetzt fest direkt über der Navigationsleiste, das Ende eines Abschnitts lässt sich weiterhin ganz hochscrollen.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` (ein Lauf): Aufbau Übersicht 41–45 ms, Raumseite 22 ms, Licht 76 ms, Klima 36 ms,
+  Energie 31 ms, Alarme 8 ms; hass-Setter Übersicht 25–35 µs, Unterseiten 0,4–25 µs; Aktualisierer auf der Übersicht
+  480 pro Minute, keine Neuaufbauten. Klima schneller als bei 5.0.0, Übersicht etwas langsamer (Einzelmessung, der
+  Container schwankt stark).
+
+### Tests
+- Backend: Empfehlungen und Einschwingzeit für Heizkörper, Heizungsart in den Einstellungen; Bedienprüfung `heizanalyse`:
+  Auswahl Heizungsart speichern.
+- Bedienprüfung „Einstellungen speichern“: am Handy liegt die Leiste direkt über der Navigation und verdeckt das Ende des Abschnitts nicht.
+- Bedienprüfung „verkehr“: Google-Route zu Zone und Adresse, Wechsel zur Waze-Karte; Schlüssel im Speichern geprüft.
+
 ## 5.1.0 – 2026-12-17
 
 ### Neu
