@@ -4267,11 +4267,14 @@ def heizanalyse():
     pf = pg.locator(f'{P} [data-set="heating.pause_from"]')
     check("HA: Heizpause 22 bis 5 Uhr, Regel an", pf.input_value() == "22" and pg.locator(f'{P} [data-set="heating.pause_to"]').input_value() == "5"
           and pg.locator(f'{P} [data-set="alerts.builtin.heizanalyse"]').is_checked())
+    art = pg.locator(f'{P} select[data-set="heating.system"]')
+    check("HA: Heizungsart Fußbodenheizung vorgegeben", art.count() == 1 and art.input_value() == "fbh")
     pf.fill("21"); pf.dispatch_event("change"); pg.wait_for_timeout(150)
+    art.select_option("hk"); pg.wait_for_timeout(150)
     check("HA: ungespeichert markiert", pg.locator(f'{P} .snav.dirty[data-sk=heizung]').count() == 1)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.heating)")
-    check("HA: Heizpause gespeichert", saved and saved["pause_from"] == 21)
+    check("HA: Heizpause und Heizungsart gespeichert", saved and saved["pause_from"] == 21 and saved["system"] == "hk")
     stab(pg, "alarme", "warnungen")
     check("HA: Regel nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.heizanalyse"]').count() == 0)
 

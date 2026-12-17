@@ -183,7 +183,8 @@ const HILFE = {
   "heating.outdoor": "Außentemperatur, nach der die Heizkurve rechnet; am besten derselbe Fühler wie in der Heizungssteuerung.",
   "heating.mixer": "Stellung des Mischers in %; zeigt, ob der Mischer am Anschlag steht.",
   "heating.manual_curve": "Nur nötig ohne Heizkurven-Sensor: Neigung und Niveau aus der Heizungssteuerung abschreiben.",
-  "heating.pause_from": "Zeitraum, in dem die Fußbodenheizung nachts pausiert. Die Heizungs-Analyse wertet damit Auskühlen und Aufheizen aus.",
+  "heating.system": "Fußbodenheizung ist träge: die Analyse wartet nach der Pause 4 Stunden und erwartet das Aufheizen in 3 Stunden, der Abgleich läuft über den Heizkreisverteiler. Heizkörper reagieren schneller (2 bzw. 1 Stunde), der Abgleich läuft über Thermostatventile und deren Voreinstellung.",
+  "heating.pause_from": "Zeitraum, in dem die Heizung nachts pausiert oder absenkt. Die Heizungs-Analyse wertet damit Auskühlen und Aufheizen aus.",
   "alerts.builtin.heizanalyse": "Meldet einmal, wenn die Heizungs-Analyse eine Empfehlung hat (z. B. Heizkurve flacher, Pause kürzer, Räume abgleichen). Details auf der Seite „Klima“ unten.",
 
   /* Wasser und Gas */
