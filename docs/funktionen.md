@@ -139,13 +139,17 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   bzw. PV + Netz − Speicher), Verlauf der letzten 30 Nächte, Schnitt der letzten 3 Nächte gegen die 4 Wochen davor und
   den 5 größten Verbrauchern heute bzw. gestern mit Kosten (Geräte aus „Einzelne Geräte“ im Energie-Dashboard, sonst
   alle Energiezähler mit Gerät). Steigt die Grundlast deutlich (Standard: 20 % und 40 W), kommt ein Hinweis.
-- **Heizungs-Analyse:** Karte unten auf der Klimaseite für träge Heizungen wie die Fußbodenheizung. Aus den
+- **Heizungs-Analyse:** Karte unten auf der Klimaseite für Fußbodenheizung (Vorgabe) oder Heizkörper. Aus den
   Stundenwerten der letzten 30 Tage (Langzeitstatistik der Raumtemperaturen und des Außenfühlers, nur Tage mit Außen
   im Mittel unter 15 °C) je Raum: Abweichung vom Soll tagsüber, Auskühlung in der Heizpause (Einstellungen →
   Haustechnik → Heizung, Standard 22–5 Uhr) und wann der Raum morgens wieder im Ziel ist, dazu die Abweichung des
   Hauses je Außenklasse (unter 0, 0–5, 5–10, über 10 °C). Daraus Empfehlungen: Heizkurve steiler/flacher (mit
   Steilheit der Heizkurve, falls bekannt), Niveau anheben/absenken, Heizpause früher beenden (ggf. nur bei Frost)
-  oder früher beginnen und Heizkreise am Verteiler abgleichen. Jede Empfehlung kommt auch als Hinweis.
+  oder früher beginnen und Heizkreise am Verteiler abgleichen. Jede Empfehlung kommt auch als Hinweis. Die Heizungsart
+  (Einstellungen → Haustechnik → Heizung) passt die Trägheit an: Fußbodenheizung zählt den Tag ab 4 Stunden nach der
+  Pause und erwartet das Aufheizen in 3 Stunden, Heizkörper ab 2 Stunden und in 1 Stunde. Bei Heizkörpern rechnet das
+  Niveau mit 3 statt 2 K Vorlauf je K Raum, Kurven-Tipps erinnern an weit offene Thermostatventile, und der Abgleich
+  empfiehlt Thermostatventil bzw. Voreinstellung höher/niedriger statt Durchfluss am Heizkreisverteiler.
 - **PV-Ertrag gegen Prognose:** der Ertrag seit Mitternacht neben der Stundenprognose bis jetzt („heute bisher 3,1
   von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
   erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.

@@ -1,5 +1,5 @@
-/* Haus Visualisierung – Karte „Heizungs-Analyse“ auf der Klimaseite: Empfehlungen für träge Heizungen (Fußbodenheizung)
- * aus Raumabweichungen, Außentemperatur und Nachtpause. Gerechnet wird nur im Backend (heizanalyse.py, Befehl
+/* Haus Visualisierung – Karte „Heizungs-Analyse“ auf der Klimaseite: Empfehlungen für Fußbodenheizung oder Heizkörper
+ * (Einstellung heating.system) aus Raumabweichungen, Außentemperatur und Nachtpause. Gerechnet wird nur im Backend (heizanalyse.py, Befehl
  * heiz_analyse), ebenso die Hinweise im Alarmmanager (Regel „heizanalyse“); hier wird nur angezeigt. */
 
 import { esc, icon, NF1, setHtml } from "./grundlagen.js";
@@ -87,7 +87,7 @@ function updateHa(el, ctx, force = false) {
   if (!D) { if (!REC.loading) setHtml(body, `<div class="hamsg">${icon("mdi:alert-circle-outline")}Heizungs-Analyse nicht verfügbar.</div>`); return; }
   el._d = D;
   const [pf, pt] = D.pause || [22, 5];
-  if (sub) sub.textContent = `${D.days || 0} Heiztage · ${pf === pt ? "ohne Nachtpause" : `Pause ${pf}–${pt} Uhr`}`;
+  if (sub) sub.textContent = `${D.days || 0} Heiztage · ${D.system === "hk" ? "Heizkörper · " : ""}${pf === pt ? "ohne Nachtpause" : `Pause ${pf}–${pt} Uhr`}`;
   setHtml(body, bodyHTML(D));
 }
 

@@ -94,9 +94,30 @@ def test_empfehlungen() -> None:
     assert recommend(few, 22, 5, None) == []
 
 
+def test_empfehlungen_heizkoerper() -> None:
+    # Aufheizen in 2 h: bei Fußbodenheizung in Ordnung, bei Heizkörpern zu lang (Ziel 1 h)
+    rooms = _rooms({"Wohnen": {"1": 0.0}}, rec=2.0)
+    assert recommend(rooms, 22, 5, None) == []
+    r = recommend(rooms, 22, 5, None, "hk")
+    assert [x["key"] for x in r] == ["pause"] and "um 4 Uhr" in r[0]["text"]
+    # Niveau: Richtwert 3 K Vorlauf je K Raum, Hinweis auf Thermostatventile
+    r = recommend(_rooms({"Wohnen": {"1": -1.0, "2": -1.0}}), 22, 5, {"slope": 1.2, "level": 0}, "hk")
+    assert r[0]["key"] == "niveau" and "von ±0,0 auf +3,0 K" in r[0]["text"] and "Thermostatventile" in r[0]["text"]
+    # Abgleich über Thermostatventile statt Heizkreisverteiler
+    r = recommend(_rooms({"Wohnen": {"1": 0.2}, "Bad": {"1": 0.1}, "Kind": {"1": -1.0}}, rec=1.0), 22, 5, None, "hk")
+    assert r[0]["title"] == "Heizkörper angleichen" and "höher stellen: Kind" in r[0]["text"] and "Verteiler" not in r[0]["text"]
+    # Einschwingzeit nach der Pause: Heizkörper zählen den Tag schon ab 7 Uhr
+    dt_util.set_default_time_zone(TZ)
+    days = _days(6, datetime(2026, 12, 8, tzinfo=TZ))
+    temps = _series(days, 21.0, lambda d: 21.0, lambda d: 19.5, lambda d: 4)
+    out = {t: 2.0 for t in temps}
+    assert analyse_days(temps, out, 21.0, days, 22, 5, 2)[-1]["dev"] < analyse_days(temps, out, 21.0, days, 22, 5)[-1]["dev"]
+
+
 def test_einstellungen_pause() -> None:
-    L = sanitize({"heating": {"pause_from": 21, "pause_to": "x"}, "alerts": {"builtin": {"heizanalyse": False}}})
-    assert L["heating"]["pause_from"] == 21 and L["heating"]["pause_to"] == 5
+    L = sanitize({"heating": {"pause_from": 21, "pause_to": "x", "system": "hk"}, "alerts": {"builtin": {"heizanalyse": False}}})
+    assert L["heating"]["pause_from"] == 21 and L["heating"]["pause_to"] == 5 and L["heating"]["system"] == "hk"
+    assert sanitize({"heating": {"system": "luft"}})["heating"]["system"] == "fbh"
     assert L["alerts"]["builtin"]["heizanalyse"] is False
     assert sanitize({})["heating"]["pause_from"] == 22
 
