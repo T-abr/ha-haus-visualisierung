@@ -319,7 +319,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Bildschirmschoner** mit Uhr, Wetter, Hausmodus, Meldungen, Müllabfuhr und Haushaltsgeräten (Elemente,
   Innentemperatur, Uhrgröße und Nachtzeit einstellbar, gilt auch für die Wanddisplays).
 - **Fotos im Bildschirmschoner** aus Apple Fotos: geteiltes iCloud-Album mit „Öffentliche Website“, Link unter
-  Einstellungen → Geräte → Wandpanel (oder im Assistenten). Die Integration holt die Bilder alle 6 Stunden und
+  Einstellungen → Geräte → Wandpanel (oder im Assistenten). Die Integration holt die Bilder einmal je Nacht (3 Uhr) und
   speichert sie unter `/config/haus_visualisierung/fotos`, höchstens 1920 px an der langen Kante (größere werden
   verkleinert); Querformat läuft als Vollbild mit langsamem Zoom, Hochformat im Rahmen vor weichgezeichnetem
   Hintergrund. Nachts keine Fotos. Die Beschriftung zeigt Titel, Aufnahmeort und Datum: Den Ortsnamen zu den
