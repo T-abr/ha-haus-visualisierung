@@ -2755,6 +2755,44 @@ def musik():
     fav.locator(".msfb", has_text="Radio Bob").click(); mp.wait_for_timeout(400)
     check("MU: „Überall“ schaltet alle Player zusammen und spielt", len(mp.evaluate("window.__api.hass.states['media_player.kuche_ma'].attributes.group_members")) == 2)
     mp.locator(f"{P} .msgrpb [data-act=ms-unjoin]").click(); mp.wait_for_timeout(300)
+    # Gruppen-Player von Music Assistant: eingeschaltet ein Block mit dessen Namen, Favoriten spielen auf der Gruppe
+    mp.evaluate("""(ft) => { const a = window.__api;
+      a.add('media_player.ma_gruppe', 'playing', { friendly_name: 'Erdgeschoss', supported_features: ft, volume_level: 0.3, mass_player_type: 'group',
+        active_queue: 'grp1', group_members: ['media_player.wohnzimmer_sonos_2', 'media_player.kuche_ma'] }, null, { platform: 'music_assistant' });
+      a.set('media_player.wohnzimmer_sonos_2', 'playing', { active_queue: 'grp1', group_members: [] });
+      a.set('media_player.kuche_ma', 'playing', { active_queue: 'grp1', group_members: [] });
+      const p = document.querySelector('haus-visualisierung-panel'); p._model = null; p._dirty = true; p._schedule(); }""", ft); mp.wait_for_timeout(500)
+    mp.evaluate(f"{LP}._go('musik')"); mp.wait_for_timeout(500)
+    grp = mp.locator(f"{P} .msgrpb")
+    check("MU: Gruppen-Player – ein Block „Erdgeschoss“ mit beiden Lautsprechern, ohne eigene Kachel", grp.count() == 1 and grp.locator(".msgh b").inner_text() == "Erdgeschoss"
+          and "Wohnzimmer Sonos + Küche" in grp.locator(".msgh small").inner_text() and grp.locator(".mstile").count() == 2
+          and mp.locator(f'{P} .mstile[data-eid="media_player.ma_gruppe"]').count() == 0)
+    check("MU: Gruppen-Player – Lautstärke der Gruppe, Ausschalten statt Trennen", grp.locator(".msgv [data-act=vol]").first.get_attribute("data-vol") == "media_player.ma_gruppe"
+          and grp.locator("[data-act=ms-power]").count() == 1 and grp.locator("[data-act=ms-unjoin]").count() == 0)
+    check("MU: Gruppen-Player – ein Chip „Erdgeschoss“ unter „Abspielen in“", fav.locator(".mstgt .mschip", has_text="Erdgeschoss").count() == 1
+          and fav.locator(".mstgt .mschip", has_text="Küche").count() == 0)
+    fav.locator(".mstgt .mschip", has_text="Erdgeschoss").click(); mp.wait_for_timeout(200)
+    fav.locator(".msfb", has_text="Radio Bob").click(); mp.wait_for_timeout(300)
+    log = mp.evaluate("window.__api.log")
+    pm = [x for x in log if x[0] == "music_assistant" and x[1] == "play_media"]
+    check("MU: Gruppen-Player – Favorit spielt auf der Gruppe", bool(pm) and pm[-1][2].get("entity_id") == "media_player.ma_gruppe")
+    grp.locator("[data-act=ms-power]").click(); mp.wait_for_timeout(200)
+    # Music Assistant gibt die Lautsprecher beim Ausschalten der Gruppe frei
+    mp.evaluate("""() => { const a = window.__api; for (const e of ['media_player.wohnzimmer_sonos_2', 'media_player.kuche_ma']) a.set(e, 'paused', { active_queue: null }); }"""); mp.wait_for_timeout(300)
+    check("MU: Gruppen-Player aus – Lautsprecher wieder einzeln, Gruppe als Kachel", mp.locator(f"{P} .msgrpb").count() == 0
+          and mp.locator(f'{P} .mstile[data-eid="media_player.ma_gruppe"]').count() == 1)
+    # gemeinsame Warteschlange ohne Gruppen-Player (z. B. in Music Assistant zusammengeschaltet): trotzdem ein Block
+    mp.evaluate("""() => { const a = window.__api; a.set('media_player.wohnzimmer_sonos_2', 'playing', { active_queue: 'wz' });
+      a.set('media_player.kuche_ma', 'playing', { active_queue: 'wz' }); }"""); mp.wait_for_timeout(400)
+    check("MU: gleiche Warteschlange – beide als Gruppe", mp.locator(f"{P} .msgrpb").count() == 1 and mp.locator(f"{P} .msgrpb .mstile").count() == 2)
+    mp.evaluate("""() => { const a = window.__api; a.set('media_player.kuche_ma', 'idle', { active_queue: null }); a.set('media_player.wohnzimmer_sonos_2', 'paused', { active_queue: null });
+      a.set('media_player.ma_gruppe', 'off'); }"""); mp.wait_for_timeout(300)
+    # Favoriten leer: Hinweis auf den Benutzer von Music Assistant
+    mp.evaluate("() => { const a = window.__api; a.musikFavs = []; a.musikInfo = { ma: true, n: 0, user: '' }; }")
+    fav.locator("[data-act=ms-reload]").click(); mp.wait_for_timeout(400)
+    check("MU: keine Favoriten – Hinweis auf den Benutzer in Music Assistant", "Benutzer" in fav.locator(".msnone").inner_text())
+    mp.evaluate("() => { const a = window.__api; a.musikFavs = [{ n: 'Radio Bob', id: 'library://radio/1', t: 'radio', q: 'ma', bild: '' }, { n: 'Eigener Stream', id: 'https://x/s.mp3', t: 'music', q: 'ha', bild: '' }]; a.musikInfo = {}; }")
+    fav.locator("[data-act=ms-reload]").click(); mp.wait_for_timeout(300)
     mp.evaluate(f"{LP}._go('')"); mp.wait_for_timeout(400)
     check("MU: Mini-Player bleibt bei Pause (mit Titel) und zeigt Play", head.is_visible() and head.locator("[data-ms=play] ha-icon").get_attribute("icon") == "mdi:play")
     # Bildschirmschoner
@@ -2771,7 +2809,8 @@ def musik():
     # Einstellungen: Fernseher ausblenden, Mini-Player aus
     mp.evaluate(f"{LP}._go('einstellungen/musik-und-medien')"); mp.wait_for_timeout(500); auf(mp)
     sec = mp.locator(f"{P} .set[data-sec=musik]")
-    check("MU: Einstellungen – eine Zeile je Player", sec.locator("select[data-ms-kind]").count() == 4)
+    check("MU: Einstellungen – eine Zeile je Player", sec.locator("select[data-ms-kind]").count() == 5)
+    sec.locator('input[data-set="musik.ma_user"]').fill("tobias")
     check("MU: Einstellungen – Zwilling als „ausgeblendet“ erkennbar", "Zwilling" in sec.locator('select[data-ms-kind="media_player.wohnzimmer_sonos"]').inner_text())
     sec.locator('select[data-ms-kind="media_player.wohnzimmer_tv"]').select_option("-"); mp.wait_for_timeout(200)
     sec = mp.locator(f"{P} .set[data-sec=musik]")
@@ -2783,9 +2822,9 @@ def musik():
     mp.locator(f"{P} [data-act=s-save]").click(); mp.wait_for_timeout(400)
     saved = mp.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.musik)")
     check("MU: gespeichert (Art, Mini-Player, Hausmodus, Favorit)", saved and saved["players"].get("media_player.wohnzimmer_tv") == "-" and saved["mini"] is False
-          and saved["pause_modes"] == ["abwesend"] and saved["favs"][0]["id"] == "https://bob/stream.mp3")
+          and saved["pause_modes"] == ["abwesend"] and saved["favs"][0]["id"] == "https://bob/stream.mp3" and saved.get("ma_user") == "tobias")
     mp.evaluate(f"{LP}._go('musik')"); mp.wait_for_timeout(500)
-    check("MU: ausgeblendeter Fernseher fehlt", mp.locator(f"{P} .mstile").count() == 2 and mp.locator(f"{P} .mstv").count() == 0)
+    check("MU: ausgeblendeter Fernseher fehlt", mp.locator(f"{P} .mstile").count() == 3 and mp.locator(f"{P} .mstv").count() == 0)
     check("MU: Mini-Player aus", mp.locator(f"{P} .mshead").count() == 0)
     # Handy
     mp.set_viewport_size({"width": 390, "height": 844}); mp.wait_for_timeout(400)

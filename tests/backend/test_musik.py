@@ -19,14 +19,14 @@ FT = 1 | 4 | 8 | 16 | 32 | 512 | 16384 | 524288
 
 def test_standard_und_pruefung() -> None:
     m = sanitize({})["musik"]
-    assert m["enabled"] is True and m["bell"] == "leiser" and m["bell_vol"] == 10 and m["pause_modes"] == [] and m["favs"] == []
+    assert m["enabled"] is True and m["ma_user"] == "" and m["bell"] == "leiser" and m["bell_vol"] == 10 and m["pause_modes"] == [] and m["favs"] == []
     m = sanitize({"musik": {
-        "mini": False, "evil": 1, "bell": "laut", "bell_vol": 99, "bell_s": 1, "pause_modes": ["abwesend", "quatsch", "urlaub"],
+        "mini": False, "evil": 1, "ma_user": "  tobias ", "bell": "laut", "bell_vol": 99, "bell_s": 1, "pause_modes": ["abwesend", "quatsch", "urlaub"],
         "players": {"media_player.tv": "tv", "media_player.x": "radio", "light.y": "musik", "media_player.alt": "-"},
         "favs": [{"n": "Radio Bob", "id": "https://stream.example/bob.mp3", "t": "music"}, {"n": "ohne"}, "x",
                  {"id": "spotify:playlist:1", "t": "unsinn"}],
     }})["musik"]
-    assert m["mini"] is False and "evil" not in m and m["bell"] == "leiser" and m["bell_vol"] == 50 and m["bell_s"] == 10
+    assert m["mini"] is False and "evil" not in m and m["ma_user"] == "tobias" and m["bell"] == "leiser" and m["bell_vol"] == 50 and m["bell_s"] == 10
     assert m["pause_modes"] == ["abwesend", "urlaub"]
     assert m["players"] == {"media_player.tv": "tv", "media_player.alt": "-"}
     assert m["favs"] == [{"n": "Radio Bob", "id": "https://stream.example/bob.mp3", "t": "music"},
@@ -66,7 +66,8 @@ async def test_erkennung(hass: HomeAssistant) -> None:
     by = {r["eid"]: r for r in rows}
     # Zwillinge fallen weg, Music Assistant übernimmt den Raum; Fernseher zuletzt
     assert [r["eid"] for r in rows] == [H["ma_k"], H["ma"], H["tv"]]
-    assert by[H["ma"]] == {"eid": H["ma"], "name": "Wohnzimmer Player", "kind": "musik", "ma": True, "area": wohn}
+    assert by[H["ma"]] == {"eid": H["ma"], "name": "Wohnzimmer Player", "kind": "musik", "ma": True, "area": wohn, "mid": "RINCON_1"}
+    assert "mid" not in by[H["tv"]] and not any(r.get("grp") for r in rows)
     assert by[H["ma_k"]]["area"] == kueche and by[H["tv"]]["kind"] == "tv"
     # ausdrücklich eingetragen: Zwilling bleibt; „-“ blendet aus; ausgeschaltet: nichts
     rows = players(hass, {"musik": {"players": {H["sonos"]: "musik", H["tv"]: "-"}}})
@@ -140,7 +141,37 @@ async def test_befehl_musik_mit_favoriten(hass: HomeAssistant, hass_ws_client) -
     await ws.send_json({"id": 2, "type": f"{DOMAIN}/musik"})
     await ws.receive_json()
     assert len(lib) == n
+    assert "username" not in lib[0].data and res["fav_info"] == {"ma": True, "n": 6, "user": ""}
     ma.mock_state(hass, ConfigEntryState.NOT_LOADED)  # sonst lädt das Aufräumen die echte Integration
+
+
+async def test_favoriten_eines_benutzers_und_gruppen_player(hass: HomeAssistant, hass_ws_client) -> None:
+    """Music Assistant ab 2.7: Favoriten je Benutzer (``username``); Gruppen-Player bekommen ``grp``."""
+    H = _house(hass)
+    grp = _player(hass, er.async_get(hass), MA_PLATFORM, "ugp_erdgeschoss", "erdgeschoss", "playing",
+                  {"friendly_name": "Erdgeschoss", "mass_player_type": "group", "group_members": [H["ma"], H["ma_k"]]})
+    ma = MockConfigEntry(domain=MA_PLATFORM, title="Music Assistant")
+    ma.add_to_hass(hass)
+    ma.mock_state(hass, ConfigEntryState.LOADED)
+    lib = async_mock_service(hass, MA_PLATFORM, "get_library", supports_response=SupportsResponse.ONLY, response={"items": []})
+    await _setup(hass)
+    _FAV.update(at=0.0, items=[], task=None)
+    store = hass.data[DOMAIN]["store"]
+    await store.async_save({"musik": {"ma_user": "tobias"}})
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": f"{DOMAIN}/musik"})
+    res = (await ws.receive_json())["result"]
+    assert lib and all(c.data["username"] == "tobias" for c in lib)
+    assert res["favs"] == [] and res["fav_info"] == {"ma": True, "n": 0, "user": "tobias"}
+    by = {r["eid"]: r for r in res["players"]}
+    assert by[grp]["grp"] is True and by[grp]["mid"] == "ugp_erdgeschoss"
+    # anderer Benutzer: sofort neu abfragen statt den Zwischenspeicher zu nehmen
+    n = len(lib)
+    await store.async_save({"musik": {"ma_user": "anna"}})
+    await ws.send_json({"id": 2, "type": f"{DOMAIN}/musik"})
+    await ws.receive_json()
+    assert len(lib) > n and lib[-1].data["username"] == "anna"
+    ma.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
 async def test_favoriten_ohne_geladenes_music_assistant(hass: HomeAssistant, hass_ws_client) -> None:

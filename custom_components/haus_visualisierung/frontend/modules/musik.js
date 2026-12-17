@@ -230,7 +230,7 @@ function msLoad(h, neu = false) {
   if (!neu && DATA && Date.now() - DATA.at < RELOAD_MS) return;
   LOADING = true;
   Promise.resolve().then(() => h.callWS({ type: `${DOMAIN}/musik`, neu }))
-    .then((r) => { DATA = { players: Array.isArray(r && r.players) ? r.players : null, favs: Array.isArray(r && r.favs) ? r.favs : [], at: Date.now() }; })
+    .then((r) => { DATA = { players: Array.isArray(r && r.players) ? r.players : null, favs: Array.isArray(r && r.favs) ? r.favs : [], info: (r && r.fav_info) || {}, at: Date.now() }; })
     .catch(() => { DATA = { players: null, favs: [], at: Date.now() }; })
     .finally(() => { LOADING = false; notify(); });
 }
@@ -367,19 +367,44 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 const stateTxt = (st) => STATE_TXT[st ? st.state : "unavailable"] || (st ? st.state : "");
 const platOf = (h, x) => ((h.entities || {})[x.eid] || {}).platform || (x.ma ? MA : "");
 
-/** Gruppen der Musik-Player: Map Leiter → [Leiter, Mitglieder …], nur Player der Visualisierung, ab zwei */
+/** Gruppen der Musik-Player: Map Leiter → [Leiter, Mitglieder …], nur Player der Visualisierung, ab zwei. Erkannt werden
+ * 1. eingeschaltete Gruppen-Player von Music Assistant (mass_player_type „group“, Leiter = der Gruppen-Player selbst),
+ * 2. Player von Music Assistant, die dieselbe Warteschlange spielen (active_queue, Leiter = Player mit dieser ID),
+ * 3. gekoppelte Player (group_members, Leiter = erster Eintrag). */
 function groupsOf(h, rows) {
   const ids = new Set(rows.map((r) => r.eid)), seen = new Set(), out = new Map();
-  for (const r of rows) {
-    if (seen.has(r.eid)) continue;
-    const gm = ((h.states[r.eid] || {}).attributes || {}).group_members || [];
-    const list = [...new Set(gm)].filter((e) => ids.has(e) && !seen.has(e));
-    if (list.length < 2) continue;
+  const attr = (e) => ((h.states[e] || {}).attributes || {});
+  const add = (list) => {
+    list = [...new Set(list)].filter((e) => ids.has(e) && !seen.has(e));
+    if (list.length < 2) return;
     list.forEach((e) => seen.add(e));
     out.set(list[0], list);
+  };
+  for (const r of rows) {
+    if (isGrp(h, r) && !isUnav(h.states[r.eid]) && h.states[r.eid].state !== "off") add([r.eid, ...(attr(r.eid).group_members || [])]);
   }
+  const queues = new Map();
+  for (const r of rows) {
+    const st = h.states[r.eid], q = r.ma && attr(r.eid).active_queue;
+    if (!q || seen.has(r.eid) || isUnav(st) || ["off", "idle"].includes(st.state)) continue;
+    if (!queues.has(q)) queues.set(q, []);
+    queues.get(q).push(r);
+  }
+  for (const [q, list] of queues) {
+    if (list.length < 2) continue;
+    const lead = list.find((r) => r.mid === q) || list.find((r) => (attr(r.eid).group_members || []).length > 1) || list[0];
+    add([lead.eid, ...list.map((r) => r.eid)]);
+  }
+  for (const r of rows) if (!seen.has(r.eid) && !isGrp(h, r)) add(attr(r.eid).group_members || []);  // ausgeschalteter Gruppen-Player: keine Gruppe
   return out;
 }
+/** Gruppen-Player von Music Assistant (eigene Entität für mehrere Lautsprecher) */
+const isGrp = (h, r) => !!(r && (r.grp || (r.ma && ((h.states[r.eid] || {}).attributes || {}).mass_player_type === "group")));
+/** Name einer Gruppe: Name des Gruppen-Players, sonst die Namen der Mitglieder */
+const groupName = (h, rows, list) => {
+  const lead = rows.find((x) => x.eid === list[0]);
+  return isGrp(h, lead) ? lead.name : namesOf(rows, list).join(" + ");
+};
 function leaderOf(groups, eid) {
   for (const [l, list] of groups) if (list.includes(eid)) return l;
   return eid;
@@ -387,9 +412,9 @@ function leaderOf(groups, eid) {
 const namesOf = (rows, list) => list.map((e) => (rows.find((x) => x.eid === e) || { name: e }).name);
 /** Player, die sich zu r dazuschalten lassen (gleiche Integration, können Gruppen) */
 function partnersOf(h, rows, r) {
-  if (!r || !feat(h.states[r.eid], F.GROUP)) return [];
+  if (!r || isGrp(h, r) || !feat(h.states[r.eid], F.GROUP)) return [];  // Gruppen-Player: Mitglieder legt Music Assistant fest
   const mine = platOf(h, r);
-  return rows.filter((x) => x.eid !== r.eid && platOf(h, x) === mine && feat(h.states[x.eid], F.GROUP) && !isUnav(h.states[x.eid])).map((x) => x.eid);
+  return rows.filter((x) => x.eid !== r.eid && !isGrp(h, x) && platOf(h, x) === mine && feat(h.states[x.eid], F.GROUP) && !isUnav(h.states[x.eid])).map((x) => x.eid);
 }
 /** Player auf der Bühne: gewählter, sonst laufender, sonst wie Mini-Player */
 function stageOf(h, L) {
@@ -437,12 +462,19 @@ function tileHTML(r) {
       <button class="btn mspb" data-act="media" data-svc="media_play_pause" data-eid="${e}" data-ms="play" title="Wiedergabe oder Pause" aria-label="Wiedergabe oder Pause">${icon("mdi:play")}</button></div>
     ${volHTML(r.eid)}</div>`;
 }
-function grpHTML(rows, list) {
-  const by = new Map(rows.map((r) => [r.eid, r]));
-  return `<div class="msgrpb" data-g="${esc(list[0])}"><div class="msgh">${icon("mdi:link-variant")}<b>${esc(namesOf(rows, list).join(" + "))}</b><small>Gruppe</small><span class="sp"></span>
-      <button class="mschip" data-act="ms-unjoin" data-eids="${esc(list.slice(1).join(","))}" title="Gruppe auflösen">${icon("mdi:link-variant-off")}Trennen</button></div>
-    <div class="mspgrid">${list.map((e) => (by.has(e) ? tileHTML(by.get(e)) : "")).join("")}</div>
-    <div class="msvol msgv"><small>Gemeinsam</small>${icon("mdi:volume-high")}<button class="btn sm" data-act="vol" data-d="-1" data-vol="${esc(list.join(","))}" title="Leiser" aria-label="Gruppe leiser">${icon("mdi:minus")}</button><span class="msvv"></span><button class="btn sm" data-act="vol" data-d="1" data-vol="${esc(list.join(","))}" title="Lauter" aria-label="Gruppe lauter">${icon("mdi:plus")}</button></div></div>`;
+/** Gruppe als ein Block. Gruppen-Player von Music Assistant: Name und Lautstärke der Gruppe, Kacheln nur der Mitglieder,
+ * „Ausschalten“ statt „Trennen“ (der Gruppen-Player bleibt in Music Assistant bestehen). */
+function grpHTML(h, rows, list) {
+  const by = new Map(rows.map((r) => [r.eid, r])), grp = isGrp(h, by.get(list[0]));
+  const tiles = grp ? list.slice(1) : list, vol = grp ? [list[0]] : list;
+  const name = grp ? `<b>${esc(by.get(list[0]).name)}</b><small>${esc(namesOf(rows, tiles).join(" + "))}</small>` : `<b>${esc(namesOf(rows, list).join(" + "))}</b><small>Gruppe</small>`;
+  const off = grp
+    ? `<button class="mschip" data-act="ms-power" data-eid="${esc(list[0])}" title="Gruppe ausschalten">${icon("mdi:power")}Ausschalten</button>`
+    : `<button class="mschip" data-act="ms-unjoin" data-eids="${esc(list.slice(1).join(","))}" title="Gruppe auflösen">${icon("mdi:link-variant-off")}Trennen</button>`;
+  return `<div class="msgrpb" data-g="${esc(list[0])}"><div class="msgh"${grp ? ` data-act="ms-stage" data-eid="${esc(list[0])}" role="button" tabindex="0" title="Gruppe groß anzeigen"` : ""}>${icon(grp ? "mdi:speaker-multiple" : "mdi:link-variant")}${name}<span class="sp"></span>
+      ${off}</div>
+    <div class="mspgrid">${tiles.map((e) => (by.has(e) ? tileHTML(by.get(e)) : "")).join("")}</div>
+    <div class="msvol msgv"><small>Gemeinsam</small>${icon("mdi:volume-high")}<button class="btn sm" data-act="vol" data-d="-1" data-vol="${esc(vol.join(","))}" title="Leiser" aria-label="Gruppe leiser">${icon("mdi:minus")}</button><span class="msvv"></span><button class="btn sm" data-act="vol" data-d="1" data-vol="${esc(vol.join(","))}" title="Lauter" aria-label="Gruppe lauter">${icon("mdi:plus")}</button></div></div>`;
 }
 
 function msPageHTML(p) {
@@ -520,7 +552,7 @@ function updateStage(el, ctx) {
   updatePlayer(el, ctx);
   const st = h.states[r.eid], rows = msMusic(h, L, false), groups = groupsOf(h, rows);
   const list = groups.get(leaderOf(groups, r.eid)) || [r.eid], off = isUnav(st) || st.state === "off";
-  setText(el, ".msct", `${isPlaying(st) ? "Läuft gerade" : cap(stateTxt(st))} · ${namesOf(rows, list).join(" + ")}`);
+  setText(el, ".msct", `${isPlaying(st) ? "Läuft gerade" : cap(stateTxt(st))} · ${groupName(h, rows, list)}`);
   setHidden(el.querySelector(".mscrumb .msma"), !r.ma);
   if (!el.querySelector(".mstitle").textContent) setText(el, ".mstitle", off ? r.name : "Gerade keine Musik");
   const url = coverOf(st), bg = el.querySelector(".msbg"), want = url ? `url("${url.replace(/["\\]/g, "\\$&")}")` : "";
@@ -540,18 +572,21 @@ function updateTileMs(t, h, sel) {
 function updateFloorMs(el, ctx) {
   useCss(STIL);
   const h = ctx._hass, L = ctx._layout, rows = msMusic(h, L, false), groups = groupsOf(h, rows);
-  const f = floorsOf(ctx, rows).find((x) => x.id === el.dataset.floor), items = [];
+  const all = floorsOf(ctx, rows), f = all.find((x) => x.id === el.dataset.floor), items = [];
+  // Gruppe in der Etage ihres ersten Mitglieds mit Raum (Gruppen-Player haben meist keinen Raum)
+  const placed = new Map(all.filter((x) => x.id !== "_ms").flatMap((x) => x.rows.map((r) => [r.eid, x.id])));
+  const home = (list) => list.find((e) => placed.has(e)) || list[0];
   for (const r of f ? f.rows : []) {
     const l = leaderOf(groups, r.eid);
     if (!groups.has(l)) items.push([r.eid]);
-    else if (l === r.eid) items.push(groups.get(l));
+    else if (home(groups.get(l)) === r.eid) items.push(groups.get(l));
   }
   setHidden(el, !items.length);
   const grid = el.querySelector(":scope>.mspgrid"), key = items.map((i) => i.join("+")).join("|");
   if (grid && grid._k !== key) {
     grid._k = key;
     const by = new Map(rows.map((r) => [r.eid, r]));
-    grid.innerHTML = items.map((i) => (i.length > 1 ? grpHTML(rows, i) : tileHTML(by.get(i[0])))).join("");
+    grid.innerHTML = items.map((i) => (i.length > 1 ? grpHTML(h, rows, i) : tileHTML(by.get(i[0])))).join("");
   }
   const sel = (stageOf(h, L) || {}).eid;
   el.querySelectorAll(".mstile").forEach((t) => updateTileMs(t, h, sel));
@@ -589,15 +624,17 @@ function favsFor(r) {
 }
 /** Ziel der Favoriten: gewählter Player („*“ = überall, mit dem Player der Bühne), sonst der der Bühne */
 function targetOf(h, L) {
-  const rows = msMusic(h, L, false);
-  return (TARGET !== "*" && rows.find((r) => r.eid === TARGET)) || stageOf(h, L) || null;
+  const rows = msMusic(h, L, false), r = (TARGET !== "*" && rows.find((x) => x.eid === TARGET)) || stageOf(h, L) || null;
+  // gehört der Player zu einer Gruppe, spielt der Favorit auf der ganzen Gruppe
+  const l = r && leaderOf(groupsOf(h, rows), r.eid);
+  return (l && rows.find((x) => x.eid === l)) || r;
 }
 /** Raum-Chips „Abspielen in“: Gruppen als ein Chip, dazu „Überall“ */
 function targetsOf(h, L) {
   const rows = msMusic(h, L, false), groups = groupsOf(h, rows), out = [];
   for (const r of rows) {
     if (leaderOf(groups, r.eid) !== r.eid) continue;
-    out.push({ eid: r.eid, name: namesOf(rows, groups.get(r.eid) || [r.eid]).join(" + ") });
+    out.push({ eid: r.eid, name: groupName(h, rows, groups.get(r.eid) || [r.eid]) });
   }
   if (partnersOf(h, rows, targetOf(h, L)).length) out.push({ eid: "*", name: "Überall", all: true });
   return out;
@@ -620,7 +657,9 @@ function updateFavs(el, ctx) {
   const list = all.filter((f) => !TAB || favKind(f) === TAB);
   if (!list.length) {
     const any = (DATA.favs || []).length;
-    setHtml(box, `<span class="msnone">${any ? "Die Favoriten von Music Assistant spielen nur auf Playern von Music Assistant." : "Noch keine Favoriten. In Music Assistant Sender, Playlists, Alben, Künstler oder Titel mit ♥ markieren oder unter Einstellungen → Musik und Medien eigene eintragen."}</span>`);
+    const info = DATA.info || {}, user = info.user ? `Music Assistant meldet für den Benutzer „${info.user}“ keine Favoriten. Stimmt der Name unter Einstellungen → Musik und Medien?`
+      : "Music Assistant meldet keine Favoriten. Seit Version 2.7 hat dort jeder Benutzer eigene Favoriten: unter Einstellungen → Musik und Medien deinen Benutzer von Music Assistant eintragen.";
+    setHtml(box, `<span class="msnone">${esc(any ? "Die Favoriten von Music Assistant spielen nur auf Playern von Music Assistant." : info.ma ? user : "Noch keine Favoriten. In Music Assistant Sender, Playlists, Alben, Künstler oder Titel mit ♥ markieren oder unter Einstellungen → Musik und Medien eigene eintragen.")}</span>`);
     return;
   }
   setHtml(box, list.map((f) => {

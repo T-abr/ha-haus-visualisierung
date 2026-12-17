@@ -310,6 +310,7 @@ DEFAULT_LAYOUT: dict = {
         "players": {},                 # {media_player_id: "musik"|"tv"|"-"}, fehlt = automatisch (Fernseher an der Geräteklasse)
         "favs": [],                    # eigene Favoriten [{n, id, t}] für media_player.play_media (Radio-URL, Playlist …)
         "ma_favs": True,               # Favoriten aus Music Assistant (Sender, Playlists, Alben, Künstler, Titel, Podcasts)
+        "ma_user": "",                 # Benutzer in Music Assistant (ab 2.7), dessen Favoriten gelten; leer = der von Home Assistant
         "bell": "leiser",              # beim Klingeln: "leiser" | "pause" | "aus"
         "bell_vol": 10,                # Lautstärke in % beim Klingeln („leiser“)
         "bell_s": 60,                  # so lange (s) bleibt es leiser bzw. pausiert, dann wie vorher

@@ -9,9 +9,14 @@
   den Einstellungen ausdrücklich als Musik oder Fernseher eingetragen.
 - Favoriten: aus Music Assistant (``music_assistant.get_library`` mit ``favorite``: Sender, Playlists, Alben, Künstler,
   Titel, Podcasts; nur für Player von Music Assistant; ist Music Assistant noch nicht geladen oder schlägt der Abruf fehl,
-  wird beim nächsten Mal erneut gefragt statt eine leere Liste zwischenzuspeichern) und eigene (``musik.favs``, gespielt per ``media_player.play_media``).
+  wird beim nächsten Mal erneut gefragt statt eine leere Liste zwischenzuspeichern). Seit Music Assistant 2.7 gehören
+  Bibliothek und Favoriten einem Benutzer: ``musik.ma_user`` fragt die Favoriten dieses Benutzers ab (``username``),
+  sonst die des Benutzers, mit dem Home Assistant angemeldet ist und eigene (``musik.favs``, gespielt per ``media_player.play_media``).
 - Klingel (``klingel.py`` ruft ``async_ring``): laufende Musik leiser bzw. pausieren, nach ``bell_s`` wieder wie vorher.
 - Hausmodus (``mode.py`` ruft ``apply_house_mode``): in den Modi aus ``pause_modes`` alle laufenden Player pausieren.
+- Gruppen: Player von Music Assistant bekommen ``mid`` (Player-ID = unique_id) und ``grp`` (eigener Gruppen-Player,
+  ``mass_player_type`` „group“); das Frontend fasst damit Gruppen-Player, gemeinsam spielende Player (gleiche
+  ``active_queue``) und gekoppelte Player (``group_members``) zu einem Block zusammen (``groupsOf`` in musik.js).
 - ``CoverView``: Cover eines Players verkleinert als JPEG (Wanddisplay, Seite „Musik“), mit dem Zugangsschlüssel der
   Entität wie ``/api/media_player_proxy``.
 """
@@ -90,8 +95,13 @@ def players(hass: HomeAssistant, layout: dict) -> list[dict]:
                 kind = "tv"
             else:
                 kind = "musik"
-        rows.append({"eid": st.entity_id, "name": str(st.name or st.entity_id), "kind": kind, "ma": platform == MA,
-                     "area": area, "uid": _norm(ent.unique_id) if ent is not None else "", "set": st.entity_id in sets})
+        row = {"eid": st.entity_id, "name": str(st.name or st.entity_id), "kind": kind, "ma": platform == MA,
+               "area": area, "uid": _norm(ent.unique_id) if ent is not None else "", "set": st.entity_id in sets}
+        if platform == MA and ent is not None:
+            row["mid"] = str(ent.unique_id)
+            if st.attributes.get("mass_player_type") == "group":
+                row["grp"] = True
+        rows.append(row)
     ma = [r for r in rows if r["ma"]]
     names = {_norm(r["name"]): r for r in ma}
     uids = {r["uid"]: r for r in ma if r["uid"]}
@@ -133,16 +143,32 @@ def pick(hass: HomeAssistant, rows: list[dict], area: str = "") -> dict | None:
 
 
 # ---------- Favoriten ----------
-_FAV: dict[str, Any] = {"at": 0.0, "items": [], "task": None}
+_FAV: dict[str, Any] = {"at": 0.0, "items": [], "task": None, "user": "", "ok": False}
+
+
+def _user(layout: dict) -> str:
+    return str(cfg(layout).get("ma_user") or "").strip()
+
+
+def _check_user(layout: dict) -> None:
+    """Anderer Benutzer in den Einstellungen: Zwischenspeicher verwerfen."""
+    if _FAV["user"] != _user(layout):
+        _FAV.update(at=0.0, items=[], user=_user(layout), ok=False)
+
+
+def fav_info() -> dict:
+    """Stand der Favoriten aus Music Assistant fürs Panel (Hinweis bei leerer Liste)."""
+    return {"ma": _FAV["ok"], "n": len(_FAV["items"]), "user": _FAV["user"]}
 
 
 def favorites_cached(hass: HomeAssistant, layout: dict) -> list[dict]:
     """Favoriten ohne zu warten (Displays): Music Assistant aus dem Zwischenspeicher (holt bei Bedarf im Hintergrund
     neu), dann die eigenen."""
     C = cfg(layout)
+    _check_user(layout)
     if C.get("ma_favs", True) and time.time() - _FAV["at"] > FAV_TTL and not _FAV["task"]:
         _FAV["at"] = time.time()
-        _FAV["task"] = hass.async_create_background_task(_async_load_ma(hass), "haus_musik_favoriten")
+        _FAV["task"] = hass.async_create_background_task(_async_load_ma(hass, _FAV["user"]), "haus_musik_favoriten")
     ma = _FAV["items"] if C.get("ma_favs", True) else []
     return [*ma, *own_favorites(layout)]
 
@@ -154,25 +180,26 @@ def own_favorites(layout: dict) -> list[dict]:
 async def async_favorites(hass: HomeAssistant, layout: dict, neu: bool = False) -> list[dict]:
     """Favoriten fürs Panel (wartet auf Music Assistant, höchstens einmal je FAV_TTL)."""
     C = cfg(layout)
+    _check_user(layout)
     if C.get("ma_favs", True) and (neu or time.time() - _FAV["at"] > FAV_TTL):
         _FAV["at"] = time.time()
-        await _async_load_ma(hass)
+        await _async_load_ma(hass, _FAV["user"])
     return [*(_FAV["items"] if C.get("ma_favs", True) else []), *own_favorites(layout)]
 
 
-async def _async_load_ma(hass: HomeAssistant) -> None:
+async def _async_load_ma(hass: HomeAssistant, user: str = "") -> None:
     try:
         entries = [e for e in hass.config_entries.async_entries(MA) if e.state.value == "loaded"]
         if not entries or not hass.services.has_service(MA, "get_library"):
             # Music Assistant (noch) nicht geladen, z. B. kurz nach dem Start: nichts merken, beim nächsten Mal neu fragen
-            _FAV["items"], _FAV["at"] = [], 0.0
+            _FAV.update(items=[], at=0.0, ok=False)
             return
 
         async def lesen(typ: str) -> list[dict] | None:
             try:
                 res = await hass.services.async_call(MA, "get_library", {
                     "config_entry_id": entries[0].entry_id, "media_type": typ, "favorite": True, "limit": FAV_MAX,
-                    "order_by": "name"}, blocking=True, return_response=True)
+                    "order_by": "name", **({"username": user} if user else {})}, blocking=True, return_response=True)
             except Exception as err:  # noqa: BLE001 – ältere Music-Assistant-Versionen, Server weg
                 _LOGGER.debug("Music Assistant: Favoriten (%s) nicht lesbar: %s", typ, err)
                 return None
@@ -190,6 +217,7 @@ async def _async_load_ma(hass: HomeAssistant) -> None:
             _FAV["at"] = time.time() - FAV_TTL + FAV_RETRY
             return  # bisherige Liste behalten
         _FAV["items"] = [f for t in teile for f in t or []]
+        _FAV["ok"] = True
     finally:
         _FAV["task"] = None
 

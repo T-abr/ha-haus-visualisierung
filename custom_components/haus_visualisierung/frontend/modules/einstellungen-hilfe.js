@@ -282,6 +282,7 @@ const HILFE = {
   "listen.enabled": "Einkaufsliste, Pinnwand und To-do-Listen aus Home Assistant (Integration „Einkaufsliste“ oder „Lokale To-do-Liste“).",
   "listen.saver": "Die ersten offenen Einkäufe als Zeile im Bildschirmschoner.",
   "musik.enabled": "Mediaplayer (Sonos, Music Assistant, Fernseher …) mit Seite „Musik“, Mini-Player und Steuerung in den Räumen.",
+  "musik.ma_user": "Benutzername in Music Assistant, dessen Favoriten (♥) die Visualisierung zeigt. Seit Music Assistant 2.7 hat jeder Benutzer eine eigene Bibliothek; Home Assistant ist dort als eigener Benutzer angemeldet und sieht deine Favoriten sonst nicht.",
   "musik.bell": "Was laufende Musik beim Klingeln tut: weiterspielen, leiser stellen oder pausieren.",
   "musik.bell_vol": "Lautstärke in %, auf die beim Klingeln gesenkt wird.",
   "@Alles pausieren bei": "Hausmodi, bei denen alle Player pausieren, z. B. „Abwesend“ und „Nacht“.",
