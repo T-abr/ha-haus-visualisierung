@@ -253,6 +253,7 @@ DEFAULT_LAYOUT: dict = {
         "parts": {"tank": True, "stove": True, "curve": True, "circuit": True},  # Bausteine der Karte
         "extra": [],                   # Baustein „Werte“: weitere Entitäten (Wärmepumpe, Rücklauf …); leer = Label „Haus Heizung“
         "pause_from": 22, "pause_to": 5,  # Heizungs-Analyse: Heizpause nachts (Uhr; gleich = keine Pause), heizanalyse.py
+        "system": "fbh",               # Heizungsart für die Heizungs-Analyse: "fbh" Fußbodenheizung | "hk" Heizkörper
     },
     "wallpanel": {                 # Wandpanel (welches Gerät eins ist, merkt sich der Browser)
         "saver_min": 5, "black_min": 0, "return_min": 2, "fullscreen": True, "hide_sidebar": True,

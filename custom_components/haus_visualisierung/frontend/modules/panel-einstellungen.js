@@ -78,7 +78,9 @@ const STIL = defCss("panel-einstellungen", `
 /* ====== Eingebettete Panels ====== */
 .lmode{width:auto;min-width:150px}
 /* Schmal (Handy, kleines Tablet) */
-.narrow .savebar{bottom:calc(76px + env(safe-area-inset-bottom))}
+/* Handy: fest über der Navigationsleiste (sticky hing wegen des Innenabstands von .main mitten im Bild) */
+.narrow .savebar{position:fixed;left:calc(var(--hv-rail-left,0px) + 8px);width:calc(var(--hv-rail-width,100%) - 16px);box-sizing:border-box;bottom:calc(74px + env(safe-area-inset-bottom));margin:0}
+.narrow .sgrid{padding-bottom:76px}
 .narrow .savebar .where{display:none}
 .narrow .savebar .msg{min-width:0;font-size:12px}
 .narrow .savebar.dirty .msg{flex:1}
@@ -710,7 +712,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${[["slope", "Steilheit", 0.1, 3, 0.05], ["level", "Niveau K", -15, 15, 0.5], ["room", "Raum °C", 15, 28, 0.5], ["min", "Min °C", 15, 45, 1], ["max", "Max °C", 25, 70, 1], ["limit", "Heizgrenze °C", 5, 25, 1]]
           .map(([k, t, mn, mx, st]) => `<label class="tml"><small>${t}</small><input class="inp xs" type="number" min="${mn}" max="${mx}" step="${st}" data-set="heating.manual.${k}" data-num="1" value="${M[k]}"></label>`).join("")}</div>` : ""}
       <div class="fl-title">Heizungs-Analyse</div>
-      <p class="hint">Karte auf der Klimaseite: wertet die letzten 30 Tage aus (Raumtemperaturen gegen Soll und Außentemperatur, Auskühlung in der Heizpause) und empfiehlt Heizkurve, Pause und Abgleich der Heizkreise.</p>
+      <p class="hint">Karte auf der Klimaseite: wertet die letzten 30 Tage aus (Raumtemperaturen gegen Soll und Außentemperatur, Auskühlung in der Heizpause) und empfiehlt Heizkurve, Pause und Abgleich der Heizkreise bzw. Heizkörper.</p>
+      <div class="srow"><span class="lbl">Heizungsart<small>bestimmt Trägheit und Empfehlungen</small></span><select class="inp" data-set="heating.system">${[["fbh", "Fußbodenheizung"], ["hk", "Heizkörper"]].map(([k, t]) => `<option value="${k}" ${(H.system || "fbh") === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       <div class="srow"><span class="lbl">Heizpause nachts<small>Uhrzeit aus bis an; gleiche Zeit = keine Pause</small></span>
         <input class="inp s" type="number" min="0" max="23" data-set="heating.pause_from" data-num="1" value="${H.pause_from ?? 22}"><span class="rl">bis</span>
         <input class="inp s" type="number" min="0" max="23" data-set="heating.pause_to" data-num="1" value="${H.pause_to ?? 5}"><span class="rl">Uhr</span></div>

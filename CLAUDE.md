@@ -63,6 +63,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Regeln „Grundlast“ und „PV-Ertrag“, Befehl `energie_wacht`, `async_pv_forecast` auch für die Displays); Frontend
   `modules/grundlast.js` (Karte auf der Energie-Seite, Zeile in der Vorhersage-Karte)
 - `heizanalyse.py` Heizungs-Analyse (Raumabweichung je Außenklasse, Auskühlung/Aufheizen in der Heizpause `heating.pause_*`,
+  Kennwerte je Heizungsart `heating.system` in `ART`: Fußbodenheizung/Heizkörper,
   Empfehlungen Heizkurve/Pause/Abgleich, Regel „heizanalyse“, Befehl `heiz_analyse`); Frontend `modules/heizanalyse.js`
   (Karte unten auf der Klimaseite)
 - `luft.py` Luftqualität je Raum (CO₂-/VOC-Ampel, Regel „Luftqualität“, Lüftung CW300 auf Intensiv; Layout `luft`); Frontend

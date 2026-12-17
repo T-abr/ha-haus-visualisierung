@@ -1,4 +1,4 @@
-"""Heizungs-Analyse für träge Heizungen (Fußbodenheizung): Raumabweichungen gegen die Außentemperatur und die Nachtpause.
+"""Heizungs-Analyse für Fußbodenheizung oder Heizkörper: Raumabweichungen gegen die Außentemperatur und die Nachtpause.
 
 Grundlage sind die Stundenmittel der Langzeitstatistik (Raumtemperatur je Innenraum, Außenfühler) der letzten DAYS
 Tage. Gezählt werden nur Heiztage (Außen im Tagesmittel unter HEAT_LIMIT °C). Die Heizpause (`heating.pause_from` bis
@@ -14,7 +14,11 @@ Empfehlungen (je ein Hinweis über alerts.py, Regel „heizanalyse“; die Karte
   flacher; überall zu kühl bzw. zu warm = Niveau verschieben (Richtwert LEVEL_PER_K K Vorlauf je K Raum).
 - Pause: Aufheizen dauert im Schnitt länger als REC_MAX Stunden = früher einschalten (bei Frost ggf. nur dann);
   kühlt kaum aus und ist sofort im Ziel = Pause kann früher beginnen.
-- Abgleich: Räume, die tagsüber mehr als BAL_K vom Hausmittel abweichen = Durchfluss am Heizkreisverteiler ändern.
+- Abgleich: Räume, die tagsüber mehr als BAL_K vom Hausmittel abweichen = Durchfluss am Heizkreisverteiler ändern
+  (Fußbodenheizung) bzw. Thermostatventil/Voreinstellung (Heizkörper).
+
+Heizungsart `heating.system` ("fbh" Vorgabe, "hk" Heizkörper) wählt die Kennwerte aus ART: Heizkörper reagieren
+schneller (kürzere Einschwingzeit, Aufheizen in REC_MAX Stunden erwartet) und brauchen mehr Vorlauf je K Raum.
 """
 
 from __future__ import annotations
@@ -36,7 +40,7 @@ TTL = 6 * 3600                     # Statistik alle 6 h neu
 HEAT_LIMIT = 15.0                  # Heiztag: Außen im Tagesmittel darunter
 COMFORT = (20.0, 23.0)             # ohne Thermostat (wie COMFORT in modules/klima.js)
 TOL = 0.5                          # „im Ziel“ (wie tempDev in modules/klima.js)
-SETTLE = 4                         # Stunden nach Pausenende, ab denen der Tag zählt
+SETTLE = 4                         # Stunden nach Pausenende, ab denen der Tag zählt (Fußbodenheizung)
 MIN_DAYS = 5                       # Heiztage für Empfehlungen
 MIN_BUCKET = 2                     # Tage je Außenklasse
 COVER = 0.7                        # Anteil vorhandener Stundenwerte je Abschnitt
@@ -44,9 +48,19 @@ BUCKETS = ((-99.0, 0.0, "unter 0 °C"), (0.0, 5.0, "0 bis 5 °C"), (5.0, 10.0, "
 SLOPE_K = 0.7                      # Unterschied kalt/mild für „steiler/flacher“
 LEVEL_K = 0.5                      # überall so weit daneben: Niveau
 LEVEL_PER_K = 2.0                  # Richtwert: K Vorlauf (Niveau) je K Raumtemperatur bei Fußbodenheizung
-REC_MAX = 3.0                      # Aufheizen länger als … Stunden: Pause früher beenden
+REC_MAX = 3.0                      # Aufheizen länger als … Stunden: Pause früher beenden (Fußbodenheizung)
 COOL_MIN = 0.3                     # kühlt weniger als … K aus: Pause wirkt kaum
 BAL_K = 0.7                        # Abgleich: Abweichung zum Hausmittel
+# Kennwerte je Heizungsart (heating.system): Einschwingen nach der Pause, Aufheizen erwartet in …, K Vorlauf je K Raum
+ART = {
+    "fbh": {"settle": SETTLE, "rec_max": REC_MAX, "level_per_k": LEVEL_PER_K, "name": "Fußbodenheizung"},
+    "hk": {"settle": 2, "rec_max": 1.0, "level_per_k": 3.0, "name": "Heizkörper"},
+}
+
+
+def art(system: Any) -> dict:
+    """Kennwerte der Heizungsart; Unbekanntes = Fußbodenheizung."""
+    return ART.get(system if isinstance(system, str) else "", ART["fbh"])
 
 
 def _r(v: float | None, d: int = 1) -> float | None:
@@ -79,7 +93,7 @@ def _span(a: int, b: int) -> int:
 
 
 def analyse_days(temps: dict[float, float], out: dict[float, float], soll: float | None, days: list[datetime],
-                 pause_from: int, pause_to: int) -> list[dict]:
+                 pause_from: int, pause_to: int, settle: int = SETTLE) -> list[dict]:
     """Je Heiztag eines Raums: Auskühlung, Aufheizstunden, Abweichung tagsüber, Außen-Tagesmittel.
 
     `days` = Mitternacht (Ortszeit) der Tage, deren Tagesabschnitt ausgewertet wird; die Nacht davor gehört dazu."""
@@ -97,7 +111,7 @@ def analyse_days(temps: dict[float, float], out: dict[float, float], soll: float
         else:
             p0 = p1 = at(0)
             day_end = at(24)
-        day_start = p1 + timedelta(hours=SETTLE if pause else 0)
+        day_start = p1 + timedelta(hours=settle if pause else 0)
         win_out = _hours(p0, int((day_end - p0).total_seconds() // 3600))
         o = [out[t] for t in win_out if t in out]
         if len(o) < COVER * len(win_out) or not o:
@@ -115,7 +129,7 @@ def analyse_days(temps: dict[float, float], out: dict[float, float], soll: float
             start_v = temps.get(p0.timestamp())
             after = _hours(p1, int((day_end - p1).total_seconds() // 3600))
             rec = next((k for k, t in enumerate(after) if t in temps and deviation(temps[t], soll) >= -TOL), None)
-            night = _hours(p0, pause + (rec if rec is not None else SETTLE) + 1)
+            night = _hours(p0, pause + (rec if rec is not None else settle) + 1)
             nv = [temps[t] for t in night if t in temps]
             if start_v is not None and len(nv) >= COVER * len(night):
                 row["cool"] = round(max(0.0, start_v - min(nv)), 2)
@@ -148,8 +162,13 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
-def recommend(rooms: list[dict], pause_from: int, pause_to: int, curve: dict | None) -> list[dict]:
-    """Empfehlungen aus den Kennzahlen der Räume: [{key, title, text, icon}]."""
+def recommend(rooms: list[dict], pause_from: int, pause_to: int, curve: dict | None, system: str = "fbh") -> list[dict]:
+    """Empfehlungen aus den Kennzahlen der Räume: [{key, title, text, icon}]; system = Heizungsart (ART)."""
+    A = art(system)
+    hk = A is ART["hk"]
+    rec_max, per_k = A["rec_max"], A["level_per_k"]
+    # Heizkörper: Thermostatventile gleichen eine falsche Kurve aus, solange sie nicht ganz offen sind
+    tv = " Thermostatventile dabei weit offen lassen (Stufe 3–4), sonst regeln sie die Änderung weg." if hk else ""
     ok = [r for r in rooms if (r.get("s") or {}).get("n", 0) >= MIN_DAYS]
     out: list[dict] = []
     if not ok:
@@ -174,14 +193,14 @@ def recommend(rooms: list[dict], pause_from: int, pause_to: int, curve: dict | N
         out.append({"key": "kurve", "icon": "mdi:chart-bell-curve-cumulative",
                     "title": f"Heizkurve {'steiler' if steeper else 'flacher'} stellen",
                     "text": f"Bei {BUCKETS[ci][2]} im Schnitt {_de(cold, 1, True)} K, bei {BUCKETS[mi][2]} {_de(mild, 1, True)} K: "
-                            f"Steilheit{now}, dann einige Tage beobachten."})
+                            f"Steilheit{now}, dann einige Tage beobachten.{tv}"})
     elif abs(mean) >= LEVEL_K:
-        dk = round(-mean * LEVEL_PER_K * 2) / 2
+        dk = round(-mean * per_k * 2) / 2
         now = f" von {_de(lv, 1, True)} auf {_de(lv + dk, 1, True)} K" if lv is not None else f" um {_de(dk, 1, True)} K"
         out.append({"key": "niveau", "icon": "mdi:arrow-up-down",
                     "title": f"Heizkurve {'anheben' if mean < 0 else 'absenken'}",
                     "text": f"Tagsüber im Schnitt {_de(mean, 1, True)} K vom Soll, unabhängig vom Wetter: Niveau{now} "
-                            f"(Richtwert {_de(LEVEL_PER_K, 0)} K Vorlauf je K Raum)."})
+                            f"(Richtwert {_de(per_k, 0)} K Vorlauf je K Raum).{tv}"})
     # Pause
     paused = [r for r in ok if r["s"].get("cool") is not None]
     if paused and pause_from != pause_to:
@@ -195,10 +214,10 @@ def recommend(rooms: list[dict], pause_from: int, pause_to: int, curve: dict | N
                 rb.setdefault(int(i), []).append(v)
         rec_cold = next((sum(rb[i]) / len(rb[i]) for i in (0, 1) if i in rb), None)
         rec_mild = next((sum(rb[i]) / len(rb[i]) for i in (3, 2) if i in rb), None)
-        if reached >= 0.5 and rec is not None and rec > REC_MAX:
-            early = max(0, math.ceil(rec - REC_MAX))
-            if rec_cold is not None and rec_mild is not None and rec_mild <= REC_MAX < rec_cold:
-                early = math.ceil(rec_cold - REC_MAX)
+        if reached >= 0.5 and rec is not None and rec > rec_max:
+            early = max(0, math.ceil(rec - rec_max))
+            if rec_cold is not None and rec_mild is not None and rec_mild <= rec_max < rec_cold:
+                early = math.ceil(rec_cold - rec_max)
                 out.append({"key": "pause", "icon": "mdi:clock-start", "title": "Pause bei Frost früher beenden",
                             "text": f"Bei Kälte dauert es nach {pause_to} Uhr rund {_de(rec_cold, 0)} h bis zur Solltemperatur, "
                                     f"bei mildem Wetter {_de(rec_mild, 0)} h: an kalten Tagen schon um {(pause_to - early) % 24} Uhr heizen."})
@@ -206,7 +225,7 @@ def recommend(rooms: list[dict], pause_from: int, pause_to: int, curve: dict | N
                 out.append({"key": "pause", "icon": "mdi:clock-start", "title": "Heizpause früher beenden",
                             "text": f"Nach {pause_to} Uhr dauert es im Schnitt {_de(rec, 1)} h, bis die Räume wieder im Ziel sind "
                                     f"(Auskühlung {_de(cool, 1)} K): Heizung um {(pause_to - early) % 24} Uhr einschalten."})
-        elif cool < COOL_MIN and rec is not None and rec <= 1 and mean > -LEVEL_K:
+        elif cool < COOL_MIN and rec is not None and rec <= (0 if hk else 1) and mean > -LEVEL_K:
             out.append({"key": "pause", "icon": "mdi:clock-end", "title": "Heizpause kann früher beginnen",
                         "text": f"Nachts kühlen die Räume nur {_de(cool, 1)} K aus und sind morgens gleich im Ziel: "
                                 f"Pause ab {(pause_from - 1) % 24} Uhr spart Energie, ohne dass es kühl wird."})
@@ -215,13 +234,26 @@ def recommend(rooms: list[dict], pause_from: int, pause_to: int, curve: dict | N
         cold_r = [r for r in ok if r["s"]["dev"] - mean <= -BAL_K]
         warm_r = [r for r in ok if r["s"]["dev"] - mean >= BAL_K]
         if cold_r or warm_r:
+            def names(rs: list[dict]) -> str:
+                return ", ".join(f"{r['name']} ({_de(r['s']['dev'] - mean, 1, True)} K)" for r in rs)
+
             parts = []
-            if cold_r:
-                parts.append("mehr Durchfluss: " + ", ".join(f"{r['name']} ({_de(r['s']['dev'] - mean, 1, True)} K)" for r in cold_r))
-            if warm_r:
-                parts.append("weniger: " + ", ".join(f"{r['name']} ({_de(r['s']['dev'] - mean, 1, True)} K)" for r in warm_r))
-            out.append({"key": "abgleich", "icon": "mdi:valve", "title": "Heizkreise abgleichen",
-                        "text": "Am Heizkreisverteiler " + "; ".join(parts) + " gegenüber dem Hausmittel."})
+            if hk:
+                if cold_r:
+                    parts.append("höher stellen: " + names(cold_r))
+                if warm_r:
+                    parts.append("niedriger: " + names(warm_r))
+                out.append({"key": "abgleich", "icon": "mdi:radiator", "title": "Heizkörper angleichen",
+                            "text": "Thermostatventil bzw. Soll " + "; ".join(parts) + " gegenüber dem Hausmittel. "
+                                    "Bleibt ein Raum trotz offenem Ventil zu kühl: Voreinstellung am Ventil erhöhen "
+                                    "(hydraulischer Abgleich) und Heizkörper entlüften."})
+            else:
+                if cold_r:
+                    parts.append("mehr Durchfluss: " + names(cold_r))
+                if warm_r:
+                    parts.append("weniger: " + names(warm_r))
+                out.append({"key": "abgleich", "icon": "mdi:valve", "title": "Heizkreise abgleichen",
+                            "text": "Am Heizkreisverteiler " + "; ".join(parts) + " gegenüber dem Hausmittel."})
     return out
 
 
@@ -255,6 +287,9 @@ class HeizAnalyse:
         self._busy = False
         self._try = 0.0
 
+    def _system(self) -> str:
+        return "hk" if (self.monitor.layout.get("heating") or {}).get("system") == "hk" else "fbh"
+
     def _cfg(self) -> tuple[int, int]:
         H = self.monitor.layout.get("heating") or {}
         try:
@@ -284,6 +319,8 @@ class HeizAnalyse:
         from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
 
         pf, pt = self._cfg()
+        system = self._system()
+        settle = art(system)["settle"]
         rooms = self._rooms()
         outdoor = self.monitor._outdoor.get("temperature", "")
         today = dt_util.start_of_local_day()
@@ -303,12 +340,12 @@ class HeizAnalyse:
         days = [dt_util.start_of_local_day(today - timedelta(days=k)) for k in range(DAYS, 0, -1)]
         rows = []
         for area, name, tid, soll in rooms:
-            s = summarize(analyse_days(series(tid), out, soll, days, pf, pt)) if out else {"n": 0}
+            s = summarize(analyse_days(series(tid), out, soll, days, pf, pt, settle)) if out else {"n": 0}
             rows.append({"area": area, "name": name, "eid": tid, "soll": soll, "s": s})
         curve = curve_params(self.hass, self.monitor.layout)
-        self.data = {"at": time.time(), "rooms": rows, "recs": recommend(rows, pf, pt, curve), "outdoor": outdoor,
+        self.data = {"at": time.time(), "rooms": rows, "recs": recommend(rows, pf, pt, curve, system), "outdoor": outdoor,
                      "days": max((r["s"].get("n", 0) for r in rows), default=0), "pause": [pf, pt], "curve": curve,
-                     "house": self._house(rows)}
+                     "house": self._house(rows), "system": system, "settle": settle}
 
     @staticmethod
     def _house(rows: list[dict]) -> dict:
@@ -353,8 +390,10 @@ class HeizAnalyse:
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("Heizungs-Analyse fehlgeschlagen", exc_info=True)
         d = {k: v for k, v in self.data.items() if k != "at"}
-        d["min_days"], d["heat_limit"], d["settle"] = MIN_DAYS, HEAT_LIMIT, SETTLE
+        d["min_days"], d["heat_limit"] = MIN_DAYS, HEAT_LIMIT
         d.setdefault("pause", list(self._cfg()))
+        d.setdefault("system", self._system())
+        d.setdefault("settle", art(d["system"])["settle"])
         return d
 
     def evaluate(self, on: bool) -> list[tuple[str, str, str, str]]:
