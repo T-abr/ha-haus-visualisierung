@@ -44,6 +44,7 @@ const HILFE = {
   "verkehr.every": "Abstand zwischen zwei Abfragen im Zeitfenster. Je Ziel sind es zwei Anfragen (jetzt und üblich), die übliche Zeit aber höchstens stündlich.",
   "verkehr.card": "Karte „Verkehr“ auf der Übersicht: je Ziel Fahrzeit, Strecke und wie viel länger als üblich (grün frei, gelb zäh, rot Stau). Ein Tipp öffnet die Waze-Live-Karte.",
   "verkehr.saver": "Im Zeitfenster zeigt der Bildschirmschoner am Wandpanel die Fahrzeiten, z. B. „Arbeit 25 min (+8 min)“.",
+  "verkehr.gkey": "Kostenloser Schlüssel für die „Maps Embed API“ von Google (unbegrenzt, ohne Kosten). Anlegen: console.cloud.google.com → Projekt anlegen → APIs & Dienste → „Maps Embed API“ aktivieren → Anmeldedaten → API-Schlüssel erstellen. Den Schlüssel unbedingt einschränken: Anwendung „Websites“ mit der Adresse deines Home Assistant und API nur „Maps Embed API“. Er steht im Browser sichtbar in der Karte, die Einschränkung verhindert Missbrauch.",
   "verkehr.zoom": "Ausschnitt der Waze-Live-Karte rund um dein Zuhause beim Öffnen; 12 zeigt etwa die Stadt, 10 die Region. In der Karte lässt sich weiter zoomen und verschieben.",
 
   /* PIN */

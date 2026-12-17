@@ -271,6 +271,7 @@ def _heim(raw: dict) -> dict:
     return out
 
 
+_GKEY = re.compile(r"^[A-Za-z0-9_-]{20,80}$")  # Google-API-Schlüssel (Maps Embed API)
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
@@ -288,6 +289,8 @@ def _verkehr(raw: dict) -> dict:
         out["tage"] = raw["tage"]
     out["every"] = _int(raw.get("every"), 5, 60, out["every"])
     out["zoom"] = _int(raw.get("zoom"), 3, 17, out["zoom"])
+    gkey = raw.get("gkey").strip() if isinstance(raw.get("gkey"), str) else ""
+    out["gkey"] = gkey if _GKEY.match(gkey) else ""
     ziele = []
     for z in raw.get("ziele", []) if isinstance(raw.get("ziele"), list) else []:
         if not isinstance(z, dict):

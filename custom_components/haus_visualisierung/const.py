@@ -218,6 +218,7 @@ DEFAULT_LAYOUT: dict = {
         "card": True,                  # Karte auf der Übersicht
         "saver": True,                 # Zeile im Bildschirmschoner (nur im Zeitfenster)
         "zoom": 12,                    # Zoom der Waze-Live-Karte (3–17)
+        "gkey": "",                    # Google-Schlüssel (Maps Embed API): Tipp auf ein Ziel zeigt die Route
     },
     "presence_sim": {              # Anwesenheits-Simulation (presence.py)
         "enabled": False,
