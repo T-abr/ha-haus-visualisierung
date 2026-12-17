@@ -273,3 +273,26 @@ async def test_sync_verkleinert_mit_ort(hass: HomeAssistant, aioclient_mock) -> 
     assert p1["place"] == p2["place"] == "München"
     geo = [c for c in aioclient_mock.mock_calls if "nominatim" in str(c[1])]
     assert len(geo) == 1 and album.places == {"48.14,11.58": "München"}
+
+
+async def test_nachts_abruf(hass: HomeAssistant) -> None:
+    """Das Album wird einmal je Nacht um 3 Uhr neu gelesen, nicht tagsüber."""
+    from datetime import timedelta
+    from unittest.mock import patch
+
+    import homeassistant.util.dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    await _setup(hass)
+    album = hass.data[DOMAIN]["fotos"]
+    morgen = dt_util.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    with patch.object(album, "async_refresh") as refresh:
+        async_fire_time_changed(hass, morgen + timedelta(hours=9))   # auch den Abruf kurz nach dem Start auslösen
+        await hass.async_block_till_done()
+        n = refresh.call_count
+        async_fire_time_changed(hass, morgen + timedelta(hours=15))
+        await hass.async_block_till_done()
+        assert refresh.call_count == n   # tagsüber nichts
+        async_fire_time_changed(hass, morgen + timedelta(days=1, hours=3))
+        await hass.async_block_till_done()
+        assert refresh.call_count == n + 1

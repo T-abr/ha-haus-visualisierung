@@ -87,7 +87,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Einstellungen → Haus; Erweiterungen in `FEATS`, langer Tipp über `data-long="gp"` → `basis.js` `_longPress`)
 - `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
   `async_track_time_interval` anlegen
-- `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf alle 6 h, Ablage, signierte Auslieferung)
+- `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf nachts um 3 Uhr, Ablage, signierte Auslieferung)
 - Wanddisplay: `display.py` Schnittstelle (`PROTOCOL`, `DISPLAY_ICONS`), Konstanten, Hilfen, Bereinigen; `display_hub.py`
   (`DisplayHub`: Auslöser, Push) mit Mixins `display_daten.py` (Daten sammeln), `display_inhalte.py` (Seiten, Kacheln),
   `display_meldungen.py` (Wecken, Popups, Klingel), `display_musik.py` (Seite und Kachel Musik), `display_tippen.py` (Tippen, PIN); `display_setup.py` Einrichten/Flashen,

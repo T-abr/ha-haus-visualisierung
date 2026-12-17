@@ -1,7 +1,7 @@
 """Fotos für den Bildschirmschoner aus einem geteilten iCloud-Album („Öffentliche Website“).
 
 Apple Fotos ist aus dem Browser nicht erreichbar. Ein geteiltes Album mit öffentlichem Link schon: Die Integration
-liest es regelmäßig über dieselbe Schnittstelle wie die Album-Webseite, legt die Bilder unter
+liest es einmal je Nacht (3 Uhr) über dieselbe Schnittstelle wie die Album-Webseite, legt die Bilder unter
 /config/haus_visualisierung/fotos ab und gibt sie über eine signierte Adresse ans Panel (FotoView). Videos werden
 übersprungen. Zwei Link-Formate:
 
@@ -40,7 +40,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_change
 from homeassistant.helpers.http import KEY_HASS
 from homeassistant.helpers.storage import Store
 
@@ -56,7 +56,8 @@ CK_KEY_RE = re.compile(r"/shared/album/([A-Za-z0-9_-]{10,80})")
 CK_PREFIX = "ck:"   # Kennung für Schlüssel im neuen Format (CloudKit)
 BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
-REFRESH = timedelta(hours=6)   # Album so oft neu lesen
+REFRESH_HOUR = 3               # Album einmal je Nacht um diese Uhrzeit neu lesen (Entscheidung Tobias 17.12.2026)
+REFRESH = timedelta(hours=24)  # älterer Stand gilt beim Start als veraltet
 MAX_PHOTOS = 300               # neueste Fotos behalten
 MAX_EDGE = 1920                # abgelegte Fotos höchstens so groß (lange Kante), größere werden verkleinert
 PHOTO_V = 2                    # Stand der Ablage; ältere Stände (bis 2600 px, ohne Ort) werden einmal neu geladen
@@ -374,12 +375,17 @@ class PhotoAlbum:
 
     @callback
     def async_start(self, store) -> None:
-        self._unsubs.append(async_track_time_interval(self.hass, lambda _now: self.async_refresh(), REFRESH))
+        self._unsubs.append(async_track_time_change(self.hass, self._tick, hour=REFRESH_HOUR, minute=0, second=0))
         self._unsubs.append(store.async_add_listener(self._on_layout))
         # Nach dem Start nicht sofort ins Netz, sondern kurz warten; nur wenn der Stand alt ist oder der Link neu
         stale = time.time() - self.updated > REFRESH.total_seconds()
         if self.link_token() != self.token or (self.token and stale):
-            self._unsubs.append(async_call_later(self.hass, 30, lambda _now: self.async_refresh()))
+            self._unsubs.append(async_call_later(self.hass, 30, self._tick))
+
+    @callback
+    def _tick(self, _now: Any) -> None:
+        # Eigene Callback-Methode statt Lambda: HA führt Nicht-Callbacks im Executor aus, außerhalb der Event-Schleife
+        self.async_refresh()
 
     @callback
     def async_stop(self) -> None:

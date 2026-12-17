@@ -264,7 +264,7 @@ const HILFE = {
   "wallpanel.sv_appl": "Fertige Haushaltsgeräte, z. B. „Waschmaschine fertig“.",
   "wallpanel.sv_shade": "Beschattungsempfehlung an heißen Tagen.",
   "wallpanel.sv_status": "Die wichtigste offene Warnung, sonst „Alles in Ordnung“.",
-  "wallpanel.photos": "Fotos aus dem geteilten Album erscheinen im Bildschirmschoner; sie werden alle 6 Stunden geholt und bleiben in Home Assistant.",
+  "wallpanel.photos": "Fotos aus dem geteilten Album erscheinen im Bildschirmschoner; sie werden einmal je Nacht (3 Uhr) geholt und bleiben in Home Assistant.",
   "wallpanel.weather": "Wetter-Entität für Bildschirmschoner und Vorhersage.",
   "wallpanel.photo_sec": "So lange bleibt ein Foto stehen, bevor das nächste kommt.",
   "wallpanel.photo_caption": "Blendet unten Titel, Ort und Datum ein, wenn das Album sie mitliefert.",
