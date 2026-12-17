@@ -283,9 +283,14 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Zurück/Play/Weiter, Lautstärke, Quelle, Ein/Aus, Gruppen per Tipp auf die anderen Räume). Die Player stehen je Etage als
   Kacheln (Cover, Titel, Play/Pause, Lautstärke, „Etage pausieren“); ein Tipp auf eine Kachel holt den Player auf die Bühne.
   Zusammengeschaltete Player (Music Assistant, Sonos u. a.) erscheinen als ein Block mit gemeinsamer Lautstärke und „Trennen“.
+  Gruppen-Player von Music Assistant (in Music Assistant angelegte Gruppe aus mehreren Lautsprechern) erscheinen eingeschaltet
+  als ein Block mit dem Namen der Gruppe, ihren Lautsprechern, der Lautstärke der Gruppe und „Ausschalten“; ausgeschaltet als
+  eigene Kachel. Spielen mehrere Player von Music Assistant dieselbe Warteschlange, gelten sie ebenfalls als Gruppe.
+  Favoriten spielen immer auf der ganzen Gruppe.
   Favoriten mit Reitern nach Art (Sender, Playlists, Alben, Künstler, Titel, Podcasts, Eigene) und „Abspielen in“ als Raum-Chips (Gruppen als ein Chip,
   „Überall“ schaltet vorher alle Player zusammen): aus Music Assistant (als Favorit markiert) oder eigene (Name + Adresse
-  bzw. Medien-ID) aus den Einstellungen. Fernseher stehen eingeklappt darunter. Große Monitore zweispaltig (links Bühne und
+  bzw. Medien-ID) aus den Einstellungen. Ab Music Assistant 2.7 hat jeder Benutzer eigene Favoriten; unter „Benutzer in
+  Music Assistant“ den eigenen Benutzernamen eintragen, sonst gelten die des Benutzers, mit dem Home Assistant angemeldet ist. Fernseher stehen eingeklappt darunter. Große Monitore zweispaltig (links Bühne und
   Etagen, rechts Favoriten und Fernseher), am Handy untereinander mit wischbaren Favoriten, am Wandpanel größere Knöpfe.
 - **Mini-Player** in der Kopfzeile und Karte „Musik“ auf der Übersicht: was gerade läuft, mit Play/Pause und Weiter,
   ein Tipp öffnet die Seite „Musik“. Gewählt wird der Player, der spielt (im Raum zuerst), sonst ein pausierter.

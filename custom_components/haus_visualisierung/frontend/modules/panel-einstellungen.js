@@ -469,6 +469,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Alles pausieren bei<small>Musik und Fernseher; keiner gewählt = nie</small></span>${modes}</div>
       <div class="fl-title">Favoriten</div>
       ${tg("ma_favs", "Favoriten aus Music Assistant", "Sender, Playlists, Alben, Künstler, Titel und Podcasts, die in Music Assistant mit ♥ markiert sind; spielen auf Playern von Music Assistant")}
+      <div class="srow"><span class="lbl">Benutzer in Music Assistant<small>ab Music Assistant 2.7 hat jeder Benutzer eigene Favoriten; leer = der Benutzer, mit dem Home Assistant angemeldet ist</small></span><input class="inp" type="text" maxlength="60" data-set="musik.ma_user" value="${esc(S.ma_user || "")}" placeholder="Benutzername" autocomplete="off"></div>
       <p class="hint">Eigene Favoriten spielen auf jedem Player über „Medien abspielen“ (media_player.play_media), z. B. die Adresse eines Radio-Streams.</p>
       ${favs.map(favRow).join("")}
       <div class="srow"><button class="pbtn sm" data-act="s-ms-fav-add">${icon("mdi:plus")}Favorit hinzufügen</button></div>

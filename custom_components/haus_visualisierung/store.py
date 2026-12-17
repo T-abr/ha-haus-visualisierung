@@ -463,6 +463,8 @@ def _musik(raw: dict) -> dict:
         e = _entity(eid)
         if e.startswith("media_player.") and kind in ("musik", "tv", "-"):
             out["players"][e] = kind
+    if isinstance(raw.get("ma_user"), str):
+        out["ma_user"] = raw["ma_user"].strip()[:60]
     favs = raw.get("favs") if isinstance(raw.get("favs"), list) else []
     for f in favs[:30]:
         if not isinstance(f, dict):

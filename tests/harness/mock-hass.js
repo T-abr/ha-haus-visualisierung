@@ -429,7 +429,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { devices: api.dispDevices.map((x) => ({ ...x, display: own[x.name] || null })), firmware: api.dispFirmware, service: "haus_daten" };
       }
       // Musik (musik.py): Player (null = Erkennung im Panel) und Favoriten, gesetzt von den Tests
-      if (msg.type.endsWith("/musik")) { api.log.push(["ws", "musik", msg]); return { players: api.musikPlayers || null, favs: api.musikFavs || [] }; }
+      if (msg.type.endsWith("/musik")) { api.log.push(["ws", "musik", msg]); return { players: api.musikPlayers || null, favs: api.musikFavs || [], fav_info: api.musikInfo || {} }; }
       if (msg.type.endsWith("/display_bell_test")) { api.log.push(["ws", "display_bell_test", msg]); return { ok: true }; }
       if (msg.type.endsWith("/display_firmware_check")) {
         api.log.push(["ws", "display_firmware_check", msg]);
