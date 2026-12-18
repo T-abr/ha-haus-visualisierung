@@ -227,6 +227,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Schoner weckt. Karte „Alarmanlage“ auf der Seite Sicherheit (Zustand, seit wann, von wem, offene und überbrückte
   Sensoren, je Alarmo-Bereich), offene Fenster und Türen werden in Räumen und im Grundriss markiert, solange die
   Anlage scharf ist, und der Schoner zeigt „Scharf · Nacht“. Scharf und unscharf stehen mit Person in der Zeitleiste.
+  Solange die Anlage zuständig ist (wird scharf, Eingangsverzögerung, ausgelöst), kommen offene Fenster/Türen und
+  „Bewegung erkannt“ nur still ins Alarmbuch (kein Push, keine Aktion, keine Eskalation, auch nicht nach dem
+  Unscharfschalten); bei einer Auslösung gibt es genau eine Meldung „… ausgelöst“ mit den Sensoren im Text
+  („Ausgelöst von Flur · Haustür, Flur · Bewegung“) und nur sie eskaliert.
   Wanddisplay (ohne neue Firmware): Hinweiszeile mit Countdown bzw. „Scharf“ und Knopf „Unscharf“, Eingangsverzögerung
   weckt das Display und öffnet eine Karte mit „Unscharf“, Kachel einer Alarmanlage schaltet unscharf bzw. scharf
   (Abwesend), jeweils mit PIN-Tastenfeld.

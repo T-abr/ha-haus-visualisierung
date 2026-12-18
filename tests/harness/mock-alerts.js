@@ -225,5 +225,16 @@ export function evaluate(h, m, L, mode, book) {
     if (!st || !ruleMatch(st, r) || (r.minutes && sinceMin(st) < r.minutes)) return;
     out.push({ key: `rule:${i}:${r.entity}`, level: r.level || "warn", title: r.title || nm(r.entity), detail: fmt(st), eid: r.entity, fmt: "state" });
   });
+  // wie _anlage_buendeln: zuständige Anlage → Tür/Bewegung gebündelt in „… ausgelöst“ (Push gibt es im Mock nicht)
+  const panels = B.alarm_panel ? S("alarm_panel").filter((e) => ["arming", "pending", "triggered"].includes(h.states[e]?.state)) : [];
+  if (panels.length) {
+    const names = out.filter((a) => /^(contact|presence):/.test(a.key)).map((a) => (a.eid ? nm(a.eid) : a.title));
+    for (const e of panels) {
+      const st = h.states[e], a = out.find((x) => x.key === `alarmpanel:${e}`);
+      const open = st.state === "triggered" && st.attributes.open_sensors && typeof st.attributes.open_sensors === "object" ? Object.keys(st.attributes.open_sensors).map(nm) : [];
+      const who = [...new Set([...open, ...names])];
+      if (a && who.length) a.detail = `Ausgelöst von ${who.join(", ")}`;
+    }
+  }
   return out.sort((x, y) => LEVELS[y.level] - LEVELS[x.level]);
 }

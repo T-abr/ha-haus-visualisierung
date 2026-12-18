@@ -83,6 +83,8 @@ TECH_RE = re.compile(r"(vorlauf|r(ü|ue)cklauf|speicher|puffer|kessel|kamin|sola
 LEVEL_ORDER = {"alarm": 3, "warn": 2, "info": 1}
 LEVEL_NAME = {"alarm": "Alarm", "warn": "Warnung", "info": "Hinweis"}
 BATT_ICON = "mdi:battery-alert-variant-outline"
+# Zustände, in denen die Alarmanlage für Türen und Bewegung zuständig ist (Meldungen gebündelt, siehe _anlage_buendeln)
+ANLAGE_ZUSTAENDIG = ("arming", "pending", "triggered")
 
 
 def _mdi(icon: str | None) -> str:
@@ -229,6 +231,8 @@ class Alert:
     to: str = ""
     fmt: str = ""
     ts: float = 0              # Zeitpunkt für "since"/"ago" (0 = letzte Änderung der Entität)
+    # Still: nur im Alarmbuch, ohne Push, Aktionen und Eskalation (Tür/Bewegung, solange die Alarmanlage zuständig ist)
+    still: bool = False
 
 
 @dataclass
@@ -264,6 +268,7 @@ class AlertMonitor:
         self._vent: dict[str, str] = {}  # Lüftungsanlage (lueftung.py): Schlüssel → Entität
         self._cams: dict = {}  # Kameras (kameras.py; UniFi Protect oder allgemein): Kameras, Festplatten …
         self._last_sent: dict[str, float] = {}
+        self._still: set[str] = set()  # still aufgetretene Meldungen: kein Push, keine Aktion, keine Eskalation
         self._sent_to: dict[str, list[str]] = {}  # Meldung → Ziele, die sie bekommen haben (für Entwarnen/Entfernen)
         self._baseline_done = False
         self._eval_pending: Callable[[], None] | None = None
@@ -353,7 +358,9 @@ class AlertMonitor:
         current = {a.key: a for a in self.evaluate()}
         self.book.sync(current, silent_new=True)
         for alert in current.values():
-            if alert.level == "alarm":
+            if alert.still:
+                self._still.add(alert.key)
+            elif alert.level == "alarm":
                 self._notify_new(alert)
         self._active = current
         self._baseline_done = True
@@ -811,8 +818,34 @@ class AlertMonitor:
                 continue
             out.append(Alert(f"rule:{i}:{ent}", rule.get("level", "warn"), rule.get("title") or self._name(ent), fmt(st), "",
                              eid=ent, fmt="state"))
+        if b.get("alarm_panel", True) and mode_ok("alarm_panel"):
+            self._anlage_buendeln(out)
         out.sort(key=lambda a: -LEVEL_ORDER.get(a.level, 0))
         return out
+
+    def _anlage_buendeln(self, out: list[Alert]) -> None:
+        """Alarmanlage zuständig (wird scharf, Eingangsverzögerung, ausgelöst): Tür-/Fenster- und Bewegungsmeldungen
+        still ins Alarmbuch, ihre Sensoren stehen im Text der einen Meldung „… ausgelöst“ (ein Push, eine Eskalation)."""
+        get = self.hass.states.get
+        panels = [(e, st) for e in self.sensors("alarm_panel")
+                  if (st := get(e)) is not None and st.state in ANLAGE_ZUSTAENDIG]
+        if not panels:
+            return
+        names: list[str] = []
+        for a in out:
+            if a.key.startswith(("contact:", "presence:")):
+                a.still = True
+                names.append(self._name(a.eid) if a.eid else a.title)
+        for e, st in panels:
+            if st.state != "triggered":
+                continue
+            # Alarmo nennt die auslösenden Sensoren im Attribut open_sensors
+            offen = st.attributes.get("open_sensors")
+            extra = [self._name(x) for x in offen if isinstance(x, str)] if isinstance(offen, dict) else []
+            wer = list(dict.fromkeys([*extra, *names]))
+            for a in out:
+                if a.key == f"alarmpanel:{e}" and wer:
+                    a.detail = "Ausgelöst von " + ", ".join(wer)
 
     # ---------- Ereignisse ----------
     @callback
@@ -841,7 +874,7 @@ class AlertMonitor:
     def _on_tick(self, _now: Any) -> None:
         # Abgelaufene Stummschaltung: Meldung ist wieder offen → erneut melden
         for key in self.book.expire_mutes():
-            if key in self._active:
+            if key in self._active and key not in self._still:
                 self._last_sent.pop(key, None)
                 self._notify_new(self._active[key])
                 self.runner.on_new(self._active[key])
@@ -874,10 +907,14 @@ class AlertMonitor:
         self.book.sync(current)
         for key, alert in current.items():
             if key not in self._active:
+                if alert.still:
+                    self._still.add(key)  # bleibt still, bis sie behoben ist (auch nach dem Unscharfschalten)
+                    continue
                 self._notify_new(alert)
                 self.runner.on_new(alert)
         for key, alert in self._active.items():
             if key not in current:
+                self._still.discard(key)
                 self._notify_resolved(alert)
                 self.runner.on_inactive(key)
         self._active = current
@@ -1006,7 +1043,7 @@ class AlertMonitor:
             return None
         if action in ("ack", "mute"):
             self.runner.on_inactive(key)
-        elif action == "unmute" and a.get("status") == "neu" and key in self._active:
+        elif action == "unmute" and a.get("status") == "neu" and key in self._active and key not in self._still:
             self.runner.on_new(self._active[key])
         alert = self._active.get(key)
         if alert and action in ("ack", "mute") and key in self._last_sent:

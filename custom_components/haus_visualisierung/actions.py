@@ -102,8 +102,8 @@ class ActionRunner:
             if b.get("status") != "neu" or b.get("escalated") or b.get("level") not in levels or b.get("since", time.time()) > limit:
                 continue
             alert = self.monitor._active.get(key)
-            if alert is None:
-                continue
+            if alert is None or key in self.monitor._still:
+                continue  # behoben oder still (gebündelt in der Meldung der Alarmanlage)
             self.book.mark_escalated(key, int(cfg.get("minutes", 5)))
             out.append(key)
             if cfg.get("push_critical", True):
