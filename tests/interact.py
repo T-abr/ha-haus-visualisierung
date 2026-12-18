@@ -4141,7 +4141,7 @@ def zeitleiste():
         "Haustür geöffnet", "Eingang · 2 min offen", "Bewegung: Flur Bewegung", "3× bis", "Hausmodus: Weg", "von Tobias", "Fenster Bad offen", "Schloss abgeschlossen")))
     check("ZL: Alarm rot markiert", zl.locator('.zlr.l-alarm').count() == 1)
     cnt = dict(zip(zl.locator('[data-act="zl-kind"]').evaluate_all("b => b.map(x => x.dataset.k)"), zl.locator('[data-act="zl-kind"] b').all_inner_texts()))
-    check("ZL: Filter mit Anzahl", cnt == {"alle": "6", "tuer": "2", "klingel": "1", "bewegung": "1", "kamera": "0", "modus": "1", "alarm": "1"})
+    check("ZL: Filter mit Anzahl", cnt == {"alle": "6", "tuer": "2", "klingel": "1", "bewegung": "1", "kamera": "0", "modus": "1", "anlage": "0", "alarm": "1"})
     zl.locator('[data-act="zl-kind"][data-k="tuer"]').click(); pg.wait_for_timeout(150)
     check("ZL: Filter Türen – nur Türen und Schlösser, ohne neue Abfrage", zl.locator(".zlr").count() == 2 and set(zl.locator(".zlr").evaluate_all("r => r.map(x => x.dataset.k)")) == {"tuer"} and len(calls()) == 1)
     zl.locator('[data-act="zl-kind"][data-k="klingel"]').click(); pg.wait_for_timeout(150)
