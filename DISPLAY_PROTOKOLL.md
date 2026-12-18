@@ -402,7 +402,7 @@ ein pausierter; Music-Assistant-Player vor den übrigen, Fernseher nicht:
 | `play` | spielt gerade (Knopf zeigt Pause) |
 | `vol` | Lautstärke 0–100, `-1` = nicht stellbar (Regler aus) |
 | `bild` | Adresse des Covers (ab 5.2.0 220 × 220 JPEG, vorher 120 × 120; ohne Anmeldung über den Zugriffsschlüssel der Entität), `""` = keins |
-| `mehr` | Zahl weiterer Player (Knopf „Wechseln“ bzw. ab Firmware 0.16.0 „Player“) |
+| `mehr` | Zahl weiterer Player (Knopf „Wechseln“ bzw. ab Firmware 0.15.1 „Player“) |
 | `knoepfe` | Bits: 1 Zurück, 2 Play/Pause, 4 Weiter |
 | `f` | Favoriten `[Name, Ziel]` (Music Assistant: Sender, Playlists, Alben; sonst eigene aus den Einstellungen); bis 5.1 höchstens 4, ab 5.2.0 bis zu 8 (Firmware bis 0.15.0 zeigt die ersten 4) |
 | `pos`, `dur` | ab 5.2.0: Position und Länge des Titels in Sekunden beim Senden, `-1` = unbekannt (Radio); die Firmware zählt `pos` beim Abspielen selbst weiter |
@@ -464,7 +464,7 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `musik:wechseln` | nächsten Player wählen (je Display gemerkt) |
 | `musik:wahl:<entity_id>` | Player aus `musik.pl` wählen (ab 5.2.0, je Display gemerkt) |
 | `musik:vol:<0–100>` | Lautstärke des gewählten Players |
-| `musik:leiser`, `musik:lauter` | Lautstärke um 2 % (ab 5.2.0, Knöpfe − / + ab Firmware 0.16.0) |
+| `musik:leiser`, `musik:lauter` | Lautstärke um 2 % (ab 5.2.0, Knöpfe − / + ab Firmware 0.15.1) |
 | `musik:fav:<i>` | Favorit `i` aus `musik.f` auf dem gewählten Player abspielen |
 | `lueftung` | Lüftung Normal ↔ Intensiv (Knopf in der Detailansicht eines Raums) |
 | `hallo` | Gerät ist (neu) verbunden: alle Bereiche neu schicken; nicht zugeordnetes Gerät bekommt `protokoll` = `""` |
@@ -478,7 +478,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
-| 1 (Musik: großes Cover mit Akzentfarbe, Fortschritt, Lautstärke − / +, Blatt mit Favoriten und Playern samt Gruppen; `pos`/`dur`/`farbe`/`pl`, Ziele `musik:wahl`/`leiser`/`lauter`) | ab 5.2.0 | ab 0.16.0 |
+| 1 (Musik: großes Cover mit Akzentfarbe, Fortschritt, Lautstärke − / +, Blatt mit Favoriten und Playern samt Gruppen; `pos`/`dur`/`farbe`/`pl`, Ziele `musik:wahl`/`leiser`/`lauter`) | ab 5.2.0 | ab 0.15.1 |
 | 1 (Dock wie am Handy: feste Plätze und „Mehr“, `dock_n`/`dock` in `einstellungen`) | ab 4.5.0 | ab 0.14.0 |
 | 1 (Seite „Musik“, Kachel `musik`, Lautstärke `wa: "vol"`, Ziele `musik:*`) | ab 4.4.0 | ab 0.13.0 |
 | 1 (CO₂-Ampel im Kopf der Raumseite, Feld `l` in `eigene`) | ab 4.2.0 | ab 0.12.0 |
