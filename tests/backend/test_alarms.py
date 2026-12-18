@@ -195,3 +195,51 @@ async def test_snapshot_for_panel(hass: HomeAssistant, hass_ws_client) -> None:
     hass.states.async_set(ids["batt"], "4", {"device_class": "battery", "unit_of_measurement": "%"})
     await _tick(hass)
     assert snaps and snaps[-1]["alarms"]["battery"]["detail"] == "4 %" and len(monitor.book.log) == n_log
+
+
+async def test_heizhinweis_bis_behoben_bleibt_ueber_hausmodus(hass: HomeAssistant) -> None:
+    """„Bis behoben“ an einem Heizungs-Hinweis bleibt gemerkt, wenn die Regel nur wegen des Hausmodus ruht."""
+    calls = async_mock_service(hass, "notify", "mobile_app_handy")
+    await _house(hass)
+    monitor = await _setup(hass)
+    monitor.layout["alerts"].setdefault("modes", {})["heizanalyse"] = ["zuhause"]
+    rec = {"key": "kurve", "title": "Heizkurve steiler", "text": "Bei Kälte zu kühl", "icon": "mdi:chart-line"}
+    monitor.heizung.data["recs"] = [rec]
+    key = "heizanalyse:kurve"
+
+    def heiz_pushes() -> int:
+        return sum(1 for c in calls if c.data.get("message") != "clear_notification"
+                   and "Heizkurve" in str(c.data.get("title", "")) + str(c.data.get("message", "")))
+
+    monitor._process()
+    await hass.async_block_till_done()
+    assert monitor.book.alarms[key]["status"] == "neu" and heiz_pushes() == 1
+    monitor.async_action(key, "mute", "Tobias", until="resolved")
+    n_calls = len(calls)
+
+    # Abwesend: Regel ruht → Meldung verschwindet, wird aber nicht als behoben protokolliert (keine Entwarnung)
+    monitor.house.set_mode("abwesend", "Tobias")
+    monitor._process()
+    await hass.async_block_till_done()
+    assert key not in monitor.book.alarms and monitor.book.gemerkt[key]["status"] == "stumm"
+    assert not any(e["type"] == "behoben" and e["key"] == key for e in monitor.book.log)
+    assert "gemerkt" in monitor.book._data()
+
+    # Wieder zuhause → Zustand zurück, kein neuer Push
+    monitor.house.set_mode("zuhause", "Tobias")
+    monitor._process()
+    await hass.async_block_till_done()
+    assert monitor.book.alarms[key]["status"] == "stumm" and monitor.book.alarms[key]["mute_until"] == 0
+    assert key not in monitor.book.gemerkt and heiz_pushes() == 1 and len(calls) == n_calls
+
+    # Wirklich behoben (Empfehlung weg) → vergessen; kommt sie wieder, ist sie neu
+    monitor.house.set_mode("abwesend", "Tobias")
+    monitor._process()
+    monitor.heizung.data["recs"] = []
+    monitor._process()
+    assert key not in monitor.book.gemerkt
+    monitor.heizung.data["recs"] = [rec]
+    monitor.house.set_mode("zuhause", "Tobias")
+    monitor._process()
+    await hass.async_block_till_done()
+    assert monitor.book.alarms[key]["status"] == "neu"
