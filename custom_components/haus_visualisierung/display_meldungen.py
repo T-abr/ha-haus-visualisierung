@@ -56,7 +56,10 @@ class MeldungenMixin:
         self.schedule(0)
 
     def wecken(self, d: dict) -> dict | None:
-        """Bereich `wecken`: solange der Bewegungsmelder an ist; ein neues `n` weckt das Display."""
+        """Bereich `wecken`: solange der Bewegungsmelder an ist; ein neues `n` weckt das Display.
+        Die Eingangsverzögerung der Alarmanlage weckt jedes Display (display_anlage.py)."""
+        if (w := self.anlage_wake(d)) is not None:
+            return w
         if not d.get("motion") or not is_on(self.hass.states.get(d["motion"])):
             self._wake.pop(d["id"], None)
             return None

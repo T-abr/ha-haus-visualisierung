@@ -217,6 +217,19 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Zurücksetzen.
 - **Hausmodus** Zuhause, Nacht, Abwesend, Urlaub: Automatik nach Personen und Uhrzeit, Kopplung mit Alarmo, Regeln je
   Modus; Entität `select.hausmodus`.
+- **Alarmanlage (Alarmo oder jedes `alarm_control_panel`):** Schild in der Kopfzeile (grün scharf mit Modus, orange
+  mit Sekunden beim Countdown, rot bei Alarm; auf den übrigen Seiten neben der Glocke, solange nicht unscharf). Ein
+  Tippen öffnet die Bedienung mit den Modi, die die Anlage kann, und „Unscharf“. Vor dem Scharfschalten fragt die Visu
+  ihre PIN (Schutz „Alarm aus“ bzw. „Abwesend/Urlaub“), geschaltet wird mit dem hinterlegten Code der Anlage
+  (Einstellungen → Alarme). Meldet Alarmo offene Fenster, stehen sie mit Raum im Blatt, dazu „Trotzdem scharf
+  (überbrücken)“; dieselbe Meldung kommt als Warnung mit Push. Beim Scharfwerden ein Banner mit Restzeit, „Sofort“
+  und „Abbrechen“, in der Eingangsverzögerung ein rotes Banner mit „Unscharf“, am Wandpanel als Vollbild, das den
+  Schoner weckt. Karte „Alarmanlage“ auf der Seite Sicherheit (Zustand, seit wann, von wem, offene und überbrückte
+  Sensoren, je Alarmo-Bereich), offene Fenster und Türen werden in Räumen und im Grundriss markiert, solange die
+  Anlage scharf ist, und der Schoner zeigt „Scharf · Nacht“. Scharf und unscharf stehen mit Person in der Zeitleiste.
+  Wanddisplay (ohne neue Firmware): Hinweiszeile mit Countdown bzw. „Scharf“ und Knopf „Unscharf“, Eingangsverzögerung
+  weckt das Display und öffnet eine Karte mit „Unscharf“, Kachel einer Alarmanlage schaltet unscharf bzw. scharf
+  (Abwesend), jeweils mit PIN-Tastenfeld.
 - **Gute-Nacht- und Verlassen-Check:** „Gute Nacht“ und „Ich gehe“ zeigen, was noch offen ist (Garage und Tore,
   Fenster und Türen, Schlösser, Geräte wie Herd oder Bügeleisen, Licht, beim Gehen auch laufende Medien). Jede Zeile
   hat ihren Knopf, „Alles schließen“ erledigt alles auf einmal; umgeschaltet wird erst nach Bestätigung.
@@ -362,7 +375,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   der nächsten Tage und PV-Prognose für morgen, dazu Meldungen mit „Quittieren“, Termine mit Ort und Notiz. Die Werte
   holt die Integration erst beim Antippen aus der Langzeitstatistik. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](../DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
-  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0, Seite „Musik“ ab 0.13.0, Dock mit festen Plätzen und „Mehr“ ab 0.14.0, Musik mit großem Cover, Fortschritt und Player-Blatt ab 0.16.0).
+  ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0, Seite „Musik“ ab 0.13.0, Dock mit festen Plätzen und „Mehr“ ab 0.14.0, Musik mit großem Cover, Fortschritt und Player-Blatt ab 0.15.1).
 
 ## Einstellungen und Pflege
 

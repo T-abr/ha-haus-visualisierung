@@ -245,4 +245,5 @@ class HouseMode:
             "enabled": cfg.get("enabled", True), "panel": eid, "panel_state": st.state if st else None,
             "sync": bool(cfg.get("alarmo_sync")), "code": bool(self.book.code), "pin": bool(self.book.pin.get("hash")),
             "away_pending": self._away_timer is not None,
+            "anlage": self.monitor.anlage.status(),
         }

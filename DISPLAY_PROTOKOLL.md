@@ -110,7 +110,7 @@ Inhalt des Bildschirmschoners (nur wenn eingeschaltet, sonst `null`), wie am Wan
 
 Welche Elemente kommen, stellt man unter Einstellungen → Wandpanel → Bildschirmschoner ein (gilt für Panel und
 Displays): abgeschaltete Teile fehlen in `zeile`, `hinweis` bzw. `status` ist dann `null`. Optional steht in `zeile`
-die Innentemperatur (`home-thermometer`). In `termine` steht vorneweg „Post ist da · 10:42“ (Symbol `bell`, `hot` = `true`), solange
+die Innentemperatur (`home-thermometer`). Ist die Alarmanlage scharf (bzw. wird scharf), steht in `zeile` vorneweg `{"i": "shield-lock", "t": "Scharf · Nacht"}` (mit „Hausmodus“ im Schoner). In `termine` steht vorneweg „Post ist da · 10:42“ (Symbol `bell`, `hot` = `true`), solange
 der Briefkasten Post meldet. Die Temperatur bei `weather-*` ist die des Außenfühlers, sonst der
 Wetter-Entität (wie `kopf.wetter.t`).
 
@@ -274,8 +274,10 @@ Eine Zeile unter den Kacheln oder `null` (Hinweiszeile in den Einstellungen aus)
 {"i": "weather-night", "f": "#ffc457", "n": "Gute Nacht", "s": "3 Punkte offen", "knopf": "Prüfen", "ziel": "seite:gute_nacht"}
 ```
 
-Vorrang: Alarm, abends (ab 20 Uhr bis zum Nachtende) Gute-Nacht-Check mit offenen Punkten, sonst die wichtigste
-Meldung, sonst ein fertiges Haushaltsgerät, sonst „Alles in Ordnung“ (ab 1.13.1). `ziel` beginnt mit `seite:` → Seite auf dem Display öffnen, sonst an den
+Vorrang: Alarm, Alarmanlage beim Scharfwerden bzw. in der Eingangsverzögerung (Restzeit in `s`, Knopf „Abbrechen“
+bzw. „Unscharf“ mit Ziel `anlage:aus`), abends (ab 20 Uhr bis zum Nachtende) Gute-Nacht-Check mit offenen Punkten, sonst die wichtigste
+Meldung, sonst ein fertiges Haushaltsgerät, sonst „Scharf · …“ mit Knopf „Unscharf“, solange die Alarmanlage scharf ist,
+sonst „Alles in Ordnung“ (ab 1.13.1). `ziel` beginnt mit `seite:` → Seite auf dem Display öffnen, sonst an den
 Dienst schicken (siehe unten); leer = kein Knopf.
 
 ### `energie`
@@ -346,6 +348,9 @@ Ein Tipp auf einen Raum schickt `detail:raum:<i>` (Index in dieser Liste).
 Detailansicht (Firmware ab 0.12.0), `null`, solange keine offen ist. Kommt nur nach einem Tipp mit Ziel
 `detail:<schlüssel>` (siehe unten); erst dann holt die Integration die Werte (Langzeitstatistik je Stunde bzw. Tag,
 Vorhersagen). Nach 180 s ohne neuen Tipp, mit `detail:zu` oder nach einem `hallo` ist sie wieder `null`.
+Ausnahme: Beginnt die Eingangsverzögerung der Alarmanlage, schickt die Integration von sich aus eine Karte
+„Alarmanlage ist scharf“ mit Knopf „Unscharf“ (`anlage:aus`) und weckt das Display über `wecken` (60 s); sie
+verschwindet, sobald die Anlage nicht mehr in der Eingangsverzögerung ist.
 
 ```json
 {"n": 4, "i": "thermometer", "f": "#ff8a3d", "t": "Schlafzimmer", "v": "19,0°", "s": "Temperatur je Stunde, letzte 24 h",
@@ -397,7 +402,7 @@ ein pausierter; Music-Assistant-Player vor den übrigen, Fernseher nicht:
 | `play` | spielt gerade (Knopf zeigt Pause) |
 | `vol` | Lautstärke 0–100, `-1` = nicht stellbar (Regler aus) |
 | `bild` | Adresse des Covers (ab 5.2.0 220 × 220 JPEG, vorher 120 × 120; ohne Anmeldung über den Zugriffsschlüssel der Entität), `""` = keins |
-| `mehr` | Zahl weiterer Player (Knopf „Wechseln“ bzw. ab Firmware 0.16.0 „Player“) |
+| `mehr` | Zahl weiterer Player (Knopf „Wechseln“ bzw. ab Firmware 0.15.1 „Player“) |
 | `knoepfe` | Bits: 1 Zurück, 2 Play/Pause, 4 Weiter |
 | `f` | Favoriten `[Name, Ziel]` (Music Assistant: Sender, Playlists, Alben; sonst eigene aus den Einstellungen); bis 5.1 höchstens 4, ab 5.2.0 bis zu 8 (Firmware bis 0.15.0 zeigt die ersten 4) |
 | `pos`, `dur` | ab 5.2.0: Position und Länge des Titels in Sekunden beim Senden, `-1` = unbekannt (Radio); die Firmware zählt `pos` beim Abspielen selbst weiter |
@@ -454,11 +459,12 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `geraet_ok` | fertige Haushaltsgeräte quittieren |
 | `detail:<schlüssel>` | Detailansicht öffnen (Firmware ab 0.12.0): `pv`, `netz`, `akku`, `haus` (Kreise der Seite Energie), `kpi:<0–2>` (Kennzahlen: Preis → Strompreis, sonst Rückblick), `raum:<i>` (Seite Klima), `wetter`, `prognose` (Seite Wetter), `meldung:<i>`, `geraete`, `los:<i>` (Seite Haus), `termin:<i>` (Seite Heute, Index wie in `termine`); `zu` schließt |
 | `einkauf:<uid>` | Eintrag der Einkaufsliste abhaken (Seite „Einkauf“) |
+| `anlage:aus`, `anlage:an` | Alarmanlage unscharf bzw. scharf (Abwesend) schalten, mit dem hinterlegten Code; geschützt wie „Alarm aus“ bzw. „Abwesend/Urlaub“ (PIN-Tastenfeld). Kachel einer Alarmanlage (`entity:alarm_control_panel.*`) schaltet genauso |
 | `musik:play`, `musik:weiter`, `musik:zurueck` | Seite „Musik“: Play/Pause, nächster bzw. vorheriger Titel des gewählten Players |
 | `musik:wechseln` | nächsten Player wählen (je Display gemerkt) |
 | `musik:wahl:<entity_id>` | Player aus `musik.pl` wählen (ab 5.2.0, je Display gemerkt) |
 | `musik:vol:<0–100>` | Lautstärke des gewählten Players |
-| `musik:leiser`, `musik:lauter` | Lautstärke um 2 % (ab 5.2.0, Knöpfe − / + ab Firmware 0.16.0) |
+| `musik:leiser`, `musik:lauter` | Lautstärke um 2 % (ab 5.2.0, Knöpfe − / + ab Firmware 0.15.1) |
 | `musik:fav:<i>` | Favorit `i` aus `musik.f` auf dem gewählten Player abspielen |
 | `lueftung` | Lüftung Normal ↔ Intensiv (Knopf in der Detailansicht eines Raums) |
 | `hallo` | Gerät ist (neu) verbunden: alle Bereiche neu schicken; nicht zugeordnetes Gerät bekommt `protokoll` = `""` |
@@ -472,7 +478,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
-| 1 (Musik: großes Cover mit Akzentfarbe, Fortschritt, Lautstärke − / +, Blatt mit Favoriten und Playern samt Gruppen; `pos`/`dur`/`farbe`/`pl`, Ziele `musik:wahl`/`leiser`/`lauter`) | ab 5.2.0 | ab 0.16.0 |
+| 1 (Musik: großes Cover mit Akzentfarbe, Fortschritt, Lautstärke − / +, Blatt mit Favoriten und Playern samt Gruppen; `pos`/`dur`/`farbe`/`pl`, Ziele `musik:wahl`/`leiser`/`lauter`) | ab 5.2.0 | ab 0.15.1 |
 | 1 (Dock wie am Handy: feste Plätze und „Mehr“, `dock_n`/`dock` in `einstellungen`) | ab 4.5.0 | ab 0.14.0 |
 | 1 (Seite „Musik“, Kachel `musik`, Lautstärke `wa: "vol"`, Ziele `musik:*`) | ab 4.4.0 | ab 0.13.0 |
 | 1 (CO₂-Ampel im Kopf der Raumseite, Feld `l` in `eigene`) | ab 4.2.0 | ab 0.12.0 |

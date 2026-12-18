@@ -242,6 +242,8 @@ class InhalteMixin:
                 if st.domain == "media_player":  # Titel statt Zustand
                     title, sub = musik_meta(st)
                     base.update(v=title or MUSIK_TXT.get(st.state, st.state), u=sub, f=C_WARM if st.state == "playing" else C_DIM)
+            if eid.startswith("alarm_control_panel."):
+                self.anlage_tile(base, st)
             # Bedienung am Display: a = Tipp schaltet (sofort „…“ als Rückmeldung), w/wa = per langem Tippen stellbar
             if tap_service(eid, st):
                 base["a"] = True
@@ -399,6 +401,8 @@ class InhalteMixin:
             zeile.append({"i": "calendar", "t": w["morgen"][:1].upper() + w["morgen"][1:]})
         if W["sv_mode"]:
             zeile.append({"i": K["modus"]["i"], "t": K["modus"]["n"]})
+            if an := self.anlage_zeile():
+                zeile.insert(0, an)  # vorne, damit sie nicht hinter den ersten vier wegfällt
         termine = []
         # Briefkasten: „Post ist da“ vorneweg (Symbol Glocke, bis die Firmware einen Briefkasten kennt)
         post = self.monitor.book.alarms.get("post")
@@ -453,6 +457,8 @@ class InhalteMixin:
         al = self._alerts()
         if al and al[0].get("level") == "alarm":
             return {"i": "alarm-light", "f": C_ALERT, "n": str(al[0].get("title", "")), "s": str(al[0].get("detail", "")), "knopf": "", "ziel": ""}
+        if an := self.anlage_hinweis(False):
+            return an
         hm = self.layout.get("house_mode") or {}
         hour = dt_util.now().hour
         end = int(str(hm.get("night_end", "06:30")).split(":")[0])
@@ -465,6 +471,8 @@ class InhalteMixin:
         done = self._done_appliances()
         if done:
             return {"i": "check-circle-outline", "f": C_OK, "n": f"{done[0]} fertig", "s": "", "knopf": "OK", "ziel": "geraet_ok"}
+        if an := self.anlage_hinweis(True):
+            return an
         # Sonst eine ruhige Zeile, damit die Startseite wie im Entwurf aussieht (keine leere Fläche unter den Kacheln)
         return {"i": "shield-check", "f": C_OK, "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
 

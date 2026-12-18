@@ -53,7 +53,7 @@ FAV_TYPES = ("radio", "playlist", "album", "artist", "track", "podcast")
 FAV_MAX = 12
 FAV_TTL = 600  # Sekunden
 FAV_RETRY = 60  # Sekunden bis zum nächsten Versuch, wenn der Abruf fehlschlug
-COVER_EDGE = 220  # Kantenlänge des Covers am Display (Firmware ab 0.16.0; ältere verkleinern selbst auf 120)
+COVER_EDGE = 220  # Kantenlänge des Covers am Display (Firmware ab 0.15.1; ältere verkleinern selbst auf 120)
 _NORM = re.compile(r"[^a-z0-9]+")
 # media_player.supported_features
 F_PAUSE, F_VOLUME_SET, F_VOLUME_MUTE, F_PREVIOUS, F_NEXT = 1, 4, 8, 16, 32

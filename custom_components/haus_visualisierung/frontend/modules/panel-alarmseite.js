@@ -206,7 +206,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
         <div class="alkpi">${[["alarm", "Alarme"], ["warn", "Warnungen"], ["info", "Hinweise"]].map(([k, l]) => `<div class="k ${k}${t[k] ? " n" : ""}"><b>${t[k] || 0}</b><span>${l}</span></div>`).join("")}</div></div>
       ${panels.length ? `<div class="glass alcol"><div class="alh">${icon("mdi:shield-home-outline")}<span>Alarmanlage</span></div>${panels.map((e) => {
         const st = h.states[e];
-        return `<button class="alarmo st-${esc(st.state)}" data-act="more" data-eid="${esc(e)}">${icon(st.state === "disarmed" ? "mdi:shield-off-outline" : st.state === "triggered" ? "mdi:alarm-light" : "mdi:shield-lock")}<span class="an">${esc(entName(h, e))}</span><span class="as">${esc(ALARMO_TXT[st.state] || st.state)}</span></button>`;
+        return `<button class="alarmo st-${esc(st.state)}" data-act="an-open" data-eid="${esc(e)}">${icon(st.state === "disarmed" ? "mdi:shield-off-outline" : st.state === "triggered" ? "mdi:alarm-light" : "mdi:shield-lock")}<span class="an">${esc(entName(h, e))}</span><span class="as">${esc(ALARMO_TXT[st.state] || st.state)}</span></button>`;
       }).join("")}</div>` : ""}
       <div class="glass alcol"><div class="alh">${icon("mdi:history")}<span>Verlauf heute</span><span class="sp"></span><button class="pbtn sm" data-act="al-tab" data-tab="protokoll"><span>Protokoll</span>${icon("mdi:chevron-right")}</button></div>
         ${today.length ? `<div class="lglist">${today.map((e) => logRow(e)).join("")}</div>` : `<div class="alnone">Heute noch nichts passiert</div>`}</div>

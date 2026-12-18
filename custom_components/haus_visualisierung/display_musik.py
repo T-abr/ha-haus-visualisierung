@@ -4,7 +4,7 @@ Player wie die Seite „Musik“ im Panel (``musik.py``: Music Assistant zuerst,
 keine Fernseher). Gezeigt wird je Display der gewählte Player, sonst der passende (läuft im Raum des Displays > läuft >
 im Raum > Pause > an > erster). Das Cover liefert ``musik.CoverView`` verkleinert als JPEG.
 
-Ab Firmware 0.16.0 großes Cover mit Akzentfarbe (``farbe``, aus dem Cover, ``musik.async_cover``), Fortschritt
+Ab Firmware 0.15.1 großes Cover mit Akzentfarbe (``farbe``, aus dem Cover, ``musik.async_cover``), Fortschritt
 (``pos``/``dur``, die Firmware zählt nur die Sekunden weiter) und Blatt mit Favoriten bzw. Playern (``pl``, mit Gruppen).
 
 Ziele (``display_tap``): ``musik:play``, ``musik:weiter``, ``musik:zurueck``, ``musik:wechseln`` (nächster Player),

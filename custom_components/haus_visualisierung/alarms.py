@@ -244,6 +244,12 @@ class AlarmBook:
         self._entry("hinweis", {"key": "hinweis", "title": title, "level": "warn"}, None, fire=False, detail=detail)
         self._changed()
 
+    @callback
+    def anlage(self, title: str, by: str | None, eid: str, state: str) -> None:
+        """Alarmanlage scharf/unscharf (alarmanlage.py) ins Protokoll; die Zeitleiste zeigt es als eigene Art."""
+        self._entry("anlage", {"key": f"anlage:{eid}", "title": title, "level": "info"}, by, fire=False, state=state)
+        self._changed()
+
     # ---------- Ausgabe ----------
     def snapshot(self) -> dict:
         start = dt_util.start_of_local_day().timestamp()

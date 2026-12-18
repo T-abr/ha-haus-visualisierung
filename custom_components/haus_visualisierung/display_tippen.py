@@ -44,6 +44,8 @@ class TippenMixin:
             return self._pin_kind(d, ziel[5:].rsplit(":", 1)[0])
         if ziel.startswith("modus:"):
             return mode_kind(self._mode(), ziel[6:])
+        if ziel in ("anlage:aus", "anlage:an"):
+            return "disarm" if ziel == "anlage:aus" else "arm"
         eid = ""
         try:
             if ziel.startswith("kachel:"):
@@ -56,6 +58,8 @@ class TippenMixin:
             return None
         if eid and eid == self.mode_entity():
             return mode_kind(self._mode(), self._mode_target())
+        if eid.startswith("alarm_control_panel."):
+            return self._pin_kind(d, self.anlage_target(self.hass.states.get(eid)))
         if eid.startswith("lock.") and (st := self.hass.states.get(eid)) is not None and st.state == "locked":
             return "door"
         return None
@@ -176,6 +180,9 @@ class TippenMixin:
             # Mit PIN geschützt: nicht ausführen, sondern das Tastenfeld am Display öffnen
             self._pin_start(d, did, ziel, kind)
             return
+        if ziel in ("anlage:aus", "anlage:an"):
+            await self.anlage_tap(d, ziel)
+            return
         if ziel.startswith("gn:") or ziel == "gn_alle":
             items = self.check_items("nacht")
             pick = items if ziel == "gn_alle" else [x for x in items if x["eid"] == ziel[3:]]
@@ -196,6 +203,9 @@ class TippenMixin:
             if key == "musik":
                 await self.musik_tile_tap()
                 self.schedule(0.5)
+                return
+            if key.startswith("entity:alarm_control_panel."):
+                await self.anlage_tap(d, self.anlage_target(self.hass.states.get(key[7:])), key[7:])
                 return
             if key == "lueftung" and (vt := self.vent_target()):
                 try:
@@ -219,6 +229,9 @@ class TippenMixin:
                 return
             if eid == self.mode_entity():
                 self.monitor.house.set_mode(self._mode_target(), f"Display {d['name']}", "display")
+            elif eid.startswith("alarm_control_panel."):
+                await self.anlage_tap(d, self.anlage_target(self.hass.states.get(eid)), eid)
+                return
             elif not tap_service(eid, self.hass.states.get(eid)):
                 await self.open_detail(d, ziel)  # Sensor: Detailansicht mit Verlauf
                 return
