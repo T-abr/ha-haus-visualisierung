@@ -4069,6 +4069,15 @@ def alarmanlage():
     check("AN: Karte auf Sicherheit mit überbrückten Sensoren", card.count() == 1 and "Scharf · Nacht" in card.inner_text() and "Überbrückt" in card.inner_text()
           and card.locator(".anm.on[data-action=arm_night]").count() == 1)
     check("AN: schwebendes Schild neben der Glocke", pg.locator(f"{P} .anbtn.float:not([hidden])").count() == 1)
+    # Schild überdeckt keine Knöpfe im Seitentitel (Breite wechselt mit dem Text, z. B. „Scharf · Abwesend“)
+    for v in ("sicherheit", "licht", "energie"):
+        pg.evaluate(f"{PP}._go('{v}')"); pg.wait_for_timeout(300)
+        hit = pg.evaluate(f"""(() => {{ const R = {PP}.shadowRoot, a = R.querySelector('.anbtn.float'), r = a.getBoundingClientRect();
+          return [...R.querySelectorAll('.wrap>.ptitle button, .wrap>.ptitle h1')].filter((e) => {{ const q = e.getBoundingClientRect();
+            return q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }}).length; }})()""")
+        check(f"AN: Schild überdeckt auf „{v}“ nichts im Seitentitel", hit == 0)
+    pg.evaluate(f"{PP}._go('sicherheit')"); pg.wait_for_timeout(300)
+    card = pg.locator(f"{P} .ancard")
     # Unscharf (ohne PIN, kein Wandpanel)
     card.locator(".anm.off").click(); pg.wait_for_timeout(300)
     check("AN: unscharf geschaltet", pg.evaluate(f"window.__api.hass.states['{AN}'].state") == "disarmed" and pg.locator(f"{P} .anbtn.float[hidden]").count() == 1)
