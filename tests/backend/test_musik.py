@@ -9,7 +9,8 @@ from test_display import _attr
 from test_push import _setup, _tick
 
 from custom_components.haus_visualisierung.const import DOMAIN
-from custom_components.haus_visualisierung.musik import _FAV, _RING, cover_key, players
+from custom_components.haus_visualisierung.display_musik import progress
+from custom_components.haus_visualisierung.musik import _COVER, _FAV, _RING, accent, cover_key, players
 from custom_components.haus_visualisierung.store import sanitize
 
 MA_PLATFORM = "music_assistant"
@@ -215,6 +216,10 @@ async def test_display_musik(hass: HomeAssistant) -> None:
     assert mu["play"] is True and mu["vol"] == 40 and mu["knoepfe"] == 7 and mu["mehr"] == 1 and mu["z"] == "spielt"
     assert mu["f"] == [["Radio Bob", "musik:fav:0"], ["Bob", "musik:fav:1"]]
     assert mu["bild"].endswith(f"/api/haus_visualisierung/cover/{H['ma']}?token=abc&c={cover_key(hass.states.get(H['ma']))}")
+    # Blatt mit allen Playern (Bits: 1 spielt, 4 gewählt), Fortschritt unbekannt, Farbe erst nach dem Cover
+    assert [p[1] for p in mu["pl"]] == [f"musik:wahl:{H['ma_k']}", f"musik:wahl:{H['ma']}"]
+    assert mu["pl"][1][3] == 5 and mu["pl"][1][2] == "Wohnzimmer · Song" and mu["pl"][0][3] == 0
+    assert mu["pos"] == -1 and mu["dur"] == -1 and mu["farbe"] == ""
     tiles = _attr(hass, eid, "kacheln")
     assert tiles[0]["k"] == "musik" and tiles[0]["v"] == "Song" and tiles[0]["a"] is True and tiles[0]["w"] == 40 and tiles[0]["wa"] == "vol"
     assert tiles[1]["v"] == "bereit" and tiles[1]["wa"] == "vol" and tiles[1]["w"] == 20
@@ -228,6 +233,11 @@ async def test_display_musik(hass: HomeAssistant) -> None:
     await tap("musik:vol:25")
     assert pp[-1].data == {"entity_id": H["ma"]} and nxt[-1].data == {"entity_id": H["ma"]}
     assert vol[-1].data == {"entity_id": H["ma"], "volume_level": 0.25}
+    hass.states.async_set(H["ma"], "playing", {**hass.states.get(H["ma"]).attributes, "volume_level": 0.25})
+    await tap("musik:lauter")
+    assert vol[-1].data == {"entity_id": H["ma"], "volume_level": 0.27}
+    await tap("musik:leiser")
+    assert vol[-1].data == {"entity_id": H["ma"], "volume_level": 0.23}
     await tap("musik:fav:1")
     assert play_media[-1].data == {"entity_id": H["ma"], "media_content_id": "https://bob/stream.mp3", "media_content_type": "music"}
     await tap("kachel:0")
@@ -238,6 +248,50 @@ async def test_display_musik(hass: HomeAssistant) -> None:
     # anderer Player
     await tap("musik:wechseln")
     assert _attr(hass, eid, "musik")["n"] == "Küche"
+    await tap(f"musik:wahl:{H['ma']}")
+    assert _attr(hass, eid, "musik")["n"] == "Wohnzimmer Player"
+    await tap("musik:wahl:media_player.gibts_nicht")
+    assert _attr(hass, eid, "musik")["n"] == "Wohnzimmer Player"
+    # Akzentfarbe aus dem zwischengespeicherten Cover
+    st = hass.states.get(H["ma"])
+    _COVER[H["ma"]] = (cover_key(st), b"", "#40a0ff")
+    hass.states.async_set(H["ma"], "paused", {**st.attributes, "media_title": "Song 2"})
+    await _tick(hass)
+    assert _attr(hass, eid, "musik")["farbe"] == "#40a0ff"
+    _COVER.clear()
     await store.async_save({**store.data, "musik": {"enabled": False}})
     await _tick(hass)
     assert _attr(hass, eid, "musik")["leer"] == "Kein Player gefunden"
+
+
+def test_akzentfarbe() -> None:
+    from PIL import Image
+
+    rot = Image.new("RGB", (220, 220), (180, 20, 30))
+    farbe = accent(rot)
+    r, g, b = (int(farbe[i:i + 2], 16) for i in (1, 3, 5))
+    assert r > 200 and r > g + 60 and r > b + 60
+    assert accent(Image.new("RGB", (220, 220), (90, 90, 90))) == ""
+    # wenig Farbe auf Grau: der farbige Teil gewinnt, solange er nicht winzig ist
+    bild = Image.new("RGB", (220, 220), (30, 30, 30))
+    bild.paste((20, 60, 200), (0, 0, 220, 60))
+    assert accent(bild).startswith("#") and int(accent(bild)[5:7], 16) > 200
+
+
+def test_fortschritt(hass: HomeAssistant) -> None:
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    assert progress(None) == (-1, -1)
+    hass.states.async_set("media_player.x", "paused", {"media_duration": 200, "media_position": 50,
+                                                       "media_position_updated_at": dt_util.utcnow() - timedelta(seconds=30)})
+    assert progress(hass.states.get("media_player.x")) == (50, 200)
+    hass.states.async_set("media_player.x", "playing", {"media_duration": 200, "media_position": 50,
+                                                        "media_position_updated_at": dt_util.utcnow() - timedelta(seconds=30)})
+    assert progress(hass.states.get("media_player.x")) == (80, 200)
+    hass.states.async_set("media_player.x", "playing", {"media_duration": 200, "media_position": 190,
+                                                        "media_position_updated_at": dt_util.utcnow() - timedelta(seconds=30)})
+    assert progress(hass.states.get("media_player.x")) == (200, 200)
+    hass.states.async_set("media_player.x", "playing", {"media_title": "Radio"})
+    assert progress(hass.states.get("media_player.x")) == (-1, -1)

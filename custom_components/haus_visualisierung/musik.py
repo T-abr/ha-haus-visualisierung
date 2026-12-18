@@ -18,12 +18,13 @@
   ``mass_player_type`` „group“); das Frontend fasst damit Gruppen-Player, gemeinsam spielende Player (gleiche
   ``active_queue``) und gekoppelte Player (``group_members``) zu einem Block zusammen (``groupsOf`` in musik.js).
 - ``CoverView``: Cover eines Players verkleinert als JPEG (Wanddisplay, Seite „Musik“), mit dem Zugangsschlüssel der
-  Entität wie ``/api/media_player_proxy``.
+  Entität wie ``/api/media_player_proxy``; ``async_cover`` bestimmt dabei die Akzentfarbe (``accent``) fürs Display.
 """
 
 from __future__ import annotations
 
 import asyncio
+import colorsys
 import io
 import logging
 import re
@@ -52,7 +53,7 @@ FAV_TYPES = ("radio", "playlist", "album", "artist", "track", "podcast")
 FAV_MAX = 12
 FAV_TTL = 600  # Sekunden
 FAV_RETRY = 60  # Sekunden bis zum nächsten Versuch, wenn der Abruf fehlschlug
-COVER_EDGE = 120  # Kantenlänge des Covers am Display
+COVER_EDGE = 220  # Kantenlänge des Covers am Display (Firmware ab 0.16.0; ältere verkleinern selbst auf 120)
 _NORM = re.compile(r"[^a-z0-9]+")
 # media_player.supported_features
 F_PAUSE, F_VOLUME_SET, F_VOLUME_MUTE, F_PREVIOUS, F_NEXT = 1, 4, 8, 16, 32
@@ -313,7 +314,8 @@ def apply_house_mode(hass: HomeAssistant, layout: dict, mode: str, old: str) -> 
 
 
 # ---------- Cover fürs Display ----------
-_COVER: dict[str, tuple[str, bytes]] = {}  # eid → (Schlüssel, JPEG)
+_COVER: dict[str, tuple[str, bytes, str]] = {}  # eid → (Schlüssel, JPEG, Akzentfarbe)
+_COVER_BUSY: dict[str, asyncio.Future] = {}     # eid → laufender Abruf (nicht doppelt laden)
 
 
 def cover_key(st: State | None) -> str:
@@ -324,7 +326,31 @@ def cover_key(st: State | None) -> str:
     return _norm(a.get("media_image_hash") or a.get("entity_picture_local") or a.get("entity_picture"))[-24:] or "x"
 
 
-def _shrink(body: bytes) -> bytes:
+def accent(im: Any) -> str:
+    """Akzentfarbe eines Covers als ``#rrggbb``: der kräftigste Farbton (12 Farbkreis-Abschnitte, gewichtet nach
+    Sättigung × Helligkeit), aufgehellt, damit Knöpfe und Balken auf dunklem Grund lesbar bleiben; ``""`` = graues Bild."""
+    small = im.resize((24, 24))
+    bins: list[list[float]] = [[0.0, 0.0, 0.0, 0.0] for _ in range(12)]  # Gewicht, r, g, b
+    total = 0.0
+    for r, g, b in small.getdata():
+        h, sat, val = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        w = sat * val if val > 0.2 and sat > 0.2 else 0.0
+        total += 1
+        if w:
+            k = bins[int(h * 12) % 12]
+            k[0] += w
+            k[1] += r * w
+            k[2] += g * w
+            k[3] += b * w
+    best = max(bins, key=lambda k: k[0])
+    if not total or best[0] / total < 0.04:
+        return ""
+    h, sat, val = colorsys.rgb_to_hsv(best[1] / best[0] / 255, best[2] / best[0] / 255, best[3] / best[0] / 255)
+    r, g, b = colorsys.hsv_to_rgb(h, min(0.75, max(0.4, sat)), max(0.85, val))
+    return f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
+
+
+def _shrink(body: bytes) -> tuple[bytes, str]:
     from PIL import Image  # noqa: PLC0415 – nur für Displays gebraucht
 
     with Image.open(io.BytesIO(body)) as src:
@@ -336,11 +362,50 @@ def _shrink(body: bytes) -> bytes:
         out = io.BytesIO()
         # Grundlinien-JPEG: der Decoder der Firmware kann kein progressives JPEG
         im.save(out, "JPEG", quality=82, progressive=False, optimize=False)
-        return out.getvalue()
+        return out.getvalue(), accent(im)
+
+
+def cover_cached(entity_id: str, key: str) -> tuple[str, bytes, str] | None:
+    """Fertiges Cover (Schlüssel, JPEG, Akzentfarbe), wenn es zum Schlüssel passt."""
+    hit = _COVER.get(entity_id)
+    return hit if hit is not None and key and hit[0] == key else None
+
+
+async def async_cover(hass: HomeAssistant, entity_id: str) -> tuple[str, bytes, str] | None:
+    """Cover holen, verkleinern und die Akzentfarbe bestimmen (zwischengespeichert, je Player nur ein Abruf)."""
+    st = hass.states.get(entity_id)
+    key = cover_key(st)
+    if not key:
+        return None
+    if (hit := cover_cached(entity_id, key)) is not None:
+        return hit
+    if (busy := _COVER_BUSY.get(entity_id)) is not None:
+        return await asyncio.shield(busy)
+    fut: asyncio.Future = hass.loop.create_future()
+    _COVER_BUSY[entity_id] = fut
+    hit = None
+    try:
+        comp = hass.data.get("media_player")
+        ent = comp.get_entity(entity_id) if comp is not None and hasattr(comp, "get_entity") else None
+        if ent is not None:
+            async with asyncio.timeout(10):
+                body, _ctype = await ent.async_get_media_image()
+            if body:
+                jpg, farbe = await hass.async_add_executor_job(_shrink, body)
+                _COVER[entity_id] = hit = (key, jpg, farbe)
+                if len(_COVER) > 16:
+                    _COVER.pop(next(iter(_COVER)))
+    except Exception as err:  # noqa: BLE001 – Bild nicht lesbar: Display zeigt das Symbol
+        _LOGGER.debug("Cover von %s nicht lesbar: %s", entity_id, err)
+    finally:
+        _COVER_BUSY.pop(entity_id, None)
+        fut.set_result(hit)
+    return hit
 
 
 class CoverView(HomeAssistantView):
-    """Cover eines Players als 120 × 120-JPEG (Wanddisplay). Zugang wie /api/media_player_proxy: ?token= der Entität."""
+    """Cover eines Players als quadratisches JPEG (``COVER_EDGE``, Wanddisplay). Zugang wie /api/media_player_proxy:
+    ?token= der Entität."""
 
     url = "/api/haus_visualisierung/cover/{entity_id}"
     name = "api:haus_visualisierung:cover"
@@ -352,25 +417,9 @@ class CoverView(HomeAssistantView):
         token = request.query.get("token", "")
         if st is None or st.domain != "media_player" or not token or token != st.attributes.get("access_token"):
             return web.Response(status=401)
-        key = cover_key(st)
-        if not key:
+        if not cover_key(st):
             return web.Response(status=404)
-        hit = _COVER.get(entity_id)
-        if hit is None or hit[0] != key:
-            comp = hass.data.get("media_player")
-            ent = comp.get_entity(entity_id) if comp is not None and hasattr(comp, "get_entity") else None
-            if ent is None:
-                return web.Response(status=404)
-            try:
-                async with asyncio.timeout(10):
-                    body, _ctype = await ent.async_get_media_image()
-                if not body:
-                    return web.Response(status=404)
-                jpg = await hass.async_add_executor_job(_shrink, body)
-            except Exception as err:  # noqa: BLE001 – Bild nicht lesbar: Display zeigt das Symbol
-                _LOGGER.debug("Cover von %s nicht lesbar: %s", entity_id, err)
-                return web.Response(status=404)
-            _COVER[entity_id] = hit = (key, jpg)
-            if len(_COVER) > 16:
-                _COVER.pop(next(iter(_COVER)))
+        hit = await async_cover(hass, entity_id)
+        if hit is None:
+            return web.Response(status=404)
         return web.Response(body=hit[1], content_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
