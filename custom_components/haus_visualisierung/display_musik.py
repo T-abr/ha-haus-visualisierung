@@ -34,6 +34,7 @@ from .musik import (
     cover_cached,
     cover_key,
     fav_call,
+    fav_user,
     favorites_cached,
     feat,
     is_playing,
@@ -231,7 +232,7 @@ class MusikMixin:
             favs = self.musik_favs(r)
             i = int(cmd[2])
             if i < len(favs):
-                await self._musik_call(fav_call(self.hass, eid, favs[i], r["ma"]))
+                await self._musik_call(fav_call(self.hass, eid, favs[i], r["ma"], fav_user(self.layout)))
 
     async def musik_tile_tap(self, ziel_wert: int | None = None) -> Any:
         """Kachel: Tipp = Play/Pause, Regler = Lautstärke."""

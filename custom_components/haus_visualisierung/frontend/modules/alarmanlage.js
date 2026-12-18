@@ -30,7 +30,7 @@ const STIL = defCss("alarmanlage", `
 .anbtn.s-countdown{color:#ffa046;background:rgba(255,160,70,.16);border-color:rgba(255,160,70,.4);animation:anpulse 1.2s infinite}
 .anbtn.s-triggered{color:#fff;background:var(--hv-alert);border-color:var(--hv-alert);animation:anpulse .8s infinite}
 .narrow .anbtn .anl{display:none}.narrow .anbtn{padding:0 8px}
-.anbtn.float{position:absolute;top:3px;right:48px;z-index:2}.wrap.bp:has(>.anbtn.float:not([hidden]))>.ptitle{padding-right:170px}
+.anbtn.float{position:absolute;top:3px;right:48px;z-index:2}.wrap.bp:has(>.anbtn.float:not([hidden]))>.ptitle{padding-right:calc(var(--anw,160px) + 64px)}
 @keyframes anpulse{50%{opacity:.55}}
 .anbar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:16px;max-width:calc(100vw - 24px);
   background:rgba(40,28,10,.92);border:1px solid rgba(255,160,70,.5);box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
@@ -135,6 +135,15 @@ function updateBtn(b, h) {
   if (l && l.textContent !== t) l.textContent = t;
   if (i.end) b.querySelector(".anl").dataset.ancd = i.end; else delete b.querySelector(".anl").dataset.ancd;
   b.title = `${i.name}: ${i.txt}`;
+  if (b.classList.contains("float")) floatRoom(b, t);
+}
+/** Schwebendes Schild: Seitentitel hält so viel Abstand, wie das Schild gerade breit ist (Text wechselt je Zustand). */
+function floatRoom(b, t) {
+  const k = `${b.hidden}|${t.replace(/\d/g, "0")}`;
+  if (b._k === k || b.hidden || !b.isConnected) { b._k = k; return; }
+  b._k = k;
+  const w = b.offsetWidth;
+  if (w && b.parentElement) b.parentElement.style.setProperty("--anw", `${w}px`);
 }
 
 /* ---------- Banner und Vollbild (B) ---------- */

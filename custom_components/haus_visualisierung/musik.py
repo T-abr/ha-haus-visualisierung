@@ -151,6 +151,11 @@ def _user(layout: dict) -> str:
     return str(cfg(layout).get("ma_user") or "").strip()
 
 
+def fav_user(layout: dict) -> str:
+    """Benutzer in Music Assistant, aus dessen Bibliothek die Favoriten stammen (leer = Standard)."""
+    return _user(layout)
+
+
 def _check_user(layout: dict) -> None:
     """Anderer Benutzer in den Einstellungen: Zwischenspeicher verwerfen."""
     if _FAV["user"] != _user(layout):
@@ -223,12 +228,21 @@ async def _async_load_ma(hass: HomeAssistant, user: str = "") -> None:
         _FAV["task"] = None
 
 
-def fav_call(hass: HomeAssistant, eid: str, fav: dict, is_ma: bool) -> tuple[str, str, dict] | None:
-    """Dienstaufruf, der einen Favoriten auf einem Player startet (None = passt nicht zu diesem Player)."""
+def fav_call(hass: HomeAssistant, eid: str, fav: dict, is_ma: bool, user: str = "") -> tuple[str, str, dict] | None:
+    """Dienstaufruf, der einen Favoriten auf einem Player startet (None = passt nicht zu diesem Player).
+
+    Music Assistant ab 2.7 hat eine Bibliothek je Benutzer: ``library://…`` gilt nur für den Benutzer, aus dessen
+    Bibliothek der Favorit stammt. Ohne ``username`` spielt Music Assistant für den aufrufenden HA-Benutzer, beim
+    Wanddisplay also für keinen (Standardkonto) – der Favorit war dann nicht auffindbar und es passierte nichts."""
     if fav.get("q") == "ma":
         if not is_ma:
             return None
-        return (MA, "play_media", {"entity_id": eid, "media_id": fav["id"], "media_type": fav.get("t") or None})
+        data = {"entity_id": eid, "media_id": fav["id"]}
+        if fav.get("t"):
+            data["media_type"] = fav["t"]
+        if user:
+            data["username"] = user
+        return (MA, "play_media", data)
     return ("media_player", "play_media", {"entity_id": eid, "media_content_id": fav["id"],
                                            "media_content_type": fav.get("t") or "music"})
 

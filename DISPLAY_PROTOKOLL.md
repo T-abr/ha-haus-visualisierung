@@ -275,9 +275,9 @@ Eine Zeile unter den Kacheln oder `null` (Hinweiszeile in den Einstellungen aus)
 ```
 
 Vorrang: Alarm, Alarmanlage beim Scharfwerden bzw. in der Eingangsverzögerung (Restzeit in `s`, Knopf „Abbrechen“
-bzw. „Unscharf“ mit Ziel `anlage:aus`), abends (ab 20 Uhr bis zum Nachtende) Gute-Nacht-Check mit offenen Punkten, sonst die wichtigste
-Meldung, sonst ein fertiges Haushaltsgerät, sonst „Scharf · …“ mit Knopf „Unscharf“, solange die Alarmanlage scharf ist,
-sonst „Alles in Ordnung“ (ab 1.13.1). `ziel` beginnt mit `seite:` → Seite auf dem Display öffnen, sonst an den
+bzw. „Unscharf“ mit Ziel `anlage:aus`) oder scharf („Scharf · …“ mit Knopf „Unscharf“, vor allen übrigen
+Hinweisen), abends (ab 20 Uhr bis zum Nachtende) Gute-Nacht-Check mit offenen Punkten, sonst die wichtigste
+Meldung, sonst ein fertiges Haushaltsgerät, sonst „Alles in Ordnung“ (ab 1.13.1). `ziel` beginnt mit `seite:` → Seite auf dem Display öffnen, sonst an den
 Dienst schicken (siehe unten); leer = kein Knopf.
 
 ### `energie`

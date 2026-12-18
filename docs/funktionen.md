@@ -145,7 +145,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Haustechnik → Heizung, Standard 22–5 Uhr) und wann der Raum morgens wieder im Ziel ist, dazu die Abweichung des
   Hauses je Außenklasse (unter 0, 0–5, 5–10, über 10 °C). Daraus Empfehlungen: Heizkurve steiler/flacher (mit
   Steilheit der Heizkurve, falls bekannt), Niveau anheben/absenken, Heizpause früher beenden (ggf. nur bei Frost)
-  oder früher beginnen und Heizkreise am Verteiler abgleichen. Jede Empfehlung kommt auch als Hinweis. Die Heizungsart
+  oder früher beginnen und Heizkreise am Verteiler abgleichen. Jede Empfehlung kommt auch als Hinweis; ist er quittiert
+  oder „Bis behoben“ stumm, bleibt das gemerkt, auch wenn die Regel zwischendurch wegen des Hausmodus ruht. Die Heizungsart
   (Einstellungen → Haustechnik → Heizung) passt die Trägheit an: Fußbodenheizung zählt den Tag ab 4 Stunden nach der
   Pause und erwartet das Aufheizen in 3 Stunden, Heizkörper ab 2 Stunden und in 1 Stunde. Bei Heizkörpern rechnet das
   Niveau mit 3 statt 2 K Vorlauf je K Raum, Kurven-Tipps erinnern an weit offene Thermostatventile, und der Abgleich
@@ -231,7 +232,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   „Bewegung erkannt“ nur still ins Alarmbuch (kein Push, keine Aktion, keine Eskalation, auch nicht nach dem
   Unscharfschalten); bei einer Auslösung gibt es genau eine Meldung „… ausgelöst“ mit den Sensoren im Text
   („Ausgelöst von Flur · Haustür, Flur · Bewegung“) und nur sie eskaliert.
-  Wanddisplay (ohne neue Firmware): Hinweiszeile mit Countdown bzw. „Scharf“ und Knopf „Unscharf“, Eingangsverzögerung
+  Wanddisplay (ohne neue Firmware): Hinweiszeile der Startseite mit Countdown bzw. „Scharf“ und Knopf „Unscharf“ (vor
+  Meldungen, Gute Nacht und Geräten, nur ein Alarm geht vor), Eingangsverzögerung
   weckt das Display und öffnet eine Karte mit „Unscharf“, Kachel einer Alarmanlage schaltet unscharf bzw. scharf
   (Abwesend), jeweils mit PIN-Tastenfeld.
 - **Gute-Nacht- und Verlassen-Check:** „Gute Nacht“ und „Ich gehe“ zeigen, was noch offen ist (Garage und Tore,
