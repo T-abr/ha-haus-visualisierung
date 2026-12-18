@@ -227,7 +227,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Schoner weckt. Karte „Alarmanlage“ auf der Seite Sicherheit (Zustand, seit wann, von wem, offene und überbrückte
   Sensoren, je Alarmo-Bereich), offene Fenster und Türen werden in Räumen und im Grundriss markiert, solange die
   Anlage scharf ist, und der Schoner zeigt „Scharf · Nacht“. Scharf und unscharf stehen mit Person in der Zeitleiste.
-  Wanddisplay (ohne neue Firmware): Hinweiszeile mit Countdown bzw. „Scharf“ und Knopf „Unscharf“, Eingangsverzögerung
+  Wanddisplay (ohne neue Firmware): Hinweiszeile der Startseite mit Countdown bzw. „Scharf“ und Knopf „Unscharf“ (vor
+  Meldungen, Gute Nacht und Geräten, nur ein Alarm geht vor), Eingangsverzögerung
   weckt das Display und öffnet eine Karte mit „Unscharf“, Kachel einer Alarmanlage schaltet unscharf bzw. scharf
   (Abwesend), jeweils mit PIN-Tastenfeld.
 - **Gute-Nacht- und Verlassen-Check:** „Gute Nacht“ und „Ich gehe“ zeigen, was noch offen ist (Garage und Tore,
