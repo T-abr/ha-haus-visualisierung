@@ -762,7 +762,9 @@ async function msAction(p, act, t) {
       if (m.length && !(await p._call("media_player", "join", { entity_id: r.eid, group_members: m }))) return;
     }
     const ok = f.q === "ma"
-      ? await p._call(MA, "play_media", { entity_id: r.eid, media_id: f.id, ...(f.t ? { media_type: f.t } : {}) })
+      // Bibliothek je Benutzer (Music Assistant ab 2.7): Favorit für den Benutzer spielen, aus dessen Bibliothek er stammt
+      ? await p._call(MA, "play_media", { entity_id: r.eid, media_id: f.id, ...(f.t ? { media_type: f.t } : {}),
+        ...(DATA.info && DATA.info.user ? { username: DATA.info.user } : {}) })
       : await p._call("media_player", "play_media", { entity_id: r.eid, media_content_id: f.id, media_content_type: f.t || "music" });
     if (ok) p._toast(`${f.n} ${TARGET === "*" ? "überall" : `in ${r.name}`}`);
     return;
