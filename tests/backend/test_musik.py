@@ -240,6 +240,15 @@ async def test_display_musik(hass: HomeAssistant) -> None:
     assert vol[-1].data == {"entity_id": H["ma"], "volume_level": 0.23}
     await tap("musik:fav:1")
     assert play_media[-1].data == {"entity_id": H["ma"], "media_content_id": "https://bob/stream.mp3", "media_content_type": "music"}
+    # Favorit aus Music Assistant: für den Benutzer, aus dessen Bibliothek er stammt (das Display hat keinen HA-Benutzer)
+    ma_play = async_mock_service(hass, MA_PLATFORM, "play_media")
+    await tap("musik:fav:0")
+    assert ma_play[-1].data == {"entity_id": H["ma"], "media_id": "library://radio/1", "media_type": "radio"}
+    await store.async_save({**store.data, "musik": {**store.data["musik"], "ma_user": "tobias"}})
+    _FAV.update(at=1e12, items=[{"n": "Radio Bob", "id": "library://radio/1", "t": "radio", "q": "ma", "bild": ""}], task=None, user="tobias")
+    await _tick(hass)
+    await tap("musik:fav:0")
+    assert ma_play[-1].data == {"entity_id": H["ma"], "media_id": "library://radio/1", "media_type": "radio", "username": "tobias"}
     await tap("kachel:0")
     await tap("wert:kachel:0:60")
     assert len(pp) == 2 and vol[-1].data == {"entity_id": H["ma"], "volume_level": 0.6}
