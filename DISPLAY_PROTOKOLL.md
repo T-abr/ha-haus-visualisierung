@@ -385,7 +385,9 @@ ein pausierter; Music-Assistant-Player vor den übrigen, Fernseher nicht:
 ```json
 {"n": "Küche", "r": "Erdgeschoss", "t": "Song", "s": "Künstler · Album", "z": "Spielt", "play": true, "vol": 35,
  "bild": "/api/haus_visualisierung/cover/media_player.kueche?token=…", "mehr": 2, "knoepfe": 7,
- "f": [["Radio Bob", "musik:fav:0"], ["Lieblingssongs", "musik:fav:1"]], "leer": ""}
+ "f": [["Radio Bob", "musik:fav:0"], ["Lieblingssongs", "musik:fav:1"]], "pos": 83, "dur": 225, "farbe": "#e0a040",
+ "pl": [["Küche", "musik:wahl:media_player.kueche", "Erdgeschoss · Song", 5], ["Überall", "musik:wahl:media_player.alle", "Gruppe · 3 Lautsprecher", 2]],
+ "leer": ""}
 ```
 
 | Feld | Bedeutung |
@@ -394,10 +396,13 @@ ein pausierter; Music-Assistant-Player vor den übrigen, Fernseher nicht:
 | `t`, `s`, `z` | Titel, Künstler · Album, Zustand („Spielt“, „Pausiert“, „Aus“ …) |
 | `play` | spielt gerade (Knopf zeigt Pause) |
 | `vol` | Lautstärke 0–100, `-1` = nicht stellbar (Regler aus) |
-| `bild` | Adresse des Covers (120 × 120 JPEG, ohne Anmeldung über den Zugriffsschlüssel der Entität), `""` = keins |
-| `mehr` | Zahl weiterer Player (Knopf „Wechseln“) |
+| `bild` | Adresse des Covers (ab 5.2.0 220 × 220 JPEG, vorher 120 × 120; ohne Anmeldung über den Zugriffsschlüssel der Entität), `""` = keins |
+| `mehr` | Zahl weiterer Player (Knopf „Wechseln“ bzw. ab Firmware 0.16.0 „Player“) |
 | `knoepfe` | Bits: 1 Zurück, 2 Play/Pause, 4 Weiter |
-| `f` | bis zu 4 Favoriten `[Name, Ziel]` (Music Assistant: Sender, Playlists, Alben; sonst eigene aus den Einstellungen) |
+| `f` | Favoriten `[Name, Ziel]` (Music Assistant: Sender, Playlists, Alben; sonst eigene aus den Einstellungen); bis 5.1 höchstens 4, ab 5.2.0 bis zu 8 (Firmware bis 0.15.0 zeigt die ersten 4) |
+| `pos`, `dur` | ab 5.2.0: Position und Länge des Titels in Sekunden beim Senden, `-1` = unbekannt (Radio); die Firmware zählt `pos` beim Abspielen selbst weiter |
+| `farbe` | ab 5.2.0: Akzentfarbe aus dem Cover (`#rrggbb`), `""` = Standard-Blau; kommt nach, sobald die Integration das Cover gelesen hat |
+| `pl` | ab 5.2.0: bis zu 8 Player fürs Blatt `[Name, Ziel, Zeile darunter, Bits]`, Bits: 1 spielt, 2 Gruppe, 4 gewählt; `[]` bei nur einem Player |
 | `leer` | Text ohne Player |
 
 ### `gute_nacht`
@@ -451,7 +456,9 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `einkauf:<uid>` | Eintrag der Einkaufsliste abhaken (Seite „Einkauf“) |
 | `musik:play`, `musik:weiter`, `musik:zurueck` | Seite „Musik“: Play/Pause, nächster bzw. vorheriger Titel des gewählten Players |
 | `musik:wechseln` | nächsten Player wählen (je Display gemerkt) |
+| `musik:wahl:<entity_id>` | Player aus `musik.pl` wählen (ab 5.2.0, je Display gemerkt) |
 | `musik:vol:<0–100>` | Lautstärke des gewählten Players |
+| `musik:leiser`, `musik:lauter` | Lautstärke um 2 % (ab 5.2.0, Knöpfe − / + ab Firmware 0.16.0) |
 | `musik:fav:<i>` | Favorit `i` aus `musik.f` auf dem gewählten Player abspielen |
 | `lueftung` | Lüftung Normal ↔ Intensiv (Knopf in der Detailansicht eines Raums) |
 | `hallo` | Gerät ist (neu) verbunden: alle Bereiche neu schicken; nicht zugeordnetes Gerät bekommt `protokoll` = `""` |
@@ -465,6 +472,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Musik: großes Cover mit Akzentfarbe, Fortschritt, Lautstärke − / +, Blatt mit Favoriten und Playern samt Gruppen; `pos`/`dur`/`farbe`/`pl`, Ziele `musik:wahl`/`leiser`/`lauter`) | ab 5.2.0 | ab 0.16.0 |
 | 1 (Dock wie am Handy: feste Plätze und „Mehr“, `dock_n`/`dock` in `einstellungen`) | ab 4.5.0 | ab 0.14.0 |
 | 1 (Seite „Musik“, Kachel `musik`, Lautstärke `wa: "vol"`, Ziele `musik:*`) | ab 4.4.0 | ab 0.13.0 |
 | 1 (CO₂-Ampel im Kopf der Raumseite, Feld `l` in `eigene`) | ab 4.2.0 | ab 0.12.0 |

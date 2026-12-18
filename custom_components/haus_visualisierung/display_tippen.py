@@ -291,7 +291,7 @@ class TippenMixin:
         elif ziel.startswith("musik:"):
             # Seite „Musik“: Play/Pause, Titel, Lautstärke, Favorit, anderer Player
             await self.musik_tap(d, ziel)
-            if ziel == "musik:wechseln":
+            if ziel == "musik:wechseln" or ziel.startswith("musik:wahl:"):
                 self.update()
             else:
                 self.schedule(0.5)
