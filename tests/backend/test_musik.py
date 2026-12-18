@@ -1,5 +1,7 @@
 """Musik und Medien: Einstellungen, Erkennung (Music Assistant zuerst, Zwillinge), Klingel und Hausmodus, Befehl
 ``musik`` mit Favoriten, Seite und Kachel „Musik“ am Wanddisplay (pytest tests/backend)."""
+import io
+
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.helpers import area_registry as ar
@@ -52,7 +54,7 @@ def _house(hass: HomeAssistant) -> dict:
         "sonos": _player(hass, reg, "sonos", "RINCON_1", "wohnzimmer", "playing", {"friendly_name": "Wohnzimmer"}, wohn),
         "ma": _player(hass, reg, MA_PLATFORM, "RINCON_1", "wohnzimmer_2", "playing",
                       {"friendly_name": "Wohnzimmer Player", "media_title": "Song", "media_artist": "Band", "volume_level": 0.4,
-                       "entity_picture": "/api/media_player_proxy/media_player.wohnzimmer_2?token=abc&cache=1", "access_token": "abc"}),
+                       "entity_picture": "/api/media_player_proxy/media_player.wohnzimmer_2?token=abc&cache=1"}),
         # Küche: Cast und Music Assistant mit gleichem Namen
         "cast": _player(hass, reg, "cast", "uuid-kueche", "kueche", "idle", {"friendly_name": "Küche"}, kueche),
         "ma_k": _player(hass, reg, MA_PLATFORM, "kueche-ma", "kueche_2", "idle", {"friendly_name": "Küche", "volume_level": 0.2}),
@@ -195,8 +197,27 @@ async def test_favoriten_ohne_geladenes_music_assistant(hass: HomeAssistant, has
     ma.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
+class _Ent:
+    """Mediaplayer-Entität: Zugangsschlüssel nur an der Entität (kein Attribut), Cover als PNG."""
+
+    access_token = "abc"
+
+    async def async_get_media_image(self):
+        from PIL import Image
+
+        b = io.BytesIO()
+        Image.new("RGB", (600, 500), (200, 30, 30)).save(b, "PNG")
+        return b.getvalue(), "image/png"
+
+
+class _Comp:
+    def get_entity(self, eid):
+        return _Ent()
+
+
 async def test_display_musik(hass: HomeAssistant) -> None:
     H = _house(hass)
+    hass.data["media_player"] = _Comp()
     wohn, kueche = H["areas"]
     pp = async_mock_service(hass, "media_player", "media_play_pause")
     nxt = async_mock_service(hass, "media_player", "media_next_track")
@@ -304,3 +325,18 @@ def test_fortschritt(hass: HomeAssistant) -> None:
     assert progress(hass.states.get("media_player.x")) == (200, 200)
     hass.states.async_set("media_player.x", "playing", {"media_title": "Radio"})
     assert progress(hass.states.get("media_player.x")) == (-1, -1)
+
+
+async def test_cover_fuers_display(hass: HomeAssistant, hass_client_no_auth) -> None:
+    """Cover-Adresse mit dem Schlüssel der Entität (Mediaplayer haben kein Attribut access_token): JPEG 220 × 220."""
+    from PIL import Image
+
+    await _setup(hass)
+    hass.data["media_player"] = _Comp()
+    hass.states.async_set("media_player.x", "playing", {"entity_picture": "/api/media_player_proxy/media_player.x?token=abc&cache=1"})
+    c = await hass_client_no_auth()
+    assert (await c.get("/api/haus_visualisierung/cover/media_player.x?token=falsch")).status == 401
+    r = await c.get("/api/haus_visualisierung/cover/media_player.x?token=abc&c=1")
+    assert r.status == 200 and r.headers["Content-Type"] == "image/jpeg"
+    assert Image.open(io.BytesIO(await r.read())).size == (220, 220)
+    _COVER.clear()

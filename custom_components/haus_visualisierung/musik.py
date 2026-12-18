@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import colorsys
+import hmac
 import io
 import logging
 import re
@@ -379,6 +380,19 @@ def _shrink(body: bytes) -> tuple[bytes, str]:
         return out.getvalue(), accent(im)
 
 
+def _player(hass: HomeAssistant, entity_id: str) -> Any:
+    comp = hass.data.get("media_player")
+    return comp.get_entity(entity_id) if comp is not None and hasattr(comp, "get_entity") else None
+
+
+def cover_token(hass: HomeAssistant, entity_id: str) -> str:
+    """Zugangsschlüssel des Players für die Cover-Adresse. Mediaplayer zeigen ihn nicht als Attribut (anders als
+    Kameras), er steht nur an der Entität (wie bei /api/media_player_proxy); ``""`` = Player nicht geladen."""
+    ent = _player(hass, entity_id)
+    tok = getattr(ent, "access_token", None) if ent is not None else None
+    return tok if isinstance(tok, str) else ""
+
+
 def cover_cached(entity_id: str, key: str) -> tuple[str, bytes, str] | None:
     """Fertiges Cover (Schlüssel, JPEG, Akzentfarbe), wenn es zum Schlüssel passt."""
     hit = _COVER.get(entity_id)
@@ -399,8 +413,7 @@ async def async_cover(hass: HomeAssistant, entity_id: str) -> tuple[str, bytes, 
     _COVER_BUSY[entity_id] = fut
     hit = None
     try:
-        comp = hass.data.get("media_player")
-        ent = comp.get_entity(entity_id) if comp is not None and hasattr(comp, "get_entity") else None
+        ent = _player(hass, entity_id)
         if ent is not None:
             async with asyncio.timeout(10):
                 body, _ctype = await ent.async_get_media_image()
@@ -419,7 +432,7 @@ async def async_cover(hass: HomeAssistant, entity_id: str) -> tuple[str, bytes, 
 
 class CoverView(HomeAssistantView):
     """Cover eines Players als quadratisches JPEG (``COVER_EDGE``, Wanddisplay). Zugang wie /api/media_player_proxy:
-    ?token= der Entität."""
+    ?token= der Entität (``cover_token``)."""
 
     url = "/api/haus_visualisierung/cover/{entity_id}"
     name = "api:haus_visualisierung:cover"
@@ -429,7 +442,7 @@ class CoverView(HomeAssistantView):
         hass: HomeAssistant = request.app["hass"]
         st = hass.states.get(entity_id)
         token = request.query.get("token", "")
-        if st is None or st.domain != "media_player" or not token or token != st.attributes.get("access_token"):
+        if st is None or st.domain != "media_player" or not token or not hmac.compare_digest(token, cover_token(hass, entity_id) or "-"):
             return web.Response(status=401)
         if not cover_key(st):
             return web.Response(status=404)

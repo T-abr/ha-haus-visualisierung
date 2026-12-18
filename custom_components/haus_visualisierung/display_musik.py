@@ -33,6 +33,7 @@ from .musik import (
     async_cover,
     cover_cached,
     cover_key,
+    cover_token,
     fav_call,
     fav_user,
     favorites_cached,
@@ -102,13 +103,14 @@ class MusikMixin:
 
     def _cover_url(self, st: State | None) -> str:
         key = cover_key(st)
-        if not key or not st.attributes.get("access_token"):
+        token = cover_token(self.hass, st.entity_id) if key else ""
+        if not token:
             return ""
         try:
             base = get_url(self.hass, allow_external=False, allow_cloud=False, prefer_external=False)
         except NoURLAvailableError:
             return ""
-        return f"{base}/api/haus_visualisierung/cover/{st.entity_id}?token={st.attributes['access_token']}&c={key}"
+        return f"{base}/api/haus_visualisierung/cover/{st.entity_id}?token={token}&c={key}"
 
     def _musik_farbe(self, st: State | None) -> str:
         """Akzentfarbe aus dem Cover; fehlt sie noch, Cover im Hintergrund holen und danach neu senden."""
