@@ -2,6 +2,35 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.2.0 – 2026-12-18
+
+### Behoben
+- Alarmanlage: Das schwebende Schild neben der Glocke überdeckt auf den Unterseiten keine Knöpfe im Seitentitel mehr
+  (z. B. „Alle aus“, „Kameras“, „Steuerung“). Der Titel hält jetzt so viel Abstand, wie das Schild gerade breit ist.
+- 4"-Display, Seite „Musik“: Favoriten aus Music Assistant starten jetzt. Das Display ruft ohne HA-Benutzer auf, Music
+  Assistant (ab 2.7 eine Bibliothek je Benutzer) fand den Favoriten dann nicht. Die Integration gibt jetzt den
+  Benutzer aus „Benutzer in Music Assistant“ mit (`username` bei `music_assistant.play_media`), ebenso die Seite „Musik“.
+- Cover am 4"-Display: Ursache lag in der Firmware (Cover wurde beim Öffnen der Seite nie geladen), behoben ab Firmware 0.15.2.
+- Heizungs-Analyse: Hinweise, die quittiert oder „Bis behoben“ stumm geschaltet sind, kommen nach einem Wechsel des
+  Hausmodus (z. B. zurück auf „Zuhause“) nicht mehr als neue Push-Meldung. Ruht die Regel nur wegen des Hausmodus,
+  merkt sich der Alarmmanager den Zustand (auch über Neustarts) und vergisst ihn erst, wenn die Empfehlung wirklich
+  wegfällt. Kein „behoben“ im Protokoll und keine Entwarnung mehr beim Wechsel.
+
+### Verbessert
+- Weniger Benachrichtigungen bei verknüpfter Alarmanlage: Solange sie scharf wird, in der Eingangsverzögerung ist oder
+  ausgelöst hat, landen offene Fenster/Türen und „Bewegung erkannt“ nur still im Alarmbuch (kein Push, keine Aktion,
+  keine Eskalation). Bei einer Auslösung kommt eine einzige Meldung „… ausgelöst“, die die auslösenden Sensoren nennt,
+  und nur sie eskaliert. Damit entfallen auch die Fehlalarme „Bewegung erkannt“ beim Heimkommen vor dem Unscharfschalten.
+- 4"-Display: Ist die Alarmanlage scharf, steht „Scharf“ mit Knopf „Unscharf“ immer in der Hinweiszeile der Startseite,
+  auch wenn Meldungen, der Gute-Nacht-Check oder fertige Geräte anstehen (nur ein Alarm geht vor). Keine neue Firmware nötig.
+
+### Tests
+- Backend: Bündeln der Meldungen bei zuständiger Alarmanlage (still in der Verzögerung, ein Push mit Sensoren, eine Eskalation).
+- Bedienprüfung „alarmanlage“: Schild überdeckt auf Sicherheit, Licht und Energie nichts im Seitentitel.
+- Backend: Favorit aus Music Assistant am Display mit und ohne Benutzer.
+- Hinweiszeile: offene Warnung verdrängt „Unscharf“ nicht, ein Alarm schon.
+- Backend: „Bis behoben“ an einem Heizungs-Hinweis übersteht Abwesend → Zuhause ohne neuen Push.
+
 ## 5.1.3 – 2026-12-18
 
 ### Neu
