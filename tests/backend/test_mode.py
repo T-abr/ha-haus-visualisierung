@@ -1,5 +1,7 @@
 """Hausmodus: Automatik, Alarmo-Kopplung, Regeln je Modus, Entitäten (pytest tests/backend)."""
+import time
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -213,6 +215,61 @@ async def test_alarm_panel_triggered(hass: HomeAssistant) -> None:
     await _tick(hass)
     a = monitor.book.alarms.get("alarmpanel:alarm_control_panel.alarmo")
     assert a and a["level"] == "alarm" and a["title"] == "Alarmo ausgelöst"
+
+
+async def test_alarm_panel_buendelt_meldungen(hass: HomeAssistant) -> None:
+    """Alarmanlage zuständig: Tür und Bewegung still ins Alarmbuch, ein Push „ausgelöst“ mit den Sensoren, eine Eskalation."""
+    calls = async_mock_service(hass, "notify", "mobile_app_handy")
+    ids = await _house(hass)
+    reg = er.async_get(hass)
+    from homeassistant.helpers import area_registry as ar
+    flur = ar.async_get(hass).async_create("Flur").id
+    e = reg.async_get_or_create("binary_sensor", "test", "flur_bewegung", suggested_object_id="flur_bewegung")
+    reg.async_update_entity(e.entity_id, area_id=flur)
+    motion, attrs = e.entity_id, {"device_class": "motion", "friendly_name": "Flur Bewegung"}
+    hass.states.async_set(motion, "off", attrs)
+    panel = "alarm_control_panel.alarmo"
+    hass.states.async_set(panel, "armed_away", {"friendly_name": "Alarmo"})
+    monitor = await _setup(hass)
+    monitor.house.set_mode("abwesend", "Tobias")
+    await _tick(hass)
+    n = len(calls)
+
+    # Eingangsverzögerung: Fenster und Bewegung nur im Alarmbuch, kein Push
+    hass.states.async_set(panel, "pending", {"friendly_name": "Alarmo"})
+    hass.states.async_set(ids["fenster"], "on", {"device_class": "window", "friendly_name": "Schlafzimmer Fenster"})
+    hass.states.async_set(motion, "on", attrs)
+    await _tick(hass)
+    assert f"presence:{motion}" in monitor.book.alarms and f"contact:{ids['fenster']}" in monitor.book.alarms
+    assert len(calls) == n
+
+    # Ausgelöst: genau ein Push, Sensoren im Text
+    hass.states.async_set(panel, "triggered", {"friendly_name": "Alarmo", "open_sensors": {ids["fenster"]: "on"}})
+    await _tick(hass)
+    assert len(calls) == n + 1
+    msg = calls[-1].data
+    assert msg["title"] == "🏠 Alarmo ausgelöst"
+    assert msg["message"] == "Ausgelöst von Schlafzimmer · Fenster, Flur · Bewegung"
+
+    # Eskalation nur für die Meldung der Anlage
+    with patch("custom_components.haus_visualisierung.actions.time.time", return_value=time.time() + 6 * 60):
+        monitor._on_tick(None)
+        await hass.async_block_till_done()
+    esk = [c.data["title"] for c in calls[n + 1:]]
+    assert esk == ["🏠 Nicht quittiert: Alarmo ausgelöst"]
+
+    # Unscharf: Fenster bleibt offen, aber still (kein Push, keine Entwarnung)
+    m = len(calls)
+    hass.states.async_set(panel, "disarmed", {"friendly_name": "Alarmo"})
+    await _tick(hass)
+    assert all("Fenster" not in (c.data.get("title") or "") for c in calls[m:])
+
+    # Ohne zuständige Anlage wieder einzeln: Fenster neu geöffnet → Warnung mit Push
+    hass.states.async_set(ids["fenster"], "off", {"device_class": "window"})
+    await _tick(hass)
+    hass.states.async_set(ids["fenster"], "on", {"device_class": "window", "friendly_name": "Schlafzimmer Fenster"})
+    await _tick(hass)
+    assert calls[-1].data["title"] == "🏠 Schlafzimmer · Fenster offen"
 
 
 def test_check_settings_sanitized() -> None:
