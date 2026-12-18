@@ -47,6 +47,9 @@ class AlarmBook:
         self.hass = hass
         self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self.alarms: dict[str, dict[str, Any]] = {}
+        # Quittierte/stumme Meldungen, deren Regel nur gerade ruht (z. B. Hausmodus), die aber nicht behoben sind:
+        # kehren sie zurück, behalten sie ihren Zustand (kein neuer Push, „Bis behoben“ bleibt gemerkt)
+        self.gemerkt: dict[str, dict[str, Any]] = {}
         self.log: list[dict[str, Any]] = []
         self._listeners: list[Callable[[dict], None]] = []
         self.rev = 0
@@ -62,6 +65,7 @@ class AlarmBook:
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
         self.alarms = {k: v for k, v in (data.get("alarms") or {}).items() if isinstance(v, dict)}
+        self.gemerkt = {k: v for k, v in (data.get("gemerkt") or {}).items() if isinstance(v, dict)}
         self.log = [e for e in (data.get("log") or []) if isinstance(e, dict)]
         self.mode = data.get("mode") if isinstance(data.get("mode"), dict) else {}
         self.code = str(data.get("code") or "")
@@ -69,7 +73,7 @@ class AlarmBook:
         self._trim()
 
     def _data(self) -> dict:
-        return {"alarms": self.alarms, "log": self.log, "mode": self.mode, "code": self.code, "pin": self.pin}
+        return {"alarms": self.alarms, "gemerkt": self.gemerkt, "log": self.log, "mode": self.mode, "code": self.code, "pin": self.pin}
 
     @callback
     def _changed(self) -> None:
@@ -127,15 +131,26 @@ class AlarmBook:
         return self.status(key) in (ACKED, MUTED)
 
     @callback
-    def sync(self, current: dict[str, Any], silent_new: bool = False) -> tuple[list[str], list[str]]:
-        """Aktive Meldungen abgleichen. Liefert (neu aufgetreten, behoben)."""
+    def sync(self, current: dict[str, Any], silent_new: bool = False,
+             ruht: set[str] | frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
+        """Aktive Meldungen abgleichen. Liefert (neu aufgetreten, behoben).
+
+        ``ruht``: Schlüssel, deren Ursache weiter besteht, deren Regel aber gerade nicht meldet (z. B. Hausmodus).
+        Quittierte oder stumme Meldungen darunter werden gemerkt statt behoben."""
         new, gone = [], []
         now = time.time()
         shown_changed = list(current) != self.order
         self.order = list(current)
+        merk_changed = False
+        for key in [k for k in self.gemerkt if k not in current and k not in ruht]:
+            del self.gemerkt[key]  # wirklich behoben (oder Regel aus) → vergessen
+            merk_changed = True
         for key, alert in current.items():
             a = self.alarms.get(key)
-            if a is None:
+            if a is None and key in self.gemerkt:
+                self.alarms[key] = a = self.gemerkt.pop(key)
+                merk_changed = True
+            elif a is None:
                 a = {"key": key, "since": now, "status": NEW}
                 self.alarms[key] = a
                 new.append(key)
@@ -151,9 +166,13 @@ class AlarmBook:
                 self._entry("neu", a)
         for key in [k for k in self.alarms if k not in current]:
             a = self.alarms.pop(key)
+            if key in ruht and a.get("status") in (ACKED, MUTED):
+                self.gemerkt[key] = a
+                merk_changed = True
+                continue
             gone.append(key)
             self._entry("behoben", a, dur=round(now - a.get("since", now)))
-        if new or gone:
+        if new or gone or merk_changed:
             self._changed()
         elif shown_changed:
             self._notify()

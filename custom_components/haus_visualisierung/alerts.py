@@ -258,6 +258,7 @@ class AlertMonitor:
         self._all: set[str] = set()
         self._detected: dict[str, list[str]] = {}  # feste Regel → automatisch erkannte Sensoren
         self._active: dict[str, Alert] = {}
+        self._ruht: set[str] = set()  # Schlüssel, deren Regel nur gerade ruht (evaluate → AlarmBook.sync)
         self._nach_auswertung: list[Callable[[], None]] = []  # eigene Entitäten (entitaeten.py)
         self._mold: dict[str, dict] = {}  # area_id bzw. ergänzter Fühler → {"since": Zeitpunkt über der Grenze, "on": gemeldet}
         self._outdoor: dict[str, str] = {}
@@ -351,7 +352,7 @@ class AlertMonitor:
         self.energie.refresh()
         self.heizung.refresh()
         current = {a.key: a for a in self.evaluate()}
-        self.book.sync(current, silent_new=True)
+        self.book.sync(current, silent_new=True, ruht=self._ruht)
         for alert in current.values():
             if alert.level == "alarm":
                 self._notify_new(alert)
@@ -782,8 +783,12 @@ class AlertMonitor:
         out.extend(Alert(key, level, title, detail, "energie", icon=icon, to="energie")
                    for key, level, title, detail, icon in self.energie.evaluate(
                        cfg, b.get("grundlast", True) and mode_ok("grundlast"), b.get("pv_ertrag", True) and mode_ok("pv_ertrag")))
+        heiz_an = b.get("heizanalyse", True)
         out.extend(Alert(key, "info", title, detail, "klima", icon=icon, to="klima")
-                   for key, title, detail, icon in self.heizung.evaluate(b.get("heizanalyse", True) and mode_ok("heizanalyse")))
+                   for key, title, detail, icon in self.heizung.evaluate(heiz_an and mode_ok("heizanalyse")))
+        # Ruht die Regel nur wegen des Hausmodus, bleiben die Empfehlungen bestehen: Zustand im Alarmbuch merken
+        self._ruht = ({k for k, *_ in self.heizung.evaluate(True)}
+                      if heiz_an and not mode_ok("heizanalyse") else set())
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)
@@ -871,14 +876,15 @@ class AlertMonitor:
         if self._rebuild_due:
             self._rebuild()
         current = {a.key: a for a in self.evaluate()}
-        self.book.sync(current)
+        self.book.sync(current, ruht=self._ruht)
         for key, alert in current.items():
             if key not in self._active:
                 self._notify_new(alert)
                 self.runner.on_new(alert)
         for key, alert in self._active.items():
             if key not in current:
-                self._notify_resolved(alert)
+                if key not in self.book.gemerkt:  # ruht nur (Hausmodus), nicht behoben → keine Entwarnung
+                    self._notify_resolved(alert)
                 self.runner.on_inactive(key)
         self._active = current
         for cb in list(self._nach_auswertung):
