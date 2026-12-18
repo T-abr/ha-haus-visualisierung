@@ -336,6 +336,21 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         api.alarmPush();
         return api.alarmSnap.mode;
       }
+      if (msg.type.endsWith("/anlage")) {
+        // wie alarmanlage.py: Fehler bei offenen Sensoren (api.anlageOpen), sonst Zustand der Anlage umstellen
+        api.log.push(["ws", "anlage", msg]);
+        const eid = msg.entity_id || Object.keys(hass.states).find((e) => e.startsWith("alarm_control_panel."));
+        const open = api.anlageOpen || [];
+        if (msg.action.startsWith("arm_") && open.length && !msg.force) {
+          const names = open.map((e) => (hass.states[e] && hass.states[e].attributes.friendly_name) || e);
+          return { ok: false, reason: "open_sensors", sensors: open, names, text: `${names.join(", ")} offen` };
+        }
+        if (msg.action === "disarm") api.set(eid, "disarmed", { changed_by: "Tobias" });
+        else if (msg.action === "sofort") api.set(eid, `armed_${(hass.states[eid].attributes.arm_mode || "armed_away").replace("armed_", "")}`, { delay: 0 });
+        else if (api.anlageDelay) api.set(eid, "arming", { arm_mode: msg.action.replace("arm_", "armed_"), next_state: msg.action.replace("arm_", "armed_"), delay: api.anlageDelay, bypassed_sensors: msg.force ? open : null });
+        else api.set(eid, msg.action.replace("arm_", "armed_"), { arm_mode: msg.action.replace("arm_", "armed_"), changed_by: "Tobias", bypassed_sensors: msg.force ? open : null });
+        return { ok: true };
+      }
       if (msg.type.endsWith("/action_test")) {
         api.log.push(["ws", "action_test", msg]);
         const A = msg.action || {};

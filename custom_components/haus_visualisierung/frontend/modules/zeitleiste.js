@@ -12,7 +12,7 @@ const TTL = 60 * 1000;
 const DAY_ROWS = 30;           // Zeilen je Tag, der Rest aufklappbar
 const RANGES = [[1, "Heute"], [3, "3 Tage"], [7, "7 Tage"], [14, "14 Tage"]];
 const KINDS = [["alle", "Alle", "mdi:format-list-bulleted"], ["tuer", "Türen", "mdi:door-open"], ["klingel", "Klingel", "mdi:doorbell-video"],
-  ["bewegung", "Bewegung", "mdi:motion-sensor"], ["kamera", "Kameras", "mdi:cctv"], ["modus", "Hausmodus", "mdi:home-switch-outline"], ["alarm", "Alarme", "mdi:alert-outline"]];
+  ["bewegung", "Bewegung", "mdi:motion-sensor"], ["kamera", "Kameras", "mdi:cctv"], ["modus", "Hausmodus", "mdi:home-switch-outline"], ["anlage", "Alarmanlage", "mdi:shield-home-outline"], ["alarm", "Alarme", "mdi:alert-outline"]];
 const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const CACHE = new Map(); // Tage → { at, data, err, loading, gen }
 let GEN = 0;                // zählt jede Antwort: Liste nur neu zeichnen, wenn neue Daten oder anderer Filter
@@ -39,7 +39,7 @@ const CSS = `
 .zlx small{display:block;color:var(--hv-dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zlr.k-tuer .zli{color:var(--hv-warm)}.zlr.k-klingel .zli{color:var(--hv-cool)}.zlr.k-bewegung .zli{color:var(--hv-dim)}
 .zlr.k-kamera .zli{color:var(--hv-cool)}.zlr[data-act]{cursor:pointer}
-.zlr.k-modus .zli{color:var(--hv-accent)}.zlr.l-alarm .zli{background:rgba(255,107,91,.2);color:var(--hv-alert)}
+.zlr.k-modus .zli{color:var(--hv-accent)}.zlr.k-anlage.scharf .zli{color:var(--hv-ok)}.zlr.l-alarm .zli{background:rgba(255,107,91,.2);color:var(--hv-alert)}
 .zlr.l-warn .zli{background:rgba(255,196,87,.2);color:var(--hv-warm)}.zlr.l-info .zli{color:var(--hv-cool)}
 .zlimg{width:64px;height:40px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--hv-surface-2);display:block}
 .zlmore summary{cursor:pointer;color:var(--hv-dim);font-size:12px;padding:6px 2px;list-style:none}
@@ -109,6 +109,10 @@ function rowOf(e, h) {
     }
     case "modus":
       return ["k-modus", MODE_ICON[e.mode] || "mdi:home-switch-outline", e.text, e.user ? `von ${e.user}` : ""];
+    case "anlage": {
+      const scharf = String(e.state || "").startsWith("armed_") || e.state === "arming";
+      return [`k-anlage${scharf ? " scharf" : ""}`, scharf ? "mdi:shield-lock-outline" : "mdi:shield-off-outline", e.text, e.user ? `von ${e.user}` : ""];
+    }
     case "alarm": {
       const lv = e.level || "warn";
       if (e.art === "quittiert") return [`k-alarm l-info`, "mdi:check-circle-outline", `Quittiert: ${e.text}`, e.user ? `von ${e.user}` : ""];

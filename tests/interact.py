@@ -4031,6 +4031,74 @@ def karten_bei_bedarf():
 
 
 
+@gruppe("alarmanlage")
+def alarmanlage():
+    # ---------- Alarmanlage (Alarmo): Schild in der Kopfzeile, Bedienblatt, Karte Sicherheit, Countdown, Markierung ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense); pg.wait_for_timeout(500)
+    AN = "alarm_control_panel.alarmo"
+
+    def anlage(state, attrs="{}"):
+        # Der Mock kennt keine Alarmanlage: anlegen und neu aufbauen (nach jedem goto wieder nötig)
+        pg.evaluate(f"""(() => {{ window.__api.add('{AN}', '{state}', {{ friendly_name: 'Alarmanlage', supported_features: 2 | 4 | 32, ...{attrs} }}, null, {{ platform: 'alarmo' }});
+          const p = {PP}; p._dirty = true; p._flush(); }})()"""); pg.wait_for_timeout(300)
+
+    anlage("disarmed")
+    btn = pg.locator(f"{P} .top .anbtn, {P} .hright .anbtn").first
+    check("AN: Schild in der Kopfzeile, unscharf", btn.count() == 1 and "Unscharf" in btn.inner_text() and "s-off" in (btn.get_attribute("class") or ""))
+    btn.click(); pg.wait_for_timeout(250)
+    sheet = pg.locator(f"{P} .ansheet")
+    modes = sheet.locator(".anm").all_inner_texts()
+    check("AN: Bedienblatt mit unterstützten Modi und Unscharf", sheet.count() == 1 and [m.strip() for m in modes] == ["Nacht", "Abwesend", "Urlaub", "Unscharf"])
+    # Offene Sensoren: Fehler mit Liste, dann „Trotzdem scharf“
+    pg.evaluate("window.__api.anlageOpen = ['binary_sensor.schlafzimmer_fenster']")
+    sheet.locator(".anm[data-action=arm_night]").click(); pg.wait_for_timeout(300)
+    fail = pg.locator(f"{P} .ansheet .anlist.warn")
+    check("AN: offene Sensoren mit Raum, Knopf „Trotzdem scharf“", fail.count() == 1 and "Fenster" in fail.inner_text() and "Schlafzimmer" in fail.inner_text()
+          and pg.locator(f"{P} .ansheet [data-force='1']").count() == 1)
+    pg.locator(f"{P} .ansheet [data-force='1']").click(); pg.wait_for_timeout(300)
+    last = pg.evaluate("window.__api.log.filter(x => x[1] === 'anlage').pop()[2]")
+    check("AN: überbrückt geschaltet, Blatt zu", last["force"] is True and last["action"] == "arm_night" and pg.locator(f"{P} .ansheet").count() == 0)
+    check("AN: Schild grün „Scharf · Nacht“", "s-armed" in (btn.get_attribute("class") or "") and "Nacht" in btn.inner_text())
+    # Räume: offenes Fenster markiert, solange scharf
+    check("AN: Raum mit offenem Fenster markiert", pg.locator(f"{P} [data-u=room][data-area=schlafzimmer].anopen").count() >= 1
+          and pg.locator(f"{P} [data-u=room][data-area=kuche].anopen").count() == 0)
+    # Seite Sicherheit: Karte mit Zustand, überbrückt, Knöpfen; Anlage nicht doppelt als Kachel
+    pg.evaluate(f"{PP}._go('sicherheit')"); pg.wait_for_timeout(400)
+    card = pg.locator(f"{P} .ancard")
+    check("AN: Karte auf Sicherheit mit überbrückten Sensoren", card.count() == 1 and "Scharf · Nacht" in card.inner_text() and "Überbrückt" in card.inner_text()
+          and card.locator(".anm.on[data-action=arm_night]").count() == 1)
+    check("AN: schwebendes Schild neben der Glocke", pg.locator(f"{P} .anbtn.float:not([hidden])").count() == 1)
+    # Unscharf (ohne PIN, kein Wandpanel)
+    card.locator(".anm.off").click(); pg.wait_for_timeout(300)
+    check("AN: unscharf geschaltet", pg.evaluate(f"window.__api.hass.states['{AN}'].state") == "disarmed" and pg.locator(f"{P} .anbtn.float[hidden]").count() == 1)
+    # Countdown beim Scharfwerden: Banner mit Sekunden, „Sofort“
+    pg.evaluate("window.__api.anlageOpen = []; window.__api.anlageDelay = 30")
+    card.locator(".anm[data-action=arm_away]").click(); pg.wait_for_timeout(300)
+    bar = pg.locator(f"{P} .anbar.arming")
+    t1 = bar.locator(".ancd").inner_text() if bar.count() else ""
+    pg.wait_for_timeout(1300)
+    t2 = bar.locator(".ancd").inner_text() if bar.count() else ""
+    check("AN: Banner „Wird scharf“ zählt herunter", bar.count() == 1 and "Abwesend" in bar.inner_text() and t1 != t2 and t2.endswith(" s"))
+    bar.locator("[data-action=sofort]").click(); pg.wait_for_timeout(300)
+    check("AN: Sofort scharf → Banner weg", pg.locator(f"{P} .anbar").count() == 0 and pg.evaluate(f"window.__api.hass.states['{AN}'].state") == "armed_away")
+    # Wandpanel: Eingangsverzögerung als Vollbild, weckt den Schoner, PIN vor dem Unscharfschalten
+    pg.goto(dense + "?wandpanel=1&view=licht"); pg.wait_for_timeout(600)
+    anlage("armed_away", "{ arm_mode: 'armed_away' }")
+    pg.evaluate("window.__api.hass.callWS({type:'x/pin_set', pin:'2468'})"); pg.wait_for_timeout(100)
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverShow(); }})()"); pg.wait_for_timeout(200)
+    sv = pg.locator(f"{P} .saver .svan")
+    check("AN: Schoner zeigt „Scharf · Abwesend“", sv.count() == 1 and "Abwesend" in sv.inner_text())
+    pg.evaluate(f"window.__api.set('{AN}', 'pending', {{ delay: 30 }})"); pg.wait_for_timeout(300)
+    full = pg.locator(f"{P} .anfull")
+    check("AN: Eingangsverzögerung als Vollbild, Schoner aus", full.count() == 1 and pg.locator(f"{P} .saver").count() == 0)
+    full.locator("[data-action=disarm]").click(); pg.wait_for_timeout(250)
+    check("AN: Unscharf fragt die PIN", pg.locator(f"{P} .pinpad").count() == 1)
+    pg.keyboard.type("2468"); pg.keyboard.press("Enter"); pg.wait_for_timeout(400)
+    check("AN: nach PIN unscharf, Vollbild weg", pg.evaluate(f"window.__api.hass.states['{AN}'].state") == "disarmed" and pg.locator(f"{P} .anfull").count() == 0)
+    pg.goto(dense + "?wandpanel=0"); pg.wait_for_timeout(300)  # Wandpanel-Modus bleibt sonst für die nächsten Abschnitte gespeichert
+
+
 @gruppe("zeitleiste")
 def zeitleiste():
     # ---------- Zeitleiste „Was war los?“ (Seite Sicherheit): Daten vom Backend, hier nur Anzeige und Filter ----------

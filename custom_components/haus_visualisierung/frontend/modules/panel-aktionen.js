@@ -28,6 +28,7 @@ import { msAction, msLoad } from "./musik.js";
 import { gpAction } from "./grundriss.js";
 import { valveService } from "./wasser.js";
 import { postClear } from "./briefkasten.js";
+import { anAction } from "./alarmanlage.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice, checkFirmware } from "./wanddisplay.js";
 
@@ -46,6 +47,7 @@ function layoutChanges(base, next, path = [], out = []) {
 const AktionenMixin = (Base) => class extends Base {
   async _actionExtra(act, t) {
     const D = this._draft;
+    if (act.startsWith("an-") && await anAction(this, act, t)) return;
     switch (act) {
       case "go": navSheet(this.shadowRoot, false); this._go(t.dataset.to); return;
       case "range": {

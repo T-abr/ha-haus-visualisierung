@@ -58,6 +58,7 @@ GRUPPEN_FUER = {
     "modules/verbunden.js": {"verbunden", "wandpanel", "standard", "barrierearm"},  # Verbundene Geräte (clients.py)
     "modules/system.js": {"system"},
     "modules/pin.js": {"pin", "klingel", "alarme"},
+    "modules/alarmanlage.js": {"alarmanlage", "alarme", "zeitleiste"},
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},
     "modules/karten.js": {"karten"},  # Karten für eigene Dashboards
     "modules/assistent.js": {"assistent"},  # Einrichtungsassistent

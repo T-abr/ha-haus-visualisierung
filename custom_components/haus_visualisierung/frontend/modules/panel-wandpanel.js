@@ -11,6 +11,7 @@ import { saverTermHTML } from "./termine.js";
 import { saverListHTML } from "./listen.js";
 import { saverMusikHTML } from "./musik.js";
 import { saverPostHTML } from "./briefkasten.js";
+import { anSaverHTML } from "./alarmanlage.js";
 import { energyPvW, headerOf } from "./solar.js";
 import { outdoorTemp } from "./klima.js";
 import { applSaverHint } from "./geraete.js";
@@ -362,6 +363,7 @@ const WandpanelMixin = (Base) => class extends Base {
     if (tm && finite(tm.hi)) parts.push(`<span class="svfc">${icon(WEATHER_ICON[tm.cond] || "mdi:weather-partly-cloudy")}Morgen ${NF0.format(tm.hi)}°${finite(tm.lo) ? ` / ${NF0.format(tm.lo)}°` : ""}</span>`);
     const md = curMode();
     if (W.sv_mode) parts.push(`<span>${icon(MODE_ICON[md])}${MODE_NAME[md]}</span>`);
+    if (W.sv_mode) parts.push(anSaverHTML(h));
     setHtml(el.querySelector(".svrow"), parts.join(""));
     const hl = W.sv_shade && this._model ? shadeHeadline(shadeHints(h, this._model, this._layout)) : "";
     setHtml(el.querySelector(".svcal"), saverPostHTML(this._layout) + saverTermHTML(h, this._layout) + saverListHTML(h, this._layout) + saverMusikHTML(h, this._layout));

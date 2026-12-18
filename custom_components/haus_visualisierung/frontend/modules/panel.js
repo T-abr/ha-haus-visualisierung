@@ -31,6 +31,7 @@ import { GuteNachtMixin } from "./gutenacht.js";
 import { SzenenMixin } from "./szenen.js";
 import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
 import { energyPrefs } from "./erkennung.js";
+import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
@@ -383,6 +384,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
 
     // Glocke: auf der Übersicht in der Kopfzeile, auf Raumseiten im Raumkopf (panel-ansichten.js), sonst schwebend oben rechts
     const bell = ["overview", "raum", "extern", "einrichtung"].includes(view) ? "" : bellHTML(view === "alarme", "float");
+    // Alarmanlage: Banner/Vollbild auf jeder Seite, Schild schwebend neben der Glocke (nur wenn nicht unscharf)
+    const anHost = view === "extern" ? "" : anHostHTML(this._hass) + (bell ? anBtnHTML(this._hass, true) : "");
     const verNote = this._serverVersion && this._serverVersion !== VERSION
       ? `<div class="notice">Version ${esc(this._serverVersion)} ist installiert, angezeigt wird noch ${VERSION}. <button class="pbtn sm" data-act="neu-laden">${icon("mdi:refresh")}Neu laden</button></div>` : "";
 
@@ -390,7 +393,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}${this._wallIsOn() && this._wallCfg().big_font ? " big" : ""}${this._isW2 ? " w2" : ""}">
         <div class="bg"></div>
         ${nav.rail}
-        <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap${bell ? " bp" : ""}">${view === "extern" ? "" : verNote}${bell}${body}</div></main>
+        <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap${bell ? " bp" : ""}">${view === "extern" ? "" : verNote}${bell}${anHost}${body}</div></main>
         ${nav.sheet}
       </div>`;
     setCssRoot(this.shadowRoot);

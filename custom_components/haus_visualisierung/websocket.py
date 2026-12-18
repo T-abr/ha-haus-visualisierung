@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util
 from . import automations, clients, display_setup
 from .backup import export_doc, parse_doc
 from .pin import PIN_RE, Throttle, make_hash, verify
+from .alarmanlage import ACTIONS
 from .const import DOMAIN, HOUSE_MODES, VERSION
 from .lueftung import PLATFORM as VENT_PLATFORM, vent_entities
 from .maintenance import BATT, CW300, counter, parse_date
@@ -37,6 +38,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_alarm_action)
     websocket_api.async_register_command(hass, ws_alarm_log)
     websocket_api.async_register_command(hass, ws_set_mode)
+    websocket_api.async_register_command(hass, ws_anlage)
     websocket_api.async_register_command(hass, ws_alarm_code)
     websocket_api.async_register_command(hass, ws_action_test)
     websocket_api.async_register_command(hass, ws_presence_sim)
@@ -240,6 +242,25 @@ def ws_set_mode(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     user = connection.user.name if connection.user else None
     monitor.house.set_mode(msg["mode"], user, "manual")
     connection.send_result(msg["id"], monitor.house.status())
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/anlage", vol.Required("action"): vol.In(ACTIONS),
+     vol.Optional("entity_id"): str, vol.Optional("force", default=False): bool}
+)
+@websocket_api.async_response
+async def ws_anlage(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Alarmanlage schalten (alarmanlage.py): mit dem hinterlegten Code; die PIN fragt das Panel vorher ab (pin.js)."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht geladen")
+        return
+    eid = msg.get("entity_id") or monitor.anlage.main()
+    if not eid:
+        connection.send_error(msg["id"], "not_found", "Keine Alarmanlage gefunden")
+        return
+    user = connection.user.name if connection.user else None
+    connection.send_result(msg["id"], await monitor.anlage.schalten(eid, msg["action"], user, msg["force"]))
 
 
 @websocket_api.require_admin

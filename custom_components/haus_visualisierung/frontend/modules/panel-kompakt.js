@@ -14,6 +14,7 @@ import { pageEmpty } from "./hausschnitt.js";
 import { zlCard } from "./zeitleiste.js";
 import { haCardHTML } from "./heizanalyse.js";
 import { findLink } from "./erkennung.js";
+import { anCardHTML } from "./alarmanlage.js";
 import { bellHTML, CLIM_JUMPS, jumpBtnsHTML } from "./navigation.js";
 
 const KompaktMixin = (Base) => class extends Base {
@@ -132,8 +133,9 @@ const KompaktMixin = (Base) => class extends Base {
   _vSecurityDense() {
     const m = this._model, h = this._hass;
     const pairs = (k, filter = () => true) => m.visibleAreas.flatMap((a) => (a.groups[k] || []).filter(filter).map((e) => [a, e]));
-    const contacts = pairs("contact"), safety = pairs("safety"), locks = pairs("lock"), pres = pairs("presence"), cams = pairs("camera");
-    if (!contacts.length && !safety.length && !locks.length && !pres.length && !cams.length)
+    const anCard = anCardHTML(h);
+    const contacts = pairs("contact"), safety = pairs("safety", (e) => !anCard || !e.startsWith("alarm_control_panel.")), locks = pairs("lock"), pres = pairs("presence"), cams = pairs("camera");
+    if (!anCard && !contacts.length && !safety.length && !locks.length && !pres.length && !cams.length)
       return pageEmpty("Sicherheit", "mdi:shield-off-outline", "Keine Fenster-/Türkontakte, Schlösser, Melder oder Kameras gefunden.");
     const camLink = findLink(this._hass, this._layout, /protect|kamera|camera/i);
     const sec = (title, ic, list, collapsed) => {
@@ -147,7 +149,7 @@ const KompaktMixin = (Base) => class extends Base {
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       ${alertsCardHTML("wide")}
       ${p2HTML([
-    { html: wrapIf("sgrid", sec("Melder & Alarm", "mdi:smoke-detector-variant", safety) + sec("Schlösser", "mdi:lock", locks) + sec("Bewegung & Präsenz", "mdi:motion-sensor", pres)
+    { html: anCard + wrapIf("sgrid", sec("Melder & Alarm", "mdi:smoke-detector-variant", safety) + sec("Schlösser", "mdi:lock", locks) + sec("Bewegung & Präsenz", "mdi:motion-sensor", pres)
         + sec("Fenster & Türen", "mdi:window-closed-variant", contacts, true)) },
     // Große Monitore: Kameras und Zeitleiste rechts
     { html: `${camCfg(this._layout) ? camCardHTML(h, cams, true) : cams.length ? `<div class="secttitle">${icon("mdi:cctv")}Kameras</div><div class="glass"><div class="tiles">${cams.map(([a, e]) => tileHTML(h, e, a)).join("")}</div></div>` : ""}${zlCard()}`, r: true, x: true },

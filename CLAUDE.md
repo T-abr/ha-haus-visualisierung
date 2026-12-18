@@ -42,6 +42,9 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `Empfaenger`); Frontend `modules/personen.js` (Abschnitt in „Push-Benachrichtigungen“)
 - `heimkommen.py` Heimkommen (GPS-Annäherung/Fahrzeit-Sensor, Meldung an Anwesende, Aktionen; Schnappschuss `heim` im
   Alarmbuch, Popup am Wanddisplay); Frontend `modules/heimkommen.js` (Schild am Personenbild, Schoner, Einstellungen)
+- `alarmanlage.py` Alarmanlage/Alarmo (Schalten mit hinterlegtem Code über Befehl `anlage`, Fehler `alarmo_failed_to_arm` → Warnung
+  `alarmfail:*`, Protokoll `anlage` für die Zeitleiste); Frontend `modules/alarmanlage.js` (Schild, Banner, Blatt, Karte Sicherheit,
+  alles über die Bindung `anlage` am Element `.anhost` jeder Seite), Wanddisplay `display_anlage.py`
 - `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation; `appliances.py` + `sensor.py` Haushaltsgeräte
 - `clients.py` Verbundene Geräte (Geräte-ID je Browser, Vorgaben vom Admin per Abo, `.storage/haus_visualisierung.geraete`);
   Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt im Reiter „Geräte“);

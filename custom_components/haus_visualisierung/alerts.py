@@ -50,6 +50,7 @@ from .maintenance import CW300, counter, task_due
 from .heimkommen import Heimkommen
 from .verkehr import Verkehr
 from .mode import HouseMode
+from .alarmanlage import Alarmanlage
 from .personen import Empfaenger, quiet_payload
 from .takt import takt
 from .presence import PresenceSimulator
@@ -270,6 +271,7 @@ class AlertMonitor:
         self.sent: list[dict] = []  # zuletzt verschickte Meldungen (für Status/Tests)
         self.book = AlarmBook(hass)
         self.house = HouseMode(hass, self)
+        self.anlage = Alarmanlage(hass, self)
         self.runner = ActionRunner(hass, self)
         self.sim = PresenceSimulator(hass, self)
         self.appliances = ApplianceTracker(hass, lambda: self.layout, self._schedule)
@@ -297,6 +299,7 @@ class AlertMonitor:
         self.book.heim_info = self.heim.snapshot
         self.book.verkehr_info = self.verkehr.snapshot
         self.house.async_start()
+        self.anlage.async_start()
         self.sim.async_start()
         self.heim.async_start()
         self.verkehr.async_start()
@@ -318,6 +321,7 @@ class AlertMonitor:
     @callback
     def async_stop(self) -> None:
         self.house.async_stop()
+        self.anlage.async_stop()
         self.sim.async_stop()
         self.heim.async_stop()
         self.verkehr.async_stop()
@@ -698,6 +702,12 @@ class AlertMonitor:
                     name = st.attributes.get("friendly_name") or e
                     out.append(Alert(f"alarmpanel:{e}", "alarm", f"{name} ausgelöst", "Alarmanlage", "alarme",
                                      icon="mdi:alarm-light", eid=e))
+            # Scharfschalten fehlgeschlagen (Alarmo meldet offene Sensoren, falschen Code …): Warnung mit Push
+            for e, f in self.anlage.fails().items():
+                st = get(e)
+                name = (st.attributes.get("friendly_name") if st else None) or e
+                out.append(Alert(f"alarmfail:{e}", "warn", f"{name}: Scharfschalten fehlgeschlagen", self.anlage.fail_text(f),
+                                 "sicherheit", icon="mdi:shield-alert-outline", eid=e, to="sicherheit", ts=f["ts"]))
         if b.get("presence_away", True) and mode_ok("presence_away"):
             for e in self.sensors("presence_away"):
                 if is_on(get(e)):

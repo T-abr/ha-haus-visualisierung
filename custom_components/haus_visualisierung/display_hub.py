@@ -2,7 +2,7 @@
 
 Hier stehen Lebenszyklus, Auslöser und Push; die Themen liegen in Mixins: ``display_daten.py`` (Daten sammeln),
 ``display_inhalte.py`` (Seiten und Kacheln), ``display_meldungen.py`` (Wecken, Popups, Klingel) und
-``display_tippen.py`` (Tippen, PIN), ``display_detail.py`` (Detailansicht, Seite „Einkauf“). Gemeinsame Konstanten und Hilfen: ``display.py``.
+``display_tippen.py`` (Tippen, PIN), ``display_detail.py`` (Detailansicht, Seite „Einkauf“), ``display_anlage.py`` (Alarmanlage). Gemeinsame Konstanten und Hilfen: ``display.py``.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from .display import (
     device_service,
     st_entities,
 )
+from .display_anlage import AnlageMixin
 from .display_daten import DatenMixin
 from .display_detail import DetailMixin
 from .display_inhalte import InhalteMixin
@@ -45,7 +46,7 @@ from .takt import takt
 _LOGGER = logging.getLogger(__name__)
 
 
-class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin, MusikMixin):
+class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin, MusikMixin, AnlageMixin):
     """Rechnet die Inhalte aller Displays und führt Tipps aus."""
 
     def __init__(self, hass: HomeAssistant, monitor) -> None:
@@ -81,6 +82,9 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         # Wecken über Bewegungsmelder: je Display {"n": zählt jedes Wecken, "h": Helligkeit, "s": Sekunden}, solange der Melder an ist
         self._wake: dict[str, dict[str, int]] = {}
         self._wake_n = 0
+        # Alarmanlage: Wecken in der Eingangsverzögerung je Display, läuft gerade eine (display_anlage.py)
+        self._an_wake: dict[str, dict[str, Any]] = {}
+        self._an_pending = False
         # Popups: bekannte Quellen (Meldungen, fertige Geräte), wartende Popups je Display
         self._popup_seen: set[str] | None = None
         self._popups: dict[str, list[dict[str, Any]]] = {}
@@ -192,6 +196,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         if any("einkauf" in d["pages"] for d in self.displays) and (shop := self.shop_list()):
             ents.add(shop)
         ents |= self.musik_watch()
+        ents |= set(self.monitor._panels)
         keys = {k for d in self.displays for k in d["tiles"]}
         if "heizung" in keys:
             S = st_entities(self.hass)
@@ -288,6 +293,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         self._bell_eid = self.bell_entity()
         self._watched = self._watch()
         self._update_popups()
+        self.anlage_check()
         new = {}
         for d in self.displays:
             try:

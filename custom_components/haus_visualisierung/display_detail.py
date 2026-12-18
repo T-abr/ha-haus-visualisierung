@@ -129,7 +129,7 @@ class DetailMixin:
         x = self._details.get(d["id"])
         if x is None or time.time() - x["at"] > DETAIL_S:
             return None
-        return {k: v for k, v in x.items() if k != "at"}
+        return {k: v for k, v in x.items() if k not in ("at", "anlage")}
 
     async def open_detail(self, d: dict, key: str) -> None:
         """``detail:<schlüssel>`` vom Display: Inhalte holen und schicken; ``zu`` schließt."""

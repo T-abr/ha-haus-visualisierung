@@ -17,6 +17,7 @@ import { shadeCardHTML, weatherIdOf } from "./wetter.js";
 import { fcastCardHTML } from "./prognose.js";
 import { terminBtnHTML } from "./termine.js";
 import { postBtnHTML } from "./briefkasten.js";
+import { anBtnHTML, anCardHTML } from "./alarmanlage.js";
 import { applCardHTML } from "./geraete.js";
 import { lsCardHTML, lsHeadHTML } from "./listen.js";
 import { msCardHTML, msHeadHTML } from "./musik.js";
@@ -49,7 +50,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>
       <div><div class="greet"></div><div class="clock"></div><div class="date"></div></div>
       <span class="sp"></span>
-      ${bellHTML(false)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
+      ${bellHTML(false)}${anBtnHTML(h)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<div><div class="wt"></div><div class="wc"></div></div></button>` : ""}
       ${pers ? `<div class="persons">${pers}</div>` : ""}
     </div>`;
@@ -71,7 +72,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     // Handy, Kopfzeile „Kompakt“: Personen als letztes Feld im Raster der Badges, oben bleiben Glocke, Hausmodus und Wetter
     const persIn = !!this._isNarrow && style === "kompakt";
     const persHTML = pers ? `<div class="persons stack${persons.length > 2 ? " many" : ""}">${pers}</div>` : "";
-    const right = `<div class="hright">${bellHTML(false)}${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
+    const right = `<div class="hright">${bellHTML(false)}${anBtnHTML(h)}${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<span class="wt"></span><span class="wf"></span></button>` : ""}
       ${persIn ? "" : persHTML}</div>`;
     const menu = `<button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>`;
@@ -274,10 +275,12 @@ const AnsichtenMixin = (Base) => class extends Base {
     const m = this._model, h = this._hass;
     const contacts = (a) => a.contacts;
     const locks = m.visibleAreas.flatMap((a) => (a.groups.lock || []).map((e) => [a, e]));
-    const safety = m.visibleAreas.flatMap((a) => (a.groups.safety || []).map((e) => [a, e]));
+    const anCard = anCardHTML(h);
+    // Mit Karte „Alarmanlage“ die Anlage nicht noch einmal als Kachel unter „Melder & Alarm“
+    const safety = m.visibleAreas.flatMap((a) => (a.groups.safety || []).filter((e) => !anCard || !e.startsWith("alarm_control_panel.")).map((e) => [a, e]));
     const pres = m.visibleAreas.flatMap((a) => a.presence.map((e) => [a, e]));
     const cams = m.visibleAreas.flatMap((a) => (a.groups.camera || []).map((e) => [a, e]));
-    if (!m.agg.contacts.length && !locks.length && !safety.length && !pres.length && !cams.length)
+    if (!anCard && !m.agg.contacts.length && !locks.length && !safety.length && !pres.length && !cams.length)
       return pageEmpty("Sicherheit", "mdi:shield-off-outline", "Keine Fenster-/Türkontakte, Schlösser, Melder oder Kameras gefunden.");
     const flat = (title, ic, pairs) => pairs.length ? `<div class="section glass${langCls(pairs)}"><div class="shead">${icon(ic)}<span class="st">${title}</span></div>
       <div class="tiles">${pairs.map(([a, e]) => tileHTML(h, e, a, { sub: a.name })).join("")}</div></div>` : "";
@@ -286,7 +289,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     return `<div class="ptitle"><h1>Sicherheit</h1><span class="psub" data-u="chip" data-k="contacts"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       ${p2HTML([
-    { html: wrapIf("sgrid", flat("Melder & Alarm", "mdi:smoke-detector-variant", safety) + flat("Schlösser", "mdi:lock", locks) + flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)) },
+    { html: anCard + wrapIf("sgrid", flat("Melder & Alarm", "mdi:smoke-detector-variant", safety) + flat("Schlösser", "mdi:lock", locks) + flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)) },
     // Große Monitore: Kameras und Zeitleiste rechts neben Meldern und Kontakten
     { html: `${camCfg(this._layout) ? camCardHTML(h, cams, false) : flat("Kameras", "mdi:cctv", cams)}${zlCard()}`, r: true, x: true },
     { html: this._byFloor("contact", contacts, null, false) },
