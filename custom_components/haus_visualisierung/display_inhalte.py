@@ -457,8 +457,8 @@ class InhalteMixin:
         al = self._alerts()
         if al and al[0].get("level") == "alarm":
             return {"i": "alarm-light", "f": C_ALERT, "n": str(al[0].get("title", "")), "s": str(al[0].get("detail", "")), "knopf": "", "ziel": ""}
-        if an := self.anlage_hinweis(False):
-            return an
+        if an := self.anlage_hinweis():
+            return an  # Alarmanlage scharf/Countdown: „Unscharf“ immer erreichbar, vor allen übrigen Hinweisen
         hm = self.layout.get("house_mode") or {}
         hour = dt_util.now().hour
         end = int(str(hm.get("night_end", "06:30")).split(":")[0])
@@ -471,8 +471,6 @@ class InhalteMixin:
         done = self._done_appliances()
         if done:
             return {"i": "check-circle-outline", "f": C_OK, "n": f"{done[0]} fertig", "s": "", "knopf": "OK", "ziel": "geraet_ok"}
-        if an := self.anlage_hinweis(True):
-            return an
         # Sonst eine ruhige Zeile, damit die Startseite wie im Entwurf aussieht (keine leere Fläche unter den Kacheln)
         return {"i": "shield-check", "f": C_OK, "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
 

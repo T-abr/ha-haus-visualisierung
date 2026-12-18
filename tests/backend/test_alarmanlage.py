@@ -108,6 +108,18 @@ async def test_display(hass: HomeAssistant) -> None:
     eid = "sensor.haus_display_flur"
     attr = lambda k: json.loads(hass.states.get(eid).attributes[k])  # noqa: E731
     assert attr("hinweis")["ziel"] == "anlage:aus" and attr("hinweis")["n"] == "Scharf · Nacht"
+    # Eine offene Warnung verdrängt „Unscharf“ auf der Startseite nicht, nur ein Alarm geht vor
+    monitor.book.alarms["test:warn"] = {"level": "warn", "title": "Fenster offen", "since": 1}
+    hass.data[DOMAIN]["displays"].update()
+    await _tick(hass)
+    assert attr("hinweis")["ziel"] == "anlage:aus"
+    monitor.book.alarms["test:warn"]["level"] = "alarm"
+    hass.data[DOMAIN]["displays"].update()
+    await _tick(hass)
+    assert attr("hinweis")["n"] == "Fenster offen" and attr("hinweis")["ziel"] == ""
+    del monitor.book.alarms["test:warn"]
+    hass.data[DOMAIN]["displays"].update()
+    await _tick(hass)
     assert attr("schoner")["zeile"][0] == {"i": "shield-lock", "t": "Scharf · Nacht"}
     tile = attr("kacheln")[0]
     assert tile["i"] == "shield-lock" and tile["s"] == "Tippen: unscharf" and tile["a"] is True

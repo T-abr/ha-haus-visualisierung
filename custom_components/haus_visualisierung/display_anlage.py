@@ -1,7 +1,7 @@
 """Wanddisplay: Alarmanlage (Alarmo) mit den vorhandenen Bereichen, ohne neue Firmware.
 
-- Hinweiszeile: „Wird scharf · noch 25 s“ (Knopf „Abbrechen“), „Eingangsverzögerung“ (Knopf „Unscharf“), scharf statt
-  „Alles in Ordnung“ (Knopf „Unscharf“); Fehler beim Scharfschalten kommen als Warnung aus alerts.py.
+- Hinweiszeile: „Wird scharf · noch 25 s“ (Knopf „Abbrechen“), „Eingangsverzögerung“ (Knopf „Unscharf“), scharf
+  (Knopf „Unscharf“), jeweils vor Meldungen, Gute Nacht und Geräten (nur ein Alarm geht vor); Fehler beim Scharfschalten kommen als Warnung aus alerts.py.
 - Eingangsverzögerung: weckt alle Displays (Bereich ``wecken``) und öffnet eine Detailkarte mit Knopf „Unscharf“.
 - Bildschirmschoner: „Scharf · Nacht“ in der Zeile; Kachel einer Alarmanlage: Tippen schaltet unscharf bzw. scharf (Abwesend).
 - Ziele ``anlage:aus`` (unscharf) und ``anlage:an`` (scharf, Abwesend) über ``alarmanlage.py``; die PIN fragt das
@@ -66,8 +66,8 @@ class AnlageMixin:
             return None
         return {k: w[k] for k in ("n", "h", "s")}
 
-    def anlage_hinweis(self, quiet: bool) -> dict | None:
-        """Hinweiszeile: Countdown immer; „scharf“ nur statt „Alles in Ordnung“ (quiet)."""
+    def anlage_hinweis(self) -> dict | None:
+        """Hinweiszeile: Countdown bzw. „Scharf“ mit Knopf, Vorrang vor allem außer einem Alarm."""
         eid, st = self._anlage()
         if st is None:
             return None
@@ -78,7 +78,7 @@ class AnlageMixin:
         if st.state == "arming":
             return {"i": "shield-lock", "f": C_WARM, "n": "Alarmanlage wird scharf", "s": f"noch {left} s" if left else "",
                     "knopf": "Abbrechen", "ziel": "anlage:aus"}
-        if quiet and is_armed(st.state):
+        if is_armed(st.state):
             return {"i": "shield-lock", "f": C_OK, "n": _gross(STATE_TXT.get(st.state, "scharf")), "s": self.monitor.anlage._name(eid),
                     "knopf": "Unscharf", "ziel": "anlage:aus"}
         return None
