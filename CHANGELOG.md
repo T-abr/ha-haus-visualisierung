@@ -2,6 +2,38 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.1.3 – 2026-12-18
+
+### Neu
+- Alarmanlage (Alarmo): Schild in der Kopfzeile, Bedienblatt mit allen Modi und „Unscharf“ (PIN der Visu, geschaltet mit dem hinterlegten Code), offene Fenster beim Scharfschalten mit „Trotzdem scharf (überbrücken)“.
+- Countdown-Banner beim Scharfwerden („Sofort“, „Abbrechen“) und in der Eingangsverzögerung; am Wandpanel als Vollbild, das den Bildschirmschoner weckt.
+- Karte „Alarmanlage“ auf der Seite Sicherheit mit Zustand, seit wann, von wem, offenen und überbrückten Sensoren.
+- Offene Fenster und Türen werden in Räumen und im Grundriss markiert, solange die Anlage scharf ist; Schoner zeigt „Scharf · Nacht“.
+- Warnung mit Push, wenn das Scharfschalten fehlschlägt (offene Sensoren, falscher Code).
+- Zeitleiste „Was war los?“: scharf und unscharf mit Person als eigene Art „Alarmanlage“.
+- Wanddisplay ohne neue Firmware: Hinweiszeile mit Countdown bzw. „Scharf“ und Knopf „Unscharf“, Eingangsverzögerung weckt das Display und öffnet eine Karte mit „Unscharf“, Kachel einer Alarmanlage schaltet (mit PIN).
+- 4"-Display, Seite „Musik“ (Firmware ab 0.15.1): großes Cover (220 px) in der Mitte, Fortschritt des Titels, Knöpfe
+  und Balken in der Farbe des Covers, Lautstärke mit − / + statt Regler. „Player“ öffnet ein Blatt mit allen Playern samt
+  Music-Assistant-Gruppen, ★ ein Blatt mit bis zu acht Favoriten.
+- Protokoll: Felder `pos`, `dur`, `farbe`, `pl` im Bereich `musik`, Ziele `musik:wahl:<entity_id>`, `musik:leiser`,
+  `musik:lauter`; Cover jetzt 220 × 220 (ältere Firmware verkleinert selbst).
+
+### Geändert
+- **Fotos im Bildschirmschoner werden einmal je Nacht (3 Uhr) aus dem iCloud-Album geholt** statt alle 6 Stunden.
+  Nach einem Neustart lädt die Integration nur nach, wenn der letzte Abruf älter als 24 Stunden ist; „Jetzt laden“
+  und ein geänderter Link holen die Fotos wie bisher sofort.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` (ein Lauf): Aufbau Übersicht 18–19 ms, Raumseite 12 ms, Licht 31 ms, Klima 22 ms,
+  Energie 42 ms, Alarme 7 ms; hass-Setter Übersicht 21–26 µs, Unterseiten 0,3–16 µs; Aktualisierer auf der Übersicht
+  480 pro Minute, keine Neuaufbauten. Übersicht, Licht und Klima schneller als bei 5.1.1, Energie etwas langsamer
+  (Einzelmessung, der Container schwankt stark).
+
+### Tests
+- Backend: Schalten über Alarmo und andere Anlagen, Fehler und Warnung, Protokoll, Zeitleiste, Display.
+- Bedienprüfung „alarmanlage“: Schild, Blatt, Überbrücken, Karte, Countdown, Vollbild mit PIN, Schoner.
+- Musik am Display: Player-Blatt, Wahl, Lautstärke − / +, Akzentfarbe, Fortschritt.
+
 ## 5.1.2 – 2026-12-17
 
 ### Neu
