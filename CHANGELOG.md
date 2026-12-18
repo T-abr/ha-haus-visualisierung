@@ -2,6 +2,16 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.2.1 – 2026-12-18
+
+### Behoben
+- 4"-Display, Seite „Musik“: Das Cover erscheint jetzt. Die Integration suchte den Zugangsschlüssel des Players als
+  Attribut `access_token`, das haben aber nur Kameras; bei Mediaplayern steht er nur an der Entität. Die Cover-Adresse
+  blieb deshalb immer leer.
+
+### Tests
+- Backend: Cover-Adresse mit dem Schlüssel der Entität, Abruf liefert JPEG 220 × 220, falscher Schlüssel 401.
+
 ## 5.2.0 – 2026-12-18
 
 ### Behoben
