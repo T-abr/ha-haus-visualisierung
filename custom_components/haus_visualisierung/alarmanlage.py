@@ -173,8 +173,10 @@ class Alarmanlage:
         self.monitor.book.anlage(title, by or None, eid, new.state)
 
     # ---------- Schalten ----------
-    async def schalten(self, eid: str, action: str, by: str | None = None, force: bool = False) -> dict[str, Any]:
-        """Anlage schalten; Ergebnis {ok, reason?, text?, sensors?}. „sofort“ überspringt die laufende Verzögerung."""
+    async def schalten(self, eid: str, action: str, by: str | None = None, force: bool = False,
+                       sofort: bool = False) -> dict[str, Any]:
+        """Anlage schalten; Ergebnis {ok, reason?, text?, sensors?}. „sofort“ überspringt die laufende Verzögerung,
+        ``sofort=True`` beim Scharfschalten mit Alarmo die Ausgangsverzögerung (Saugroboter schaltet um)."""
         st = self.hass.states.get(eid)
         if st is None or not eid.startswith("alarm_control_panel.") or action not in ACTIONS:
             return {"ok": False, "reason": "unknown", "text": "Alarmanlage nicht gefunden"}
@@ -191,6 +193,8 @@ class Alarmanlage:
         elif alarmo:
             domain, service = "alarmo", "arm"
             data.update(mode=ARM[action][0], force=bool(force))
+            if sofort:
+                data["skip_delay"] = True
         else:
             domain, service = "alarm_control_panel", ARM[action][1]
         failed: list[dict] = []

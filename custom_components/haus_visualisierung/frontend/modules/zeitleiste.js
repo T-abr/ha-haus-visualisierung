@@ -12,7 +12,7 @@ const TTL = 60 * 1000;
 const DAY_ROWS = 30;           // Zeilen je Tag, der Rest aufklappbar
 const RANGES = [[1, "Heute"], [3, "3 Tage"], [7, "7 Tage"], [14, "14 Tage"]];
 const KINDS = [["alle", "Alle", "mdi:format-list-bulleted"], ["tuer", "Türen", "mdi:door-open"], ["klingel", "Klingel", "mdi:doorbell-video"],
-  ["bewegung", "Bewegung", "mdi:motion-sensor"], ["kamera", "Kameras", "mdi:cctv"], ["modus", "Hausmodus", "mdi:home-switch-outline"], ["anlage", "Alarmanlage", "mdi:shield-home-outline"], ["alarm", "Alarme", "mdi:alert-outline"]];
+  ["bewegung", "Bewegung", "mdi:motion-sensor"], ["kamera", "Kameras", "mdi:cctv"], ["modus", "Hausmodus", "mdi:home-switch-outline"], ["anlage", "Alarmanlage", "mdi:shield-home-outline"], ["sauger", "Saugroboter", "mdi:robot-vacuum"], ["alarm", "Alarme", "mdi:alert-outline"]];
 const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const CACHE = new Map(); // Tage → { at, data, err, loading, gen }
 let GEN = 0;                // zählt jede Antwort: Liste nur neu zeichnen, wenn neue Daten oder anderer Filter
@@ -113,6 +113,8 @@ function rowOf(e, h) {
       const scharf = String(e.state || "").startsWith("armed_") || e.state === "arming";
       return [`k-anlage${scharf ? " scharf" : ""}`, scharf ? "mdi:shield-lock-outline" : "mdi:shield-off-outline", e.text, e.user ? `von ${e.user}` : ""];
     }
+    case "sauger":
+      return ["k-sauger", "mdi:robot-vacuum", e.text, e.detail || ""];
     case "alarm": {
       const lv = e.level || "warn";
       if (e.art === "quittiert") return [`k-alarm l-info`, "mdi:check-circle-outline", `Quittiert: ${e.text}`, e.user ? `von ${e.user}` : ""];
@@ -160,6 +162,7 @@ function updateZl(el, ctx, force = false) {
   el.querySelectorAll('[data-act="zl-kind"]').forEach((b) => {
     const on = b.dataset.k === S.kind; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     const bb = b.querySelector("b"); if (bb) bb.textContent = r.data ? String(count(b.dataset.k)) : "";
+    if (b.dataset.k === "sauger") setHidden(b, !on && !count("sauger"));  // nur mit Saugroboter-Fahrten
   });
   if (!r.data) {
     setHidden(msg, false);

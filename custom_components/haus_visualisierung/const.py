@@ -149,6 +149,7 @@ DEFAULT_LAYOUT: dict = {
             "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
             "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
             "heizanalyse": True,       # Heizungs-Empfehlungen: Heizkurve, Pause, Abgleich (heizanalyse.py, Hinweis)
+            "sauger": True,            # Saugroboter: Störung, Station, steht herum, fertig (saugroboter.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
         "contacts_min": 0,             # Fenster erst nach … Minuten melden
@@ -219,6 +220,25 @@ DEFAULT_LAYOUT: dict = {
         "saver": True,                 # Zeile im Bildschirmschoner (nur im Zeitfenster)
         "zoom": 12,                    # Zoom der Waze-Live-Karte (3–17)
         "gkey": "",                    # Google-Schlüssel (Maps Embed API): Tipp auf ein Ziel zeigt die Route
+    },
+    "sauger": {                    # Saugroboter (saugroboter.py; Karte auf der Übersicht, Räume saugen, Melder still)
+        "enabled": True,
+        "off": [],                     # ausgenommene vacuum.*
+        "card": True,                  # Karte auf der Übersicht
+        "saver": True,                 # Zeile im Bildschirmschoner, solange er saugt
+        "fertig": True,                # Meldung „Saugen fertig“ (Regel „sauger“)
+        "still": True,                 # Bewegung bei Abwesenheit in den Räumen, in denen er fährt, nur still ins Alarmbuch
+        "tueren": True,                # … auch in den Nachbarräumen mit Tür (Türen im Grundriss)
+        "nachbarn": {},                # von Hand: {Bereich: [Bereiche mit Tür dazwischen]}
+        "nachlauf": 3,                 # Minuten nach dem Andocken weiter still
+        "alarmo": False,               # Alarmanlage beim Saugen auf Alarmo „Benutzerdefiniert“ (nur Türen/Fenster) und zurück
+        "auto": False,                 # Saugen bei Abwesenheit
+        "auto_modes": ["abwesend"],    # … in diesen Hausmodi
+        "auto_warten": 15,             # … frühestens … Minuten nach Beginn
+        "auto_von": "09:00",           # … im Zeitfenster
+        "auto_bis": "18:00",
+        "auto_tage": 1,                # … frühestens … Tage nach dem letzten Saugen (0 = jede Abwesenheit)
+        "auto_raeume": [],             # … nur diese Bereiche (leer = alles)
     },
     "presence_sim": {              # Anwesenheits-Simulation (presence.py)
         "enabled": False,

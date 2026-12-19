@@ -16,6 +16,7 @@ import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, update
 import { updatePost } from "./briefkasten.js";
 import { updateVerkehr } from "./verkehr.js";
 import { anWatch, updateAnlage } from "./alarmanlage.js";
+import { sgWatch, updateSauger } from "./saugroboter.js";
 import { msAllWatch, msWatch, playerWatch, updateCard as updateMsCard, updateCount as updateMsCount, updateFloorMs, updateStage as updateMsStage, updateFavs as updateMsFavs, updateHead as updateMsHead, updatePlayer as updateMsPlayer } from "./musik.js";
 import { updateRback } from "./rueckblick.js";
 import { updateZl } from "./zeitleiste.js";
@@ -66,6 +67,8 @@ Object.assign(UPD, {
   verkehr: { watch: () => [], run: updateVerkehr },
   // Alarmanlage: Banner, Schild, Karte, Bedienblatt und Markierung offener Fenster (alarmanlage.js)
   anlage: { watch: anWatch, run: updateAnlage },
+  // Saugroboter: Zustand und Akku live, Räume und stille Melder über den Alarm-Schnappschuss (_alRefresh)
+  sauger: { watch: sgWatch, run: updateSauger },
   shade: { watch: shadeWatch, run: updateShade },
   fcast: { watch: fcastWatch, run: updateFcast },
   appl: { watch: applWatch, run: updateAppl },

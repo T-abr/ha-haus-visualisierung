@@ -11,6 +11,7 @@ import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
 import { heimSettingsHTML } from "./heimkommen.js";
 import { vkSettingsHTML } from "./verkehr.js";
+import { sgSettingsHTML } from "./saugroboter.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
@@ -119,9 +120,9 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
   ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
   ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"],
-  ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"]];
+  ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"], ["sauger", "Saugroboter: Störung, Station, steht herum, fertig", "Warnung · Hinweis"]];
 /* Regeln mit eigener Funktion: Haustechnik (Geräte, Wartung, Wetter, Wasser, Lüftung) bzw. Energie (Grundlast, PV-Ertrag) */
-const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "heizanalyse"];
+const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "heizanalyse", "sauger"];
 const RULE_ENERGY = ["grundlast", "pv_ertrag"];
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
@@ -134,7 +135,7 @@ const SET_TAB_KEYS = {
   meldungen: ["push", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox",
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
-  technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "maintenance",
+  technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "sauger", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
   alltag: ["termine", "listen", "musik", "heim", "verkehr"],
   displays: ["displays", "wallpanel"],
@@ -334,6 +335,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setVent(D)}
       ${airSettingsHTML(h, D, this._ruleRow(D, "luft", "CO₂ lange schlecht melden", "Hinweis"))}
       ${this._setAppl(D)}
+      ${sgSettingsHTML(this, D, this._ruleRow(D, "sauger", "Störung, Station, steht herum melden", "Warnung"))}
       ${this._setShade(D)}
       ${wxSettingsHTML(h, D, this._ruleRow(D, "weather", "Gilt in diesen Hausmodi", "Warnung", true))}
       ${maintSettingsHTML(D, this._ruleRow(D, "maintenance", "Fällige Wartung melden", "Hinweis"), h)}`;
@@ -889,7 +891,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
       ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["luft", "Luftqualität"], ["kameras", "Kameras: offline, Festplatte"],
-      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"]];
+      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"], ["sauger", "Saugroboter"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;

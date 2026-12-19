@@ -36,6 +36,21 @@ const HILFE = {
   "heim.persons.*.travel": "Nur nötig, wenn du einen eigenen Fahrzeit-Sensor nutzen willst (z. B. Google Travel Time); er hat Vorrang vor Waze.",
   "@Einschalten": "Was beim Heimkommen dieser Person eingeschaltet wird, z. B. Flurlicht, eine Szene oder ein Skript für die Heizung.",
 
+  /* Saugroboter */
+  "sauger.enabled": "Bindet jeden Saugroboter (vacuum.*) ein, z. B. Roborock: Karte auf der Übersicht, Meldungen, Verbrauchsteile in der Pflege und die Bewegungsmelder beim Saugen.",
+  "sauger.card": "Karte „Saugroboter“ auf der Übersicht: Zustand, Raum, Akku, Knöpfe Start, Pause, Station und „Räume“ für einzelne Räume.",
+  "sauger.saver": "Solange er unterwegs ist, zeigt der Bildschirmschoner am Wandpanel z. B. „Robbi saugt · Küche“.",
+  "sauger.fertig": "Nach jeder Fahrt ein Hinweis „Saugen fertig“ mit Räumen und Dauer (auch als Push, wenn Hinweise gepusht werden). Die Fahrt steht außerdem in der Zeitleiste.",
+  "sauger.still": "Bei Abwesenheit sieht jeder Bewegungsmelder den Sauger. Diese Meldungen kommen nur still ins Alarmbuch (ohne Push und Eskalation), aber nur aus den Räumen, die er gerade reinigt; Bewegung anderswo meldet wie immer. Welche Räume: der aktuelle Raum, wenn der Sauger ihn meldet; sonst die Räume des Auftrags (Räume saugen) bzw. alle Räume seiner Karte, dazu der Raum der Station.",
+  "sauger.tueren": "Melder in Nachbarräumen sehen den Sauger durch die offene Tür. An = Räume, die über eine Tür im Grundriss direkt angrenzen, sind ebenfalls still. Treppen zählen nicht.",
+  "sauger.nachlauf": "Nach dem Andocken bleiben die Räume noch so lange still (der Melder hält „Bewegung“ oft noch eine Weile). Erst danach schaltet auch die Alarmanlage zurück.",
+  "sauger.alarmo": "Alarmo würde beim Saugen selbst auslösen; das kann die Visu nicht unterdrücken. Deshalb schaltet sie aus „Abwesend“ bzw. „Urlaub“ in den Alarmo-Modus „Benutzerdefiniert“ (ohne Ausgangsverzögerung), in dem nur Türen und Fenster scharf sind, und nach der Fahrt zurück. Startet die Visu den Sauger, schaltet sie vorher um; startet er per App oder Zeitplan, sofort beim Losfahren. Hat jemand zwischendurch selbst umgeschaltet, bleibt es dabei.",
+  "sauger.auto": "Startet den Sauger einmal je Abwesenheit, wenn er in der Station steht. Mit „Beim Saugen nur Türen und Fenster scharf“ schaltet die Visu die Anlage vorher um.",
+  "sauger.auto_warten": "So lange nach Beginn der Abwesenheit warten (falls jemand nur kurz weg ist).",
+  "sauger.auto_von": "Nur in diesem Zeitfenster starten, z. B. nicht spät abends. Beide leer = jederzeit.",
+  "sauger.auto_tage": "Frühestens so viele Tage nach dem letzten Saugen wieder automatisch starten; 0 = bei jeder Abwesenheit.",
+  "@Nur diese Räume": "Nur diese Räume automatisch saugen (über die Zuordnung der Saugerkarte zu den Bereichen); nichts gewählt = alles.",
+
   /* Verkehr */
   "verkehr.enabled": "Fragt Waze nach der Fahrzeit von zuhause zu deinen Zielen, mit Live-Verkehr und im Vergleich zur üblichen Fahrzeit zu dieser Uhrzeit. Kostenlos und ohne API-Schlüssel, aber die Integration „Waze Travel Time“ muss in Home Assistant einmal eingerichtet sein (Region, Fahrzeug und Mautstraßen kommen von dort).",
   "@Ziele": "Am besten Zonen (z. B. zone.arbeit), alternativ eine Adresse wie „Hauptstraße 1, Musterstadt“. Der Name ist frei wählbar; leer = Name der Zone. Höchstens vier Ziele.",

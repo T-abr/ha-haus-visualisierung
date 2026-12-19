@@ -303,6 +303,32 @@ def _verkehr(raw: dict) -> dict:
 
 
 _ENTITY = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+_AREA_ID = re.compile(r"^[a-z0-9_]{1,64}$")
+
+
+def _sauger(raw: dict) -> dict:
+    """Saugroboter (saugroboter.py): Anzeige, Melder still mit Nachbarräumen, Alarmanlage, Saugen bei Abwesenheit."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["sauger"])
+    for key in ("enabled", "card", "saver", "fertig", "still", "tueren", "alarmo", "auto"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["off"] = [e for e in _str_list(raw.get("off")) if e.startswith("vacuum.") and _ENTITY.match(e)][:20]
+    out["nachlauf"] = _int(raw.get("nachlauf"), 0, 30, out["nachlauf"])
+    out["auto_warten"] = _int(raw.get("auto_warten"), 0, 240, out["auto_warten"])
+    out["auto_tage"] = _int(raw.get("auto_tage"), 0, 14, out["auto_tage"])
+    if "auto_modes" in raw:
+        out["auto_modes"] = [m for m in _modes(raw.get("auto_modes")) if m in ("abwesend", "urlaub")]
+    for key in ("auto_von", "auto_bis"):
+        v = raw.get(key)
+        if isinstance(v, str) and (v == "" or _HHMM.match(v)):
+            out[key] = v
+    out["auto_raeume"] = [a for a in _str_list(raw.get("auto_raeume")) if _AREA_ID.match(a)][:40]
+    nb = raw.get("nachbarn") if isinstance(raw.get("nachbarn"), dict) else {}
+    out["nachbarn"] = {a: lst for a, v in list(nb.items())[:60] if isinstance(a, str) and _AREA_ID.match(a)
+                       and (lst := [b for b in _str_list(v) if _AREA_ID.match(b) and b != a][:12])}
+    return out
+
+
 _MANUAL = {"slope": (0.1, 3.0), "level": (-15.0, 15.0), "room": (15.0, 28.0), "min": (15.0, 45.0), "max": (25.0, 70.0), "limit": (5.0, 25.0)}
 
 
@@ -802,6 +828,8 @@ def sanitize(raw: Any) -> dict:
         result["heim"] = _heim(raw["heim"])
     if isinstance(raw.get("verkehr"), dict):
         result["verkehr"] = _verkehr(raw["verkehr"])
+    if isinstance(raw.get("sauger"), dict):
+        result["sauger"] = _sauger(raw["sauger"])
     if isinstance(raw.get("doorbell"), dict):
         db = raw["doorbell"]
         out = copy.deepcopy(DEFAULT_LAYOUT["doorbell"])

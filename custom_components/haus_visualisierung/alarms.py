@@ -60,6 +60,7 @@ class AlarmBook:
         self.mode_info: Callable[[], dict] | None = None
         self.heim_info: Callable[[], dict] | None = None  # Heimkommen (heimkommen.py): wer ist unterwegs nach Hause
         self.verkehr_info: Callable[[], dict] | None = None  # Verkehr (verkehr.py): Fahrzeiten zu den Zielen
+        self.sauger_info: Callable[[], dict] | None = None  # Saugroboter (saugroboter.py): Räume, stille Räume, Teile
 
     # ---------- Speichern ----------
     async def async_load(self) -> None:
@@ -269,6 +270,13 @@ class AlarmBook:
         self._entry("anlage", {"key": f"anlage:{eid}", "title": title, "level": "info"}, by, fire=False, state=state)
         self._changed()
 
+    @callback
+    def sauger(self, title: str, detail: str, eid: str, minutes: int) -> None:
+        """Fahrt eines Saugroboters (saugroboter.py) ins Protokoll; die Zeitleiste zeigt sie als eigene Art."""
+        self._entry("sauger", {"key": f"sauger:{eid}", "title": title, "level": "info"}, None, fire=False,
+                    detail=detail, min=minutes)
+        self._changed()
+
     # ---------- Ausgabe ----------
     def snapshot(self) -> dict:
         start = dt_util.start_of_local_day().timestamp()
@@ -282,6 +290,7 @@ class AlarmBook:
             "mode": self.mode_info() if self.mode_info else {"mode": self.mode.get("mode", "zuhause")},
             "heim": self.heim_info() if self.heim_info else {},
             "verkehr": self.verkehr_info() if self.verkehr_info else {},
+            "sauger": self.sauger_info() if self.sauger_info else {},
         }
 
     def query(self, days: int = 7, level: str | None = None, key: str | None = None) -> list[dict]:

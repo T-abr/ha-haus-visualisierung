@@ -3,7 +3,7 @@
 Quellen: Türen, Schlösser, Bewegung und Erkennungen der Kameras (UniFi Protect: Person, Fahrzeug, Tier, Paket; sonst
 Bewegungsmelder am Gerät der Kamera; kameras.py)
 aus dem Recorder (nur Zustandswechsel, keine Attribute), Klingeln mit
-Standbild aus RingBook (klingel.py), Moduswechsel, Alarmanlage scharf/unscharf (alarmanlage.py) und Alarme aus dem Protokoll des Alarmmanagers (alarms.py).
+Standbild aus RingBook (klingel.py), Moduswechsel, Alarmanlage scharf/unscharf (alarmanlage.py), Fahrten der Saugroboter (saugroboter.py) und Alarme aus dem Protokoll des Alarmmanagers (alarms.py).
 Bewegung desselben Melders wird zu Abschnitten zusammengefasst (Lücke unter MOTION_GAP), damit ein belebter Flur
 nicht hunderte Zeilen erzeugt. Ausgeblendete Bereiche und Entitäten (Einstellungen) fehlen auch hier.
 Das Panel fragt beim Öffnen der Seite und beim Wechsel des Zeitraums ab; hier wird nichts dauerhaft berechnet.
@@ -138,6 +138,8 @@ def build_events(info: dict[str, dict], hist: dict[str, list[State]], rings: lis
             ev.append({"ts": ts, "typ": "modus", "text": x.get("title", ""), "mode": x.get("mode"), "user": x.get("user")})
         elif typ == "anlage":
             ev.append({"ts": ts, "typ": "anlage", "text": x.get("title", ""), "state": x.get("state"), "user": x.get("user")})
+        elif typ == "sauger":
+            ev.append({"ts": ts, "typ": "sauger", "text": x.get("title", ""), "detail": x.get("detail", "")})
         elif typ in ALARM_TYPES:
             e = {"ts": ts, "typ": "alarm", "art": typ, "text": x.get("title", ""), "level": x.get("level", "warn")}
             if x.get("user"):

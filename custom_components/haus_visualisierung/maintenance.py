@@ -200,8 +200,8 @@ class MaintenanceBook:
 
     @callback
     def prune(self, ids: set[str]) -> None:
-        """Einträge gelöschter Aufgaben verwerfen (Batteriewechsel und der CW300-Filter bleiben)."""
-        gone = [k for k in self.data if k not in ids and k != CW300 and not k.startswith(BATT)]
+        """Einträge gelöschter Aufgaben verwerfen (Batteriewechsel, CW300-Filter und Teile der Saugroboter bleiben)."""
+        gone = [k for k in self.data if k not in ids and k != CW300 and not k.startswith((BATT, "sauger:"))]
         for k in gone:
             del self.data[k]
         if gone:

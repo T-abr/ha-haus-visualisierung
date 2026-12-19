@@ -51,6 +51,7 @@ from .heimkommen import Heimkommen
 from .verkehr import Verkehr
 from .mode import HouseMode
 from .alarmanlage import Alarmanlage
+from .saugroboter import Saugroboter
 from .personen import Empfaenger, quiet_payload
 from .takt import takt
 from .presence import PresenceSimulator
@@ -278,6 +279,7 @@ class AlertMonitor:
         self.book = AlarmBook(hass)
         self.house = HouseMode(hass, self)
         self.anlage = Alarmanlage(hass, self)
+        self.sauger = Saugroboter(hass, self)
         self.runner = ActionRunner(hass, self)
         self.sim = PresenceSimulator(hass, self)
         self.appliances = ApplianceTracker(hass, lambda: self.layout, self._schedule)
@@ -301,11 +303,14 @@ class AlertMonitor:
         await self.book.async_load()
         await self.appliances.async_load()
         await self.post.async_load()
+        await self.sauger.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
         self.book.verkehr_info = self.verkehr.snapshot
+        self.book.sauger_info = self.sauger.snapshot
         self.house.async_start()
         self.anlage.async_start()
+        self.sauger.async_start()
         self.sim.async_start()
         self.heim.async_start()
         self.verkehr.async_start()
@@ -328,6 +333,7 @@ class AlertMonitor:
     def async_stop(self) -> None:
         self.house.async_stop()
         self.anlage.async_stop()
+        self.sauger.async_stop()
         self.sim.async_stop()
         self.heim.async_stop()
         self.verkehr.async_stop()
@@ -453,7 +459,9 @@ class AlertMonitor:
             if aid in rooms:
                 self._area_of[e] = rooms[aid]
         self.appliances.rebuild()
-        self._watch = (self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
+        self.sauger.rebuild()
+        sauger = {e for i in self.sauger._dev.values() for k in ("fehler", "problem") for e in i[k]}
+        self._watch = (sauger | self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
                        | {r.get("entity") for r in rules if r.get("entity")} | self.appliances.watch | self.weather.watch()
                        | set(self.sensors("water_flow")) | self._post_ids
                        | {e for k in ("fridge", "frost", "heat") for e in self.sensors(k)}
@@ -659,6 +667,7 @@ class AlertMonitor:
         now = time.time()
 
         mode = self.house.mode
+        self.sauger.update(now)  # Räume, in denen ein Saugroboter unterwegs ist (Bewegung dort still)
 
         def mode_ok(key: str) -> bool:
             modes = cfg.get("modes", {}).get(key) or BUILTIN_MODES.get(key) or HOUSE_MODES
@@ -725,9 +734,13 @@ class AlertMonitor:
                     if r and any(w in short for w in ("beweg", "präsenz", "praesenz", "motion", "presence", "anwesen")):
                         nm = r.name
                     path = f"raum/{r.area_id}" if r else ""
-                    out.append(Alert(f"presence:{e}", "alarm", f"{nm}: Bewegung erkannt",
-                                     f"während Hausmodus {HOUSE_MODE_NAMES.get(mode, mode.capitalize())}", path,
-                                     icon="mdi:motion-sensor", eid=e, to=path))
+                    a = Alert(f"presence:{e}", "alarm", f"{nm}: Bewegung erkannt",
+                              f"während Hausmodus {HOUSE_MODE_NAMES.get(mode, mode.capitalize())}", path,
+                              icon="mdi:motion-sensor", eid=e, to=path)
+                    if r and self.sauger.stumm(r.area_id):
+                        # Saugroboter fährt hier oder nebenan (Tür): nur still ins Alarmbuch
+                        a.still, a.detail = True, "Saugroboter unterwegs – nur im Alarmbuch"
+                    out.append(a)
         if b.get("locks", True) and mode_ok("locks"):
             for e in self.sensors("locks"):
                 if is_on(get(e)):
@@ -802,6 +815,9 @@ class AlertMonitor:
                        for key, title, detail, icon, eid, since in self.appliances.alerts())
         if b.get("maintenance", True) and mode_ok("maintenance"):
             out.extend(self._maint_alerts())
+        out.extend(Alert(key, level, title, detail, to, icon=icon, eid=eid, to=to, fmt=fm, ts=ts)
+                   for key, level, title, detail, icon, eid, to, fm, ts in self.sauger.alerts(
+                       b.get("sauger", True) and mode_ok("sauger"), b.get("maintenance", True) and mode_ok("maintenance"), now))
         if b.get("akku", True):
             out.extend(Alert(key, "warn", title, detail, "", icon="mdi:battery-alert", eid=eid)
                        for key, title, detail, eid in self.akku.alerts())
