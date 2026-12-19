@@ -83,13 +83,20 @@ function btn(act, eid, ic, txt, title = txt) {
   return `<button class="pbtn sm" data-act="${act}" data-eid="${esc(eid)}" title="${esc(title)}">${icon(ic)}${esc(txt)}</button>`;
 }
 
-function rowHTML(h, eid) {
+/** Zustand eines Saugers als Text (Zustand, Räume unterwegs) und Akkustand (oder null); auch für das Symbol im Grundriss */
+function sgStatus(h, eid) {
   const st = h.states[eid], s = st ? st.state : "unavailable", g = devOf(eid) || {};
-  const akku = g.akku && h.states[g.akku] ? Number(h.states[g.akku].state) : null;
-  const where = g.jetzt ? [areaName(h, g.jetzt)] : (g.ziel || []).map((a) => areaName(h, a));
+  const a = g.akku && h.states[g.akku] ? Number(h.states[g.akku].state) : NaN, akku = Number.isFinite(a) ? a : null;
+  const where = g.jetzt ? [areaName(h, g.jetzt)] : (g.ziel || []).map((x) => areaName(h, x));
   const parts = [TXT[s] || s];
   if (UNTERWEGS.includes(s) && where.length) parts.push(where.slice(0, 3).join(", ") + (where.length > 3 ? " …" : ""));
-  if (Number.isFinite(akku)) parts.push(`${NF0.format(akku)} %`);
+  if (akku !== null) parts.push(`${NF0.format(akku)} %`);
+  return { text: parts.join(" · "), akku, parts };
+}
+
+function rowHTML(h, eid) {
+  const st = h.states[eid], s = st ? st.state : "unavailable", g = devOf(eid) || {};
+  const parts = sgStatus(h, eid).parts;
   const L = g.letzte || {};
   if (!UNTERWEGS.includes(s) && L.ende) parts.push(`zuletzt ${dayTxt(L.ende)} ${clock(L.start)}–${clock(L.ende)}`);
   const areas = canAreas(h, eid);
@@ -287,4 +294,4 @@ function sgAction(p, act, t) {
   return true;
 }
 
-export { sgAction, sgAreas, sgCardHTML, sgEnts, sgHours, sgRoomChip, sgSaverHTML, sgSettingsHTML, sgTasks, sgWatch, updateSauger };
+export { canAreas as sgCanAreas, sgAction, sgAreas, sgCardHTML, sgEnts, sgHours, sgRoomChip, sgSaverHTML, sgSettingsHTML, sgStatus, sgTasks, sgWatch, updateSauger };

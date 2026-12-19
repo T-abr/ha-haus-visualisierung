@@ -14,12 +14,14 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 
 Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_stil (ROOF_STYLES), dach_dreh, dachboden (Bereich, der in der 3D-Ansicht als Dachboden im Dach liegt, leer = keiner), nord (NORTH), pv_seite (PV_SIDES je String), pv_kwp (String 1 bzw. ganze Anlage ohne Solar-Visualisierung),
 pv_strings ([{e, kwp}] je String ohne Solar-Visualisierung: Leistungssensor, kWp; String 1 nutzt pv_kwp), floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
-items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
-platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox); nicht platzierte erscheinen als
+items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1], smap?: {e, cx, cy, s, r, o}}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
+platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox und Saugroboter); nicht platzierte erscheinen als
 Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen bzw. mit ``k: "treppe"`` Treppen
 (Weg der Bewegungsspur). ``walls`` ist das Rechteck der Außenmauern (im Editor gesetzt); fehlt es, nimmt das Panel das
 umschließende Rechteck der Innenräume. Daran richtet es alle Etagen auf denselben Maßstab und dieselbe Lage aus.
-Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``.
+Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``. ``smap`` legt die Karte eines Saugroboters
+(``image.*``-Entität, z. B. von Roborock, mit Wänden, Weg und Roboter) als Ebene auf die Etage: Mitte ``cx``/``cy``,
+Breite ``s`` (in Planpunkten), Drehung ``r`` (Grad), Deckkraft ``o`` (0,1…1).
 """
 
 from __future__ import annotations
@@ -50,6 +52,7 @@ ID_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 NAME_RE = re.compile(r"^[A-Za-z0-9_]{1,64}-[0-9a-f]{12}\.(png|jpg|webp|svg)$")
 LOOKS = ("orig", "dim", "invert", "walls")
 ENTITY_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]{1,200}$")
+IMAGE_RE = re.compile(r"image\.[a-z0-9_]{1,200}")  # Karte des Saugroboters (smap)
 MAX_FLOORS, MAX_ROOMS, MAX_PTS, MAX_ITEMS = 20, 80, 64, 300
 MAX_DOORS = 100
 SIZE_MIN, SIZE_MAX, SIZE_DEFAULT = 100, 20000, (1000, 700)
@@ -68,8 +71,8 @@ def _num(v: Any, lo: float, hi: float, default: float) -> float:
 
 
 # Erweiterungen, je einzeln abschaltbar (Standard an): Außenbereich, Verbrauch je Raum, Energiefluss, Tagesspanne,
-# langer Tipp (Szenen), „Alles aus“ je Etage, Bewegungsspur, 3D-Ansicht, Dach, PV-Anlage auf dem Dach
-FEATURES = ("aussen", "verbrauch", "fluss", "spanne", "langtipp", "alles_aus", "spur", "drei_d", "dach", "pv_dach")
+# langer Tipp (Szenen), „Alles aus“ je Etage, Bewegungsspur, 3D-Ansicht, Dach, PV-Anlage auf dem Dach, Karte des Saugroboters
+FEATURES = ("aussen", "verbrauch", "fluss", "spanne", "langtipp", "alles_aus", "spur", "drei_d", "dach", "pv_dach", "sauger_karte")
 ROOFS = ("sattel", "walm", "pult", "flach")  # Dachformen der 3D-Ansicht, erste = Standard
 ROOF_STYLES = ("glas", "plan")  # Darstellung des Dachs: Glasdach oder Bauplan, erste = Standard
 NORTH = (0, 90, 180, 270)  # Richtung Norden im Plan (Grad im Uhrzeigersinn, 0 = oben)
@@ -160,6 +163,12 @@ def sanitize_grundriss(raw: Any) -> dict:
             y0, y1 = sorted(round(_num(v, 0, h, 0), 1) for v in (wl[1], wl[3]))
             if x1 - x0 >= w / 50 and y1 - y0 >= h / 50:
                 out["floors"][fid]["walls"] = [x0, y0, x1, y1]
+        sm = f.get("smap")
+        if isinstance(sm, dict) and isinstance(sm.get("e"), str) and IMAGE_RE.fullmatch(sm["e"]):
+            out["floors"][fid]["smap"] = {"e": sm["e"], "cx": round(_num(sm.get("cx"), 0, w, w / 2), 1),
+                                          "cy": round(_num(sm.get("cy"), 0, h, h / 2), 1),
+                                          "s": round(_num(sm.get("s"), w / 20, w * 4, w), 1),
+                                          "r": round(_num(sm.get("r"), -180, 180, 0), 1), "o": round(_num(sm.get("o"), 0.1, 1, 0.8), 2)}
     return out
 
 

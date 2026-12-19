@@ -78,6 +78,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   bis zu vier eigene Strings mit Sensor, kWp und Dachfläche). Ein in den Einstellungen gewählter Raum liegt als
   Dachboden im Dach (Fläche = Grundfläche des Dachs, mit Temperatur, Licht, Fenstern und Warnungen; Tipp öffnet den Raum);
   eine Etage, auf der nur er gezeichnet ist, erscheint dann nicht mehr gesondert.
+  **Saugroboter im Grundriss:** Der Sauger lässt sich wie PV, Speicher und Wallbox frei platzieren (Editor-Werkzeug
+  „Geräte“, Gruppe „Ohne Raum“), z. B. an der Station. Das Symbol leuchtet, solange er fährt (mit Akkustand), wird bei
+  einer Störung rot und öffnet beim Tippen „Räume saugen“. Dazu kommt die Karte des Saugers (Bild-Entität, z. B. von
+  Roborock, mit Wänden, gefahrenem Weg und Roboter, live von der Integration gezeichnet) als Ebene über einer Etage: im
+  Editor-Werkzeug „Saugerkarte“ Karte wählen, durch Ziehen verschieben, Größe, Drehung und Deckkraft per Regler, bis
+  Wände und Räume übereinander liegen (Schalter „Karte des Saugroboters“). Was die Karte zeigt (Weg, Roboter, Räume,
+  Hintergrund), stellt man in den Optionen der Saugroboter-Integration ein. In der Zeitreise ist sie ausgeblendet.
 
 - **Raumseiten** mit Szenen, Werten (Sensoren, Kontakte, Melder) und allen Geräten des Raums, dazu Temperatur- und
   Feuchteverlauf der letzten 24 Stunden.
@@ -185,7 +192,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Raum (Roborock), gelten alle Räume des Auftrags bzw. der Karte. **Alarmanlage:** Wahlweise schaltet die Visu Alarmo
   beim Saugen von „Abwesend“/„Urlaub“ auf „Benutzerdefiniert“ (dort nur Türen und Fenster) und danach zurück.
   Außerdem: Warnungen bei Störung, Problem der Station und „steht herum“, „Saugen fertig“, Verbrauchsteile in der
-  Wartung (mit Zurücksetzen), Saugen bei Abwesenheit im Zeitfenster, Zeichen im Grundriss und an der Raumseite,
+  Wartung (mit Zurücksetzen), Saugen bei Abwesenheit im Zeitfenster, Zeichen im Grundriss (Raum, der gereinigt wird,
+  platzierbares Symbol und Saugerkarte als Ebene, siehe Grundriss) und an der Raumseite,
   Zeile im Bildschirmschoner, Hinweis am 4"-Display (Tippen = zur Station) und Einträge in der Zeitleiste.
 
 ## Wetter und Beschattung

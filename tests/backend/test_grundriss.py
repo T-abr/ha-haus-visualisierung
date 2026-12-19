@@ -74,6 +74,15 @@ def test_sanitize() -> None:
     assert sanitize_grundriss({"nord": True, "pv_kwp": "9"})["nord"] == 0
     assert sanitize({"grundriss": {"floors": {"eg": eg}}})["grundriss"]["floors"]["eg"] == eg
     assert sanitize({"overview_style": "grundriss"})["overview_style"] == "grundriss"
+    # Karte des Saugroboters: nur image-Entitäten, Lage auf die Etage begrenzt, Deckkraft 0,1…1
+    room = [{"area": "flur", "pts": [[0, 0], [10, 0], [10, 10]]}]
+    sm = sanitize_grundriss({"floors": {"eg": {"w": 1000, "h": 700, "rooms": room,
+                                               "smap": {"e": "image.robbi_karte", "cx": 1200, "cy": 350.04, "s": 5, "r": 400, "o": 0}}}})
+    assert sm["floors"]["eg"]["smap"] == {"e": "image.robbi_karte", "cx": 1000, "cy": 350, "s": 50, "r": 180, "o": 0.1}
+    sm = sanitize_grundriss({"floors": {"eg": {"w": 1000, "h": 700, "rooms": room, "smap": {"e": "image.robbi_karte"}}}})
+    assert sm["floors"]["eg"]["smap"] == {"e": "image.robbi_karte", "cx": 500, "cy": 350, "s": 1000, "r": 0, "o": 0.8}
+    for bad in ({"e": "camera.flur"}, {"e": "image.x; rm"}, "image.robbi", {"cx": 1}):
+        assert "smap" not in sanitize_grundriss({"floors": {"eg": {"rooms": room, "smap": bad}}})["floors"]["eg"]
 
 
 async def test_upload_and_serve(hass: HomeAssistant, hass_client, hass_admin_user) -> None:
