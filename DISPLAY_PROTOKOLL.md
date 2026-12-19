@@ -457,6 +457,7 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `pin:<ziffern>` | Eingabe im PIN-Tastenfeld, verschleiert mit `k` aus dem Bereich `pin`; `pin:` = abgebrochen |
 | `popup:ok:<n>` | Popup `n` mit „OK“ geschlossen: nächstes Popup schicken; bei „… fertig“ das Gerät quittieren |
 | `geraet_ok` | fertige Haushaltsgeräte quittieren |
+| `sauger:<entity_id>` | Hinweis „… saugt“ angetippt: Saugroboter zurück zur Station (keine neue Firmware nötig) |
 | `detail:<schlüssel>` | Detailansicht öffnen (Firmware ab 0.12.0): `pv`, `netz`, `akku`, `haus` (Kreise der Seite Energie), `kpi:<0–2>` (Kennzahlen: Preis → Strompreis, sonst Rückblick), `raum:<i>` (Seite Klima), `wetter`, `prognose` (Seite Wetter), `meldung:<i>`, `geraete`, `los:<i>` (Seite Haus), `termin:<i>` (Seite Heute, Index wie in `termine`); `zu` schließt |
 | `einkauf:<uid>` | Eintrag der Einkaufsliste abhaken (Seite „Einkauf“) |
 | `anlage:aus`, `anlage:an` | Alarmanlage unscharf bzw. scharf (Abwesend) schalten, mit dem hinterlegten Code; geschützt wie „Alarm aus“ bzw. „Abwesend/Urlaub“ (PIN-Tastenfeld). Kachel einer Alarmanlage (`entity:alarm_control_panel.*`) schaltet genauso |

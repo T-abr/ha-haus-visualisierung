@@ -45,6 +45,10 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `alarmanlage.py` Alarmanlage/Alarmo (Schalten mit hinterlegtem Code über Befehl `anlage`, Fehler `alarmo_failed_to_arm` → Warnung
   `alarmfail:*`, Protokoll `anlage` für die Zeitleiste); Frontend `modules/alarmanlage.js` (Schild, Banner, Blatt, Karte Sicherheit,
   alles über die Bindung `anlage` am Element `.anhost` jeder Seite), Wanddisplay `display_anlage.py`
+- `saugroboter.py` Saugroboter (`vacuum.*` mit Gerätesensoren, Räume per `vacuum.clean_area`, Bewegungsmelder der gereinigten
+  Räume + Türnachbarn aus dem Grundriss still über `stumm(area)` in alerts.py, Alarmo auf `arm_custom_bypass` und zurück,
+  Warnungen/Wartung `sauger:*`, Befehl `sauger`, Protokoll `sauger`); Frontend `modules/saugroboter.js` (Karte, Raumblatt,
+  Einstellungen, Raum-Chip, Schoner, Wartung)
 - `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation; `appliances.py` + `sensor.py` Haushaltsgeräte
 - `clients.py` Verbundene Geräte (Geräte-ID je Browser, Vorgaben vom Admin per Abo, `.storage/haus_visualisierung.geraete`);
   Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt im Reiter „Geräte“);

@@ -468,11 +468,28 @@ class InhalteMixin:
                     "knopf": "Prüfen", "ziel": "seite:gute_nacht"}
         if al:
             return {"i": "bell-alert", "f": C_WARM, "n": str(al[0].get("title", "")), "s": str(al[0].get("detail", "")), "knopf": "", "ziel": ""}
+        if sg := self.sauger_hinweis():
+            return sg
         done = self._done_appliances()
         if done:
             return {"i": "check-circle-outline", "f": C_OK, "n": f"{done[0]} fertig", "s": "", "knopf": "OK", "ziel": "geraet_ok"}
         # Sonst eine ruhige Zeile, damit die Startseite wie im Entwurf aussieht (keine leere Fläche unter den Kacheln)
         return {"i": "shield-check", "f": C_OK, "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
+
+    def sauger_hinweis(self) -> dict | None:
+        """Saugroboter unterwegs: „Robbi saugt · Küche, Flur“ mit Knopf „Station“ (Ziel ``sauger:home``)."""
+        S = self.monitor.sauger
+        for eid in S.ents():
+            st = self.hass.states.get(eid)
+            if st is None or st.state not in ("cleaning", "returning", "paused"):
+                continue
+            g = next((x for x in S.snapshot().get("geraete", []) if x["eid"] == eid), {})
+            raeume = ", ".join(S._area_name(a) for a in (g.get("jetzt") and [g["jetzt"]] or g.get("ziel") or [])[:3])
+            name = str(st.attributes.get("friendly_name") or "Saugroboter")
+            txt = {"cleaning": "saugt", "returning": "fährt zur Station", "paused": "pausiert"}[st.state]
+            return {"i": "robot-vacuum", "f": C_ACCENT, "n": f"{name} {txt}", "s": raeume,
+                    "knopf": "Station" if st.state != "returning" else "", "ziel": f"sauger:{eid}" if st.state != "returning" else ""}
+        return None
 
     def energie(self) -> dict:
         F, D = self.energy_now(), self.energy_day()

@@ -5,11 +5,13 @@
  * Betriebsstunden (wie maintenance.py): fällig nach Zeit, Stunden oder beidem (was zuerst eintritt); die Stunden liefert
  * ein Stundenzähler, „Erledigt“ merkt sich den Zählerstand (MAINT[id].hours). Der Filter der Lüftung CW300 ist eine feste
  * Aufgabe (ID „cw300“, Schalter maintenance.cw300): Laufzeit und Intervall kommen von der Lüftung, „Erledigt“ setzt sie
- * nach einer Rückfrage dort zurück. */
+ * nach einer Rückfrage dort zurück. Verbrauchsteile der Saugroboter (saugroboter.js, „sauger:<sensor>“) sind feste
+ * Aufgaben mit der Restlaufzeit vom Sauger; „Erledigt“ drückt dort den Knopf „… zurücksetzen“, falls vorhanden. */
 
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon, isOn, NF0, num } from "./grundlagen.js";
 import { isCw300, ventEntities } from "./lueftung.js";
+import { sgHours, sgTasks } from "./saugroboter.js";
 import { langCls } from "./bausteine.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -76,8 +78,8 @@ function cwTask(h, L) {
   if (!E.filter_laufzeit || !h.states[E.filter_laufzeit]) return null;
   return { id: CW300, title: isCw300(h, E.filter_laufzeit) ? "Lüftungsfilter (CW300)" : "Lüftungsfilter", icon: "mdi:air-filter", mode: "stunden", cw: E, note: "Filterlaufzeit zählt die Lüftung" };
 }
-/** Alle Aufgaben: aus den Einstellungen plus die feste CW300-Aufgabe */
-const allTasks = (L, h) => (maintEnabled(L) ? [...((L.maintenance && L.maintenance.tasks) || []), ...[cwTask(h, L)].filter(Boolean)] : []);
+/** Alle Aufgaben: aus den Einstellungen plus die feste CW300-Aufgabe und die Verbrauchsteile der Saugroboter */
+const allTasks = (L, h) => (maintEnabled(L) ? [...((L.maintenance && L.maintenance.tasks) || []), ...[cwTask(h, L)].filter(Boolean), ...sgTasks(h, L)] : []);
 const maintOn = (L, h) => allTasks(L, h).length > 0;
 const BATT = "batt:";
 const battKeys = () => Object.keys(MAINT).filter((k) => k.startsWith(BATT) && parseDay(MAINT[k].last));
@@ -96,6 +98,7 @@ function hoursBase(t) {
 }
 /** Stand nach Betriebsstunden: {used, limit, rest, status} bzw. null ohne Zähler */
 function hoursInfo(t, h) {
+  if (t.vs) return sgHours(t, h);
   if (t.cw) {
     const used = num(h && h.states[t.cw.filter_laufzeit]), limit = num(h && h.states[t.cw.filter_wechselintervall]);
     if (used === null) return { off: true };
@@ -120,7 +123,7 @@ function taskInfo(t, L, h, now = today()) {
   const span = due ? dayDiff(due, last.date) : 0;
   const tFrac = !byTime ? 0 : !due ? 1 : span > 0 ? Math.min(1, Math.max(0, 1 - days / span)) : 1;
   const hrs = byHours ? hoursInfo(t, h) : null, hStatus = hrs && hrs.status ? hrs.status : "ok";
-  const hFrac = hrs && hrs.used !== undefined && hrs.limit ? Math.min(1, Math.max(0, hrs.used / hrs.limit)) : hrs && hrs.never ? 1 : 0;
+  const hFrac = hrs && hrs.used !== undefined && hrs.limit ? Math.min(1, Math.max(0, hrs.used / hrs.limit)) : hrs && (hrs.never || (hrs.vs && hrs.status === "due")) ? 1 : 0;
   const status = RANK[hStatus] < RANK[tStatus] ? hStatus : tStatus;
   const s = MAINT[t.id] || {};
   return { t, last, due, days: byTime ? days : undefined, hrs, status, tStatus, hStatus, frac: Math.max(tFrac, hFrac), undo: s.last === now && (s.history || []).length > 0 };
@@ -129,6 +132,7 @@ const intervalTxt = (t) => {
   const n = Math.max(1, Number(t.interval) || 1), u = UNITS.find(([k]) => k === t.unit) || UNITS[2];
   const time = n === 1 ? EVERY[u[0]] : `alle ${n} ${u[2]}`, hrs = `alle ${NF0.format(Math.max(1, Number(t.hours) || 1))} h`;
   if (t.cw) return "Wechselintervall der Lüftung";
+  if (t.vs) return "Restlaufzeit meldet der Saugroboter";
   return t.mode === "stunden" ? hrs : t.mode === "beides" ? `${time} oder ${hrs.replace("alle ", "")}` : time;
 };
 function dueTxt(i) {
@@ -140,6 +144,7 @@ function dueTxt(i) {
 }
 function hoursTxt(x) {
   if (x.off) return "Stundenzähler nicht verfügbar";
+  if (x.vs) return x.status === "due" ? "jetzt tauschen bzw. reinigen" : `noch ${NF0.format(x.rest)} ${x.unit === "%" ? "%" : "h"}${x.limit && x.unit !== "%" ? ` von ${NF0.format(x.limit)} h` : ""}`;
   if (x.never) return "noch nie erledigt";
   const of = x.limit ? `${NF0.format(x.used)} von ${NF0.format(x.limit)} h` : `${NF0.format(x.used)} h gelaufen`;
   if (x.status === "due") return `fällig · ${of}`;
@@ -165,7 +170,7 @@ function rowHTML(i) {
       <small>${esc(intervalTxt(t))}${last ? ` · ${last}` : ""}</small>${t.note ? `<small class="wnote">${esc(t.note)}</small>` : ""}
       <span class="wbar"><i style="width:${Math.round(i.frac * 100)}%"></i></span></span>
     <span class="wbtns">${i.undo ? `<button class="pbtn sm" data-act="wt-undo" data-task="${esc(t.id)}" title="Letztes „Erledigt“ zurücknehmen">${icon("mdi:undo")}<span>Rückgängig</span></button>` : ""}
-      <button class="pbtn wdone" data-act="wt-done" data-task="${esc(t.id)}"${t.cw ? ` data-confirm="always" data-ctitle="Lüftungsfilter gewechselt?" data-ctext="Setzt auch die Filterlaufzeit an der Lüftung auf 0 zurück." data-cok="Erledigt" data-cicon="mdi:air-filter"` : ""}>${icon("mdi:check")}<span>Erledigt</span></button></span></div>`;
+      <button class="pbtn wdone" data-act="wt-done" data-task="${esc(t.id)}"${t.cw ? ` data-confirm="always" data-ctitle="Lüftungsfilter gewechselt?" data-ctext="Setzt auch die Filterlaufzeit an der Lüftung auf 0 zurück." data-cok="Erledigt" data-cicon="mdi:air-filter"` : t.vs && t.vs.reset ? ` data-confirm="always" data-ctitle="${esc(t.title)} erledigt?" data-ctext="Setzt auch die Restlaufzeit am Saugroboter zurück." data-cok="Erledigt" data-cicon="mdi:robot-vacuum"` : ""}>${icon("mdi:check")}<span>Erledigt</span></button></span></div>`;
 }
 /* ---------- Batteriewechsel (Batterieseite → Wartung) ---------- */
 const battOf = (eid) => { const s = MAINT[BATT + eid]; return s && parseDay(s.last) ? s : null; };
@@ -215,7 +220,7 @@ function battSectionHTML(h, m) {
 const hrsSig = (L, h) => maintList(L, h).filter((i) => i.hrs).map((i) => `${i.t.id}:${i.status}:${statusTxt(i)}`).join("|");
 /** Entitäten der Aufgaben nach Betriebsstunden: Stundenzähler bzw. Filter der Lüftung */
 function wtWatch(L, h) {
-  return allTasks(L, h).flatMap((t) => (t.cw ? [t.cw.filter_laufzeit, t.cw.filter_wechselintervall, t.cw.filter_wechseln] : (t.mode || "zeit") !== "zeit" && t.sensor ? [t.sensor] : [])).filter(Boolean);
+  return allTasks(L, h).flatMap((t) => (t.cw ? [t.cw.filter_laufzeit, t.cw.filter_wechselintervall, t.cw.filter_wechseln] : t.vs ? [t.vs.sensor] : (t.mode || "zeit") !== "zeit" && t.sensor ? [t.sensor] : [])).filter(Boolean);
 }
 /** Zähler geändert: Seite nur neu aufbauen, wenn sich ein Text oder Status wirklich ändert */
 function updateWt(el, ctx) {

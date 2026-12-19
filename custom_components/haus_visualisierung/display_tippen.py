@@ -316,6 +316,11 @@ class TippenMixin:
                 _LOGGER.warning("Display %s: Eintrag nicht abgehakt: %s", did, err)
             self.update()
             return
+        elif ziel.startswith("sauger:"):
+            # Hinweis „… saugt“: zurück zur Station
+            await self.monitor.sauger.befehl(ziel[7:], "home")
+            self.schedule(0.5)
+            return
         elif ziel == "geraet_ok":
             for r in self.monitor.appliances.snapshot():
                 if r.get("state") == "fertig":

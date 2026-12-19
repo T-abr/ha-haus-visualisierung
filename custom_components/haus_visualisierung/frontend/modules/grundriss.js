@@ -1,7 +1,7 @@
 /* Haus Visualisierung – Grundriss je Etage: Seite „Grundriss“, Variante der Übersicht und Editor (Einstellungen → Haus).
  * Je Etage ein Bild (PNG, JPG, WebP, SVG) oder ein leeres Raster; die Räume sind Flächen darauf (Rechteck oder Vieleck,
  * bei SVG auch per Klick übernommen). Auf dem Plan: Temperatur als Flächenfarbe (Grenzen wie die Klimaseite), offene
- * Fenster, Licht, Bewegung, Kameras. Tipp auf den Raum → Raumseite, aufs Licht → Raumlicht an/aus, auf die Kamera → Livebild.
+ * Fenster, Licht, Bewegung, Kameras, Saugroboter unterwegs. Tipp auf den Raum → Raumseite, aufs Licht → Raumlicht an/aus, auf die Kamera → Livebild.
  * Geräte lassen sich im Editor frei auf den Plan setzen (`items`); nicht platzierte bleiben als Symbolreihe unterm Raumnamen.
  * Türen und Treppen (`doors`, Treppe mit k: "treppe") setzt das Werkzeug „Türen“ (Türen bei SVG-Plänen erkannt und vorgeschlagen);
  * die Bewegungsspur läuft durch die Türen und beim Etagenwechsel zur Treppe.
@@ -21,6 +21,7 @@ import { svPanel, SV_PANEL } from "./solar.js";
 import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
 import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
+import { sgAreas } from "./saugroboter.js";
 
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
 const GRID = [1000, 700];                     // Raster ohne Bild
@@ -331,7 +332,7 @@ function planHTML(p, f, c, zm = false) {
     // Symbolreihe nur für Geräte, die nicht frei auf dem Plan sitzen
     return `<div class="gpl${out.has(a.id) ? " out" : ""}" data-area="${esc(a.id)}" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}"${long} data-c="${esc(free(a.contacts).join())}" data-m="${esc(free(a.presence).join())}" data-l="${esc(lights.join())}" data-s="${esc(safe.join())}" style="left:${px(x)}%;top:${py(y)}%">
       <span class="gpn">${esc(a.name)}</span><span class="gpt"></span><span class="gpdv"></span>${feat(L, "verbrauch") ? `<span class="gppw" hidden>${icon("mdi:flash")}<b></b></span>` : ""}
-      <span class="gpi">${safe.length ? `<span class="gpb gpalm" hidden title="Alarm">${icon("mdi:alarm-light")}</span>` : ""}${a.climates.length ? `<span class="gpb gpheat" hidden title="Heizt">${icon("mdi:fire")}</span>` : ""}${lights.length ? `<button class="gpb gpli" data-act="gp-light" data-area="${esc(a.id)}" data-eids="${esc(lights.join())}" title="Licht im Raum an/aus" aria-label="Licht ${esc(a.name)}">${icon("mdi:lightbulb-outline")}</button>` : ""}<span class="gpb gpwin" hidden title="Fenster offen">${icon("mdi:window-open-variant")}<b></b></span><span class="gpb gpmot" hidden title="Bewegung">${icon("mdi:motion-sensor")}</span>${cam ? `<button class="gpb gpcam" ${cam} title="Kamera: Livebild" aria-label="Kamera ${esc(a.name)}">${icon("mdi:cctv")}</button>` : ""}</span></div>`;
+      <span class="gpi">${safe.length ? `<span class="gpb gpalm" hidden title="Alarm">${icon("mdi:alarm-light")}</span>` : ""}${a.climates.length ? `<span class="gpb gpheat" hidden title="Heizt">${icon("mdi:fire")}</span>` : ""}${lights.length ? `<button class="gpb gpli" data-act="gp-light" data-area="${esc(a.id)}" data-eids="${esc(lights.join())}" title="Licht im Raum an/aus" aria-label="Licht ${esc(a.name)}">${icon("mdi:lightbulb-outline")}</button>` : ""}<span class="gpb gpwin" hidden title="Fenster offen">${icon("mdi:window-open-variant")}<b></b></span><span class="gpb gpmot" hidden title="Bewegung">${icon("mdi:motion-sensor")}</span><span class="gpb gpvac" hidden title="Saugroboter ist hier unterwegs">${icon("mdi:robot-vacuum")}</span>${cam ? `<button class="gpb gpcam" ${cam} title="Kamera: Livebild" aria-label="Kamera ${esc(a.name)}">${icon("mdi:cctv")}</button>` : ""}</span></div>`;
   }).join("");
   const devs = [...placed].map(([e, d]) => {
     const pos = `style="left:${px(d.x)}%;top:${py(d.y)}%"`, nm = esc(entName(h, e, d.area || undefined));
@@ -1111,7 +1112,7 @@ function updatePlan(el, c) {
   const L = c._layout, W = fc.w || GRID[0], H = fc.h || GRID[1];
   // Warnungen je Raum (nur live): Alarm rot pulsierend, Warnung orange
   const byArea = past ? new Map() : alertsByArea(live, m, L);
-  const mot = el._mot || (el._mot = new Map()), first = !el._seen;
+  const mot = el._mot || (el._mot = new Map()), first = !el._seen, vac = sgAreas();
   el._seen = true;
   if (first && _3d) { const d3 = el.closest(".gp3d"); if (d3) _3d.fit3d(d3, c); }
   // Tagesspanne (nur auf der Seite Grundriss), nach 15 min neu laden
@@ -1170,6 +1171,7 @@ function updatePlan(el, c) {
     setHidden(w, !rowOpen);
     if (w) setText(w, "b", rowOpen > 1 ? String(rowOpen) : "");
     setHidden(lb.querySelector(".gpmot"), !rowPres);
+    setHidden(lb.querySelector(".gpvac"), past || !vac.has(a.id));
     const sel = `[data-area="${CSS.escape(a.id)}"]`, poly = el.querySelector(`.gpr${sel}`);
     // Warmer Schimmer über die Fläche für die Lichter der Symbolreihe, Stärke nach Helligkeit
     const gl = el.querySelector(`.gpglr${sel}`);
@@ -1327,6 +1329,7 @@ const GP_CSS = `
 .gpli.on{color:#ffc457;box-shadow:0 0 10px rgba(255,196,87,.55)}
 .gpwin{color:var(--hv-alert)}
 .gpmot{color:var(--hv-cool);animation:gppuls 1.6s ease-in-out infinite}
+.gpvac{color:var(--hv-accent)}
 .gpcam{color:var(--hv-text)}
 .gpd{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;padding:3px;background:rgba(0,0,0,.45)}
 .gpd.off{opacity:.45}

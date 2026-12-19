@@ -177,6 +177,16 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   einen Programmstatus erkannt. Die Karte „Geräte“ zeigt Laufzeit, Restzeit, Energie und Kosten je Durchgang (mit
   Anteil eigenem Strom), „Waschmaschine fertig“ kommt auch per Push, und ein Tipp nennt die beste Startzeit nach
   PV-Überschuss, Tarif oder Solarprognose. Sensor `sensor.haus_geraete` für eigene Automationen.
+- **Saugroboter** (z. B. Roborock mit Station, jede `vacuum.*`): Karte „Saugroboter“ mit Akku, Station, letzter Reinigung
+  und Knöpfen Start/Pause/Station; „Räume saugen“ wählt Räume über `vacuum.clean_area` (Zuordnung Karte ↔ Bereiche im
+  HA-Dialog des Saugers). Solange er fährt, melden die **Bewegungsmelder** der gerade gereinigten Räume nur still ins
+  Alarmbuch (kein Push, keine Eskalation), dazu die Räume, die über eine Tür im Grundriss direkt angrenzen, und eine
+  Nachlaufzeit nach dem Andocken; weitere Nachbarn lassen sich von Hand ergänzen. Meldet der Sauger keinen aktuellen
+  Raum (Roborock), gelten alle Räume des Auftrags bzw. der Karte. **Alarmanlage:** Wahlweise schaltet die Visu Alarmo
+  beim Saugen von „Abwesend“/„Urlaub“ auf „Benutzerdefiniert“ (dort nur Türen und Fenster) und danach zurück.
+  Außerdem: Warnungen bei Störung, Problem der Station und „steht herum“, „Saugen fertig“, Verbrauchsteile in der
+  Wartung (mit Zurücksetzen), Saugen bei Abwesenheit im Zeitfenster, Zeichen im Grundriss und an der Raumseite,
+  Zeile im Bildschirmschoner, Hinweis am 4"-Display (Tippen = zur Station) und Einträge in der Zeitleiste.
 
 ## Wetter und Beschattung
 

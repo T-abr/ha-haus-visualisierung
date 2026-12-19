@@ -61,6 +61,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_heiz_analyse)
     websocket_api.async_register_command(hass, ws_musik)
     websocket_api.async_register_command(hass, ws_verkehr_refresh)
+    websocket_api.async_register_command(hass, ws_sauger)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -359,7 +360,8 @@ def ws_post_clear(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     """Wartungsaufgabe als erledigt markieren (heute oder an einem Datum) bzw. das letzte „Erledigt“ zurücknehmen.
     `task` = `batt:<entity_id>` quittiert einen Batteriewechsel (Batterieseite), `cw300` den Filter der Lüftung CW300
-    (setzt dort die Filterlaufzeit zurück, Rückgängig stellt sie wieder her). Aufgaben nach Betriebsstunden merken sich
+    (setzt dort die Filterlaufzeit zurück, Rückgängig stellt sie wieder her), `sauger:<sensor>` ein Verbrauchsteil eines
+    Saugroboters (drückt dessen Knopf „zurücksetzen“, falls vorhanden). Aufgaben nach Betriebsstunden merken sich
     den Zählerstand. Darf jeder Benutzer, nicht nur Administratoren."""
     data = hass.data[DOMAIN]
     book = data.get("maintenance")
@@ -369,7 +371,9 @@ def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveCon
     batt = task.startswith(BATT) and hass.states.get(task[len(BATT):]) is not None
     vent = vent_entities(hass) if task == CW300 and cfg.get("enabled", True) and cfg.get("cw300", True) else {}
     cw300 = bool(vent.get("filter_laufzeit"))  # Filter der Lüftung (CW300 oder frei zugeordnet)
-    if book is None or (task not in tasks and not batt and not cw300):
+    monitor = _monitor(hass)
+    teil = monitor.sauger.teil(task) if monitor is not None and task.startswith("sauger:") else None  # Verbrauchsteil
+    if book is None or (task not in tasks and not batt and not cw300 and not teil):
         connection.send_error(msg["id"], "not_found", "Aufgabe nicht gefunden")
         return
     get = hass.states.get
@@ -393,6 +397,9 @@ def ws_maintenance_done(hass: HomeAssistant, connection: websocket_api.ActiveCon
         book.done(task, day, connection.user.name if connection.user else None, hours)
         if cw300 and (reset := vent.get("filter_zurucksetzen")):
             hass.async_create_task(hass.services.async_call(reset.split(".", 1)[0], "press", {"entity_id": reset}))
+        if teil and (reset := teil.get("reset")) and get(reset) is not None:
+            # Saugroboter: Restlaufzeit am Gerät zurücksetzen (Knopf „… zurücksetzen“, bei Roborock erst in HA aktivieren)
+            hass.async_create_task(hass.services.async_call("button", "press", {"entity_id": reset}))
     connection.send_result(msg["id"], {"maintenance": book.snapshot()})
 
 
@@ -645,3 +652,20 @@ def ws_verkehr_refresh(hass: HomeAssistant, connection: websocket_api.ActiveConn
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
     connection.send_result(msg["id"], {"ok": monitor.verkehr.refresh()})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/sauger",
+    vol.Required("entity_id"): str,
+    vol.Required("action"): vol.In(["start", "pause", "home", "stop", "locate", "clean_area"]),
+    vol.Optional("areas"): [str],
+})
+@websocket_api.async_response
+async def ws_sauger(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Saugroboter bedienen (saugroboter.py): Start/Pause/Zur Station/Stopp/Finden oder Räume saugen; vor dem Start
+    schaltet die Visu ggf. die Alarmanlage um. Ergebnis {ok, text?}."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], await monitor.sauger.befehl(msg["entity_id"], msg["action"], msg.get("areas")))

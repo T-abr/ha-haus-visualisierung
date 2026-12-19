@@ -7,6 +7,7 @@
 
 import { DOMAIN } from "./version.js";
 import { dom, entName, esc, icon, isOn, UNAV, withDefaults } from "./grundlagen.js";
+import { sgRoomChip } from "./saugroboter.js";
 
 const SZ_DOMAINS = ["light", "cover", "switch", "fan", "input_boolean"];
 const SZ_ICONS = ["mdi:palette", "mdi:movie-open", "mdi:silverware-fork-knife", "mdi:broom", "mdi:sofa", "mdi:bed", "mdi:weather-night",
@@ -105,13 +106,13 @@ const SzenenMixin = (Base) => class extends Base {
   _roomSceneIds(a) { return (a.groups.scene || []).filter((e) => dom(e) === "scene"); }
 
   _roomScenesHTML(a) {
-    const h = this._hass, ids = this._roomSceneIds(a), admin = isAdmin(h);
-    if (!ids.length && !admin) return "";
+    const h = this._hass, ids = this._roomSceneIds(a), admin = isAdmin(h), sg = sgRoomChip(h, this._layout, a.id);
+    if (!ids.length && !admin && !sg) return "";
     const chips = ids.map((e) => {
       const st = h.states[e];
       return `<button class="schip" data-act="run" data-eid="${esc(e)}" title="${esc(entName(h, e))} schalten">${icon((st && st.attributes.icon) || "mdi:palette")}<span>${esc(entName(h, e, a))}</span></button>`;
     }).join("");
-    return `<div class="szbar">${chips}${this._szEditChip(a)}</div>`;
+    return `<div class="szbar">${chips}${sg}${this._szEditChip(a)}</div>`;
   }
 
   /** Knopf „Szenen“ (bearbeiten) bzw. „Szene anlegen“ für Admins – im Raumkopf beider Ansichten */

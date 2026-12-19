@@ -661,6 +661,70 @@ def verkehr():
     check("V: außerhalb des Zeitfensters nicht im Schoner", "Arbeit" not in pg.locator(f"{P} .saver .svhint").inner_text())
     pg.evaluate(f"{PP}._saverHide()")
 
+@gruppe("saugroboter")
+def saugroboter():
+    # ---------- Saugroboter: Karte, Räume saugen, Raumseite, Schoner, Pflege, Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(500)
+    pg.evaluate("""(() => { const a = window.__api;
+      a.set('vacuum.robbi', 'cleaning', { friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 });
+      a.set('sensor.robbi_akku', '88', { device_class: 'battery', unit_of_measurement: '%' });
+      a.set('sensor.robbi_main_brush_time_left', '0', { unit_of_measurement: 'h' });
+      a.alarmSnap.sauger = { geraete: [{ eid: 'vacuum.robbi', akku: 'sensor.robbi_akku', raeume: ['kuche', 'flur'], jetzt: '', ziel: ['kuche'],
+        karte: ['kuche', 'flur', 'bad'], flaechen: true, station: 'flur', letzte: {}, teile: [{ id: 'sauger:sensor.robbi_main_brush_time_left',
+        sensor: 'sensor.robbi_main_brush_time_left', name: 'Hauptbürste', icon: 'mdi:brush', limit: 300, reset: 'button.robbi_reset', rest: 0, unit: 'h' }] }],
+        still: ['flur', 'kuche'], alarm: ['alarm_control_panel.alarmo'], nachbarn: { kuche: ['flur'], flur: ['kuche'] } };
+      a.alarmPush(); })()"""); pg.wait_for_timeout(200)
+    pg.evaluate(f"{PP}._go('klima')"); pg.wait_for_timeout(300)  # neu aufbauen (ohne Neuladen, das Mock vergisst sonst die Zustände)
+    pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(500)
+    card = pg.locator(f'{P} [data-u="sauger"]').first
+    txt = " ".join(card.inner_text().split()) if card.count() else ""
+    check("SG: Karte mit Zustand, Raum, Akku", card.count() == 1 and "Robbi" in txt and "saugt · Küche · 88 %" in txt)
+    check("SG: stille Melder und Alarmanlage", "Bewegungsmelder still: Flur, Küche" in txt and "nur Türen und Fenster" in txt)
+    card.locator("[data-act=sg-pause]").click(); pg.wait_for_timeout(150)
+    last = pg.evaluate("window.__api.log.at(-1)")
+    check("SG: Pause fragt das Backend", last[1] == "sauger" and last[2]["action"] == "pause" and last[2]["entity_id"] == "vacuum.robbi")
+    # Schoner, solange er unterwegs ist
+    pg.evaluate(f"(() => {{ const p = {PP}; p._saverShow(); }})()"); pg.wait_for_timeout(300)
+    check("SG: Schoner zeigt den Sauger", "Robbi saugt · Küche" in " ".join(pg.locator(f"{P} .saver .svhint").inner_text().split()))
+    pg.evaluate(f"{PP}._saverHide()")
+    # In der Station: Räume wählen und saugen
+    pg.evaluate("window.__api.set('vacuum.robbi', 'docked', { friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 })"); pg.wait_for_timeout(200)
+    card.locator("[data-act=sg-raeume]").click(); pg.wait_for_timeout(200)
+    sheet = pg.locator(f"{P} .sgbg")
+    go = sheet.locator("[data-act=sg-go]")
+    check("SG: Räume der Saugerkarte zur Auswahl", sheet.locator(".sgchip").count() == 3 and go.is_disabled())
+    sheet.locator('.sgchip[data-area="kuche"]').click(); pg.wait_for_timeout(100)
+    check("SG: Auswahl gibt Saugen frei", go.is_enabled() and "on" in sheet.locator('.sgchip[data-area="kuche"]').get_attribute("class"))
+    go.click(); pg.wait_for_timeout(200)
+    last = pg.evaluate("window.__api.log.at(-1)")
+    check("SG: Räume saugen über clean_area", last[2]["action"] == "clean_area" and last[2]["areas"] == ["kuche"] and pg.locator(f"{P} .sgbg").count() == 0)
+    # Raumseite: Knopf „Raum saugen“ nur in Räumen der Saugerkarte
+    pg.evaluate(f"{PP}._go('raum/kuche')"); pg.wait_for_timeout(400)
+    chip = pg.locator(f'{P} [data-act="sg-raum"]')
+    check("SG: Raumseite mit „Raum saugen“", chip.count() == 1)
+    chip.click(); pg.wait_for_timeout(150)
+    last = pg.evaluate("window.__api.log.at(-1)")
+    check("SG: Raum saugen", last[2]["action"] == "clean_area" and last[2]["areas"] == ["kuche"])
+    pg.evaluate(f"{PP}._go('raum/wohnzimmer')"); pg.wait_for_timeout(400)
+    check("SG: kein Knopf in Räumen außerhalb der Karte", pg.locator(f'{P} [data-act="sg-raum"]').count() == 0)
+    # Pflege: Verbrauchsteil als feste Aufgabe
+    pg.evaluate(f"{PP}._go('pflege')"); pg.wait_for_timeout(400)
+    row = pg.locator(f'{P} .wrow[data-task="sauger:sensor.robbi_main_brush_time_left"]')
+    check("SG: Hauptbürste auf der Seite Pflege", row.count() == 1 and "Robbi: Hauptbürste" in row.inner_text() and "jetzt tauschen" in row.inner_text()
+          and "due" in row.get_attribute("class"))
+    # Einstellungen: Abschnitt, Tür von Hand, Speichern
+    pg.evaluate(f"{PP}._go('einstellungen/saugroboter')"); pg.wait_for_timeout(500)
+    sec = pg.locator(f'{P} .set[data-sec="saugroboter"]')
+    check("SG: Abschnitt mit Tür aus dem Grundriss", sec.count() == 1 and "Türen im Grundriss: Flur – Küche" in sec.text_content())
+    pg.locator(f'{P} select[data-sg-nb="a"]').select_option("kuche"); pg.locator(f'{P} select[data-sg-nb="b"]').select_option("bad")
+    pg.locator(f"{P} [data-act=s-sg-nbadd]").click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} input[data-set="sauger.alarmo"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
+    pg.locator(f'{P} .set[data-sec="saugroboter"] [data-act=s-sg-mode][data-m="urlaub"]').click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
+    sg = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.sauger)")
+    check("SG: gespeichert", sg["nachbarn"] == {"kuche": ["bad"]} and sg["alarmo"] is True and sg["auto_modes"] == ["abwesend", "urlaub"])
+
 @gruppe("klingel")
 def klingel_overlay():
     # ---------- Klingel-Overlay ----------
@@ -1292,8 +1356,8 @@ def einstellungen_reiter():
           and pg.locator(f"{P} .snav[data-sk=warnungen].on").count() == 1)
     sec_of = lambda t: (stab(pg, t), secs(t))[1]
     check("ST: Energie mit Energie, PV-Anlagen und Akkus, Vorhersage, Grundlast, Strompreis, Wallbox", sec_of("energie") == ["energie", "pv-anlagen-und-akkus", "vorhersage-und-pv-prognose", "grundlast-und-pv-ertrag", "strompreis", "wallbox"])
-    check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Beschattung, Wetter, Wartung",
-          sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "beschattung", "wetterwarnungen", "wartungsplaner"])
+    check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Saugroboter, Beschattung, Wetter, Wartung",
+          sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "saugroboter", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
           and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen", "verkehr"]
           and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
@@ -4150,6 +4214,7 @@ def zeitleiste():
         "Haustür geöffnet", "Eingang · 2 min offen", "Bewegung: Flur Bewegung", "3× bis", "Hausmodus: Weg", "von Tobias", "Fenster Bad offen", "Schloss abgeschlossen")))
     check("ZL: Alarm rot markiert", zl.locator('.zlr.l-alarm').count() == 1)
     cnt = dict(zip(zl.locator('[data-act="zl-kind"]').evaluate_all("b => b.map(x => x.dataset.k)"), zl.locator('[data-act="zl-kind"] b').all_inner_texts()))
+    cnt.pop("sauger", None)  # ohne Fahrten ausgeblendet
     check("ZL: Filter mit Anzahl", cnt == {"alle": "6", "tuer": "2", "klingel": "1", "bewegung": "1", "kamera": "0", "modus": "1", "anlage": "0", "alarm": "1"})
     zl.locator('[data-act="zl-kind"][data-k="tuer"]').click(); pg.wait_for_timeout(150)
     check("ZL: Filter Türen – nur Türen und Schlösser, ohne neue Abfrage", zl.locator(".zlr").count() == 2 and set(zl.locator(".zlr").evaluate_all("r => r.map(x => x.dataset.k)")) == {"tuer"} and len(calls()) == 1)

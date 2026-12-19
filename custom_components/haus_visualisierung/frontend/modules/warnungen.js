@@ -152,7 +152,7 @@ function sinceTs(h, a) {
   const st = a.eid && h.states[a.eid];
   return st ? new Date(st.last_changed).getTime() / 1000 : Date.now() / 1000;
 }
-const LOG_ICON = { eskaliert: "mdi:alarm-light-outline", aktion: "mdi:lightning-bolt-outline", modus: "mdi:home-switch-outline", anlage: "mdi:shield-home-outline", hinweis: "mdi:alert-outline", neu: null, quittiert: "mdi:check", stumm: "mdi:bell-off-outline", stumm_aus: "mdi:bell-outline", stumm_ende: "mdi:bell-ring-outline", behoben: "mdi:check-circle-outline" };
+const LOG_ICON = { eskaliert: "mdi:alarm-light-outline", aktion: "mdi:lightning-bolt-outline", modus: "mdi:home-switch-outline", anlage: "mdi:shield-home-outline", sauger: "mdi:robot-vacuum", hinweis: "mdi:alert-outline", neu: null, quittiert: "mdi:check", stumm: "mdi:bell-off-outline", stumm_aus: "mdi:bell-outline", stumm_ende: "mdi:bell-ring-outline", behoben: "mdi:check-circle-outline" };
 function logTxt(e) {
   switch (e.type) {
     case "neu": return `${LEVEL_TXT[e.level] || "Meldung"} aufgetreten`;
@@ -166,6 +166,7 @@ function logTxt(e) {
     case "modus": return `${e.previous ? `vorher ${MODE_NAME[e.previous] || e.previous} · ` : ""}${e.user || "Automatik"}`;
     case "hinweis": return e.detail || "";
     case "anlage": return e.user ? `von ${e.user}` : "Alarmanlage";
+    case "sauger": return e.detail || "Saugroboter";
     default: return e.type;
   }
 }
