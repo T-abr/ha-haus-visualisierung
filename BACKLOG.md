@@ -45,6 +45,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 34 | Aufräumen für 3.0.0 (Mindestversion HA, Altlasten, große Dateien) | hoch | M | für 3.0.0 |
 | 35 | Gastmodus mit eingeschränkter Ansicht und WLAN-QR-Code | mittel | M | neu |
 | 36 | ~~Display: Luftqualität je Raum~~ | niedrig | S–M | umgesetzt (CO₂-Ampel auf der Raumseite) |
+| 37 | Saugroboter: Live-Position im Grundriss | niedrig | L | neu |
 
 „Umgesetzt“: seit Version 1.11.0 (1–10) bzw. 1.17.0 (18–21) enthalten. „Neu“: im Backlog, noch nicht
 ausgewählt. „Vorgemerkt“: gute Idee, aber im Moment nicht spannend (Tobias, 2026-11-23). „Zurückgestellt“: erst
@@ -224,6 +225,16 @@ Layout speichern, ändern nur Admins (QR-Format `WIFI:T:WPA;S:<SSID>;P:<Passwort
 CO₂-Ampel des Raums (Raumbezug je Display) auf der Seite Klima des Wanddisplays und der Hinweis „Jetzt lüften“ als
 kurze Zeile, Werte und Stufe rechnet die Integration (`luft.py`). Braucht neue Firmware. Vorgeschlagen mit der
 Luftqualität je Raum (Tobias, 2026-12-09: vorerst Backlog).
+
+### 37. Saugroboter: Live-Position im Grundriss
+Idee vom 2026-12-19 (Tobias: „als Idee mit ins Backlog“), Variante 3 der Vorschläge zum Sauger im Grundriss (1 und 2,
+platzierbares Symbol und Roborock-Karte als Ebene, sind umgesetzt). Während des Saugens die Position per
+`roborock.get_vacuum_current_position` abfragen (liefert X/Y in Kartenkoordinaten), über zwei Bezugspunkte (z. B.
+Station und ein zweiter Punkt im Editor) auf den Plan umrechnen und ein eigenes Sauger-Symbol im Visu-Stil wandern
+lassen, optional mit eigener Spur. Zugabe: Die Visu wüsste den Raum, in dem der Sauger wirklich ist, und könnte nur dort
+die Bewegungsmelder stummschalten (`saugroboter.py`, heute alle Räume des Auftrags). Haken: Die Aktion läuft über die
+Roborock-Cloud, laut HA-Doku nur für die Diagnose gedacht; häufige Abfragen können gedrosselt werden (Abstand ≥ 30 s,
+nur während `cleaning`).
 
 ## Vorgemerkt (früher vorgeschlagen)
 

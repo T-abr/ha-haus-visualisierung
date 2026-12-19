@@ -5479,7 +5479,7 @@ def grundriss_erweiterungen():
     n1 = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
     sek(pg, "dach-und-3d-ansicht")
     n2 = pg.evaluate(f"{R}.querySelectorAll('input[data-set^=\"grundriss.\"]').length")
-    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“, Sensor und kWp je PV-String), 3D und Dach eigener Abschnitt", n1 == 8 and n1 + n2 == 20)
+    check("GR-Ext: je Erweiterung ein Schalter (plus Temperaturfarbe, „First drehen“, Sensor und kWp je PV-String), 3D und Dach eigener Abschnitt", n1 == 9 and n1 + n2 == 21)
     check("GR-Ext: Norden im Plan und Dachfläche der PV wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.nord\"] option')].map(o => o.value).join()") == "0,90,180,270"
           and pg.evaluate(f"{R}.querySelectorAll('select[data-set=\"grundriss.pv_seite.0\"] option').length") == 5)
     check("GR-Ext: Dachform wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_form\"] option')].map(o => o.value).join()") == "sattel,walm,pult,flach")
@@ -5488,6 +5488,69 @@ def grundriss_erweiterungen():
     check("GR-Ext: Dachstil wählbar", pg.evaluate(f"[...{R}.querySelectorAll('select[data-set=\"grundriss.dach_stil\"] option')].map(o => o.value).join()") == "glas,plan")
     sek(pg, "grundriss")
     check("GR-Ext: Editor bietet Außenbereiche und Energie-Symbole", pg.evaluate(f"""(() => {{ const q = (v) => {R}.querySelector('.gped [data-gpe=area][data-v="' + v + '"]'); return !!q('_energie') && !!q('garten'); }})()"""))
+
+
+@gruppe("grundriss")
+def grundriss_sauger():
+    # ---------- Grundriss: Saugroboter als platzierbares Symbol, Karte des Saugers als Ebene, Editor-Werkzeug „Saugerkarte“ ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=grundriss"); pg.wait_for_timeout(500)
+    karte = "data:image/svg+xml," + "%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='100'%3E%3Crect width='200' height='100' fill='%2363c7ff'/%3E%3C/svg%3E"
+    pg.evaluate(f"""(() => {{ const a = window.__api;
+      a.set('vacuum.robbi', 'cleaning', {{ friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 }});
+      a.set('sensor.robbi_akku', '88', {{ device_class: 'battery', unit_of_measurement: '%' }});
+      a.set('image.robbi_karte', '2026-12-19T10:00:00+00:00', {{ friendly_name: 'Robbi Karte', entity_picture: "{karte}" }});
+      a.alarmSnap.sauger = {{ geraete: [{{ eid: 'vacuum.robbi', akku: 'sensor.robbi_akku', raeume: ['flur'], jetzt: '', ziel: ['flur'], karte: ['flur', 'buro'],
+        flaechen: true, station: 'flur', letzte: {{}}, teile: [] }}], still: [], alarm: [], nachbarn: {{}} }};
+      a.alarmPush(); }})()""")
+    plan = """{ floors: { og: { img: "", w: 1000, h: 700, look: "dim", rooms: [{ area: "flur", pts: [[100,100],[500,100],[500,500],[100,500]] }, { area: "buro", pts: [[500,100],[900,100],[900,500],[500,500]] }],
+      items: [{ e: "vacuum.robbi", x: 300, y: 450 }], smap: { e: "image.robbi_karte", cx: 500, cy: 300, s: 800, r: 90, o: 0.6 } } } }"""
+    setp = lambda extra="": pg.evaluate(f"(() => {{ const p = {PP}; const g = {plan}; {extra} p._layout = {{ ...p._layout, grundriss: g }}; p._gpFloor = 'og'; p._gp3d = false; p._dirty = true; p._flush(); }})()")
+    setp(); pg.wait_for_timeout(500)
+    vac = pg.locator(f'{P} .gpd[data-eid="vacuum.robbi"]')
+    check("GR-Sauger: platziertes Symbol, unterwegs hervorgehoben mit Akku", vac.count() == 1 and "k-vac" in vac.get_attribute("class")
+          and "on" in vac.get_attribute("class") and vac.inner_text().strip() == "88 %" and "Robbi: saugt · Flur" in vac.get_attribute("title"))
+    sm = pg.evaluate(f"""(() => {{ const i = {R}.querySelector('.gpsm'); return i && [i.hidden, i.getAttribute('src').startsWith('data:image/svg'), i.style.transform, i.style.opacity]; }})()""")
+    check("GR-Sauger: Karte als Ebene, gedreht und durchscheinend", sm == [False, True, "translate(-50%, -50%) rotate(90deg)", "0.6"])
+    pg.evaluate("window.__api.set('vacuum.robbi', 'error', { friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 })"); pg.wait_for_timeout(200)
+    check("GR-Sauger: Störung rot ohne Akku", "err" in vac.get_attribute("class") and "on" not in vac.get_attribute("class") and vac.inner_text().strip() == "")
+    pg.evaluate("window.__api.set('vacuum.robbi', 'docked', { friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 })"); pg.wait_for_timeout(200)
+    vac.click(); pg.wait_for_timeout(250)
+    check("GR-Sauger: Tipp öffnet „Räume saugen“", pg.locator(f"{P} .sgbg").count() == 1)
+    pg.locator(f"{P} .sgbg [data-act=sg-close]").first.click(); pg.wait_for_timeout(150)
+    setp("g.sauger_karte = false;"); pg.wait_for_timeout(300)
+    check("GR-Sauger: Schalter blendet die Karte aus", pg.locator(f"{P} .gpsm").count() == 0)
+    # Editor: Gruppe „Ohne Raum“ mit dem Sauger, Werkzeug „Saugerkarte“
+    pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
+    pg.evaluate(f"""(() => {{ const a = window.__api;
+      a.set('vacuum.robbi', 'docked', {{ friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 }});
+      a.set('image.robbi_karte', '2026-12-19T10:00:00+00:00', {{ friendly_name: 'Robbi Karte', entity_picture: "{karte}" }});
+      const G = {PP}._draft.grundriss || ({PP}._draft.grundriss = {{ floors: {{}} }}); G.floors = G.floors || {{}};
+      G.floors.og = {{ img: "", w: 1000, h: 700, look: "dim", items: [], rooms: [{{ area: "flur", pts: [[100,100],[500,100],[500,500],[100,500]] }}, {{ area: "buro", pts: [[500,100],[900,100],[900,500],[500,500]] }}] }}; }})()""")
+    E = f"{P} .gped"
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("kg"); pg.wait_for_timeout(100)
+    pg.locator(f"{E} select[data-gpe=floor]").select_option("og"); pg.wait_for_timeout(150)
+    free = pg.locator(f'{E} [data-gpe=area][data-v="_energie"]')
+    check("GR-Editor: Saugroboter in der Gruppe „Ohne Raum“", free.count() == 1 and "Saugroboter" in free.inner_text())
+    free.click(); pg.wait_for_timeout(150)
+    check("GR-Editor: Sauger als Gerät wählbar", pg.locator(f'{E} .gpe-dc[data-v="vacuum.robbi"]').count() == 1)
+    pg.locator(f"{E} [data-gpe=tool][data-v=smap]").click(); pg.wait_for_timeout(150)
+    pg.locator(f"{E} select[data-gpe=smap-e]").select_option("image.robbi_karte"); pg.wait_for_timeout(200)
+    S = lambda: pg.evaluate(f"{PP}._draft.grundriss.floors.og.smap || null")
+    check("GR-Editor: neue Karte mittig auf den Außenmauern in deren Breite", S() == {"e": "image.robbi_karte", "cx": 500, "cy": 300, "s": 800, "r": 0, "o": 0.8}
+          and pg.locator(f"{E} .gpe-sm").count() == 1 and "dirty" in pg.locator(f"{P} .savebar").get_attribute("class"))
+    pg.locator(f"{E} input[data-gpe=smap-r]").evaluate("e => { e.value = '-90'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    pg.locator(f"{E} input[data-gpe=smap-s]").evaluate("e => { e.value = '50'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    check("GR-Editor: Regler drehen und skalieren", (S()["r"], S()["s"]) == (-90, 500) and "rotate(-90deg)" in pg.locator(f"{E} .gpe-sm").get_attribute("style"))
+    pg.locator(f"{E} .gpe-svg").scroll_into_view_if_needed()
+    bb = pg.locator(f"{E} .gpe-svg").bounding_box()
+    x0, y0 = bb["x"] + bb["width"] * 0.5, bb["y"] + bb["height"] * 0.5
+    pg.mouse.move(x0, y0); pg.mouse.down()
+    for i in range(1, 6): pg.mouse.move(x0 + bb["width"] * 0.1 * i / 5, y0); pg.wait_for_timeout(16)
+    pg.mouse.up(); pg.wait_for_timeout(200)
+    check("GR-Editor: Karte ziehen verschiebt sie", abs(S()["cx"] - 600) <= 2 and S()["cy"] == 300)
+    pg.locator(f"{E} [data-gpe=smap-del]").click(); pg.wait_for_timeout(150)
+    check("GR-Editor: Karte entfernen", S() is None and pg.locator(f"{E} .gpe-sm").count() == 0)
 
 
 @gruppe("barrierearm")

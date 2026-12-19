@@ -21,7 +21,7 @@ import { svPanel, SV_PANEL } from "./solar.js";
 import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
 import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
-import { sgAreas } from "./saugroboter.js";
+import { sgAreas, sgCanAreas, sgEnts, sgStatus, sgWatch } from "./saugroboter.js";
 
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
 const GRID = [1000, 700];                     // Raster ohne Bild
@@ -54,6 +54,7 @@ const FEATS = [
   ["spur", "Bewegungsspur", "Die letzten Bewegungen (15 min, höchstens 8 Schritte) als verblassende Spur von Melder zu Melder, durch die Türen und beim Etagenwechsel zur Treppe (Werkzeug „Türen“ im Editor; ein Raum ganz ohne gesetzte Tür wird über die Mitte seiner gemeinsamen Wände erreicht)"],
   ["drei_d", "3D-Ansicht", "Auf breiten Bildschirmen (nicht am Wandpanel) Standard: alle Etagen schräg übereinander, Tipp zeigt eine Etage allein"],
   ["dach", "Dach in der 3D-Ansicht", "Dach (Glasdach oder Bauplan) über der obersten Etage (umschließendes Rechteck der Räume), in der 3D-Ansicht per Knopf „Dach“ ein- und ausblendbar"],
+  ["sauger_karte", "Karte des Saugroboters", "Karte des Saugroboters (z. B. Roborock: Wände, gefahrener Weg, Roboter) als Ebene auf einer Etage; ausrichten im Editor mit dem Werkzeug „Saugerkarte“. Was die Karte zeigt, stellt man in den Optionen der Saugroboter-Integration ein"],
   ["pv_dach", "PV-Anlage auf dem Dach", "Module je String auf der passenden Dachfläche (Strings aus der Solar-Visualisierung, sonst ein Feld mit der PV-Leistung); leuchten nach aktueller Leistung, Tipp öffnet die Solar-Visualisierung"],
 ];
 /** Erweiterungen im eigenen Abschnitt „Dach und 3D-Ansicht“ */
@@ -139,6 +140,27 @@ function energyDevs(m) {
   if (!E) return [];
   return [[E.pv, "pv"], [E.bat, "bat"], [E.wb, "wb"]].filter(([e]) => e).map(([e, kind]) => ({ e, kind }));
 }
+/** Saugroboter (frei platzierbar, z. B. an der Station; gehören zu keinem Raum) */
+const vacDevs = (h, L) => sgEnts(h, L).map((e) => ({ e, kind: "vac" }));
+/** Alle frei platzierbaren Geräte ohne Raum (Editor-Gruppe „Ohne Raum“) */
+const freeDevs = (m, h, L) => [...energyDevs(m), ...vacDevs(h, L)];
+
+/** Karte des Saugroboters: image-Entitäten am Gerät eines Saugers (Roborock: eine je Saugerkarte), sonst alle image.* */
+function smapEnts(h, L) {
+  if (!h || !h.states) return [];
+  const own = [...new Set(sgEnts(h, L).flatMap((v) => sameDevice(h, v).filter((e) => e.startsWith("image."))))];
+  return (own.length ? own : Object.keys(h.states).filter((e) => e.startsWith("image."))).sort();
+}
+/** Adresse des Kartenbilds; der Zustand (Zeit der letzten Änderung) hängt dran, damit ein neues Bild nicht aus dem Cache kommt */
+function smapURL(h, eid) {
+  const st = h && h.states[eid], pic = st && st.attributes.entity_picture;
+  if (!pic || isUnavSt(st)) return "";
+  if (!pic.startsWith("/")) return pic;
+  const u = typeof h.hassUrl === "function" ? h.hassUrl(pic) : pic;
+  return `${u}${u.includes("?") ? "&" : "?"}v=${encodeURIComponent(st.state)}`;
+}
+/** Lage der Karte als CSS (Prozent des Ausschnitts V = [x, y, w, h]) */
+const smapCss = (sm, V) => `left:${r1(((sm.cx - V[0]) / V[2]) * 100)}%;top:${r1(((sm.cy - V[1]) / V[3]) * 100)}%;width:${r1((sm.s / V[2]) * 100)}%;transform:translate(-50%,-50%) rotate(${sm.r || 0}deg);opacity:${sm.o ?? 0.8}`;
 const kwTxt = (w) => (Math.abs(w) >= 1000 ? `${NF1.format(w / 1000)} kW` : `${NF0.format(Math.round(w))} W`);
 /** Leistung eines Energie-Symbols in W; Speicher: positiv = lädt, negativ = entlädt (wie die Energieseite) */
 function enPower(h, m, e, kind) {
@@ -256,15 +278,16 @@ function devIcon(h, e, kind, on) {
   if (kind === "pv") return "mdi:solar-power-variant";
   if (kind === "bat") return on ? "mdi:home-battery" : "mdi:home-battery-outline";
   if (kind === "wb") return on ? "mdi:ev-station" : "mdi:ev-plug-type2";
+  if (kind === "vac") return h.states[e] && h.states[e].state === "error" ? "mdi:robot-vacuum-alert" : "mdi:robot-vacuum";
   return "mdi:cctv";
 }
 /** Kamera öffnen: Livebild in Protect, sonst Detaildialog */
 const camAct = (p, ce) => (pvPanel(p._hass) ? `data-act="link" data-path="${esc(pvPath("live", ce))}"` : `data-act="more" data-eid="${esc(ce)}"`);
 /** Platzierte Geräte der Etage, deren Raum auf dem Plan liegt: Map Entität → {x, y, kind, area} */
-function placedDevs(h, m, c) {
+function placedDevs(h, m, c, L) {
   const kinds = new Map();
   for (const r of c.rooms) { const a = m.areas.get(r.area); if (a) devList(a, h).forEach((d) => kinds.set(d.e, { kind: d.kind, area: a })); }
-  energyDevs(m).forEach((d) => kinds.set(d.e, { kind: d.kind, area: null }));
+  freeDevs(m, h, L).forEach((d) => kinds.set(d.e, { kind: d.kind, area: null }));
   const out = new Map();
   for (const it of c.items || []) { const k = kinds.get(it.e); if (k) out.set(it.e, { x: it.x, y: it.y, ...k }); }
   return out;
@@ -300,7 +323,7 @@ function planHTML(p, f, c, zm = false) {
   const W = c.w || GRID[0], H = c.h || GRID[1], m = p._model, h = p._hass, L = p._layout, gid = svgId(f.id);
   // gemeinsamer Ausschnitt aller Etagen (Außenmauern gleich groß); Beschriftungen in Prozent davon
   const V = planView(p, f, c), vb = V.join(" "), px = (x) => r1(((x - V[0]) / V[2]) * 100), py = (y) => r1(((y - V[1]) / V[3]) * 100);
-  const rooms = shownRooms(m, L, f, c), placed = placedDevs(h, m, c), free = (list) => (list || []).filter((e) => !placed.has(e));
+  const rooms = shownRooms(m, L, f, c), placed = placedDevs(h, m, c, L), free = (list) => (list || []).filter((e) => !placed.has(e));
   const roomIdx = new Map(rooms.map((r, i) => [r.area, i])), out = outdoorIds(m);
   // langer Tipp auf Fläche oder Beschriftung: Szenen des Raums (basis.js ruft gp-menu)
   const long = feat(L, "langtipp") ? ' data-long="gp"' : "";
@@ -336,11 +359,15 @@ function planHTML(p, f, c, zm = false) {
   }).join("");
   const devs = [...placed].map(([e, d]) => {
     const pos = `style="left:${px(d.x)}%;top:${py(d.y)}%"`, nm = esc(entName(h, e, d.area || undefined));
-    const act = d.kind === "light" || d.kind === "outlet" ? `data-act="gp-dev"` : d.kind === "camera" ? camAct(p, e) : `data-act="more" data-eid="${esc(e)}"`;
+    const act = d.kind === "light" || d.kind === "outlet" ? `data-act="gp-dev"` : d.kind === "camera" ? camAct(p, e)
+      : d.kind === "vac" && sgCanAreas(h, e) ? `data-act="sg-raeume" data-eid="${esc(e)}"` : `data-act="more" data-eid="${esc(e)}"`;
     const pw = d.kind === "outlet" ? outletPower(h, e) : "";
-    const val = d.kind === "cover" || pw || d.kind === "pv" || d.kind === "bat" || d.kind === "wb" ? '<b class="gpv"></b>' : "";
+    const val = d.kind === "cover" || pw || d.kind === "pv" || d.kind === "bat" || d.kind === "wb" || d.kind === "vac" ? '<b class="gpv"></b>' : "";
     return `<button class="gpb gpd k-${d.kind}" data-eid="${esc(e)}" data-kind="${d.kind}"${pw ? ` data-pw="${esc(pw)}"` : ""} ${act} ${pos} title="${nm}" aria-label="${nm}">${icon(devIcon(h, e, d.kind, false))}${val}</button>`;
   }).join("");
+  // Karte des Saugroboters (Wände, Weg, Roboter, live von der Integration gezeichnet); Bild setzt updatePlan
+  const sm = feat(L, "sauger_karte") && c.smap && h.states[c.smap.e] ? c.smap : null;
+  const smap = sm ? `<img class="gpsm" data-eid="${esc(sm.e)}" alt="" hidden style="${smapCss(sm, V)}">` : "";
   const grid = c.img ? "" : `<rect class="gpgrid" x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}"/>`;
   // „Alles aus“: alle Lichter der Etage (Rückfrage wie im Schnellzugriff, basis.js)
   const lights = feat(L, "alles_aus") ? [...new Set(rooms.flatMap((r) => m.areas.get(r.area).lights))] : [];
@@ -350,7 +377,7 @@ function planHTML(p, f, c, zm = false) {
   const zst = Z ? ` style="${zoomCss(Z)}"` : "";
   const zb = zm ? `<div class="gpzb"><button class="gpb" data-act="gp-zoom" data-z="in" title="Vergrößern" aria-label="Vergrößern">${icon("mdi:plus")}</button><button class="gpb" data-act="gp-zoom" data-z="out" title="Verkleinern" aria-label="Verkleinern"${Z ? "" : " disabled"}>${icon("mdi:minus")}</button><button class="gpb" data-act="gp-zoom" data-z="0" title="Ganze Etage" aria-label="Ganze Etage"${Z ? "" : " hidden"}>${icon("mdi:fit-to-screen-outline")}</button></div>` : "";
   return `<div class="gpwrap"><div class="gpbox${zm ? " zm" : ""}${Z ? " zoomed" : ""}" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]};--z:${Z ? Z.z : 1}">
-      <div class="gpzm"${zst}>${c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>
+      <div class="gpzm"${zst}>${c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>${smap}
       <div class="gpls">${lbls}${devs}</div></div>${off}${zb}</div></div>`;
 }
 
@@ -1083,6 +1110,9 @@ const gpWatch = (el, c) => {
   if (feat(L, "verbrauch") || feat(L, "fluss")) { const pm = areaPower(h, c._model); for (const r of cfg.rooms) (pm.get(r.area) || []).forEach((e) => out.add(e)); }
   // Bewegungsspur: Melder aller Pläne, damit Etagenwechsel auch auf dieser Etage ankommen
   if (feat(L, "spur")) for (const ar of areaFloors(c).keys()) { const a = c._model.areas.get(ar); ((a && a.presence) || []).forEach((e) => out.add(e)); }
+  const its = new Set((cfg.items || []).map((x) => x.e));
+  if (sgEnts(h, L).some((e) => its.has(e))) sgWatch(el, c).forEach((e) => out.add(e));
+  if (cfg.smap && feat(L, "sauger_karte")) out.add(cfg.smap.e);
   const E = c._model.energy;
   if (E && (cfg.items || []).length) [E.pv, E.bat, E.wb, E.wbOn, E.soc].forEach((e) => { if (e) out.add(e); });
   return [...out];
@@ -1109,6 +1139,13 @@ function updatePlan(el, c) {
   }
   gpSwipe(c, el);
   if (el.classList.contains("zm")) gpZoomBind(c, el);
+  const smi = el.querySelector(".gpsm");
+  if (smi) {
+    // nur live (die Integration liefert kein früheres Bild); bis zum ersten Laden und bei Fehlern verborgen
+    const u = past ? "" : smapURL(live, smi.dataset.eid);
+    if (!smi._b) { smi._b = true; smi.addEventListener("load", () => { smi.hidden = !smi._u; }); smi.addEventListener("error", () => { smi.hidden = true; }); }
+    if (smi._u !== u) { smi._u = u; if (u) smi.src = u; else smi.hidden = true; }
+  }
   const L = c._layout, W = fc.w || GRID[0], H = fc.h || GRID[1];
   // Warnungen je Raum (nur live): Alarm rot pulsierend, Warnung orange
   const byArea = past ? new Map() : alertsByArea(live, m, L);
@@ -1196,6 +1233,7 @@ function updatePlan(el, c) {
     const e = d.dataset.eid, k = d.dataset.kind, st = h.states[e];
     if (k === "camera") continue;
     if (k === "pv" || k === "bat" || k === "wb") { updateEnDev(d, c, live, e, k, past); continue; }
+    if (k === "vac") { updateVac(d, h, e); continue; }
     const on = k === "heat" ? heating(st) : isOn(st), nm = entName(h, e);
     d.classList.toggle("on", on);
     d.classList.toggle("off", !st || st.state === "unavailable");
@@ -1227,9 +1265,9 @@ function updatePlan(el, c) {
   // Energiefluss und Bewegungsspur nur live
   const f = m.floors.find((x) => x.id === el.dataset.floor) || { outdoor: false };
   const rooms = feat(L, "fluss") || spur ? shownRooms(m, L, f, fc) : [];
-  if (feat(L, "fluss") && !past) drawFlow(el, c, live, rooms, placedDevs(live, m, fc), watts, W, H);
+  if (feat(L, "fluss") && !past) drawFlow(el, c, live, rooms, placedDevs(live, m, fc, L), watts, W, H);
   else { const g = el.querySelector(".gpflow"); if (g && g._k !== "") { g._k = ""; g.innerHTML = ""; } }
-  if (spur && !past) drawTrail(el, c, f, rooms, W, H, placedDevs(live, m, fc), fc.doors);
+  if (spur && !past) drawTrail(el, c, f, rooms, W, H, placedDevs(live, m, fc, L), fc.doors);
   else { const g = el.querySelector(".gptrail"); if (g && g._k !== "") { g._k = ""; g.innerHTML = ""; } }
 }
 
@@ -1253,6 +1291,16 @@ function updateEnDev(d, c, h, e, k, past) {
   setIcon(d, devIcon(h, e, k, on));
   setText(d, ".gpv", txt);
   d.title = title;
+}
+/** Saugroboter: unterwegs hervorgehoben (mit Akkustand), Fehler rot; Titel mit Zustand und Räumen wie die Karte */
+function updateVac(d, h, e) {
+  const st = h.states[e], s = st ? st.state : "unavailable", t = sgStatus(h, e);
+  d.classList.toggle("on", ["cleaning", "returning"].includes(s));
+  d.classList.toggle("err", s === "error");
+  d.classList.toggle("off", isUnavSt(st));
+  setIcon(d, devIcon(h, e, "vac", false));
+  setText(d, ".gpv", ["cleaning", "returning", "paused"].includes(s) && t.akku !== null ? `${NF0.format(t.akku)} %` : "");
+  d.title = `${entName(h, e)}: ${t.text}`;
 }
 const isUnavSt = (st) => !st || st.state === "unavailable" || st.state === "unknown";
 function setIcon(b, want) {
@@ -1345,6 +1393,9 @@ const GP_CSS = `
 .gpd.k-pv.on{color:#ffd166;box-shadow:0 0 10px rgba(255,209,102,.5)}
 .gpd.k-bat.on{color:#7ee0a1}.gpd.k-bat.dis{color:#63c7ff}
 .gpd.k-wb.on{color:#63c7ff;box-shadow:0 0 10px rgba(99,199,255,.5)}
+.gpsm{position:absolute;pointer-events:none;transform-origin:50% 50%;height:auto;max-width:none}
+.gpd.k-vac.on{color:var(--hv-accent);box-shadow:0 0 10px color-mix(in srgb,var(--hv-accent) 55%,transparent)}
+.gpd.k-vac.err{color:#fff;background:var(--hv-alert)}
 .gpflow path{fill:none;stroke:#ffd166;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.75;stroke-dasharray:2 7;animation:gpflow 1.2s linear infinite}
 .gpflow path.k-bat{stroke:#7ee0a1}
 .gpage.still .gpflow path{animation:none;stroke-dasharray:none;opacity:.5}
@@ -1417,6 +1468,6 @@ function pvSettingsHTML(p, G) {
 const SET_CSS = `.gpfh{font-size:14px;margin:14px 0 4px;color:var(--hv-dim);font-weight:600}.gped{margin-top:6px}`;
 
 // für grundriss-3d.js und grundriss-editor.js
-export { ATTIC, atticArea, azTxt, devIcon, devList, doorNodes, edgeDist, energyDevs, feat, GRID, IMG_URL, imgURL, inside, kwTxt, labelPoint, lookCls, lookFx, outdoorIds,
-  planHTML, planView, ptsAttr, pvStrings, r1, ROOF_STYLES, ROOFS, segDist, shownRooms, timeHass, wallRect, wallsFilter };
+export { ATTIC, atticArea, azTxt, devIcon, devList, doorNodes, edgeDist, energyDevs, feat, freeDevs, GRID, IMG_URL, imgURL, inside, kwTxt, labelPoint, lookCls, lookFx, outdoorIds,
+  planHTML, planView, ptsAttr, pvStrings, r1, ROOF_STYLES, ROOFS, segDist, shownRooms, smapCss, smapEnts, smapURL, timeHass, wallRect, wallsFilter };
 export { gpAction, gpAlarmHold, gpAlarmJump, gpCfg, gpWatch, mountEditor, planFloors, planOn, planPageHTML, planSettingsHTML, pvRoofWatch, tempColor, tempDev, updateAlarmBanner, updatePlan, updatePvRoof, updateTime };
