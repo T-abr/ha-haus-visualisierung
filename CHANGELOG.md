@@ -2,6 +2,25 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.3.2 – 2026-12-21
+
+### Neu
+- NSPanel-Firmware aus GitHub: eigene Releases `nspanel-vX.Y.Z` von ha-haus-display, getrennt von der Firmware des
+  4"-Displays. Home Assistant lädt und prüft sie wie beim 4"-Display (sobald es ein NSPanel gibt, und per „Nach Firmware
+  suchen“). Erstes Flashen aus dem Panel (Einstellungen → Displays, USB-Seriell-Adapter), danach Updates über das Netz:
+  Update-Entität „Firmware Haus NSPanel“ und Knopf „Update auf …“ im Reiter.
+- NSPanel EU als Alarm-Panel (Firmware `haus-nspanel` aus ha-haus-display): Seiten Unscharf, Scharf, offene Sensoren,
+  Ausgangs-Countdown, PIN und Alarm folgen der Alarmanlage; Summer piept im Countdown, in der Eingangsverzögerung und
+  beim Alarm; Garagentor auf/zu (auch scharf), „Sirene aus“, Tasten schalten wählbare Entitäten (z. B. die
+  Relais), Temperatur des Panels auf der Startseite. Einstellungen je Display (Typ „NSPanel“: Tor, Torkontakt, Sirene,
+  Tasten, Töne).
+
+### Tests
+- `test_firmware.py`: NSPanel- und Display-Releases im selben Repository getrennt; `test_nspanel.py`: Update des NSPanels
+  nur mit seiner eigenen Firmware; Bedienprüfung „displays“: Flashen und Update des NSPanels.
+- `test_nspanel.py`: Einstellungen, Seitenwechsel nach Anlagenzustand, Tor/Tasten/Relais, offene Sensoren, PIN, Töne,
+  kein Firmware-Update fürs NSPanel.
+
 ## 5.3.1 – 2026-12-19
 
 ### Neu
