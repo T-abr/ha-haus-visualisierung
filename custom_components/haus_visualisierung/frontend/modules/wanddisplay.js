@@ -34,6 +34,10 @@ function newDisplay(list) {
     area: "", motion: "", popup: true };
 }
 
+/** Sonoff NSPanel als Alarm-Panel (Firmware haus-nspanel): eigene Einstellungen statt Seiten und Kacheln */
+const isNs = (d) => d.typ === "nspanel" || String(d.device || "").startsWith("haus-nspanel");
+const NS_DEFAULT = { tor: "", kontakt: "", sirene: "", taste_l: "", taste_r: "", toene: true, klick: true };
+
 /** Seite ein- bzw. ausschalten (Start bleibt immer), Reihenfolge wie DISPLAY_PAGES */
 function togglePage(d, page) {
   if (page === "start") return d.pages;
@@ -114,15 +118,35 @@ function displaySettingsHTML(ctx, D) {
       <select class="inp s" data-disp-dock="${i}.n">${[3, 4, 5].map((k) => `<option value="${k}" ${k === n ? "selected" : ""}>${k}</option>`).join("")}</select>
       <div class="dslots">${slots}</div></div>`;
   };
+  const nsRowsHTML = (d, i) => {
+    const N = { ...NS_DEFAULT, ...(d.np || {}) }, b = `displays.${i}.np`;
+    const ent = (k, list, ph) => `<input class="inp w" list="${list}" data-set="${b}.${k}" value="${esc(N[k] || "")}" placeholder="${ph}">`;
+    const tgl = (k) => `<label class="tgl"><input type="checkbox" data-set="${b}.${k}" data-bool="1" ${N[k] !== false ? "checked" : ""}><span></span></label>`;
+    return `<p class="hint">Sonoff NSPanel als reines Alarm-Panel: zeigt die Alarmanlage (Einstellungen → Alarme), schaltet scharf und mit der PIN der Visu unscharf, piept im Countdown und steuert das Garagentor. Die Oberfläche ist fest, hier wird nur zugeordnet.</p>
+      <div class="srow"><span class="lbl">Garagentor<small>Tor (cover) oder Impuls (Taster, Schalter, Skript); Knopf „Tor“ am Panel, gesperrt solange scharf</small></span>${ent("tor", "dl-tor", "cover.garagentor")}</div>
+      <div class="srow"><span class="lbl">Torkontakt<small>optional: Kontakt am Tor (an = offen), sonst der Zustand des Tors</small></span>${ent("kontakt", "dl-kontakt", "binary_sensor.garagentor")}</div>
+      <div class="srow"><span class="lbl">Sirene<small>optional: „Sirene aus“ im Alarm schaltet sie aus; ohne Sirene öffnet der Knopf das PIN-Feld</small></span>${ent("sirene", "dl-all", "siren.garage")}</div>
+      <div class="srow"><span class="lbl">Taste links / rechts<small>die beiden Tasten unter der Anzeige schalten diese Entität (z. B. Tor und Licht, auch die Relais des Panels)</small></span>${ent("taste_l", "dl-all", "cover.garagentor")}${ent("taste_r", "dl-all", "switch.haus_nspanel_relais_1")}</div>
+      <div class="srow"><span class="lbl">Töne<small>Piepen im Countdown beim Gehen und Kommen, Bestätigung und Fehler, Dauerton bei Alarm</small></span>${tgl("toene")}</div>
+      <div class="srow"><span class="lbl">Tastenklick<small>kurzer Ton bei jeder Berührung</small></span>${tgl("klick")}</div>
+      <div class="srow"><span class="lbl">Helligkeit Tag / Nacht<small>in %; Nacht gilt im Hausmodus „Nacht“</small></span>
+        <input class="inp s" type="number" min="10" max="100" data-set="displays.${i}.bright_day" data-num="1" value="${d.bright_day ?? 80}">
+        <input class="inp s" type="number" min="0" max="100" data-set="displays.${i}.bright_night" data-num="1" value="${d.bright_night ?? 10}"></div>
+      <div class="srow"><span class="lbl">Ruhe nach / Helligkeit<small>Minuten ohne Berührung, danach gedimmt (0 = aus); bei Countdown, PIN und Alarm immer hell</small></span>
+        <input class="inp s" type="number" min="1" max="120" data-set="displays.${i}.saver_min" data-num="1" value="${d.saver_min ?? 5}">
+        <input class="inp s" type="number" min="0" max="100" data-set="displays.${i}.saver_bright" data-num="1" value="${d.saver_bright ?? 20}"></div>`;
+  };
   const rows = list.map((d, i) => {
     const eid = `sensor.haus_display_${d.id}`, st = h.states[eid];
     const status = (!saved.has(d.id) ? "noch nicht gespeichert" : st ? `${eid} · Protokoll ${esc(st.state)}` : `${eid} fehlt`)
       + (d.device ? ` · Gerät <code>${esc(d.device)}</code>` : " · kein Gerät zugeordnet");
     const pages = DISPLAY_PAGES.map(([k, t]) => `<button class="pbtn sm dpage${(d.pages || []).includes(k) ? " on" : ""}" data-act="s-disp-page" data-i="${i}" data-page="${k}" ${k === "start" ? "disabled" : ""}>${t}</button>`).join("");
-    return `<div class="dcard" data-disp="${esc(d.id)}">
-      <div class="srow"><span class="lbl">${icon("mdi:tablet-dashboard")} <b>${esc(d.name || d.id)}</b><small>Kennung <code>${esc(d.id)}</code> · ${status}</small></span>
+    const head = `<div class="srow"><span class="lbl">${icon(isNs(d) ? "mdi:shield-home" : "mdi:tablet-dashboard")} <b>${esc(d.name || d.id)}</b><small>Kennung <code>${esc(d.id)}</code> · ${status}</small></span>
         <button class="sbtn danger" data-act="s-disp-del" data-i="${i}" aria-label="Display entfernen" title="Display entfernen">${icon("mdi:delete-outline")}</button></div>
-      <div class="srow"><span class="lbl">Name</span><input class="inp" data-set="displays.${i}.name" data-disp-name="${i}" value="${esc(d.name || "")}" placeholder="Flur"></div>
+      <div class="srow"><span class="lbl">Name</span><input class="inp" data-set="displays.${i}.name" data-disp-name="${i}" value="${esc(d.name || "")}" placeholder="Flur"></div>`;
+    if (isNs(d)) return `<div class="dcard" data-disp="${esc(d.id)}">${head}${nsRowsHTML(d, i)}</div>`;
+    return `<div class="dcard" data-disp="${esc(d.id)}">
+      ${head}
       <div class="srow"><span class="lbl">Seiten<small>Start ist immer dabei; Wischen blättert in dieser Reihenfolge</small></span><span class="dpages">${pages}</span></div>
       ${dockHTML(d, i)}
       <div class="srow dtiles"><span class="lbl">Kacheln auf „Start“<small>bis zu vier; „Entität“ zeigt den Zustand und schaltet Licht, Schalter, Rollo oder Schloss</small></span>
@@ -154,8 +178,12 @@ function displaySettingsHTML(ctx, D) {
   }).join("");
   const motions = Object.keys(h.states).filter((e) => e.startsWith("binary_sensor.")
     && ["motion", "occupancy", "presence"].includes((h.states[e].attributes || {}).device_class)).sort();
-  const ents = Object.keys(h.states).filter((e) => /^(light|switch|cover|lock|fan|input_boolean|sensor|binary_sensor|scene|script|button|input_button|climate|media_player)\./.test(e)).sort();
-  return `<style>${DISPLAY_CSS}</style><datalist id="dl-all">${ents.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
+  const ents = Object.keys(h.states).filter((e) => /^(light|switch|cover|lock|fan|input_boolean|sensor|binary_sensor|scene|script|button|input_button|climate|media_player|siren)\./.test(e)).sort();
+  const tore = Object.keys(h.states).filter((e) => /^(cover|switch|button|input_button|script)\./.test(e)).sort();
+  const kontakte = Object.keys(h.states).filter((e) => e.startsWith("binary_sensor.")).sort();
+  const nsLists = list.some(isNs) ? `<datalist id="dl-tor">${tore.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
+    <datalist id="dl-kontakt">${kontakte.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>` : "";
+  return `<style>${DISPLAY_CSS}</style>${nsLists}<datalist id="dl-all">${ents.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
     <datalist id="dl-motion">${motions.map((e) => `<option value="${esc(e)}">${esc(entName(h, e))}</option>`).join("")}</datalist>
     <div class="set glass"><h2>${icon("mdi:tablet-dashboard")}Wanddisplays</h2>
       <p class="hint">Kleine Displays an der Wand, z. B. ein 4-Zoll-ESP32-S3 (480 × 480) mit ESPHome. Das Display zeigt die Inhalte der Visualisierung im gleichen Stil; Seiten, Kacheln und Helligkeit wirken nach dem Speichern sofort, ohne neu zu flashen. Je Display gibt es die Entität <code>sensor.haus_display_&lt;kennung&gt;</code> (Protokoll ${DISPLAY_PROTOCOL}). Firmware und Hintergründe: Repository <a href="${FIRMWARE_URL}" target="_blank" rel="noreferrer">ha-haus-display</a>.</p>
@@ -247,7 +275,8 @@ function wizardHTML(ctx, D) {
   return `<details class="sadv dwiz"${W.open ? " open" : ""}><summary data-act="s-disp-wiz">${icon("mdi:auto-fix")}Neues Display einrichten${icon("mdi:chevron-down", "chev")}</summary>
     <div class="dstep"><span class="dnum">1</span><div class="dbody"><b>Firmware aufspielen</b>
       <small>Display per USB-C an diesen Computer anschließen, „Firmware installieren“ wählen und den Anschluss aussuchen (meist „USB Serial“ oder „CH340“). Für alle Displays gleich, nichts anzupassen.</small>
-      <div class="dw-flash">${flashHTML(W)}</div></div></div>
+      <div class="dw-flash">${flashHTML(W)}</div>
+      <small>Sonoff NSPanel als Alarm-Panel: eigene Firmware <code>haus-nspanel</code>, einmal per USB-Seriell-Adapter flashen (Anleitung im Repository <a href="${FIRMWARE_URL}/tree/main/nspanel" target="_blank" rel="noreferrer">ha-haus-display</a>), danach weiter mit Schritt 3.</small></div></div>
     <div class="dstep"><span class="dnum">2</span><div class="dbody"><b>WLAN</b>
       <small>Fragt der Installationsdialog direkt nach dem Flashen ab. Ohne Flashen aus dem Browser: mit dem WLAN-Hotspot <code>haus-display-…</code> des Geräts verbinden und dort das WLAN wählen.</small></div></div>
     <div class="dstep"><span class="dnum">3</span><div class="dbody"><b>Übernehmen und zuordnen</b>
@@ -366,15 +395,23 @@ async function testBell(ctx) {
 /** Gerät einem Display zuordnen (oder neues Display dafür anlegen); jedes Gerät gehört zu höchstens einem Display */
 function assignDevice(D, dev, val) {
   const list = (D.displays || []).map((d) => ({ ...d, device: d.device === dev ? "" : (d.device || "") }));
+  const ns = String(dev).startsWith("haus-nspanel");
   if (val === "neu") {
     if (list.length >= 6) return false;
     const n = newDisplay(list);
     n.device = dev;
+    if (ns) {
+      const ids = new Set(list.map((d) => d.id));
+      let id = "alarm_panel", k = 2;
+      while (ids.has(id)) id = `alarm_panel_${k++}`;
+      Object.assign(n, { id, name: k > 2 ? `Alarm-Panel ${k - 1}` : "Alarm-Panel", typ: "nspanel", np: { ...NS_DEFAULT } });
+    }
     list.push(n);
   } else if (val !== "") {
     const d = list[Number(val)];
     if (!d) return false;
     d.device = dev;
+    if (ns) { d.typ = "nspanel"; d.np = { ...NS_DEFAULT, ...(d.np || {}) }; } else if (d.typ === "nspanel") d.typ = "";
   }
   D.displays = list;
   return true;

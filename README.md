@@ -37,7 +37,7 @@ dort nach, wo die Erkennung nicht reicht.
 | **Sicherheit** | Alarmmanager mit festen und eigenen Regeln, Leck-Warnung „Dauerfluss nachts“ mit Hauptventil, Push je Person mit Ruhezeiten, Aktionsknöpfen und Eskalation, Heimkommen, Hausmodus, Alarmanlage (Alarmo) mit Countdown und Bedienung, Gute-Nacht-Check, Anwesenheits-Simulation, PIN, Klingel mit Kamera, Zeitleiste „Was war los?“ |
 | **Alltag** | Müllabfuhr und Termine, Familienkalender, Einkaufsliste und Pinnwand, Verkehr mit Fahrzeit zur Arbeit und Waze-Live-Karte, Wartungsplaner, Automationen anlegen und schalten |
 | **Musik** | Alle Mediaplayer, vorrangig Music Assistant: Seite „Musik“ mit Cover, Lautstärke, Gruppen und Favoriten, Mini-Player in der Kopfzeile, leiser beim Klingeln, Pause je Hausmodus |
-| **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
+| **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, NSPanel als Alarm-Panel, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
 | **Einrichtung und Pflege** | Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
 
 Alle Einzelheiten: **[Funktionen im Einzelnen](https://github.com/T-abr/ha-haus-visualisierung/blob/main/docs/funktionen.md)**.

@@ -2,7 +2,8 @@
 
 Hier stehen Lebenszyklus, Auslöser und Push; die Themen liegen in Mixins: ``display_daten.py`` (Daten sammeln),
 ``display_inhalte.py`` (Seiten und Kacheln), ``display_meldungen.py`` (Wecken, Popups, Klingel) und
-``display_tippen.py`` (Tippen, PIN), ``display_detail.py`` (Detailansicht, Seite „Einkauf“), ``display_anlage.py`` (Alarmanlage). Gemeinsame Konstanten und Hilfen: ``display.py``.
+``display_tippen.py`` (Tippen, PIN), ``display_detail.py`` (Detailansicht, Seite „Einkauf“), ``display_anlage.py`` (Alarmanlage),
+``display_nspanel.py`` (Sonoff NSPanel als Alarm-Panel). Gemeinsame Konstanten und Hilfen: ``display.py``.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from .display_detail import DetailMixin
 from .display_inhalte import InhalteMixin
 from .display_meldungen import MeldungenMixin
 from .display_musik import MusikMixin
+from .display_nspanel import NSPanelMixin
 from .display_tippen import TippenMixin
 from .klingel import is_ring
 from .lueftung import vent_entities
@@ -46,7 +48,7 @@ from .takt import takt
 _LOGGER = logging.getLogger(__name__)
 
 
-class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin, MusikMixin, AnlageMixin):
+class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin, MusikMixin, AnlageMixin, NSPanelMixin):
     """Rechnet die Inhalte aller Displays und führt Tipps aus."""
 
     def __init__(self, hass: HomeAssistant, monitor) -> None:
@@ -85,6 +87,8 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         # Alarmanlage: Wecken in der Eingangsverzögerung je Display, läuft gerade eine (display_anlage.py)
         self._an_wake: dict[str, dict[str, Any]] = {}
         self._an_pending = False
+        # NSPanel als Alarm-Panel: je Display Ansicht (PIN, offene Sensoren), eingegebene Ziffern, Töne (display_nspanel.py)
+        self._np: dict[str, dict[str, Any]] = {}
         # Popups: bekannte Quellen (Meldungen, fertige Geräte), wartende Popups je Display
         self._popup_seen: set[str] | None = None
         self._popups: dict[str, list[dict[str, Any]]] = {}
@@ -196,6 +200,7 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         if any("einkauf" in d["pages"] for d in self.displays) and (shop := self.shop_list()):
             ents.add(shop)
         ents |= self.musik_watch()
+        ents |= self.np_watch()
         ents |= set(self.monitor._panels)
         keys = {k for d in self.displays for k in d["tiles"]}
         if "heizung" in keys:
@@ -241,6 +246,8 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         self._pending = async_call_later(self.hass, delay, _run)
 
     def build(self, d: dict) -> dict[str, Any]:
+        if d.get("typ") == "nspanel":
+            return self.build_nspanel(d)
         items = self.check_items("nacht")
         K = self.climate()
         mode = self._mode()

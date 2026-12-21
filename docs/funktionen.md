@@ -400,6 +400,16 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   holt die Integration erst beim Antippen aus der Langzeitstatistik. Firmware: [ha-haus-display](https://github.com/T-abr/ha-haus-display), Schnittstelle:
   [DISPLAY_PROTOKOLL.md](../DISPLAY_PROTOKOLL.md) (Protokoll 1; Push und Einrichten ab 1.13.0 mit Firmware 0.2.0, PIN-Tastenfeld
   ab Firmware 0.7.0, Alarm-Vollbild ab 0.8.0, Wecken bei Bewegung und Popups ab 0.9.0, Seite „Termine“ ab 0.10.0, Seite „Wetter“ und „Was war los?“ ab 0.11.0, „Heute“ mit Wetterzeile, CO₂-Ampel auf der Raumseite und Klima-Seite, Detailansicht und Seite „Einkauf“ ab 0.12.0, Seite „Musik“ ab 0.13.0, Dock mit festen Plätzen und „Mehr“ ab 0.14.0, Musik mit großem Cover, Fortschritt und Player-Blatt ab 0.15.1).
+- **NSPanel als Alarm-Panel** (Sonoff NSPanel EU, z. B. in der Garage): eigene Firmware `haus-nspanel` aus
+  ha-haus-display mit fertiger Nextion-Oberfläche (sechs Seiten: Unscharf, Scharf, offene Sensoren, Ausgangs-Countdown,
+  PIN, Alarm). Die Seite folgt der Alarmanlage (Alarmo); „Abwesend“/„Nacht“ schalten scharf, offene Sensoren erscheinen
+  als Liste mit „Tor zu“ und „Trotzdem“, „Unscharf“ fragt die PIN der Visu (mit Sperre nach Fehlversuchen). Der Summer
+  piept im Countdown (die letzten 10 s schneller), in der Eingangsverzögerung und beim Alarm, dazu Klick, OK- und
+  Fehlerton. Garagentor (Abdeckung oder Taster/Schalter, wahlweise mit Torkontakt) auf/zu am Panel, gesperrt solange
+  scharf; „Sirene aus“ im Alarm. Die beiden Tasten schalten je eine wählbare Entität (z. B. die eigenen Relais „Relais 1/2“
+  oder das Tor), die Temperatur des Panels steht auf der Startseite und ist ein eigener Sensor. Zuordnen und
+  Einstellungen wie bei den Wanddisplays (Typ „NSPanel“); das erste Flashen geht per USB-Seriell, die Nextion-Datei lädt
+  der Knopf „Anzeige laden“. Firmware-Updates des 4"-Displays gehen nie an ein NSPanel.
 
 ## Einstellungen und Pflege
 

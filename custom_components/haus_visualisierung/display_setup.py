@@ -30,6 +30,8 @@ _LOGGER = logging.getLogger(__name__)
 ESPHOME = "esphome"
 ALLOW = "allow_service_calls"  # Option der ESPHome-Integration: Gerät darf Aktionen ausführen
 PREFIX = "haus-display"
+NSPANEL = "haus-nspanel"   # Sonoff NSPanel EU als Alarm-Panel (eigene Firmware, kein Update über die Releases)
+PREFIXES = (PREFIX, NSPANEL)
 
 
 UPDATE_ACTION = "haus_update"  # API-Aktion der Firmware ab 0.3.0
@@ -45,6 +47,8 @@ async def async_install(hass: HomeAssistant, device: str) -> str:
     fw, md5 = hass.data[DOMAIN].get("firmware"), hass.data[DOMAIN].get("firmware_md5")
     if not fw or not md5:
         raise HomeAssistantError("Noch keine Firmware aus GitHub geladen – unter Einstellungen → Displays „Nach Firmware suchen“")
+    if device.startswith(NSPANEL):
+        raise HomeAssistantError("Das NSPanel bekommt seine Firmware nicht über diesen Weg (eigene Firmware haus-nspanel)")
     if not hass.services.has_service(ESPHOME, update_service(device)):
         raise HomeAssistantError(f"{device} kann noch kein Update über das Netz (Firmware vor {'.'.join(map(str, OTA_MIN))} "
                                  "oder offline) – einmal per USB unter Einstellungen → Geräte & Displays installieren")
@@ -81,32 +85,34 @@ def list_devices(hass: HomeAssistant) -> list[dict]:
     for entry in hass.config_entries.async_entries(ESPHOME):
         name = entry.data.get("device_name") or _norm(entry.title)
         has_service = bool(name) and hass.services.has_service(ESPHOME, device_service(name))
-        if not name or not (name.startswith(PREFIX) or has_service):
+        if not name or not (name.startswith(PREFIXES) or has_service):
             continue
         seen.add(name)
         rd = getattr(entry, "runtime_data", None) if entry.state is ConfigEntryState.LOADED else None
         online = bool(getattr(rd, "available", has_service)) if entry.state is ConfigEntryState.LOADED else False
         ver = _version(hass, entry)
         fw = hass.data[DOMAIN].get("firmware")
+        nsp = name.startswith(NSPANEL)
         out.append({
             "name": name, "title": entry.title, "entry_id": entry.entry_id, "flow_id": None,
             "host": entry.data.get("host", ""), "online": online, "allowed": bool(entry.options.get(ALLOW)),
             "ready": has_service, "version": ver, "display": assigned.get(name), "hello": name in hello,
             "disabled": entry.disabled_by is not None,
             # Update: neuere Firmware geladen; über das Netz nur ab 0.3.0 (sonst einmal per USB)
-            "update": bool(fw and ver and vtuple(fw) > vtuple(ver)),
-            "ota": hass.services.has_service(ESPHOME, update_service(name)),
+            "update": bool(fw and ver and not nsp and vtuple(fw) > vtuple(ver)),
+            "ota": not nsp and hass.services.has_service(ESPHOME, update_service(name)),
+            "typ": "nspanel" if nsp else "",
         })
     for flow in hass.config_entries.flow.async_progress_by_handler(ESPHOME):
         ctx = flow.get("context") or {}
         name = _norm((ctx.get("title_placeholders") or {}).get("name"))
-        if not name.startswith(PREFIX) or name in seen or ctx.get("source") == "user":
+        if not name.startswith(PREFIXES) or name in seen or ctx.get("source") == "user":
             continue
         seen.add(name)
         out.append({"name": name, "title": (ctx.get("title_placeholders") or {}).get("name", name), "entry_id": None,
                     "flow_id": flow["flow_id"], "host": "", "online": True, "allowed": False, "ready": False, "version": "",
                     "display": assigned.get(name), "hello": False, "disabled": False,
-                    "update": False, "ota": False})
+                    "update": False, "ota": False, "typ": "nspanel" if name.startswith(NSPANEL) else ""})
     out.sort(key=lambda d: (d["display"] is None, d["name"]))
     return out
 
