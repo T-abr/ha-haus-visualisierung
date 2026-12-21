@@ -408,8 +408,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Fehlerton. Garagentor (Abdeckung oder Taster/Schalter, wahlweise mit Torkontakt) auf/zu am Panel, auch
   wenn scharf (das Panel hängt in der Garage); „Sirene aus“ im Alarm. Die beiden Tasten schalten je eine wählbare Entität (z. B. die eigenen Relais „Relais 1/2“
   oder das Tor), die Temperatur des Panels steht auf der Startseite und ist ein eigener Sensor. Zuordnen und
-  Einstellungen wie bei den Wanddisplays (Typ „NSPanel“); das erste Flashen geht per USB-Seriell, die Nextion-Datei lädt
-  der Knopf „Anzeige laden“. Firmware-Updates des 4"-Displays gehen nie an ein NSPanel.
+  Einstellungen wie bei den Wanddisplays (Typ „NSPanel“), die Nextion-Datei lädt der Knopf „Anzeige laden“. Die Firmware
+  hat eigene GitHub-Releases (`nspanel-vX.Y.Z`, getrennt von denen des 4"-Displays), die Home Assistant wie beim
+  4"-Display selbst lädt und prüft (erst sobald es ein NSPanel gibt): das erste Flashen geht aus dem Panel (Einstellungen
+  → Displays, ESP Web Tools) über einen USB-Seriell-Adapter an den Programmier-Pins, Updates danach über das Netz
+  (Update-Entität „Firmware Haus NSPanel“ bzw. Knopf im Reiter). Die Firmware des 4"-Displays geht nie an ein NSPanel.
 
 ## Einstellungen und Pflege
 

@@ -3814,6 +3814,34 @@ def displays():
 
 
 @gruppe("displays")
+def displays_nspanel_firmware():
+    # ---------- NSPanel: eigene Firmware flashen und über das Netz aktualisieren ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(300)
+    pg.evaluate("""() => {
+      window.__api.dispFirmwareNs = { version: '0.2.0', loaded: 1, checked: 1, error: null, note: null, busy: false,
+        release: 'https://github.com/T-abr/ha-haus-display/releases/tag/nspanel-v0.2.0',
+        manifest: '/haus_visualisierung_firmware_nspanel/0.2.0/manifest.json', bin: '/haus_visualisierung_firmware_nspanel/0.2.0/haus-nspanel.factory.bin' };
+      window.__api.dispDevices = [{ name: 'haus-nspanel-a1b2c3', title: 'Haus NSPanel', flow_id: null, entry_id: 'e9', host: '10.0.0.9', online: true,
+        allowed: true, ready: true, version: '0.1.0', display: null, hello: true, disabled: false, update: true, fw: '0.2.0', ota: true, typ: 'nspanel' }];
+    }""")
+    auf(pg)
+    pg.locator(f"{P} [data-act=s-disp-fwcheck]").click(); pg.wait_for_timeout(600)  # lädt Firmware und Geräte neu
+    wiz = pg.locator(f"{P} .dwiz")
+    serial = pg.evaluate("'serial' in navigator && window.isSecureContext")
+    check("WN: NSPanel-Firmware zum Flashen und Herunterladen", wiz.locator("a[download][href$='haus-nspanel.factory.bin']").count() == 1
+          and (not serial or wiz.locator("esp-web-install-button[manifest*='firmware_nspanel/0.2.0']").count() == 1))
+    fwrow = pg.locator(f"{P} .dfw")
+    check("WN: Zeile Firmware nennt die NSPanel-Firmware", "NSPanel" in fwrow.inner_text() and "0.2.0" in fwrow.inner_text())
+    upd = wiz.locator(".ddev [data-act=s-disp-update]")
+    check("WN: Update des NSPanels auf seine Firmware", upd.count() == 1 and "0.2.0" in upd.inner_text())
+    upd.click(); pg.wait_for_timeout(300)
+    log = pg.evaluate("window.__api.log.filter(l => l[1] === 'display_update').map(l => l[2])")
+    check("WN: Update an das NSPanel geschickt", log and log[-1].get("device") == "haus-nspanel-a1b2c3")
+    pg.evaluate("() => { window.__api.dispFirmwareNs = null; }")
+
+
+@gruppe("displays")
 def displays_einrichten():
     # ---------- Wanddisplays: Assistent (Flashen, Übernehmen, Zuordnen) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})

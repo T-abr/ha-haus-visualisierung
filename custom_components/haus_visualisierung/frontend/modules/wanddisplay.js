@@ -190,7 +190,7 @@ function displaySettingsHTML(ctx, D) {
       ${rows || '<p class="hint">Noch kein Display eingerichtet.</p>'}
       <div class="srow"><button class="pbtn" data-act="s-disp-add" ${list.length >= 6 ? "disabled" : ""}>${icon("mdi:plus")}Display hinzufügen</button>
         ${list.some((d) => d.device && d.bell !== false) ? `<button class="pbtn" data-act="s-disp-bell">${icon("mdi:bell-ring-outline")}Klingel testen</button>` : ""}</div>
-      <div class="srow dfw"><span class="lbl">Firmware<small class="st dfw-st">${fwStateHTML(wiz(ctx).firmware)}</small></span>
+      <div class="srow dfw"><span class="lbl">Firmware<small class="st dfw-st">${fwRowsHTML(ctx)}</small></span>
         <button class="pbtn sm" data-act="s-disp-fwcheck" ${wiz(ctx).fwBusy ? "disabled" : ""}>${icon("mdi:cloud-search-outline")}Nach Firmware suchen</button></div>
       ${wizardHTML(ctx, D)}
     </div>`;
@@ -202,7 +202,7 @@ const ESPHOME_WEB = "https://web.esphome.io";
 const POLL_MS = 5000;
 
 /** Zustand des Assistenten am Panel (überlebt Neuaufbauten) */
-const wiz = (ctx) => (ctx._dw = ctx._dw || { devices: null, firmware: undefined, busy: "", timer: 0, sig: "", ewt: null });
+const wiz = (ctx) => (ctx._dw = ctx._dw || { devices: null, firmware: undefined, firmwareNs: null, busy: "", timer: 0, sig: "", ewt: null });
 
 /** Ist Flashen aus diesem Browser möglich? (Web Serial: Chrome/Edge am Computer, nur über HTTPS) */
 function serialSupport() {
@@ -225,17 +225,33 @@ function fwStateHTML(fw) {
   return parts.join(" · ") + (warn ? `<br><span class="warn">${esc(warn)}${fw.error && fw.version ? ` – es bleibt ${esc(fw.version)}` : ""}</span>` : "");
 }
 
+/** Zeile „Firmware“: Haus Display, dazu die NSPanel-Firmware, sobald es ein NSPanel gibt (oder sie geladen ist) */
+function fwRowsHTML(ctx) {
+  const W = wiz(ctx), ns = W.firmwareNs;
+  const hatNs = (ns && ns.version) || (W.devices || []).some((x) => x.typ === "nspanel") || ((ctx._draft && ctx._draft.displays) || []).some(isNs);
+  return fwStateHTML(W.firmware) + (hatNs ? `<br>NSPanel: ${fwStateHTML(ns || null)}` : "");
+}
+
+/** Knöpfe zum Flashen (ESP Web Tools) und Herunterladen einer Firmware; label z. B. „Firmware“ oder „NSPanel-Firmware“ */
+function flashRow(fw, stem, label, ok) {
+  const dl = `<a class="pbtn sm" href="${esc(fw.bin)}" download="${stem}-${esc(fw.version)}.factory.bin">${icon("mdi:download")}${label} herunterladen</a>`;
+  return ok
+    ? `<div class="dflash"><esp-web-install-button manifest="${esc(fw.manifest)}"><button slot="activate" class="pbtn">${icon("mdi:usb")}${label} ${esc(fw.version)} installieren</button></esp-web-install-button>${dl}</div>`
+    : `<div class="dflash">${dl}</div>`;
+}
+
 function flashHTML(W) {
-  const fw = W.firmware;
+  const fw = W.firmware, ns = W.firmwareNs;
   if (fw === undefined) return '<p class="hint">Lade …</p>';
-  if (!fw || !fw.version) return `<p class="hint">Noch keine Firmware geladen. Home Assistant lädt sie aus den Releases von <a href="${FIRMWARE_URL}" target="_blank" rel="noreferrer">ha-haus-display</a> (braucht Internet), oben „Nach Firmware suchen“.</p>`;
   const S = serialSupport();
   const why = !S.secure ? "Flashen aus dem Browser braucht eine HTTPS-Verbindung zu Home Assistant (z. B. über Home Assistant Cloud oder eine eigene HTTPS-Adresse); über http:// sperrt der Browser den USB-Zugriff."
     : !S.serial ? "Flashen aus dem Browser geht nur in Chrome oder Edge am Computer (Web Serial), nicht in Firefox, Safari oder der App." : "";
-  const dl = `<a class="pbtn sm" href="${esc(fw.bin)}" download="haus-display-${esc(fw.version)}.factory.bin">${icon("mdi:download")}Firmware herunterladen</a>`;
-  return S.ok
-    ? `<div class="dflash"><esp-web-install-button manifest="${esc(fw.manifest)}"><button slot="activate" class="pbtn">${icon("mdi:usb")}Firmware ${esc(fw.version)} installieren</button></esp-web-install-button>${dl}</div>`
-    : `<p class="dwarn">${icon("mdi:alert-outline")}<span>${why} Alternativ die Firmware herunterladen und mit <a href="${ESPHOME_WEB}" target="_blank" rel="noreferrer">ESPHome Web</a> aufspielen (läuft auch ohne Home Assistant, braucht aber ebenfalls Chrome oder Edge) oder diese Seite in Chrome/Edge über HTTPS öffnen.</span></p><div class="dflash">${dl}</div>`;
+  const warn = S.ok || !((fw && fw.version) || (ns && ns.version)) ? ""
+    : `<p class="dwarn">${icon("mdi:alert-outline")}<span>${why} Alternativ die Firmware herunterladen und mit <a href="${ESPHOME_WEB}" target="_blank" rel="noreferrer">ESPHome Web</a> aufspielen (läuft auch ohne Home Assistant, braucht aber ebenfalls Chrome oder Edge) oder diese Seite in Chrome/Edge über HTTPS öffnen.</span></p>`;
+  const disp = fw && fw.version ? flashRow(fw, "haus-display", "Firmware", S.ok)
+    : `<p class="hint">Noch keine Firmware geladen. Home Assistant lädt sie aus den Releases von <a href="${FIRMWARE_URL}" target="_blank" rel="noreferrer">ha-haus-display</a> (braucht Internet), oben „Nach Firmware suchen“.</p>`;
+  const nsp = `<small>Sonoff NSPanel als Alarm-Panel: eigene Firmware <code>haus-nspanel</code>. Das NSPanel hat keinen USB-Anschluss: Platine vom 230-V-Netz trennen, USB-Seriell-Adapter (3,3 V) an die Programmier-Pins, GPIO0 beim Einschalten auf GND (Anleitung im Repository <a href="${FIRMWARE_URL}/tree/main/nspanel" target="_blank" rel="noreferrer">ha-haus-display</a>). Danach kommen Updates über das Netz.${ns && ns.version ? "" : " Noch keine NSPanel-Firmware aus GitHub geladen."}</small>${ns && ns.version ? flashRow(ns, "haus-nspanel", "NSPanel-Firmware", S.ok) : ""}`;
+  return warn + disp + nsp;
 }
 
 function devState(x) {
@@ -254,7 +270,7 @@ function devicesHTML(ctx, D) {
     const key = x.flow_id ? `flow:${x.flow_id}` : `entry:${x.entry_id}`;
     const adopt = x.flow_id || !x.allowed
       ? `<button class="pbtn sm" data-act="s-disp-adopt" ${x.flow_id ? `data-flow="${esc(x.flow_id)}"` : `data-entry="${esc(x.entry_id)}"`} ${W.busy ? "disabled" : ""}>${W.busy === key ? "Übernehme …" : `${icon("mdi:check")}Übernehmen`}</button>` : "";
-    const fwv = W.firmware && W.firmware.version;
+    const fwv = x.fw !== undefined ? x.fw : W.firmware && W.firmware.version;  // je Gerät die passende Firmware (NSPanel eigene)
     const upd = !(x.update && x.entry_id && fwv) ? "" : x.ota && x.online
       ? `<button class="pbtn sm" data-act="s-disp-update" data-dev="${esc(x.name)}" ${W.busy ? "disabled" : ""}>${W.busy === `upd:${x.name}` ? "Update läuft …" : `${icon("mdi:update")}Update auf ${esc(fwv)}`}</button>`
       : `<small class="dupd warn">${x.ota ? `Update auf ${esc(fwv)}, sobald das Gerät online ist` : `Firmware ${esc(fwv)} einmal per USB installieren (Schritt 1), danach kommen Updates über das Netz`}</small>`;
@@ -275,10 +291,9 @@ function wizardHTML(ctx, D) {
   return `<details class="sadv dwiz"${W.open ? " open" : ""}><summary data-act="s-disp-wiz">${icon("mdi:auto-fix")}Neues Display einrichten${icon("mdi:chevron-down", "chev")}</summary>
     <div class="dstep"><span class="dnum">1</span><div class="dbody"><b>Firmware aufspielen</b>
       <small>Display per USB-C an diesen Computer anschließen, „Firmware installieren“ wählen und den Anschluss aussuchen (meist „USB Serial“ oder „CH340“). Für alle Displays gleich, nichts anzupassen.</small>
-      <div class="dw-flash">${flashHTML(W)}</div>
-      <small>Sonoff NSPanel als Alarm-Panel: eigene Firmware <code>haus-nspanel</code>, einmal per USB-Seriell-Adapter flashen (Anleitung im Repository <a href="${FIRMWARE_URL}/tree/main/nspanel" target="_blank" rel="noreferrer">ha-haus-display</a>), danach weiter mit Schritt 3.</small></div></div>
+      <div class="dw-flash">${flashHTML(W)}</div></div></div>
     <div class="dstep"><span class="dnum">2</span><div class="dbody"><b>WLAN</b>
-      <small>Fragt der Installationsdialog direkt nach dem Flashen ab. Ohne Flashen aus dem Browser: mit dem WLAN-Hotspot <code>haus-display-…</code> des Geräts verbinden und dort das WLAN wählen.</small></div></div>
+      <small>Fragt der Installationsdialog direkt nach dem Flashen ab. Ohne Flashen aus dem Browser: mit dem WLAN-Hotspot <code>haus-display-…</code> (NSPanel: <code>haus-nspanel-…</code>) des Geräts verbinden und dort das WLAN wählen.</small></div></div>
     <div class="dstep"><span class="dnum">3</span><div class="dbody"><b>Übernehmen und zuordnen</b>
       <small>Home Assistant findet das Gerät im Netz. „Übernehmen“ fügt es zu ESPHome hinzu und erlaubt ihm, Aktionen auszuführen (für Tipps wie Gute Nacht); danach einem Display zuordnen – das speichert sofort (mit allen offenen Änderungen) ${instant()} und die Inhalte kommen gleich.</small>
       <div class="ddevs">${devicesHTML(ctx, D)}</div>
@@ -307,8 +322,8 @@ async function loadDevices(ctx) {
   try { res = await ctx._hass.callWS({ type: `${DOMAIN}/display_devices` }); } catch (err) { return; }
   const sig = JSON.stringify(res);
   if (sig === W.sig) return;
-  const fwChanged = W.firmware === undefined || JSON.stringify(W.firmware) !== JSON.stringify(res.firmware);
-  W.sig = sig; W.devices = res.devices || []; W.firmware = res.firmware || null;
+  const fwChanged = W.firmware === undefined || JSON.stringify([W.firmware, W.firmwareNs]) !== JSON.stringify([res.firmware, res.firmware_nspanel || null]);
+  W.sig = sig; W.devices = res.devices || []; W.firmware = res.firmware || null; W.firmwareNs = res.firmware_nspanel || null;
   refreshWizard(ctx, fwChanged);
 }
 
@@ -319,7 +334,7 @@ function refreshWizard(ctx, flash = false) {
   const f = flash && R && R.querySelector(".dw-flash");
   if (f) f.innerHTML = flashHTML(W);
   const st = R && R.querySelector(".dfw-st");
-  if (st) st.innerHTML = fwStateHTML(W.firmware);
+  if (st) st.innerHTML = fwRowsHTML(ctx);
   const fb = R && R.querySelector("[data-act=s-disp-fwcheck]");
   if (fb) fb.disabled = !!W.fwBusy;
   if (R) R.querySelectorAll(".dwiz [data-act=s-disp-ip]").forEach((b) => { b.disabled = !!W.busy; });
@@ -356,9 +371,13 @@ async function checkFirmware(ctx) {
   W.firmware = { ...(W.firmware || {}), busy: true };
   refreshWizard(ctx, true);
   try {
-    const before = W.firmware.version, r = await ctx._hass.callWS({ type: `${DOMAIN}/display_firmware_check` });
-    W.firmware = r;
-    ctx._toast(r.error ? `Keine Firmware geladen: ${r.error}` : r.version && r.version !== before ? `Firmware ${r.version} geladen` : `Firmware ${r.version} ist aktuell`);
+    const before = W.firmware.version, nsBefore = W.firmwareNs && W.firmwareNs.version;
+    const r = await ctx._hass.callWS({ type: `${DOMAIN}/display_firmware_check` });
+    const { nspanel, ...disp } = r;
+    W.firmware = disp;
+    if (nspanel !== undefined) W.firmwareNs = nspanel;
+    const nsNeu = nspanel && nspanel.version && nspanel.version !== nsBefore ? `, NSPanel-Firmware ${nspanel.version} geladen` : "";
+    ctx._toast((r.error ? `Keine Firmware geladen: ${r.error}` : r.version && r.version !== before ? `Firmware ${r.version} geladen` : `Firmware ${r.version} ist aktuell`) + nsNeu);
   } catch (err) {
     ctx._toast(`Keine Firmware geladen: ${err && err.message ? err.message : err}`);
   }

@@ -98,9 +98,9 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - Wanddisplay: `display.py` Schnittstelle (`PROTOCOL`, `DISPLAY_ICONS`), Konstanten, Hilfen, Bereinigen; `display_hub.py`
   (`DisplayHub`: Auslöser, Push) mit Mixins `display_daten.py` (Daten sammeln), `display_inhalte.py` (Seiten, Kacheln),
   `display_meldungen.py` (Wecken, Popups, Klingel), `display_musik.py` (Seite und Kachel Musik), `display_tippen.py` (Tippen, PIN), `display_nspanel.py` (NSPanel als Alarm-Panel: nur Bereich `panel`,
-  Ziele `np:*`, typ `nspanel`, nie Firmware-Updates); `display_setup.py` Einrichten/Flashen,
+  Ziele `np:*`, typ `nspanel`, eigene Firmware-Releases `nspanel-v*`); `display_setup.py` Einrichten/Flashen,
   `update.py` Firmware-Update je Display,
-  `firmware.py` Firmware aus GitHub-Releases (prüfen, laden, zwischenspeichern, ausliefern)
+  `firmware.py` Firmware aus GitHub-Releases (prüfen, laden, zwischenspeichern, ausliefern; je `Art`: Haus Display `v*`, NSPanel `nspanel-v*`)
 
 Frontend (`frontend/`):
 - `karten-loader.js` läuft auf jeder HA-Seite (klein halten!), meldet `haus-raum-card`/`haus-hausschnitt-card` an

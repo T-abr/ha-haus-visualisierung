@@ -8,6 +8,7 @@ from test_alarmanlage import AL, _alarmo
 from test_push import _setup, _tick
 
 from custom_components.haus_visualisierung import pin as pn
+from custom_components.haus_visualisierung.display import PROTOCOL
 from custom_components.haus_visualisierung.display import sanitize_displays
 from custom_components.haus_visualisierung.display_nspanel import NP_KOMP, NP_SEITEN
 
@@ -139,10 +140,41 @@ async def test_nspanel_ablauf(hass: HomeAssistant) -> None:
     assert panel()["seite"] == "alarm"
 
 
-async def test_nspanel_kein_firmware_update(hass: HomeAssistant, hass_ws_client) -> None:
-    """Das NSPanel bekommt nie die Firmware des 4"-Displays."""
+async def test_nspanel_eigene_firmware(hass: HomeAssistant, hass_ws_client) -> None:
+    """Das NSPanel bekommt nur seine eigene Firmware (Releases nspanel-v…), nie die des 4"-Displays."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    hass.config.internal_url = "http://10.0.0.2:8123"
     await _panel(hass)
+    entry = hass.config_entries.async_entries("esphome")[0]
+    dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, connections={(dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:a1:b2:c3")},
+                                           name="Haus NSPanel", sw_version="0.1.0 (ESPHome 2026.12.0)")
+    disp = hass.data[DOMAIN]["firmware_store"]  # neuere Firmware des Haus Displays: zählt fürs NSPanel nicht
+    disp.meta, disp.md5 = {"version": "9.0.0", "protokoll": PROTOCOL}, "f" * 32
+    disp._publish()
     ws = await hass_ws_client(hass)
     await ws.send_json({"id": 1, "type": f"{DOMAIN}/display_devices"})
-    devs = {d["name"]: d for d in (await ws.receive_json())["result"]["devices"]}
-    assert devs[DEV]["typ"] == "nspanel" and devs[DEV]["update"] is False
+    res = (await ws.receive_json())["result"]
+    dev = {d["name"]: d for d in res["devices"]}[DEV]
+    assert dev["typ"] == "nspanel" and dev["update"] is False and dev["fw"] is None and "firmware_nspanel" in res
+
+    nsp = hass.data[DOMAIN]["firmware_store_nspanel"]  # wie aus GitHub geladen
+    nsp.meta, nsp.md5 = {"version": "0.2.0", "protokoll": PROTOCOL}, "0123456789abcdef0123456789abcdef"
+    nsp._publish()
+    await ws.send_json({"id": 2, "type": f"{DOMAIN}/display_devices"})
+    dev = {d["name"]: d for d in (await ws.receive_json())["result"]["devices"]}[DEV]
+    assert dev["update"] is True and dev["fw"] == "0.2.0"
+
+    await _tick(hass, 31)
+    eid = er.async_get(hass).async_get_entity_id("update", DOMAIN, f"haus_display_firmware_{DEV}")
+    assert eid
+    st = hass.states.get(eid)
+    assert st.attributes["installed_version"] == "0.1.0" and st.attributes["latest_version"] == "0.2.0"
+    assert st.attributes["title"] == "Haus NSPanel"
+
+    calls = async_mock_service(hass, "esphome", "haus_nspanel_a1b2c3_haus_update")
+    await hass.services.async_call("update", "install", {"entity_id": eid}, blocking=True)
+    assert len(calls) == 1
+    assert calls[0].data["adresse"] == "http://10.0.0.2:8123/haus_visualisierung_firmware_nspanel/0.2.0/haus-nspanel.ota.bin"
+    assert calls[0].data["pruefsumme"] == "0123456789abcdef0123456789abcdef"

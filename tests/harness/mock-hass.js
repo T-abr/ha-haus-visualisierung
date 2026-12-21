@@ -442,7 +442,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       }
       if (msg.type.endsWith("/display_devices")) {
         const own = Object.fromEntries(((layout.displays) || []).filter((d) => d.device).map((d) => [d.device, d.id]));
-        return { devices: api.dispDevices.map((x) => ({ ...x, display: own[x.name] || null })), firmware: api.dispFirmware, service: "haus_daten" };
+        return { devices: api.dispDevices.map((x) => ({ ...x, display: own[x.name] || null })), firmware: api.dispFirmware, firmware_nspanel: api.dispFirmwareNs, service: "haus_daten" };
       }
       // Musik (musik.py): Player (null = Erkennung im Panel) und Favoriten, gesetzt von den Tests
       if (msg.type.endsWith("/musik")) { api.log.push(["ws", "musik", msg]); return { players: api.musikPlayers || null, favs: api.musikFavs || [], fav_info: api.musikInfo || {} }; }
@@ -450,7 +450,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       if (msg.type.endsWith("/display_firmware_check")) {
         api.log.push(["ws", "display_firmware_check", msg]);
         api.dispFirmware = { ...api.dispFirmware, ...(api.dispFirmwareNext || {}), checked: Math.round(Date.now() / 1000) };
-        return api.dispFirmware;
+        return { ...api.dispFirmware, nspanel: api.dispFirmwareNs };
       }
       if (msg.type.endsWith("/display_update")) { api.log.push(["ws", "display_update", msg]); return { ok: true, version: api.dispFirmware.version }; }
       if (msg.type.endsWith("/display_adopt")) {
@@ -722,6 +722,8 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       release: "https://github.com/T-abr/ha-haus-display/releases/tag/v0.2.0",
       manifest: "/haus_visualisierung_firmware/0.2.0/manifest.json", bin: "/haus_visualisierung_firmware/0.2.0/haus-display.factory.bin" },
     dispFirmwareNext: null,
+    // NSPanel-Firmware (eigene Releases nspanel-v…), null = noch keine geladen
+    dispFirmwareNs: null,
     alarmSnap: (() => { try { const s = JSON.parse(sessionStorage.getItem("hv-alarms")); if (s) return s; } catch (e) { /* neu */ } return { rev: 0, alarms: {}, log: [], today: { alarm: 0, warn: 0, info: 0 }, mode: { mode: "zuhause", since: 0, by: "Automatik", panel: null, sync: false, code: false } }; })(),
     mold: MOLD,
     flow: FLOW,
