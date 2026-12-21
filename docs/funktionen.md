@@ -405,8 +405,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   PIN, Alarm). Die Seite folgt der Alarmanlage (Alarmo); „Abwesend“/„Nacht“ schalten scharf, offene Sensoren erscheinen
   als Liste mit „Tor zu“ und „Trotzdem“, „Unscharf“ fragt die PIN der Visu (mit Sperre nach Fehlversuchen). Der Summer
   piept im Countdown (die letzten 10 s schneller), in der Eingangsverzögerung und beim Alarm, dazu Klick, OK- und
-  Fehlerton. Garagentor (Abdeckung oder Taster/Schalter, wahlweise mit Torkontakt) auf/zu am Panel, gesperrt solange
-  scharf; „Sirene aus“ im Alarm. Die beiden Tasten schalten je eine wählbare Entität (z. B. die eigenen Relais „Relais 1/2“
+  Fehlerton. Garagentor (Abdeckung oder Taster/Schalter, wahlweise mit Torkontakt) auf/zu am Panel, auch
+  wenn scharf (das Panel hängt in der Garage); „Sirene aus“ im Alarm. Die beiden Tasten schalten je eine wählbare Entität (z. B. die eigenen Relais „Relais 1/2“
   oder das Tor), die Temperatur des Panels steht auf der Startseite und ist ein eigener Sensor. Zuordnen und
   Einstellungen wie bei den Wanddisplays (Typ „NSPanel“); das erste Flashen geht per USB-Seriell, die Nextion-Datei lädt
   der Knopf „Anzeige laden“. Firmware-Updates des 4"-Displays gehen nie an ein NSPanel.

@@ -102,13 +102,13 @@ async def test_nspanel_ablauf(hass: HomeAssistant) -> None:
     assert p["seite"] == "countdown" and p["piep"] == "ausgang" and p["ges"] == 30 and 0 < p["zahl"] <= 30
     assert p["j"]["j_tor"] == 100 and p["ton"][1] == "ok"
 
-    # Scharf: Tor ist gesperrt (Fehlerton, kein Schalten), auch über die Taste
+    # Scharf: Tor geht weiter (Panel hängt in der Garage), am Knopf und über die Taste, ohne Fehlerton
     hass.states.async_set(AL, "armed_away", {**hass.states.get(AL).attributes})
     await _tick(hass)
-    n = panel()["ton"][0]
+    ton = panel()["ton"]
     await tap(_ziel("scharf", "b_tor"))
     await tap("np:taste:r")
-    assert len(covers) == 2 and panel()["ton"] == [n + 2, "fehler"] and panel()["seite"] == "scharf"
+    assert len(covers) == 4 and panel()["ton"] == ton and panel()["seite"] == "scharf"
 
     # Unscharf mit PIN: falsch → Meldung, richtig → disarm
     monitor.book.pin = pn.make_hash("1234")

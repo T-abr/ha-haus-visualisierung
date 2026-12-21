@@ -4,7 +4,7 @@ Die Oberfläche ist eine fertige Nextion-Datei (``nspanel/alarm.tft``) mit sechs
 Bereich ``panel`` (DISPLAY_PROTOKOLL.md, Abschnitt „NSPanel“): welche Seite, alle Texte, Balken, Countdown, Töne und
 Helligkeit. Die Seite folgt der Alarmanlage (``Alarmanlage.main()``):
 
-- ``unscharf`` / ``scharf``: Zustand, Hausmodus, Uhrzeit, Garagentor (Knopf auf/zu, gesperrt solange scharf),
+- ``unscharf`` / ``scharf``: Zustand, Hausmodus, Uhrzeit, Garagentor (Knopf auf/zu, auch scharf: das Panel hängt in der Garage),
   Temperatur am Panel, was noch offen ist; „Abwesend“/„Nacht“ schalten scharf, „Unscharf“ öffnet das PIN-Feld
 - ``offen``: Alarmo lehnt wegen offener Sensoren ab → Liste, „Tor zu“, „Trotzdem“ (``force``), „Abbrechen“
 - ``countdown``: Ausgangsverzögerung mit Torzustand; „Abbrechen“ schaltet ohne PIN unscharf
@@ -236,9 +236,7 @@ class NSPanelMixin:
             return
         S["bis"] = time.time() + NP_SICHT_S
         if komp == "b_tor":
-            if is_armed(z) or z in ("arming", "pending", "triggered"):
-                self._np_ton(S, "fehler")  # solange scharf: Tor gesperrt
-            elif not await self._np_tor_tun(d, "toggle"):
+            if not await self._np_tor_tun(d, "toggle"):
                 self._np_ton(S, "fehler")
         elif komp == "b_torzu":
             if not await self._np_tor_tun(d, "close"):
@@ -316,12 +314,12 @@ class NSPanelMixin:
             self._np_ton(S, "ok" if res.get("ok") else "fehler")
 
     async def _np_taste(self, d: dict, S: dict, seite: str, z: str) -> None:
-        """Taste unter der Anzeige: schaltet die eingestellte Entität; ist es das Tor, gilt dieselbe Sperre wie am Knopf."""
+        """Taste unter der Anzeige: schaltet die eingestellte Entität; das Tor schaltet wie der Knopf."""
         eid = d["np"]["taste_l" if seite == "l" else "taste_r"]
         if not eid:
             return
         if eid == d["np"]["tor"]:
-            if is_armed(z) or z in ("arming", "pending", "triggered") or not await self._np_tor_tun(d, "toggle"):
+            if not await self._np_tor_tun(d, "toggle"):
                 self._np_ton(S, "fehler")
             return
         svc = tap_service(eid, self.hass.states.get(eid))
