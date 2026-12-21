@@ -441,7 +441,9 @@ Das Sonoff NSPanel EU (3,5", Nextion 480×320) läuft mit der Firmware `haus-nsp
 Oberfläche ist die fertige Nextion-Datei `nspanel/alarm.tft` (sechs Seiten); Gerätenamen beginnen mit `haus-nspanel`.
 Das Display ist in den Einstellungen als „NSPanel“ zugeordnet (`typ: "nspanel"`) und bekommt nur zwei Bereiche über
 dieselbe Aktion `haus_daten`: `protokoll` (wie oben) und `panel`. Alle anderen Bereiche und Firmware-Updates des
-4"-Displays gehen nie an ein NSPanel.
+4"-Displays gehen nie an ein NSPanel. Firmware-Updates kommen wie beim 4"-Display über `haus_update` (Adresse, MD5), aber
+aus den eigenen Releases `nspanel-vX.Y.Z` (Dateien `haus-nspanel.factory.bin`/`.ota.bin`, `manifest.json`, `firmware.json`
+mit `protokoll` = `np::PROTOKOLL` aus `nspanel/nspanel.h`), ausgeliefert unter `/haus_visualisierung_firmware_nspanel/<version>/`.
 
 ```json
 {"seite": "countdown", "t": {"t_count": "27", "t_art": "Abwesend", "t_tor": "Tor geschlossen"}, "j": {"j_count": 90, "j_tor": 0},

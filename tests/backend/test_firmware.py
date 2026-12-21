@@ -8,28 +8,29 @@ from test_push import _setup
 
 from custom_components.haus_visualisierung.const import DOMAIN
 from custom_components.haus_visualisierung.display import PROTOCOL
-from custom_components.haus_visualisierung.firmware import RELEASES_URL, URL, FirmwareStore, read_all
+from custom_components.haus_visualisierung.firmware import NSPANEL, RELEASES_URL, URL, FirmwareStore, read_all
 
 DL = "https://github.com/T-abr/ha-haus-display/releases/download"
 
 
-def _release(version: str, protokoll: int = PROTOCOL, bad: str = "", digest: bool = True) -> tuple[dict, dict[str, bytes]]:
-    """Release wie vom Workflow „Firmware bauen“: Dateien und firmware.json mit Prüfsummen."""
+def _release(version: str, protokoll: int = PROTOCOL, bad: str = "", digest: bool = True,
+             stem: str = "haus-display", tag: str = "v") -> tuple[dict, dict[str, bytes]]:
+    """Release wie vom Workflow „Firmware bauen“ (bzw. „NSPanel bauen“): Dateien und firmware.json mit Prüfsummen."""
     files = {
         "manifest.json": json.dumps({"name": "Haus Display", "version": version, "builds": [{"chipFamily": "ESP32-S3",
-                                     "parts": [{"path": "haus-display.factory.bin", "offset": 0}]}]}).encode(),
-        "haus-display.factory.bin": b"\xe9" + version.encode() * 50,
-        "haus-display.ota.bin": b"\xe9ota" + version.encode() * 20,
+                                     "parts": [{"path": f"{stem}.factory.bin", "offset": 0}]}]}).encode(),
+        f"{stem}.factory.bin": b"\xe9" + version.encode() * 50,
+        f"{stem}.ota.bin": b"\xe9ota" + version.encode() * 20,
     }
     meta = {"version": version, "protokoll": protokoll, "commit": "abc1234",
             "dateien": {n: {"groesse": len(b), "sha256": hashlib.sha256(b).hexdigest()} for n, b in files.items()}}
     if bad:
         files[bad] = files[bad] + b"kaputt"
     files["firmware.json"] = json.dumps(meta).encode()
-    assets = [{"name": n, "browser_download_url": f"{DL}/v{version}/{n}",
+    assets = [{"name": n, "browser_download_url": f"{DL}/{tag}{version}/{n}",
                **({"digest": f"sha256:{hashlib.sha256(b).hexdigest()}"} if digest and n != "firmware.json" and not bad else {})}
               for n, b in files.items()]
-    return {"tag_name": f"v{version}", "draft": False, "prerelease": False, "html_url": f"https://github.com/x/releases/v{version}",
+    return {"tag_name": f"{tag}{version}", "draft": False, "prerelease": False, "html_url": f"https://github.com/x/releases/v{version}",
             "body": "Neu: Seite Wetter", "assets": assets}, files
 
 
@@ -70,7 +71,7 @@ async def test_firmware_from_github(hass: HomeAssistant, aioclient_mock, hass_ws
     # Nichts Neueres: nur die Liste und firmware.json der unpassenden 0.12.0, keine Firmware-Dateien
     _mock(aioclient_mock, (r11, f11), (r12, f12))
     assert (await store.async_check())["version"] == "0.11.0"
-    assert [str(c[1]).rsplit("/", 1)[-1] for c in aioclient_mock.mock_calls] == ["releases?per_page=20", "firmware.json"]
+    assert [str(c[1]).rsplit("/", 1)[-1] for c in aioclient_mock.mock_calls] == ["releases?per_page=50", "firmware.json"]
 
     # Neuere Version mit falscher Prüfsumme: Fehler, die bisherige bleibt
     r111, f111 = _release("0.11.1", bad="haus-display.ota.bin")
@@ -144,3 +145,33 @@ async def test_firmware_read_all_chunks() -> None:
 
     assert len(await _Resp.content.read(len(body) + 1)) < len(body)
     assert await read_all(_Resp()) == body
+
+
+async def test_firmware_nspanel_getrennt(hass: HomeAssistant, aioclient_mock, hass_client, tmp_path) -> None:
+    """NSPanel-Releases (nspanel-v…) und die des Haus Displays (v…) liegen im selben Repository, jede Firmware nimmt nur ihre."""
+    await _setup(hass)
+    disp: FirmwareStore = hass.data[DOMAIN]["firmware_store"]
+    nsp: FirmwareStore = hass.data[DOMAIN]["firmware_store_nspanel"]
+    disp.dir, nsp.dir = tmp_path / "firmware", tmp_path / "firmware-nspanel"
+    rd, fd = _release("0.16.0")
+    rn, fn = _release("0.2.0", stem="haus-nspanel", tag="nspanel-v")
+    rn9, fn9 = _release("9.0.0", stem="haus-nspanel", tag="nspanel-v", protokoll=PROTOCOL + 1)
+    _mock(aioclient_mock, (rn9, fn9), (rn, fn), (rd, fd))
+    assert (await disp.async_check())["version"] == "0.16.0"
+    res = await nsp.async_check()
+    assert res["version"] == "0.2.0" and res["error"] is None and "9.0.0" in res["note"]
+    assert res["manifest"] == f"{NSPANEL.url}/0.2.0/manifest.json" and res["bin"].endswith("/haus-nspanel.factory.bin")
+    assert hass.data[DOMAIN]["firmware"] == "0.16.0" and hass.data[DOMAIN]["firmware_nspanel"] == "0.2.0"
+    assert hass.data[DOMAIN]["firmware_nspanel_md5"] == hashlib.md5(fn["haus-nspanel.ota.bin"]).hexdigest()
+
+    client = await hass_client()
+    r = await client.get(f"{NSPANEL.url}/0.2.0/haus-nspanel.ota.bin")
+    assert r.status == 200 and await r.read() == fn["haus-nspanel.ota.bin"]
+    assert (await client.get(f"{NSPANEL.url}/0.2.0/haus-display.ota.bin")).status == 404
+    assert (await client.get(f"{URL}/0.16.0/haus-nspanel.ota.bin")).status == 404
+
+    # Nur Releases des Haus Displays: das NSPanel findet keine
+    neu = FirmwareStore(hass, NSPANEL)
+    neu.dir = tmp_path / "leer"
+    _mock(aioclient_mock, (rd, fd))
+    assert (await neu.async_check())["error"] == "Noch keine NSPanel-Firmware veröffentlicht"

@@ -63,10 +63,11 @@ def _meldungen(data: dict) -> dict | None:
 
 
 def _displays(hass: HomeAssistant, data: dict) -> dict:
-    fw = data.get("firmware_store")
+    fw, nsp = data.get("firmware_store"), data.get("firmware_store_nspanel")
     hub = data.get("displays")
     return {
         "firmware": fw.status() if fw else None,
+        "firmware_nspanel": nsp.status() if nsp else None,
         "geraete": list_devices(hass),
         # je Display: Anzahl Bereiche des letzten Push (zeigt, ob überhaupt Daten fließen)
         "inhalte": {dev: len(items) for dev, items in (getattr(hub, "_sent", None) or {}).items()},

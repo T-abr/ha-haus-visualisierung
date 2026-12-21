@@ -34,7 +34,7 @@ from .const import (
 from .display import SERVICE_TAP
 from .display_hub import DisplayHub
 from .display_setup import list_devices
-from .firmware import FirmwareStore, FirmwareView
+from .firmware import ART, DISPLAY, NSPANEL, FirmwareStore, FirmwareView, store_key
 from .backup import BackupBook
 from .clients import ClientBook
 from .fotos import FotoView, PhotoAlbum
@@ -95,10 +95,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, callback(lambda _e: tausch.async_stop()))
 
     # Wanddisplays: zuletzt aus GitHub geladene Firmware (Flashen aus dem Browser, Update über das Netz)
-    firmware = FirmwareStore(hass)
-    await firmware.async_load()
-    data["firmware_store"] = firmware
-    hass.http.register_view(FirmwareView())
+    # (Haus Display und NSPanel getrennt, je eigene Releases)
+    for art in ART.values():
+        firmware = FirmwareStore(hass, art)
+        await firmware.async_load()
+        data[store_key(art)] = firmware
+        hass.http.register_view(FirmwareView(art))
 
     # Klingel-Standbilder für die Zeitleiste (nur angemeldet bzw. per signierter Adresse)
     hass.http.register_view(KlingelBildView())
@@ -178,9 +180,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN]["fotos"] = fotos
     entry.async_on_unload(fotos.async_stop)
     # Display-Firmware: Releases von ha-haus-display regelmäßig prüfen, solange es ein Display oder Gerät gibt
-    fw_store: FirmwareStore = hass.data[DOMAIN]["firmware_store"]
-    fw_store.async_start(lambda: bool(hub.displays or list_devices(hass)))
-    entry.async_on_unload(fw_store.async_stop)
+    # (NSPanel-Firmware nur, wenn es ein NSPanel gibt)
+    def _nspanel() -> bool:
+        return any(d.get("typ") == "nspanel" for d in (*hub.displays, *list_devices(hass)))
+
+    for art, wanted in ((DISPLAY, lambda: bool(hub.displays or list_devices(hass))), (NSPANEL, _nspanel)):
+        fw_store: FirmwareStore = hass.data[DOMAIN][store_key(art)]
+        fw_store.async_start(wanted)
+        entry.async_on_unload(fw_store.async_stop)
     # Grundriss: nicht mehr genutzte Bilder beim Start aufräumen
     hass.async_add_executor_job(grundriss_cleanup, grundriss_dir(hass), hass.data[DOMAIN]["store"].data)
     # Hausmodus (select.hausmodus) und Anzahl aktiver Meldungen (sensor.haus_alarme_aktiv)
