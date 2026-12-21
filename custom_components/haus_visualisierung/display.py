@@ -291,6 +291,18 @@ def sanitize_custom(raw: Any) -> list[dict]:
     return out
 
 
+def sanitize_np(raw: Any) -> dict:
+    """Einstellungen des NSPanels: Garagentor, Torkontakt, Sirene, was die beiden Tasten schalten, Töne."""
+    r = raw if isinstance(raw, dict) else {}
+
+    def ent(k: str) -> str:
+        v = r.get(k)
+        return v if isinstance(v, str) and ENTITY_RE.match(v) else ""
+
+    return {"tor": ent("tor"), "kontakt": ent("kontakt"), "sirene": ent("sirene"), "taste_l": ent("taste_l"),
+            "taste_r": ent("taste_r"), "toene": r.get("toene", True) is not False, "klick": r.get("klick", True) is not False}
+
+
 def sanitize_displays(raw: Any) -> list[dict]:
     """Einstellungen je Display prüfen (für store.sanitize)."""
     out, ids, devices = [], set(), set()
@@ -346,6 +358,9 @@ def sanitize_displays(raw: Any) -> list[dict]:
             "motion": d["motion"] if isinstance(d.get("motion"), str) and ENTITY_RE.match(d["motion"]) else "",
             # Kurze Meldungen als Popup mit „OK“ (Firmware ab 0.9.0)
             "popup": d.get("popup", True) is not False,
+            # Sonoff NSPanel als Alarm-Panel (display_nspanel.py): ergibt sich aus dem Gerät haus-nspanel-…
+            "typ": "nspanel" if dev.startswith("haus-nspanel") or (not dev and d.get("typ") == "nspanel") else "",
+            "np": sanitize_np(d.get("np")),
         })
     return out
 

@@ -435,6 +435,36 @@ Höchstens 8 Punkte in `p`, `mehr` = weitere. Gruppen und Reihenfolge wie im Pan
 `f` Farbe, `t` Text. Die Firmware zeigt so viele, wie unter Meldungen und Geräten noch Platz ist. Neu abgefragt nach
 15 s bei Tür, Klingel, Erkennung oder Alarm, sonst alle 5 Minuten.
 
+## NSPanel als Alarm-Panel (Firmware `haus-nspanel`)
+
+Das Sonoff NSPanel EU (3,5", Nextion 480×320) läuft mit der Firmware `haus-nspanel.yaml` aus ha-haus-display. Die
+Oberfläche ist die fertige Nextion-Datei `nspanel/alarm.tft` (sechs Seiten); Gerätenamen beginnen mit `haus-nspanel`.
+Das Display ist in den Einstellungen als „NSPanel“ zugeordnet (`typ: "nspanel"`) und bekommt nur zwei Bereiche über
+dieselbe Aktion `haus_daten`: `protokoll` (wie oben) und `panel`. Alle anderen Bereiche und Firmware-Updates des
+4"-Displays gehen nie an ein NSPanel.
+
+```json
+{"seite": "countdown", "t": {"t_count": "27", "t_art": "Abwesend", "t_tor": "Tor geschlossen"}, "j": {"j_count": 90, "j_tor": 0},
+ "zahl": 27, "ges": 30, "piep": "ausgang", "ton": [4, "ok"], "hell": 80, "ruhe": 20, "ruhe_s": 300, "toene": true, "klick": true}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `seite` | `unscharf`, `scharf`, `offen`, `countdown`, `pin`, `alarm` (Seite 0–5 der Nextion-Datei) |
+| `t` | Texte je Komponente (`t_…`, Name wie in der Nextion-Datei), UTF-8; die Firmware wandelt nach ISO-8859-1, `\n` = Zeilenumbruch |
+| `j` | Balken je Komponente (`j_…`), 0–100 |
+| `zahl`, `ges` | Countdown in Sekunden und Gesamtdauer; die Firmware zählt selbst jede Sekunde weiter (`t_count`, `j_count`; auf `pin` als m:ss) |
+| `piep` | Ton im Sekundentakt: `ausgang` (Ausgangsverzögerung, die letzten 10 s schneller), `eingang` (Eingangsverzögerung), `alarm` (alle 2 s), `""` = still |
+| `ton` | `[n, art]` einmaliger Ton, wenn sich `n` ändert: `ok`, `fehler` |
+| `hell`, `ruhe`, `ruhe_s` | Helligkeit in %, nach `ruhe_s` Sekunden ohne Berührung `ruhe`; bei Countdown, PIN, Alarm und offenen Sensoren immer `hell` |
+| `toene`, `klick` | Summer an/aus; kurzer Klick bei Berührung und Tasten |
+
+Tipps kommen über `display_tap` mit `np:<seite>:<komponente>` (Seite 0–5, Komponente = Nummer in der Nextion-Datei,
+also Anlegereihenfolge) und `np:taste:l` bzw. `np:taste:r` für die beiden Tasten unter der Anzeige. Die Relais der
+Tasten sind eigene Schalter-Entitäten („Relais 1/2“, 230 V); welche Entität eine Taste schaltet, steht in den
+Einstellungen (z. B. ein Relais oder das Garagentor). Die Temperatur des Panels ist ein eigener Sensor („Temperatur“,
+mit Korrektur-Zahl) und steht auf den Seiten unscharf/scharf.
+
 ## Dienst `haus_visualisierung.display_tap`
 
 ```yaml
@@ -468,6 +498,7 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `musik:leiser`, `musik:lauter` | Lautstärke um 2 % (ab 5.2.0, Knöpfe − / + ab Firmware 0.15.1) |
 | `musik:fav:<i>` | Favorit `i` aus `musik.f` auf dem gewählten Player abspielen |
 | `lueftung` | Lüftung Normal ↔ Intensiv (Knopf in der Detailansicht eines Raums) |
+| `np:<seite>:<komponente>`, `np:taste:l\|r` | nur NSPanel: Knopf der Nextion-Seite bzw. Taste unter der Anzeige (Abschnitt „NSPanel als Alarm-Panel“) |
 | `hallo` | Gerät ist (neu) verbunden: alle Bereiche neu schicken; nicht zugeordnetes Gerät bekommt `protokoll` = `""` |
 
 Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
@@ -479,6 +510,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (NSPanel EU als Alarm-Panel: Bereich `panel`, Ziele `np:*`) | ab der nächsten Version | haus-nspanel ab 0.1.0 |
 | 1 (Musik: großes Cover mit Akzentfarbe, Fortschritt, Lautstärke − / +, Blatt mit Favoriten und Playern samt Gruppen; `pos`/`dur`/`farbe`/`pl`, Ziele `musik:wahl`/`leiser`/`lauter`) | ab 5.2.0 | ab 0.15.1 |
 | 1 (Dock wie am Handy: feste Plätze und „Mehr“, `dock_n`/`dock` in `einstellungen`) | ab 4.5.0 | ab 0.14.0 |
 | 1 (Seite „Musik“, Kachel `musik`, Lautstärke `wa: "vol"`, Ziele `musik:*`) | ab 4.4.0 | ab 0.13.0 |

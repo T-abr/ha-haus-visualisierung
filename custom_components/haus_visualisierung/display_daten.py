@@ -251,7 +251,7 @@ class DatenMixin:
                 self._hourly["at"] = time.time()
                 self._fetch("hourly", lambda: self._load_hourly(eid))
         L = self._los
-        if any("haus" in d["pages"] for d in self.displays) and (
+        if any("haus" in d["pages"] or d.get("typ") == "nspanel" for d in self.displays) and (
                 time.time() - L["at"] > LOS_TTL or (L["due"] and time.time() >= L["due"])):
             L["at"], L["due"] = time.time(), 0.0
             self._fetch("los", self._load_los)

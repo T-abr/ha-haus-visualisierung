@@ -32,7 +32,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     @callback
     def _sync(_now: Any = None) -> None:
-        devs = {d["name"]: d for d in list_devices(hass) if d["entry_id"]}
+        # NSPanel: eigene Firmware, nicht aus den Releases des Haus Displays
+        devs = {d["name"]: d for d in list_devices(hass) if d["entry_id"] and d.get("typ") != "nspanel"}
         new = [HausDisplayFirmware(hass, d["name"], d["entry_id"]) for n, d in devs.items() if n not in known]
         for ent in new:
             known[ent.device] = ent

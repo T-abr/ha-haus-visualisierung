@@ -35,7 +35,8 @@ def test_sanitize() -> None:
     assert a == {"id": "flur_oben", "name": "Flur Oben", "pages": ["start", "klima", "haus"], "dock_n": 5, "dock": ["haus", "eigen:1"], "tiles": ["pv_jetzt", "entity:light.flur"],
                  "hint": False, "bright_day": 100, "bright_night": 0, "wake": True, "device": "", "custom": [],
                  "saver": False, "saver_min": 5, "saver_bright": 20, "bell": True, "alarm": True,
-                 "area": "", "motion": "", "popup": True}
+                 "area": "", "motion": "", "popup": True, "typ": "",
+                 "np": {"tor": "", "kontakt": "", "sirene": "", "taste_l": "", "taste_r": "", "toene": True, "klick": True}}
     assert b["id"] == "flur_oben_2" and b["dock_n"] == 4 and b["dock"] == [] and b["tiles"] == ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"] and b["pages"] == ["start"]
     wz, leer, b3 = b["custom"]
     assert wz["name"] == "Wohnzimmer mit sehr" and wz["icon"] == "sofa" and len(wz["tiles"]) == 6

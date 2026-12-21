@@ -169,6 +169,9 @@ class TippenMixin:
         if d is None:
             _LOGGER.warning("Display %s ist nicht eingerichtet", did)
             return
+        if ziel.startswith("np:"):
+            await self.np_tap(d, ziel)  # NSPanel als Alarm-Panel (display_nspanel.py)
+            return
         if ziel.startswith("pin:"):
             await self._pin_answer(d, ziel[4:])
             return
