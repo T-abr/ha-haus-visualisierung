@@ -2,6 +2,15 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.3.4 – 2026-12-22
+
+### Neu
+- NSPanel: Lautstärke des Summers einstellbar (10–100 %, Einstellungen → Wanddisplays, Zeile „Lautstärke“ unter
+  „Tastenklick“). Sie gilt für alle Töne, auch den Alarm, und braucht eine NSPanel-Firmware nach 0.2.3.
+
+### Tests
+- `test_nspanel.py` und Bedienprüfung „displays“: Lautstärke mit Grenzen und Vorgabe, gespeichert und ans Panel geschickt.
+
 ## 5.3.3 – 2026-12-22
 
 ### Behoben
