@@ -2,6 +2,19 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.3.3 – 2026-12-22
+
+### Behoben
+- NSPanel: „Unscharf“ auf der Seite „Scharf“ öffnet jetzt die PIN-Eingabe. Bisher löste der Knopf das Garagentor aus,
+  und der Tor-Knopf dieser Seite tat nichts, weil die Nummern der Knöpfe nicht zur Anzeige-Datei passten.
+
+### Verbessert
+- „Neues Display einrichten“ erklärt beim NSPanel, dass nach dem Flashen die Brücke GPIO0–GND weg und das Panel einmal
+  stromlos muss, bevor Hotspot und WLAN-Abfrage erscheinen, und woran man erkennt, dass die Firmware läuft.
+
+### Tests
+- Knopfnummern aller NSPanel-Seiten fest gegen die Anzeige-Datei geprüft.
+
 ## 5.3.2 – 2026-12-21
 
 ### Neu
