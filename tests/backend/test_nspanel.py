@@ -21,6 +21,17 @@ def _ziel(seite: str, komp: str) -> str:
     return f"np:{NP_SEITEN.index(seite)}:{NP_KOMP[seite].index(komp) + 1}"
 
 
+def test_knopf_nummern() -> None:
+    """Nummern der Knöpfe fest wie in nspanel/alarm.tft (ha-haus-display): vertauscht schaltet „Unscharf“ das Garagentor."""
+    knoepfe = {s: {k: i for i, k in enumerate(NP_KOMP[s], 1) if k.startswith("b")} for s in NP_SEITEN}
+    assert knoepfe["unscharf"] == {"b_tor": 5, "b_abwesend": 6, "b_nacht": 7}
+    assert knoepfe["scharf"] == {"b_tor": 4, "b_unscharf": 5}
+    assert knoepfe["offen"] == {"b_abbrechen": 8, "b_torzu": 9, "b_trotzdem": 10}
+    assert knoepfe["countdown"] == {"b_abbrechen": 6}
+    assert knoepfe["pin"] == {"b_abbrechen": 4, **{f"b{n}": n + 4 for n in range(1, 10)}, "b0": 14, "b_del": 15, "b_ok": 16}
+    assert knoepfe["alarm"] == {"b_sirene": 6, "b_unscharf": 7}
+
+
 def test_sanitize() -> None:
     a, b, c = sanitize_displays([
         {"name": "Garage", "device": DEV, "np": {"tor": TOR, "kontakt": "<b>", "taste_l": "switch.haus_nspanel_relais_1", "toene": False}},

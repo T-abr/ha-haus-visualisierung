@@ -36,7 +36,8 @@ _LOGGER = logging.getLogger(__name__)
 NP_SEITEN = ("unscharf", "scharf", "offen", "countdown", "pin", "alarm")
 NP_KOMP = {
     "unscharf": ("t_modus", "t_zeit", "t_hinweis", "t_tor", "b_tor", "b_abwesend", "b_nacht", "t_zeile1", "t_zeile2"),
-    "scharf": ("t_modus", "t_zeit", "t_art", "t_tor", "b_tor", "b_unscharf", "t_zeile1", "t_zeile2"),
+    # Reihenfolge wie in alarm.tft; t_art fehlt dort noch, nachträglich angelegt bekommt es die letzte Nummer
+    "scharf": ("t_modus", "t_tor", "t_zeit", "b_tor", "b_unscharf", "t_zeile1", "t_zeile2", "t_art"),
     "offen": ("t_art", "t_n1", "t_s1", "t_n2", "t_s2", "t_n3", "t_s3", "b_abbrechen", "b_torzu", "b_trotzdem"),
     "countdown": ("t_count", "j_count", "t_art", "t_tor", "j_tor", "b_abbrechen", "t_hinweis"),
     "pin": ("t_count", "t_pin", "t_grund", "b_abbrechen", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "b0",
