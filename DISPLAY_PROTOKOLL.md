@@ -447,7 +447,7 @@ mit `protokoll` = `np::PROTOKOLL` aus `nspanel/nspanel.h`), ausgeliefert unter `
 
 ```json
 {"seite": "countdown", "t": {"t_count": "27", "t_art": "Abwesend", "t_tor": "Tor geschlossen"}, "j": {"j_count": 90, "j_tor": 0},
- "zahl": 27, "ges": 30, "piep": "ausgang", "ton": [4, "ok"], "hell": 80, "ruhe": 20, "ruhe_s": 300, "toene": true, "klick": true}
+ "zahl": 27, "ges": 30, "piep": "ausgang", "ton": [4, "ok"], "hell": 80, "ruhe": 20, "ruhe_s": 300, "toene": true, "klick": true, "laut": 100}
 ```
 
 | Feld | Bedeutung |
@@ -460,6 +460,7 @@ mit `protokoll` = `np::PROTOKOLL` aus `nspanel/nspanel.h`), ausgeliefert unter `
 | `ton` | `[n, art]` einmaliger Ton, wenn sich `n` ändert: `ok`, `fehler` |
 | `hell`, `ruhe`, `ruhe_s` | Helligkeit in %, nach `ruhe_s` Sekunden ohne Berührung `ruhe`; bei Countdown, PIN, Alarm und offenen Sensoren immer `hell` |
 | `toene`, `klick` | Summer an/aus; kurzer Klick bei Berührung und Tasten |
+| `laut` | Lautstärke des Summers in % (10–100, fehlt = 100), für alle Töne; Firmware nach 0.2.3, ältere ignorieren es |
 
 Tipps kommen über `display_tap` mit `np:<seite>:<komponente>` (Seite 0–5, Komponente = Nummer in der Nextion-Datei,
 also Anlegereihenfolge) und `np:taste:l` bzw. `np:taste:r` für die beiden Tasten unter der Anzeige. Die Relais der

@@ -214,7 +214,7 @@ class NSPanelMixin:
             out["piep"] = "alarm"
         out.update(t=t, j=j, ton=S["ton"], hell=d["bright_night"] if nacht else d["bright_day"],
                    ruhe=min(d["saver_bright"], d["bright_night"]) if nacht else d["saver_bright"],
-                   ruhe_s=d["saver_min"] * 60, toene=d["np"]["toene"], klick=d["np"]["klick"])
+                   ruhe_s=d["saver_min"] * 60, toene=d["np"]["toene"], klick=d["np"]["klick"], laut=d["np"]["laut"])
         return {"protokoll": PROTOCOL, "panel": _dumps(out)}
 
     # ---------- Tippen ----------
