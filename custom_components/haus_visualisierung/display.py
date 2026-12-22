@@ -292,15 +292,18 @@ def sanitize_custom(raw: Any) -> list[dict]:
 
 
 def sanitize_np(raw: Any) -> dict:
-    """Einstellungen des NSPanels: Garagentor, Torkontakt, Sirene, was die beiden Tasten schalten, Töne."""
+    """Einstellungen des NSPanels: Garagentor, Torkontakt, Sirene, was die beiden Tasten schalten, Töne, Lautstärke."""
     r = raw if isinstance(raw, dict) else {}
 
     def ent(k: str) -> str:
         v = r.get(k)
         return v if isinstance(v, str) and ENTITY_RE.match(v) else ""
 
+    laut = r.get("laut")
+    laut = int(min(max(laut, 10), 100)) if isinstance(laut, (int, float)) and not isinstance(laut, bool) else 100
     return {"tor": ent("tor"), "kontakt": ent("kontakt"), "sirene": ent("sirene"), "taste_l": ent("taste_l"),
-            "taste_r": ent("taste_r"), "toene": r.get("toene", True) is not False, "klick": r.get("klick", True) is not False}
+            "taste_r": ent("taste_r"), "toene": r.get("toene", True) is not False, "klick": r.get("klick", True) is not False,
+            "laut": laut}
 
 
 def sanitize_displays(raw: Any) -> list[dict]:

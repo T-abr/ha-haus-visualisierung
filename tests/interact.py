@@ -3838,6 +3838,14 @@ def displays_nspanel_firmware():
     upd.click(); pg.wait_for_timeout(300)
     log = pg.evaluate("window.__api.log.filter(l => l[1] === 'display_update').map(l => l[2])")
     check("WN: Update an das NSPanel geschickt", log and log[-1].get("device") == "haus-nspanel-a1b2c3")
+    # Lautstärke des Summers: Vorgabe 100 %, Eingabe landet in den Einstellungen des Panels
+    wiz.locator("[data-disp-assign='haus-nspanel-a1b2c3']").select_option("neu"); pg.wait_for_timeout(400)  # speichert gleich
+    laut = pg.locator(f"{P} [data-set='displays.0.np.laut']")
+    vorgabe = laut.input_value()
+    laut.fill("40"); laut.dispatch_event("change"); pg.wait_for_timeout(150)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    d = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.displays[0])")
+    check("WN: Lautstärke des Summers einstellbar", vorgabe == "100" and d["typ"] == "nspanel" and d["np"]["laut"] == 40)
     pg.evaluate("() => { window.__api.dispFirmwareNs = null; }")
 
 

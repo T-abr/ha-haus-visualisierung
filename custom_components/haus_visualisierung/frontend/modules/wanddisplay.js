@@ -36,7 +36,7 @@ function newDisplay(list) {
 
 /** Sonoff NSPanel als Alarm-Panel (Firmware haus-nspanel): eigene Einstellungen statt Seiten und Kacheln */
 const isNs = (d) => d.typ === "nspanel" || String(d.device || "").startsWith("haus-nspanel");
-const NS_DEFAULT = { tor: "", kontakt: "", sirene: "", taste_l: "", taste_r: "", toene: true, klick: true };
+const NS_DEFAULT = { tor: "", kontakt: "", sirene: "", taste_l: "", taste_r: "", toene: true, klick: true, laut: 100 };
 
 /** Seite ein- bzw. ausschalten (Start bleibt immer), Reihenfolge wie DISPLAY_PAGES */
 function togglePage(d, page) {
@@ -129,6 +129,8 @@ function displaySettingsHTML(ctx, D) {
       <div class="srow"><span class="lbl">Taste links / rechts<small>die beiden Tasten unter der Anzeige schalten diese Entität (z. B. Tor und Licht, auch die Relais des Panels)</small></span>${ent("taste_l", "dl-all", "cover.garagentor")}${ent("taste_r", "dl-all", "switch.haus_nspanel_relais_1")}</div>
       <div class="srow"><span class="lbl">Töne<small>Piepen im Countdown beim Gehen und Kommen, Bestätigung und Fehler, Dauerton bei Alarm</small></span>${tgl("toene")}</div>
       <div class="srow"><span class="lbl">Tastenklick<small>kurzer Ton bei jeder Berührung</small></span>${tgl("klick")}</div>
+      <div class="srow"><span class="lbl">Lautstärke<small>des Summers in % (10–100), gilt für alle Töne, auch den Alarm; braucht eine NSPanel-Firmware nach 0.2.3</small></span>
+        <input class="inp s" type="number" min="10" max="100" step="5" data-set="${b}.laut" data-num="1" value="${N.laut}"></div>
       <div class="srow"><span class="lbl">Helligkeit Tag / Nacht<small>in %; Nacht gilt im Hausmodus „Nacht“</small></span>
         <input class="inp s" type="number" min="10" max="100" data-set="displays.${i}.bright_day" data-num="1" value="${d.bright_day ?? 80}">
         <input class="inp s" type="number" min="0" max="100" data-set="displays.${i}.bright_night" data-num="1" value="${d.bright_night ?? 10}"></div>

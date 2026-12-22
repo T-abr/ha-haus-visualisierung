@@ -34,12 +34,13 @@ def test_knopf_nummern() -> None:
 
 def test_sanitize() -> None:
     a, b, c = sanitize_displays([
-        {"name": "Garage", "device": DEV, "np": {"tor": TOR, "kontakt": "<b>", "taste_l": "switch.haus_nspanel_relais_1", "toene": False}},
+        {"name": "Garage", "device": DEV, "np": {"tor": TOR, "kontakt": "<b>", "taste_l": "switch.haus_nspanel_relais_1", "toene": False, "laut": 3}},
         {"name": "Flur", "device": "haus-display-ffffff"},
         {"name": "Neu", "typ": "nspanel"},
     ])
     assert a["typ"] == "nspanel" and a["np"] == {"tor": TOR, "kontakt": "", "sirene": "", "taste_l": "switch.haus_nspanel_relais_1",
-                                                 "taste_r": "", "toene": False, "klick": True}
+                                                 "taste_r": "", "toene": False, "klick": True, "laut": 10}
+    assert b["np"]["laut"] == 100  # Vorgabe
     assert b["typ"] == "" and c["typ"] == "nspanel"
 
 
@@ -86,12 +87,12 @@ async def test_nspanel_ablauf(hass: HomeAssistant) -> None:
     close = async_mock_service(hass, "cover", "close_cover")
     relais = async_mock_service(hass, "switch", "toggle")
     hass.states.async_set("switch.haus_nspanel_relais_1", "off", {"friendly_name": "Relais 1"})
-    monitor, calls, panel, tap = await _panel(hass, taste_l="switch.haus_nspanel_relais_1", taste_r=TOR)
+    monitor, calls, panel, tap = await _panel(hass, taste_l="switch.haus_nspanel_relais_1", taste_r=TOR, laut=40)
 
     # Unscharf: kein haus-display-Inhalt, nur Protokoll + Panel
     assert {c.data["bereich"] for c in calls} == {"protokoll", "panel"}
     p = panel()
-    assert p["seite"] == "unscharf" and p["t"]["t_tor"].startswith("offen seit") and p["toene"] is True and p["ton"][0] == 0
+    assert p["seite"] == "unscharf" and p["t"]["t_tor"].startswith("offen seit") and p["toene"] is True and p["laut"] == 40 and p["ton"][0] == 0
     assert p["t"]["t_zeile1"] == "Garage 21,5 °C"
 
     # Tor auf/zu am Knopf, Tasten: links Relais, rechts das Tor
