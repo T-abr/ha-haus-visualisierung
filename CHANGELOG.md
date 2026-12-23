@@ -2,6 +2,27 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.4.3 – 2026-12-23
+
+### Neu
+- **Ladeplan in der Wallbox-Karte (evcc):** Abfahrt und Ziel wählen, evcc lädt bis dahin selbst mit Überschuss und in den günstigsten Stunden. Die Karte zeigt die voraussichtliche Ladezeit, auch im Verlauf des Strompreises. Kennt evcc das Auto und seinen Ladestand, gilt das Ziel in %, sonst in kWh. Voraussetzung ist die Integration „evcc☀🚘“.
+- **Wochenplan für die Wallbox:** Abfahrt und Ziel je Wochentag unter Einstellungen → Energie → Wallbox. Einzelne Fahrten gehen vor, die nächste lässt sich auslassen, im Hausmodus „Urlaub“ ruht der Plan.
+- **Meldungen der Wallbox:** Auto abends trotz geplanter Abfahrt nicht angesteckt, Ladeziel nicht mehr zu schaffen, Laden fertig.
+- **Neue Lademodi von evcc:** „Smart“ und „Immer laden“ (Aus, An, Einmalig) in der Wallbox-Karte.
+
+### Behoben
+- Die automatische Suche nach neuer Display-Firmware (90 Sekunden nach dem Start, danach alle 6 Stunden) startete in einem
+  Nebenthread statt in der Ereignisschleife von Home Assistant. Dadurch konnte in seltenen Fällen eine gerade laufende
+  Aufgabe für immer hängen bleiben.
+- Die Wallbox-Karte erkennt die Integration „evcc☀🚘“ jetzt sicher am Ladepunkt statt nur am Namen der Entitäten.
+
+### Tests
+- GitHub: Nach dem Merge laufen die Tests auf `main` nur noch, wenn genau dieser Code nicht schon am Pull Request grün
+  war. Läuft der Test am Pull Request noch, wird auf sein Ergebnis gewartet.
+- Die Backend-Tests bleiben nicht mehr gelegentlich bis zum Abbruch nach 20 Minuten hängen (gleiche Ursache). Neue Prüfung,
+  dass die automatische Firmware-Suche in der Ereignisschleife startet.
+- `tests/backend/test_wallbox.py` und Bedienprüfung `ladeplan`.
+
 ## 5.4.2 – 2026-12-23
 
 ### Neu
