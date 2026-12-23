@@ -30,6 +30,7 @@ import { airWatch, updateAirCard } from "./luft.js";
 import { heatSideWatch, updateHeatSide } from "./heizung.js";
 import { updateWt, wtWatch } from "./wartung.js";
 import { updateHa } from "./heizanalyse.js";
+import { updateOrt } from "./standorte.js";
 import { camWatch, updateKam } from "./kameras.js";
 import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
 
@@ -74,6 +75,7 @@ Object.assign(UPD, {
   shade: { watch: shadeWatch, run: updateShade },
   fcast: { watch: fcastWatch, run: updateFcast },
   appl: { watch: applWatch, run: updateAppl },
+  ort: { watch: (el) => [el.dataset.eid], run: updateOrt },
   person: { watch: (el) => [el.dataset.eid], run: updatePerson },
   gcount: { watch: (el) => (el._eids = (el.dataset.eids || "").split(",").filter(Boolean)), run: updateGroupCount },
   heat: { watch: (el, c) => techWatch(c._model.tech && c._model.tech.heat), run: updateHeat },

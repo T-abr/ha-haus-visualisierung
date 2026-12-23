@@ -12,6 +12,7 @@ import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
 import { simAction } from "./anwesenheit.js";
 import { heimAction } from "./heimkommen.js";
+import { ortAction } from "./standorte.js";
 import { vkAction } from "./verkehr.js";
 import { sgAction } from "./saugroboter.js";
 import { pushAction } from "./personen.js";
@@ -149,6 +150,7 @@ const AktionenMixin = (Base) => class extends Base {
     }
     if (act.startsWith("s-sim-") && simAction(this, act, t)) return;
     if (act.startsWith("s-heim-") && heimAction(this, act, t)) return;
+    if (act.startsWith("s-ort-") && ortAction(this, act, t)) return;
     if (act.startsWith("s-vk-") && vkAction(this, act, t)) return;
     if (act.startsWith("s-sg-") && sgAction(this, act, t)) return;
     if ((act === "s-push-plevel" || act === "s-push-topic") && pushAction(this, act, t)) return;

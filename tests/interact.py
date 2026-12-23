@@ -600,6 +600,31 @@ def heimkommen():
     heim = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.heim)")
     check("H: gespeichert", heim["enabled"] is True and heim["persons"]["tobias"]["ents"] == [scene] and heim["minutes"] == 10)
 
+@gruppe("standorte")
+def standorte():
+    # ---------- Standorte der Personen: „?“ am Personenbild, Einstellungen, Jetzt abfragen ----------
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(500)
+    alt = "{seen: Date.now() / 1000 - 4 * 3600, stale: true, unknown: false, sure: false, asked: 0, answer: ''}"
+    pg.evaluate(f"window.__api.alarmSnap.standort = {{'person.tobias': {alt}}}; window.__api.alarmPush()"); pg.wait_for_timeout(300)
+    bild = pg.locator(f'{P} .person[data-eid="person.tobias"]')
+    check("SO: „?“ und Alter bei veraltetem Standort", bild.locator(".ortq").count() == 1 and "Standort vor 4 Std. – veraltet" in bild.get_attribute("title"))
+    check("SO: nicht überwachte Person ohne Zeichen", pg.locator(f'{P} .person[data-eid="person.zweite_person"] .ortq').count() == 0)
+    pg.goto(dense + "?view=einstellungen/standorte-der-personen"); pg.wait_for_timeout(600); auf(pg)
+    pg.evaluate(f"window.__api.alarmSnap.standort = {{'person.tobias': {alt}}}; window.__api.alarmPush()"); pg.wait_for_timeout(300)
+    stand = pg.locator(f'{P} [data-u="ort"][data-eid="person.tobias"]')
+    check("SO: Abschnitt zeigt den Stand je Person", pg.locator(f'{P} [data-u="ort"]').count() == 2 and "veraltet" in stand.text_content())
+    pg.locator(f'{P} [data-act=s-ort-ask][data-eid="person.tobias"]').click(); pg.wait_for_timeout(200)
+    ws = pg.evaluate("window.__api.log.filter((l) => l[1] === 'standort').map((l) => l[2].person)")
+    check("SO: Jetzt abfragen", ws == ["person.tobias"] and "angefordert" in pg.locator(f"{P} .toast").inner_text())
+    pg.evaluate("window.__api.alarmSnap.standort = {'person.tobias': {seen: Date.now() / 1000, stale: false, unknown: false, sure: false, asked: 0, answer: ''}}; window.__api.alarmPush()"); pg.wait_for_timeout(300)
+    check("SO: neuer Stand erscheint von selbst", "gerade eben" in stand.text_content())
+    pg.locator(f'{P} [data-act=s-ort-off][data-p="zweite_person"]').click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} input[data-set="standort.stale_h"]').fill("5"); pg.locator(f'{P} input[data-set="standort.stale_h"]').blur(); pg.wait_for_timeout(100)
+    pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
+    so = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.standort)")
+    check("SO: gespeichert", so["stale_h"] == 5 and so["off"] == ["zweite_person"] and so["ask_push"] is True)
+    pg.evaluate("window.__api.alarmSnap.standort = {}; window.__api.alarmPush()")
+
 @gruppe("verkehr")
 def verkehr():
     # ---------- Verkehr: Einstellungen, Karte auf der Übersicht, Waze-Live-Karte, Schoner ----------

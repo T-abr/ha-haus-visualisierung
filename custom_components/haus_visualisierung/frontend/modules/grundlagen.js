@@ -44,7 +44,7 @@ const DEFAULT_LAYOUT = {
   doorbell: { enabled: true, entity: "", camera: "", lock: "", timeout: 60, pulse: 2 },
   push: { enabled: true, targets: [], persons: {}, extra: [], levels: { alarm: true, warn: true, info: true }, resolved: "clear", cooldown: 10, critical: true, persistent: false },
   alerts: {
-    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, luft: true, kameras: true, fridge: true, frost: true, heat: true, post: true, grundlast: true, pv_ertrag: true, heizanalyse: true },
+    builtin: { contacts: true, window_heating: true, safety: true, locks: true, garage: true, battery: false, offline: false, presence_away: true, alarm_panel: true, mold: true, appliances: true, maintenance: true, weather: true, water_flow: true, lueftung: true, luft: true, kameras: true, fridge: true, frost: true, heat: true, post: true, grundlast: true, pv_ertrag: true, heizanalyse: true, standort: true },
     modes: {}, contacts_min: 0, mold_hum: 65, mold_min: 30, flow_from: "00:00", flow_to: "05:00", flow_min: 30,
     fridge_max: 8, freezer_max: -12, frost_min: 3, heat_max: 28, temp_min: 30, base_pct: 20, base_w: 40, pv_pct: 60, pv_kwh: 2, rules: [],
   },
@@ -52,6 +52,7 @@ const DEFAULT_LAYOUT = {
   alarm_actions: [],
   house_mode: { enabled: true, auto_away: true, away_delay: 10, auto_night: false, night_start: "23:00", night_end: "06:30", alarmo: "", alarmo_sync: false, check: true, check_devices: [],
     arm: { zuhause: "disarm", nacht: "arm_night", abwesend: "arm_away", urlaub: "arm_vacation" } },
+  standort: { enabled: true, stale_h: 3, ask_min: 60, check_away: true, ask_push: true, off: [] },
   heim: { enabled: false, minutes: 10, notify: true, only_empty: true, waze: true, persons: {} },
   verkehr: { enabled: false, ziele: [], von: "06:00", bis: "09:00", tage: "werktags", every: 10, card: true, saver: true, zoom: 12, gkey: "" },
   sauger: { enabled: true, off: [], card: true, saver: true, fertig: true, still: true, tueren: true, nachbarn: {}, nachlauf: 3, alarmo: false,
@@ -64,7 +65,7 @@ const DEFAULT_LAYOUT = {
 const HOUSE_MODES = [["zuhause", "Zuhause", "mdi:home-account"], ["nacht", "Nacht", "mdi:weather-night"], ["abwesend", "Abwesend", "mdi:home-export-outline"], ["urlaub", "Urlaub", "mdi:airplane"]];
 const MODE_NAME = Object.fromEntries(HOUSE_MODES.map(([k, t]) => [k, t]));
 const MODE_ICON = Object.fromEntries(HOUSE_MODES.map(([k, , i]) => [k, i]));
-const BUILTIN_MODES = { presence_away: ["abwesend", "urlaub"], mold: ["zuhause"], heat: ["zuhause"], luft: ["zuhause"] };
+const BUILTIN_MODES = { presence_away: ["abwesend", "urlaub"], mold: ["zuhause"], heat: ["zuhause"], luft: ["zuhause"], standort: ["zuhause", "abwesend", "urlaub"] };
 const withDefaults = (l) => {
   const a = (l && l.alerts) || {};
   return {
@@ -75,6 +76,7 @@ const withDefaults = (l) => {
     alarm_actions: Array.isArray(l && l.alarm_actions) ? l.alarm_actions : [],
     house_mode: { ...structuredClone(DEFAULT_LAYOUT.house_mode), ...((l && l.house_mode) || {}), arm: { ...DEFAULT_LAYOUT.house_mode.arm, ...((l && l.house_mode && l.house_mode.arm) || {}) } },
     presence_sim: { ...structuredClone(DEFAULT_LAYOUT.presence_sim), ...((l && l.presence_sim) || {}) },
+    standort: { ...structuredClone(DEFAULT_LAYOUT.standort), ...((l && l.standort) || {}) },
     heim: { ...structuredClone(DEFAULT_LAYOUT.heim), ...((l && l.heim) || {}) },
     verkehr: { ...structuredClone(DEFAULT_LAYOUT.verkehr), ...((l && l.verkehr) || {}) },
     sauger: { ...structuredClone(DEFAULT_LAYOUT.sauger), ...((l && l.sauger) || {}) },

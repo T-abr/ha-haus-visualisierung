@@ -51,6 +51,7 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .person{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:600;background:var(--hv-surface-2);border:2px solid rgba(255,255,255,.15);overflow:hidden;opacity:.6}
 .person.home{border-color:var(--hv-ok);opacity:1}.person img{width:100%;height:100%;object-fit:cover}
 .person{position:relative}.person .eta{position:absolute;left:0;right:0;bottom:0;font-size:12px;line-height:13px;font-weight:700;text-align:center;background:var(--hv-accent);color:#fff}
+.person .ortq{position:absolute;left:0;right:0;bottom:0;font-size:12px;line-height:13px;font-weight:700;text-align:center;background:var(--hv-warm);color:#14100a}
 .person:has(.eta){opacity:1}.person .eta.soon{background:var(--hv-ok)}
 .notice{margin:0 0 14px;padding:10px 14px;border-radius:14px;background:rgba(255,196,87,.14);border:1px solid rgba(255,196,87,.35);font-size:13px}
 /* Status-Chips */

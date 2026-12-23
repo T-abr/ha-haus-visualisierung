@@ -1,6 +1,7 @@
 """Hausmodus: Zuhause, Nacht, Abwesend, Urlaub.
 
-- Automatik nach Personen (alle weg → Abwesend, jemand kommt → Zuhause) und Uhrzeit (Nacht).
+- Automatik nach Personen (alle weg → Abwesend, jemand kommt → Zuhause) und Uhrzeit (Nacht). Veraltete Standorte
+  werden vorher abgefragt, „unbekannt“ zählt nicht als weg (standort.py).
 - Kopplung mit einer Alarmanlage (z. B. Alarmo) in beide Richtungen.
 - Regeln im Alarmmanager können auf einzelne Modi beschränkt werden (alerts.py).
 - Auf Wunsch zieht die Lüftung mit (lueftung.py: Abwesend/Urlaub → Lüftung „Abwesend“).
@@ -169,7 +170,13 @@ class HouseMode:
 
     # ---------- Automatik ----------
     def _persons(self) -> list[str]:
-        return [s.state for s in self.hass.states.async_all("person")]
+        """Orte der Personen (standort.py): home, away oder unknown; Personen ohne Ortung zählen nicht."""
+        places = (self.monitor.standort.place(s) for s in self.hass.states.async_all("person"))
+        return [p for p in places if p]
+
+    def _all_away(self) -> bool:
+        states = self._persons()
+        return bool(states) and all(s == "away" for s in states)
 
     @callback
     def _on_state(self, event: Event) -> None:
@@ -183,14 +190,14 @@ class HouseMode:
             # sobald jemand zu Hause war – danach gab es bei Bewegung keinen Alarm mehr.
             old = event.data.get("old_state")
             if old is None or old.state != new.state:
-                self._check_persons(arrived=old is not None and new.state == "home")
+                self.check_persons(arrived=old is not None and new.state == "home")
         elif eid.startswith("alarm_control_panel.") and eid == self.panel():
             old = event.data.get("old_state")
             if not old or old.state != new.state:
                 self._on_panel(new.state)
 
     @callback
-    def _check_persons(self, arrived: bool = False) -> None:
+    def check_persons(self, arrived: bool = False) -> None:
         """Alle weg → nach Wartezeit Abwesend. Zurück auf Zuhause nur, wenn jemand ankommt
         (Wechsel auf „home“); ein von Hand gesetztes Abwesend/Urlaub bleibt sonst bestehen."""
         cfg = self.cfg
@@ -206,16 +213,25 @@ class HouseMode:
             if arrived and mode in ("abwesend", "urlaub"):
                 self.set_mode("zuhause", AUTO, "auto")
             return
-        if mode in ("zuhause", "nacht") and self._away_timer is None:
+        if mode not in ("zuhause", "nacht"):
+            return
+        if not self._all_away():
+            self.monitor.standort.ask_unknown()  # Ort unbekannt ist nicht „weg“
+            return
+        if self._away_timer is None:
             delay = max(0, int(cfg.get("away_delay", 10))) * 60
 
             @callback
             def _go(_now: Any) -> None:
                 self._away_timer = None
-                if not any(s == "home" for s in self._persons()) and self.mode in ("zuhause", "nacht"):
+                if self._all_away() and self.mode in ("zuhause", "nacht"):
+                    if wait := self.monitor.standort.before_away():
+                        self._away_timer = async_call_later(self.hass, wait, _go)
+                        return
                     self.set_mode("abwesend", AUTO, "auto")
 
             if delay:
+                self.monitor.standort.before_away()  # gleich abfragen, damit die Antwort bis dahin da ist
                 self._away_timer = async_call_later(self.hass, delay, _go)
             else:
                 _go(None)
@@ -225,6 +241,7 @@ class HouseMode:
         if self._away_timer:
             self._away_timer()
             self._away_timer = None
+        self.monitor.standort.away_done()
 
     @callback
     def _night_start(self, _now: Any) -> None:

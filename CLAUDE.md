@@ -40,6 +40,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `alerts.py` alle Warnregeln (nur hier, das Frontend zeigt nur an), `alarms.py` Zustand/Protokoll, `actions.py` Eskalation
 - `personen.py` Push-Empfänger je Person (Handy über Companion-App, Stufen, Ort, Themen, Ruhezeit; `alerts.py` fragt
   `Empfaenger`); Frontend `modules/personen.js` (Abschnitt in „Push-Benachrichtigungen“)
+- `standort.py` Standorte der Personen (Alter je GPS-Tracker, stille Abfrage, Rückfrage „Bist du zuhause?“, Regel „standort“, Befehl
+  `standort`; `place()` liefert dem Hausmodus den Ort, `before_away()` die Wartezeit vor „Abwesend“); Frontend `modules/standorte.js`
 - `heimkommen.py` Heimkommen (GPS-Annäherung/Fahrzeit-Sensor, Meldung an Anwesende, Aktionen; Schnappschuss `heim` im
   Alarmbuch, Popup am Wanddisplay); Frontend `modules/heimkommen.js` (Schild am Personenbild, Schoner, Einstellungen)
 - `alarmanlage.py` Alarmanlage/Alarmo (Schalten mit hinterlegtem Code über Befehl `anlage`, Fehler `alarmo_failed_to_arm` → Warnung

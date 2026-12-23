@@ -27,6 +27,14 @@ const HILFE = {
   "house_mode.check": "Vor „Nacht“ oder „Abwesend“ listet ein Fenster, was noch offen oder an ist (Fenster, Türen, Schlösser, Licht, gewählte Geräte). Von dort lässt sich alles mit einem Tipp schließen oder ausschalten.",
   "@Weitere Geräte prüfen": "Zusätzliche Geräte für den Check, die nicht automatisch erkannt werden. Erscheinen nur, wenn sie gerade an sind.",
 
+  /* Standorte der Personen */
+  "standort.enabled": "Merkt sich, wann sich das Handy jeder Person zuletzt gemeldet hat, und fragt nach, wenn es zu lange her ist. Aus = Hausmodus wie bisher ohne Prüfung.",
+  "standort.ask_min": "So lange darf ein Handy schweigen, bevor die Visu still einen neuen Standort anfordert. Kürzer ist aktueller, kostet aber Akku.",
+  "standort.stale_h": "Ab dann gilt der Standort als veraltet: „?“ am Personenbild, Rückfrage und Hinweis. iPhones melden sich zuhause von selbst oft stundenlang nicht.",
+  "standort.check_away": "Verhindert, dass die Alarmanlage wegen eines alten Standorts scharf wird. Umgekehrt wird auch nachgefragt, wenn nur noch ein veraltetes „zuhause“ das Umschalten auf „Abwesend“ verhindert.",
+  "standort.ask_push": "Kommt einmal, bis sich das Handy wieder meldet. Nachts und in der Ruhezeit nur, wenn „Abwesend“ gerade davon abhängt.",
+  "alerts.builtin.standort": "Hinweis im Alarmmanager, wenn ein Standort trotz Abfrage veraltet oder unbekannt bleibt, z. B. weil der App die Standortfreigabe fehlt.",
+
   /* Heimkommen */
   "heim.enabled": "Erkennt aus GPS-Annäherung oder Fahrzeit, wann jemand heimkommt, meldet es den Anwesenden und schaltet gewählte Szenen oder Geräte vorab ein (z. B. Licht im Flur).",
   "heim.minutes": "So viele Minuten vor der geschätzten Ankunft wird gemeldet und geschaltet. Kleine Werte sind genauer, große geben dem Haus Zeit (z. B. zum Heizen).",

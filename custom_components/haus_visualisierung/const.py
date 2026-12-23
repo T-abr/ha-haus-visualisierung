@@ -149,6 +149,7 @@ DEFAULT_LAYOUT: dict = {
             "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
             "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
             "heizanalyse": True,       # Heizungs-Empfehlungen: Heizkurve, Pause, Abgleich (heizanalyse.py, Hinweis)
+            "standort": True,          # Standort einer Person trotz Abfrage veraltet (standort.py, Hinweis)
             "sauger": True,            # Saugroboter: Störung, Station, steht herum, fertig (saugroboter.py)
         },
         "modes": {},                   # {feste Regel: [Hausmodi]} – fehlt = Standard (BUILTIN_MODES)
@@ -194,6 +195,14 @@ DEFAULT_LAYOUT: dict = {
         "check": True,                 # Gute-Nacht-/Verlassen-Check vor Nacht und Abwesend
         "check_devices": [],           # weitere Geräte, die der Check prüft (z. B. Bügeleisen-Steckdose)
         "arm": {"zuhause": "disarm", "nacht": "arm_night", "abwesend": "arm_away", "urlaub": "arm_vacation"},
+    },
+    "standort": {                  # Standorte der Personen (standort.py): Alter überwachen, veraltete abfragen
+        "enabled": True,
+        "stale_h": 3,                  # veraltet nach … Stunden ohne Meldung des Handys
+        "ask_min": 60,                 # stille Abfrage nach … Minuten ohne Meldung (höchstens einmal pro Stunde)
+        "check_away": True,            # veraltete Handys vor „Abwesend“ abfragen (wartet höchstens 5 Minuten)
+        "ask_push": True,              # Rückfrage „Bist du zuhause?“, wenn das Handy still bleibt
+        "off": [],                     # ausgenommene Personen (ohne „person.“)
     },
     "pin": {                       # PIN für heikle Aktionen (pin.py); die PIN selbst liegt nur im Backend
         "door": True,                  # Tür öffnen (Klingel-Türöffner, Schloss entriegeln)
@@ -387,6 +396,7 @@ ARM_ACTIONS = ["none", "disarm", "arm_home", "arm_night", "arm_away", "arm_vacat
 # Feste Warnregeln, deren Sensoren in den Einstellungen wählbar sind (alerts.sensors)
 SENSOR_RULES = ("contacts", "window_heating", "safety", "locks", "garage", "battery", "offline", "presence_away",
                 "alarm_panel", "mold", "water_flow", "fridge", "frost", "heat", "post")
-BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"], "heat": ["zuhause"], "luft": ["zuhause"]}
+BUILTIN_MODES: dict[str, list[str]] = {"presence_away": ["abwesend", "urlaub"], "mold": ["zuhause"], "heat": ["zuhause"], "luft": ["zuhause"],
+                                      "standort": ["zuhause", "abwesend", "urlaub"]}
 ACTION_TYPES = ["knx", "switch", "siren", "tts", "script"]
 ACTION_WHEN = ["neu", "eskalation"]

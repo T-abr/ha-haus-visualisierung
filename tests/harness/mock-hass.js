@@ -424,6 +424,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         if (api.layoutCb) setTimeout(() => api.layoutCb({ layout }), 0);
         return { layout, items: api.bkList() };
       }
+      if (msg.type.endsWith("/standort")) { api.log.push(["ws", "standort", msg]); return { asked: ["Tobias"], skipped: [] }; }
       if (msg.type.endsWith("/sauger")) { api.log.push(["ws", "sauger", msg]); return { ok: true }; }
       if (msg.type.endsWith("/verkehr_refresh")) { api.log.push(["ws", "verkehr_refresh", msg]); return { ok: true }; }
       if (msg.type.endsWith("/scene_test")) { api.log.push(["ws", "scene_test", msg]); return { calls: Object.keys(msg.ents || {}).length }; }

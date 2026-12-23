@@ -2,7 +2,7 @@
 
 Die Regeln stehen nur hier: feste Regeln (Fenster, Fenster beim Heizen, Melder, Schloss, Garagentor,
 Batterien, offline, Schimmelrisiko, Kühlgerät, Frost, Hitze, Briefkasten, Geräte, Wartung, Wetter, Grundlast und
-PV-Ertrag über energiewacht.py) und eigene Regeln. Das Panel, das Wandpanel
+PV-Ertrag über energiewacht.py, veraltete Standorte über standort.py) und eigene Regeln. Das Panel, das Wandpanel
 und die Displays zeigen die aktiven Meldungen nur an (Alarmmanager-Abo, alarms.py). So kommen Meldungen
 auch an, wenn kein Panel offen ist.
 """
@@ -52,6 +52,7 @@ from .verkehr import Verkehr
 from .mode import HouseMode
 from .alarmanlage import Alarmanlage
 from .saugroboter import Saugroboter
+from .standort import ACT_AWAY, ACT_HOME, Standorte
 from .personen import Empfaenger, quiet_payload
 from .takt import takt
 from .presence import PresenceSimulator
@@ -294,6 +295,7 @@ class AlertMonitor:
         self.heizung = HeizAnalyse(hass, self, self._schedule)
         self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
         self.heim = Heimkommen(hass, self)
+        self.standort = Standorte(hass, self)
         self.verkehr = Verkehr(hass, self)
         self.air = AirWatch()
 
@@ -305,8 +307,10 @@ class AlertMonitor:
         await self.post.async_load()
         await self.sauger.async_load()
         await self.sim.async_load()
+        await self.standort.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
+        self.book.standort_info = self.standort.snapshot
         self.book.verkehr_info = self.verkehr.snapshot
         self.book.sauger_info = self.sauger.snapshot
         self.house.async_start()
@@ -314,6 +318,7 @@ class AlertMonitor:
         self.sauger.async_start()
         self.sim.async_start()
         self.heim.async_start()
+        self.standort.async_start()
         self.verkehr.async_start()
         self.akku.async_start()
         self._rebuild()
@@ -337,6 +342,7 @@ class AlertMonitor:
         self.sauger.async_stop()
         self.sim.async_stop()
         self.heim.async_stop()
+        self.standort.async_stop()
         self.verkehr.async_stop()
         self.akku.async_stop()
         for unsub in self._unsubs:
@@ -819,6 +825,9 @@ class AlertMonitor:
         out.extend(Alert(key, level, title, detail, to, icon=icon, eid=eid, to=to, fmt=fm, ts=ts)
                    for key, level, title, detail, icon, eid, to, fm, ts in self.sauger.alerts(
                        b.get("sauger", True) and mode_ok("sauger"), b.get("maintenance", True) and mode_ok("maintenance"), now))
+        if b.get("standort", True) and mode_ok("standort"):
+            out.extend(Alert(key, "info", title, detail, "alarme", icon="mdi:map-marker-question-outline", eid=eid)
+                       for key, title, detail, eid in self.standort.alerts(now))
         if b.get("akku", True):
             out.extend(Alert(key, "warn", title, detail, "", icon="mdi:battery-alert", eid=eid)
                        for key, title, detail, eid in self.akku.alerts())
@@ -1106,6 +1115,8 @@ class AlertMonitor:
             self.async_action(act[len(ACT_ACK):], "ack", user or "Push")
         elif act.startswith(ACT_MUTE):
             self.async_action(act[len(ACT_MUTE):], "mute", user or "Push", minutes=60)
+        elif act.startswith((ACT_HOME, ACT_AWAY)):
+            self.standort.on_action(act)
         elif act.startswith(ACT_LOCK):
             eid = act[len(ACT_LOCK):]
             if eid.startswith("lock.") and self.hass.states.get(eid):
