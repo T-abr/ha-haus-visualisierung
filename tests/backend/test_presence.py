@@ -1,4 +1,5 @@
 """Anwesenheits-Simulation: Planen nach Verlauf, Schalten, Start und Ende (pytest tests/backend)."""
+import copy
 import random
 from datetime import date, datetime, timedelta
 
@@ -9,7 +10,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 from test_push import _setup, _tick
 
-from custom_components.haus_visualisierung.presence import build_plan, day_events, home_seconds, pick_day
+from custom_components.haus_visualisierung.presence import build_plan, day_events, fold_moves, home_seconds, pick_day
 from custom_components.haus_visualisierung.store import sanitize
 
 DOMAIN = "haus_visualisierung"
@@ -64,6 +65,54 @@ def test_day_events_and_plan() -> None:
     # Ohne Versatz exakt die Zeiten der Vorlage
     plan0, _ = build_plan(tag, today, now, 0, random.Random(1))
     assert plan0[0]["ts"] == _at(today, 18, 30).timestamp()
+
+
+def _pos(eid, state, changed, updated, pos):
+    return State(eid, state, {"current_position": pos}, last_changed=dt_util.as_utc(changed), last_updated=dt_util.as_utc(updated))
+
+
+def test_cover_move_counts_once() -> None:
+    """Zwischenpositionen einer Fahrt sind keine eigenen Schaltvorgänge (Meldung mit und ohne opening/closing)."""
+    d = date(2026, 11, 16)
+    s = lambda h, m, sec: _at(d, h, m) + timedelta(seconds=sec)  # noqa: E731
+    hist = [
+        _pos("cover.a", "closed", _at(d, 0) - timedelta(hours=2), _at(d, 0) - timedelta(hours=2), 0),
+        # Morgens: „opening“ zuerst mit alter Position, dann Schritte, dann offen
+        _pos("cover.a", "opening", s(7, 0, 0), s(7, 0, 0), 0), _pos("cover.a", "opening", s(7, 0, 0), s(7, 0, 20), 30),
+        _pos("cover.a", "opening", s(7, 0, 0), s(7, 0, 40), 60), _pos("cover.a", "open", s(7, 1, 0), s(7, 1, 0), 100),
+        # Mittags auf 50 %: Zustand bleibt „open“, nur last_updated läuft weiter
+        _pos("cover.a", "open", s(7, 1, 0), s(12, 0, 0), 80), _pos("cover.a", "open", s(7, 1, 0), s(12, 0, 15), 50),
+        _pos("cover.a", "open", s(7, 1, 0), s(14, 0, 0), 51),  # Ungenauigkeit
+        # Abends: Start und Ende gemeldet, dazwischen zwei Minuten nichts
+        _pos("cover.a", "closing", s(17, 30, 0), s(17, 30, 0), 50), _pos("cover.a", "closed", s(17, 32, 0), s(17, 32, 0), 0),
+    ]
+    assert day_events(hist, d) == [(0.0, "closed", 0), (7 * 3600.0, "open", 100), (12 * 3600.0, "open", 50), (17.5 * 3600, "closed", 0)]
+    # Nur der Fahrtbeginn bekannt: nicht auf die alte Position fahren
+    assert day_events(hist[:2], d)[-1] == (7 * 3600.0, "open", None)
+    # Licht, das beim Einschalten hochdimmt
+    an = _at(d, 18)
+    licht = [State("light.a", "on", {"brightness": b}, last_changed=dt_util.as_utc(an), last_updated=dt_util.as_utc(an + timedelta(seconds=i))) for i, b in enumerate((20, 90, 200))]
+    assert day_events(licht, d) == [(18 * 3600.0, "on", 200)]
+    assert fold_moves([[0, "closed", 0], [25200, "open", 0], [25200, "open", 30], [25260, "open", 100], [61200, "closed", 0]]) == [
+        [0, "closed", 0], [25200, "open", 100], [61200, "closed", 0]]
+
+
+async def test_old_store_is_cleaned(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Vorlagetage aus 5.4.0: Schritte zusammenfassen und aus dem Verlauf neu lesen, solange es ihn gibt."""
+    alt = {"cover.wohn": [[0, "closed", 0], [28800, "open", 0], [28800, "open", 40], [28800, "open", 100]], "light.wohn": [[0, "off", None], [64800, "on", 90]]}
+    hass_storage[f"{DOMAIN}.simulation"] = {"version": 1, "key": f"{DOMAIN}.simulation", "data": {
+        "tage": {"2026-11-16": alt, "2026-11-10": copy.deepcopy(alt)}, "sim": [], "an": [], "heute": {}}}
+
+    def hist(src):
+        v = _verlauf(src)
+        v["cover.wohn"].insert(0, _st("cover.wohn", "closed", _at(src, 0) - timedelta(hours=3), current_position=0))
+        return v
+
+    monitor, _calls, _today = await _start(hass, freezer, 12, hist=hist)
+    tage = monitor.sim.data["tage"]
+    assert tage["2026-11-10"]["cover.wohn"] == [[0, "closed", 0], [28800, "open", 100]]  # nicht mehr im Verlauf
+    assert tage["2026-11-16"]["cover.wohn"] == [[0, "closed", 0], [28800, "open", 100], [63000, "closed", 0]]  # neu gelesen
+    assert tage["2026-11-16"]["light.wohn"] == alt["light.wohn"] and monitor.sim.data["stand"] == 2
 
 
 def test_room_shifts_together() -> None:

@@ -49,6 +49,9 @@ MIN_ZUHAUSE_S = 4 * 3600   # so lange muss am Vorlagetag (ab 6 Uhr) jemand zu Ha
 DUNKEL_GRAD = 2.0          # Sonnenhöhe, ab der Licht im Haus auffällt
 ZU_PCT = 5                 # Rollo bis zu dieser Position gilt als geschlossen
 BLOCK_S = 30 * 60          # Schaltvorgänge eines Raums mit kleinerem Abstand werden gemeinsam verschoben
+FAHRT_S = 90               # Rollo: Meldungen mit kleinerem Abstand gehören zu einer Fahrt …
+FAHRT_MAX_S = 300          # … nach „fährt gerade“ darf die nächste so lange auf sich warten lassen
+STAND = 2                  # Stand des eigenen Speichers (2 = Rollofahrten zusammengefasst)
 KEIN_ROLLO = {"garage", "gate", "door", "awning", "damper"}
 ACTION_TXT = {"on": "an", "off": "aus", "open": "auf", "closed": "zu"}
 
@@ -72,27 +75,87 @@ def _norm(st: State | Any) -> tuple[str, int | None] | None:
     return None
 
 
+def _gleich(a: tuple[str, int | None], b: tuple[str, int | None] | None) -> bool:
+    """Gleicher Rollostand? Abweichungen bis 2 % sind Ungenauigkeit des Antriebs."""
+    if b is None or a[0] != b[0]:
+        return False
+    return a[1] == b[1] or (a[1] is not None and b[1] is not None and abs(a[1] - b[1]) <= 2)
+
+
+def cover_moves(states: list) -> list[tuple[datetime, str, int | None]]:
+    """Rollo: je Fahrt ein Eintrag (Beginn, Ziel, Endposition).
+
+    Viele Antriebe melden ihre Position schon unterwegs, die erste Meldung oft noch mit der alten Position. Positionen
+    ändern nur ``last_updated``, nicht ``last_changed``.
+    """
+    out: list[tuple[datetime, str, int | None]] = []
+    ruhe: tuple[str, int | None] | None = None   # Stand vor der laufenden Fahrt
+    last: tuple[str, int | None] | None = None
+    last_t: datetime | None = None
+    moving = False
+    for st in sorted(states, key=lambda s: s.last_updated):
+        n = _norm(st)
+        if n is None:
+            continue
+        faehrt = st.state in ("opening", "closing")
+        if n == last and faehrt == moving:
+            continue  # nur ein anderes Attribut
+        t = dt_util.as_local(st.last_updated)
+        if last_t is not None and (t - last_t).total_seconds() <= (FAHRT_MAX_S if moving else FAHRT_S):
+            start = out.pop()[0] if out else t
+        else:
+            start, ruhe = t, last
+        # Fährt noch, aber die Position ist die alte: das Ziel ist unbekannt, also ganz auf bzw. zu
+        stand = (n[0], None) if faehrt and ruhe is not None and n[1] == ruhe[1] else n
+        out.append((start, *stand))
+        last, last_t, moving = n, t, faehrt
+    # Fahrten ohne Ergebnis weglassen
+    res: list[tuple[datetime, str, int | None]] = []
+    for m in out:
+        if not res or not _gleich(m[1:], res[-1][1:]):
+            res.append(m)
+    return res
+
+
 def day_events(states: list, day: date) -> list[tuple[float, str, int | None]]:
     """Schaltvorgänge eines Geräts an einem Tag: (Sekunden ab Mitternacht, Ziel, Wert); Ausgangszustand bei 0."""
     start = dt_util.start_of_local_day(day)
     end = start + timedelta(days=1)
+    if states and states[0].entity_id.startswith("cover."):
+        rows = cover_moves(states)
+    else:
+        rows = [(dt_util.as_local(st.last_changed), *n) for st in sorted(states, key=lambda s: s.last_changed) if (n := _norm(st))]
     out: list[tuple[float, str, int | None]] = []
     before: tuple[str, int | None] | None = None
-    for st in sorted(states, key=lambda s: s.last_changed):
-        n = _norm(st)
-        if n is None:
-            continue
-        t = dt_util.as_local(st.last_changed)
+    for t, *n in rows:
+        n = tuple(n)
         if t < start:
             before = n
             continue
         if t >= end:
             break
+        sec = (t - start).total_seconds()
+        if out and out[-1][:2] == (sec, n[0]):
+            out[-1] = (sec, *n)  # Helligkeit beim Einschalten: nur der letzte Wert zählt
+            continue
         if out and out[-1][1:] == n or (not out and before == n):
             continue
-        out.append(((t - start).total_seconds(), n[0], n[1]))
+        out.append((sec, *n))
     if before is not None:
         out.insert(0, (0.0, before[0], before[1]))
+    return out
+
+
+def fold_moves(evs: list) -> list:
+    """Schon gespeicherte Rollo-Schritte (Stand 1) zusammenfassen, falls der Recorder den Tag nicht mehr hat."""
+    out: list = []
+    prev = None
+    for sec, target, val in evs:
+        if out and out[-1][0] > 0 and sec - prev <= FAHRT_S:
+            out[-1] = [out[-1][0], target, val]
+        else:
+            out.append([sec, target, val])
+        prev = sec
     return out
 
 
@@ -183,7 +246,7 @@ class PresenceSimulator:
         self._gen = 0
         self._store: Store = Store(hass, 1, f"{DOMAIN}.simulation")
         # tage: Datum → {Gerät: Schaltvorgänge}; sim: simulierte Tage; an: von der Simulation eingeschaltet; heute: Vorlage
-        self.data: dict[str, Any] = {"tage": {}, "sim": [], "an": [], "heute": {}}
+        self.data: dict[str, Any] = {"tage": {}, "sim": [], "an": [], "heute": {}, "stand": STAND}
         self._ready = False
         self._soll: dict[str, dict] = {}                 # Gerät → zuletzt fälliger Schaltvorgang
         self._pause: dict[str, str] = {}                 # Gerät → Grund, warum er noch nicht ausgeführt ist
@@ -226,6 +289,12 @@ class PresenceSimulator:
             for k, v in self.data.items():
                 if isinstance(raw.get(k), type(v)):
                     self.data[k] = raw[k]
+            self.data["stand"] = raw["stand"] if isinstance(raw.get("stand"), int) else 1
+            if self.data["stand"] < STAND:
+                for day in self.data["tage"].values():
+                    for eid, evs in day.items():
+                        if eid.startswith("cover."):
+                            day[eid] = fold_moves(evs)
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: self.data, 2)
@@ -467,10 +536,14 @@ class PresenceSimulator:
                 continue
             for eid in ents:
                 evs = day_events(hist.get(eid, []), d)
-                if evs and eid not in tage.get(key, {}):
+                # Alter Stand: Rollofahrten neu aus dem Verlauf lesen, wenn er den ganzen Tag noch hat
+                neu = eid.startswith("cover.") and self.data["stand"] < STAND and evs and evs[0][0] == 0
+                if evs and (neu or eid not in tage.get(key, {})):
                     tage.setdefault(key, {})[eid] = [list(e) for e in evs]
         for key in sorted(tage)[:-TAGE_MAX]:
             del tage[key]
+        if hist and days > 1:
+            self.data["stand"] = STAND
         self._save()
 
     def _vorlagen(self, today: date) -> dict[date, int]:
