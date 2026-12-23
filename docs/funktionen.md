@@ -226,6 +226,14 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   einstellbar: Stufen, „nur wenn zuhause“ bzw. „nur wenn unterwegs“, Themen und eine Ruhezeit (Uhrzeit oder solange
   der Hausmodus „Nacht“ ist), in der Warnungen und Hinweise lautlos ankommen. Alarme kommen immer laut, Eskalation
   an alle. Dienste ohne Person (z. B. Telegram) als weitere Empfänger.
+- **Standorte der Personen:** Hausmodus und Alarmanlage hängen an den Personen; die Visu merkt sich darum, wann sich jedes
+  Handy zuletzt gemeldet hat. Nach einer Stunde ohne Meldung fordert sie still einen neuen Standort an (Companion-App,
+  höchstens stündlich, auf dem iPhone nicht garantiert). Nach 3 Stunden gilt der Standort als veraltet: „?“ am Personenbild,
+  einmal die Rückfrage „Bist du zuhause?“ mit zwei Knöpfen (nachts und in der Ruhezeit nur, wenn „Abwesend“ davon abhängt)
+  und ein Hinweis im Alarmmanager. Die Antwort gilt, bis sich das Handy wieder meldet, höchstens 12 Stunden, und schaltet die
+  Alarmanlage nie unscharf. Vor „Abwesend“ werden veraltete Handys abgefragt, der Hausmodus wartet darauf höchstens
+  5 Minuten; ein unbekannter Ort zählt nicht als weg. Sieht ein Router-Tracker die Person zuhause, gilt das als sicher. Grenzen,
+  ausgenommene Personen und „Jetzt abfragen“ in den Einstellungen unter Sicherheit.
 - **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt, und holt die Fahrzeit über die Straße mit
   Live-Verkehr von Waze (Integration „Waze Travel Time“ einmal einrichten; kostenlos, ohne API-Schlüssel; abgefragt
   nur während einer Heimfahrt, höchstens alle drei Minuten). Ohne Waze Schätzung aus Luftlinie und Annäherungstempo,

@@ -62,7 +62,7 @@ const G3D = ["drei_d", "dach", "pv_dach", "dach_form", "dach_stil", "dach_dreh",
 const SAVER = ["clock_size", "sv_date", "sv_weather", "sv_indoor", "sv_forecast", "sv_pv", "sv_mode", "sv_appl", "sv_shade", "sv_status", "wander", "weather", "photos", "photo_sec", "photo_caption"];
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
-const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag", "heizanalyse"];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag", "heizanalyse", "standort"];
 const FLOW = ["flow_from", "flow_to", "flow_min"];
 const WACHT = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const alertsHere = (D) => {
@@ -91,6 +91,7 @@ const SEC_DATA = {
   wartungsplaner: (D) => [D.maintenance, ruleOf(D, "maintenance")],
   hausmodus: (D) => omit(D.house_mode, ["check", "check_devices"]),
   "gute-nacht-und-verlassen-check": (D) => [(D.house_mode || {}).check, (D.house_mode || {}).check_devices],
+  "standorte-der-personen": (D) => [D.standort, ruleOf(D, "standort")],
   heimkommen: (D) => D.heim,
   verkehr: (D) => D.verkehr,
   saugroboter: (D) => D.sauger,

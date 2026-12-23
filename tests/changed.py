@@ -42,6 +42,7 @@ GRUPPEN_FUER = {
     "modules/szenen.js": {"szenen"},
     "modules/anwesenheit.js": {"anwesenheit"},
     "modules/heimkommen.js": {"heimkommen", "wandpanel", "alarme"},  # Heimkommen: Schild in der Kopfzeile, Schoner, Einstellungen
+    "modules/standorte.js": {"standorte", "heimkommen"},  # Standorte der Personen: „?“ am Personenbild, Einstellungen
     "modules/verkehr.js": {"verkehr", "wandpanel"},  # Verkehr: Karte Übersicht, Live-Karte, Schoner, Einstellungen
     "modules/saugroboter.js": {"saugroboter", "wandpanel", "wartung", "grundriss"},  # Karte, Räume, Raumseite, Pflege, Einstellungen
     "modules/personen.js": {"push"},  # Push je Person

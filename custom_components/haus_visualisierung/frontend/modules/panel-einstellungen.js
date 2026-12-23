@@ -10,6 +10,7 @@ import { FACES, guessFace, homeLoc, weatherIdOf } from "./wetter.js";
 import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
 import { heimSettingsHTML } from "./heimkommen.js";
+import { ortSettingsHTML } from "./standorte.js";
 import { vkSettingsHTML } from "./verkehr.js";
 import { sgSettingsHTML } from "./saugroboter.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
@@ -120,10 +121,12 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
   ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
   ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"],
-  ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"], ["sauger", "Saugroboter: Störung, Station, steht herum, fertig", "Warnung · Hinweis"]];
+  ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"], ["sauger", "Saugroboter: Störung, Station, steht herum, fertig", "Warnung · Hinweis"],
+  ["standort", "Veraltete Standorte melden", "Hinweis"]];
 /* Regeln mit eigener Funktion: Haustechnik (Geräte, Wartung, Wetter, Wasser, Lüftung) bzw. Energie (Grundlast, PV-Ertrag) */
 const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "heizanalyse", "sauger"];
 const RULE_ENERGY = ["grundlast", "pv_ertrag"];
+const RULE_ORT = ["standort"];  // steht bei „Standorte der Personen“, ebenfalls im Bereich Sicherheit
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
 const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
@@ -131,7 +134,7 @@ const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const WACHT_PATHS = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const SET_TAB_KEYS = {
   raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
-  alarme: ["house_mode", "pin", "presence_sim", "kameras", "camera_interval", "doorbell", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
+  alarme: ["house_mode", "standort", "pin", "presence_sim", "kameras", "camera_interval", "doorbell", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox",
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
@@ -304,6 +307,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${planSettingsHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
+      ${ortSettingsHTML(this, D, this._ruleRow(D, "standort", "Veraltete Standorte melden", "Hinweis"))}
       ${pinSettingsHTML(D, this._alarmCodeRow())}
       ${this._setCheck ? this._setCheck(D) : ""}
       ${simSettingsHTML(this, D)}
@@ -891,7 +895,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
       ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["luft", "Luftqualität"], ["kameras", "Kameras: offline, Festplatte"],
-      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"], ["sauger", "Saugroboter"]];
+      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"], ["sauger", "Saugroboter"], ["standort", "Standort veraltet"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
@@ -962,7 +966,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const B = A.builtin;
     const h = this._hass, m = this._model, det = m ? detectedSensors(h, m, D) : {}, sOpen = this._sensOpen || new Set();
     // Wetter, Haushaltsgeräte, Wartung und Dauerfluss stehen bei ihrer Funktion (Haustechnik)
-    const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k) && !RULE_ENERGY.includes(k));
+    const bi = BUILTIN_RULES.filter(([k]) => !RULE_ELSEWHERE.includes(k) && !RULE_ENERGY.includes(k) && !RULE_ORT.includes(k));
     const allM = HOUSE_MODES.map((x) => x[0]);
     const mchips = (path, cur) => modeChips(path, cur, "gilt in diesen Hausmodi");
     const ops = [["on", "ist an / offen"], ["off", "ist aus / zu"], ["gt", "größer als"], ["lt", "kleiner als"], ["eq", "ist gleich"], ["ne", "ist nicht"], ["unavailable", "nicht erreichbar"]];

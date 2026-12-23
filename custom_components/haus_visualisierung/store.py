@@ -280,6 +280,18 @@ def _heim(raw: dict) -> dict:
     return out
 
 
+def _standort(raw: dict) -> dict:
+    """Standorte der Personen (standort.py): Schalter, Grenzen, ausgenommene Personen."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["standort"])
+    for key in ("enabled", "check_away", "ask_push"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["stale_h"] = _int(raw.get("stale_h"), 1, 48, out["stale_h"])
+    out["ask_min"] = _int(raw.get("ask_min"), 15, 720, out["ask_min"])
+    out["off"] = [p for p in _str_list(raw.get("off")) if _PID.match(p)][:30]
+    return out
+
+
 _GKEY = re.compile(r"^[A-Za-z0-9_-]{20,80}$")  # Google-API-Schlüssel (Maps Embed API)
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -835,6 +847,8 @@ def sanitize(raw: Any) -> dict:
         result["presence_sim"] = _presence_sim(raw["presence_sim"])
     if isinstance(raw.get("heim"), dict):
         result["heim"] = _heim(raw["heim"])
+    if isinstance(raw.get("standort"), dict):
+        result["standort"] = _standort(raw["standort"])
     if isinstance(raw.get("verkehr"), dict):
         result["verkehr"] = _verkehr(raw["verkehr"])
     if isinstance(raw.get("sauger"), dict):

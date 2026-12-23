@@ -32,7 +32,7 @@ WHERE = ("immer", "zuhause", "unterwegs")
 # Themen nach dem Präfix des Meldungsschlüssels (abwählbar je Person)
 TOPICS: list[tuple[str, str, tuple[str, ...]]] = [
     ("sicherheit", "Sicherheit (Fenster, Türen, Schlösser, Kameras, Wasser)",
-     ("contact:", "lock:", "garage:", "alarmpanel:", "presence:", "safety:", "kameras:", "water_flow:")),
+     ("contact:", "lock:", "garage:", "alarmpanel:", "presence:", "safety:", "kameras:", "water_flow:", "standort:")),
     ("klima", "Klima und Lüftung", ("heat:", "mold:", "lueftung:")),
     ("wetter", "Wetter", ("wx:",)),
     ("geraete", "Haushaltsgeräte fertig", ("appliance:",)),

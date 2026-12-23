@@ -62,6 +62,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_musik)
     websocket_api.async_register_command(hass, ws_verkehr_refresh)
     websocket_api.async_register_command(hass, ws_sauger)
+    websocket_api.async_register_command(hass, ws_standort)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -670,3 +671,14 @@ async def ws_sauger(hass: HomeAssistant, connection: websocket_api.ActiveConnect
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
     connection.send_result(msg["id"], await monitor.sauger.befehl(msg["entity_id"], msg["action"], msg.get("areas")))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/standort", vol.Optional("person"): str})
+@callback
+def ws_standort(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Standort jetzt abfragen (standort.py): eine Person oder alle überwachten. Ergebnis {asked, skipped} (Namen)."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], monitor.standort.request(msg.get("person")))

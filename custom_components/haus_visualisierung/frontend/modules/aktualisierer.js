@@ -6,6 +6,7 @@ import { roomActive } from "./bausteine.js";
 import { energyPvW, energySoc, headerOf } from "./solar.js";
 import { alertsByArea, alertWatch, CHIP_WATCH, CHIPS } from "./warnungen.js";
 import { heimBadge } from "./heimkommen.js";
+import { ortBadge } from "./standorte.js";
 import { dewPoint, outdoorTemp, roomTarget, tempDev } from "./klima.js";
 import { heroAir, setDot, tileAir, updateRoomAir } from "./luft.js";
 import { MS_F } from "./musik.js";
@@ -304,7 +305,8 @@ function updatePerson(el, ctx) {
   const st = ctx._hass.states[el.dataset.eid];
   el.classList.toggle("home", !!st && st.state === "home");
   // Heimkommen: Schild mit den Minuten bis zur Ankunft (heimkommen.js)
-  const eta = heimBadge(el);
+  // Heimfahrt hat Vorrang; sonst „?“, solange der Standort veraltet ist (standorte.js)
+  const eta = heimBadge(el) + ortBadge(el);
   el.title = st ? `${st.attributes.friendly_name || ""}: ${st.state === "home" ? "Zuhause" : st.state === "not_home" ? "Unterwegs" : st.state}${eta}` : "";
 }
 
