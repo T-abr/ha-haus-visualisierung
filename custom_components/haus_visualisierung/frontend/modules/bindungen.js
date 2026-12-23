@@ -14,6 +14,7 @@ import { priceWatch, updateWbPrice } from "./strompreis.js";
 import { termWatch, updateTermin } from "./termine.js";
 import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, updateList } from "./listen.js";
 import { updatePost } from "./briefkasten.js";
+import { updateSim } from "./anwesenheit.js";
 import { updateVerkehr } from "./verkehr.js";
 import { anWatch, updateAnlage } from "./alarmanlage.js";
 import { sgWatch, updateSauger } from "./saugroboter.js";
@@ -63,6 +64,7 @@ Object.assign(UPD, {
   msfloor: { watch: msWatch, run: updateFloorMs },
   mscount: { watch: msAllWatch, run: updateMsCount },
   // Briefkasten: nur über den Alarm-Schnappschuss aktualisiert (_alRefresh)
+  sim: { watch: () => [], run: updateSim },
   post: { watch: () => [], run: updatePost },
   verkehr: { watch: () => [], run: updateVerkehr },
   // Alarmanlage: Banner, Schild, Karte, Bedienblatt und Markierung offener Fenster (alarmanlage.js)

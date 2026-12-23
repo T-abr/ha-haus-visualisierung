@@ -49,7 +49,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Räume + Türnachbarn aus dem Grundriss still über `stumm(area)` in alerts.py, Alarmo auf `arm_custom_bypass` und zurück,
   Warnungen/Wartung `sauger:*`, Befehl `sauger`, Protokoll `sauger`); Frontend `modules/saugroboter.js` (Karte, Raumblatt,
   Einstellungen, Raum-Chip, Schoner, Wartung)
-- `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation; `appliances.py` + `sensor.py` Haushaltsgeräte
+- `mode.py` + `select.py` Hausmodus; `presence.py` Anwesenheits-Simulation (Vorlagetage im eigenen Speicher, Gründe zum Auslassen in `_sperre`, Nachholen im Takt); `appliances.py` + `sensor.py` Haushaltsgeräte
 - `clients.py` Verbundene Geräte (Geräte-ID je Browser, Vorgaben vom Admin per Abo, `.storage/haus_visualisierung.geraete`);
   Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt im Reiter „Geräte“);
   `akku.py` Akku-Schonladen je Gerät (`cfg.akku`: Sensor, Steckdose, Schwellen; Warnung „lädt nicht“ über alerts.py)

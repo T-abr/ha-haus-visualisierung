@@ -300,15 +300,16 @@ async def ws_action_test(hass: HomeAssistant, connection: websocket_api.ActiveCo
     connection.send_result(msg["id"], {"calls": calls})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/presence_sim"})
-@callback
-def ws_presence_sim(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/presence_sim", vol.Optional("preview"): bool})
+@websocket_api.async_response
+async def ws_presence_sim(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     """Anwesenheits-Simulation: läuft sie, Vorlagetag, nächste Schaltvorgänge und Protokoll."""
     monitor = _monitor(hass)
     if monitor is None:
         connection.send_result(msg["id"], {"active": False, "source": None, "note": "", "next": [], "planned": 0, "log": []})
         return
-    connection.send_result(msg["id"], monitor.sim.status())
+    sim = monitor.sim
+    connection.send_result(msg["id"], await sim.async_preview() if msg.get("preview") else sim.status())
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/appliance_ack", vol.Required("appliance"): str})

@@ -70,10 +70,17 @@ const HILFE = {
 
   /* Anwesenheits-Simulation */
   "presence_sim.enabled": "Spielt im gewählten Hausmodus das echte Schaltmuster der gewählten Lichter und Rollos aus den letzten Wochen nach, damit das Haus bewohnt wirkt.",
-  "@In diesen Hausmodi": "Die Simulation läuft nur, solange einer dieser Hausmodi aktiv ist; meist nur „Urlaub“, weil bei „Abwesend“ bald jemand heimkommt.",
+  "@In diesen Hausmodi": "Die Simulation läuft nur, solange einer dieser Hausmodi aktiv ist; meist nur „Urlaub“, bei „Abwesend“ startet sie erst nach einer Wartezeit am Abend.",
   "presence_sim.switch": "Nützlich für eine eigene Automation oder einen Knopf auf dem Handy-Dashboard.",
-  "presence_sim.weeks": "Aus diesen Wochen wird je Wochentag ein Tag als Vorlage gewählt. Mehr Wochen = mehr Abwechslung, braucht aber so lange Verlauf im Recorder.",
-  "presence_sim.jitter": "Jede Schaltung wird zufällig um bis zu so viele Minuten verschoben. 10–20 Minuten wirken natürlich.",
+  "presence_sim.weeks": "Aus diesen Wochen wird je Wochentag ein Tag als Vorlage gewählt. Mehr Wochen = mehr Abwechslung, braucht aber so viele Tage, an denen jemand zu Hause war. Gute Tage speichert die Visualisierung selbst, auch wenn der Recorder sie schon gelöscht hat.",
+  "presence_sim.jitter": "Jede Schaltung wird zufällig um bis zu so viele Minuten verschoben. 10–20 Minuten wirken natürlich. Licht und Rollo eines Raums verschieben sich gemeinsam.",
+  "presence_sim.away_h": "Verhindert, dass die Simulation bei jedem Einkauf anläuft. Ist sie einmal gestartet, läuft sie bis jemand heimkommt.",
+  "presence_sim.only_dark": "War ein Licht am Vorlagetag schon nachmittags an, geht es erst an, wenn die Sonne fast untergegangen ist, und am Morgen bei Helligkeit wieder aus.",
+  "presence_sim.behind_covers": "Von außen sieht man das Licht dann ohnehin nicht. Brennt es schon, geht es ein paar Minuten nach dem Schließen aus. Räume ohne Rollos laufen normal weiter.",
+  "@Licht trotzdem schalten in": "Sonst wäre das Haus im Winter ganz dunkel, sobald alle Rollos unten sind. Ein bis zwei Räume reichen, z. B. dort, wo Licht durch die Ritzen fällt.",
+  "presence_sim.safe": "Sturm kommt aus den Wetterwarnungen (gleiche Grenze wie dort). Ein ausgelassenes Rollo fährt nach, sobald das Fenster zu oder der Sturm vorbei ist.",
+  "presence_sim.cleanup": "Von Hand eingeschaltete Lichter bleiben an, Rollos bleiben, wie sie sind.",
+  "presence_sim.tv_light": "Am besten eine dimmbare Lampe in einem Raum, den man von außen sieht. Sind dort alle Rollos unten, bleibt sie aus, außer der Raum steht oben bei den Ausnahmen.",
 
   /* Kameras */
   "kameras.enabled": "Zeigt auf der Seite „Sicherheit“ eine Karte mit allen Kameras, Erkennungen und Sprüngen in die Protect Visualisierung (wenn installiert).",

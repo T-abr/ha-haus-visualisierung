@@ -246,7 +246,16 @@ DEFAULT_LAYOUT: dict = {
         "switch": "",                  # … oder solange dieser Schalter an ist (input_boolean/switch)
         "entities": [],                # Lichter und Rollos
         "weeks": 2,                    # Vorlage aus den letzten … Wochen (Verlauf)
-        "jitter": 15,                  # Schaltzeiten zufällig um bis zu ± … Minuten verschieben
+        "jitter": 15,                  # Schaltzeiten je Raum zufällig um bis zu ± … Minuten verschieben
+        "only_dark": True,             # Licht nur bei Dunkelheit
+        "behind_covers": True,         # kein Licht in Räumen, deren Rollos alle unten sind …
+        "visible": [],                 # … außer in diesen Bereichen
+        "safe": True,                  # Rollos nicht bei Sturm, nicht nach unten bei offenem Fenster
+        "away_h": 2,                   # „Abwesend“: erst nach … Stunden und bei Dunkelheit (0 = sofort)
+        "cleanup": True,               # am Ende selbst eingeschaltete Lichter ausschalten
+        "tv_light": "",                # Lampe, die abends einen Fernseher nachahmt
+        "tv_from": "20:00",
+        "tv_to": "22:30",
     },
     "escalation": {                # Eskalation: Meldung nach … Minuten nicht quittiert
         "enabled": True,

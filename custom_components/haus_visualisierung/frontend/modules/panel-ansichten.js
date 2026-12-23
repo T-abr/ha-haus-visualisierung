@@ -17,6 +17,7 @@ import { shadeCardHTML, weatherIdOf } from "./wetter.js";
 import { fcastCardHTML } from "./prognose.js";
 import { terminBtnHTML } from "./termine.js";
 import { postBtnHTML } from "./briefkasten.js";
+import { simBtnHTML } from "./anwesenheit.js";
 import { anBtnHTML, anCardHTML } from "./alarmanlage.js";
 import { applCardHTML } from "./geraete.js";
 import { sgCardHTML } from "./saugroboter.js";
@@ -51,7 +52,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>
       <div><div class="greet"></div><div class="clock"></div><div class="date"></div></div>
       <span class="sp"></span>
-      ${bellHTML(false)}${anBtnHTML(h)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
+      ${bellHTML(false)}${anBtnHTML(h)}${simBtnHTML(this._layout)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<div><div class="wt"></div><div class="wc"></div></div></button>` : ""}
       ${pers ? `<div class="persons">${pers}</div>` : ""}
     </div>`;
@@ -73,7 +74,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     // Handy, Kopfzeile „Kompakt“: Personen als letztes Feld im Raster der Badges, oben bleiben Glocke, Hausmodus und Wetter
     const persIn = !!this._isNarrow && style === "kompakt";
     const persHTML = pers ? `<div class="persons stack${persons.length > 2 ? " many" : ""}">${pers}</div>` : "";
-    const right = `<div class="hright">${bellHTML(false)}${anBtnHTML(h)}${hm}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
+    const right = `<div class="hright">${bellHTML(false)}${anBtnHTML(h)}${hm}${simBtnHTML(this._layout)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<span class="wt"></span><span class="wf"></span></button>` : ""}
       ${persIn ? "" : persHTML}</div>`;
     const menu = `<button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>`;

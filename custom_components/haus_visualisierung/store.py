@@ -161,6 +161,15 @@ def _presence_sim(raw: dict) -> dict:
     out["entities"] = list(dict.fromkeys(e for e in ents if e.startswith(_SIM_DOMAINS)))[:60]
     out["weeks"] = _int(raw.get("weeks"), 1, 4, out["weeks"])
     out["jitter"] = _int(raw.get("jitter"), 0, 60, out["jitter"])
+    for key in ("only_dark", "behind_covers", "safe", "cleanup"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["visible"] = list(dict.fromkeys(_str_list(raw.get("visible"))))[:60]
+    out["away_h"] = _int(raw.get("away_h"), 0, 48, out["away_h"])
+    tv = _entity(raw.get("tv_light"))
+    out["tv_light"] = tv if tv.startswith("light.") else ""
+    out["tv_from"] = _time(raw.get("tv_from"), out["tv_from"])
+    out["tv_to"] = _time(raw.get("tv_to"), out["tv_to"])
     return out
 
 
