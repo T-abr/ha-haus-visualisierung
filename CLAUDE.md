@@ -133,7 +133,8 @@ Frontend (`frontend/`):
 - Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP legt `.js.gz` daneben.
 
 Tests: `tests/backend/` (pytest mit echter HA-Instanz), `tests/interact.py` (Playwright gegen `tests/harness/`
-mit `mock-hass.js`/`mock-alerts.js`), `tests/perf/`. CI: `.github/workflows/tests.yml` prüft immer alles.
+mit `mock-hass.js`/`mock-alerts.js`), `tests/perf/`. CI: `.github/workflows/tests.yml` prüft immer alles,
+auf `main` nur, wenn derselbe Code nicht schon am Pull Request grün war (`.github/lauf_noetig.sh`).
 
 ## Tests
 - Während der Entwicklung nur die betroffenen Prüfungen: `python3 tests/changed.py` (Auswahl per `git diff`
