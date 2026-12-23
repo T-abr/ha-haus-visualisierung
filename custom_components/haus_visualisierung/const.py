@@ -149,6 +149,7 @@ DEFAULT_LAYOUT: dict = {
             "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
             "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
             "heizanalyse": True,       # Heizungs-Empfehlungen: Heizkurve, Pause, Abgleich (heizanalyse.py, Hinweis)
+            "wallbox": True,           # Auto nicht angesteckt, Ladeziel nicht zu schaffen, fertig (wallbox.py)
             "standort": True,          # Standort einer Person trotz Abfrage veraltet (standort.py, Hinweis)
             "sauger": True,            # Saugroboter: Störung, Station, steht herum, fertig (saugroboter.py)
         },
@@ -370,6 +371,15 @@ DEFAULT_LAYOUT: dict = {
     "wallbox": {                   # Technik: Karte „Wallbox“ (EVCC u. a.)
         "enabled": True, "area": "", "power": "", "mode": "", "soc": "", "limit": "",
         "energy": "", "connected": "", "charging": "", "range": "",
+        "plan": {                      # Ladeplan über evcc (wallbox.py)
+            "week_on": False,              # Wochenplan: nächste Abfahrt automatisch in evcc eintragen
+            "pause": True,                 # Wochenplan im Hausmodus „Urlaub“ aussetzen
+            "remind": True,                # melden, wenn das Auto vor einer geplanten Abfahrt nicht angesteckt ist …
+            "remind_at": "20:00",          # … ab dieser Uhrzeit
+            "done": True,                  # melden, wenn das Laden fertig ist
+            # je Wochentag (Montag zuerst): Abfahrt, Ziel in % (Auto erkannt) bzw. kWh (sonst)
+            "week": [{"on": d < 5, "time": "07:00", "soc": 80, "kwh": 20} for d in range(7)],
+        },
         "mode_names": {},              # {Option des Lademodus: Anzeigename | "-" (ausblenden)}; fehlt = EVCC-Namen bzw. Option
     },
     "doorbell": {                  # Klingel-Overlay im Panel

@@ -62,7 +62,7 @@ const G3D = ["drei_d", "dach", "pv_dach", "dach_form", "dach_stil", "dach_dreh",
 const SAVER = ["clock_size", "sv_date", "sv_weather", "sv_indoor", "sv_forecast", "sv_pv", "sv_mode", "sv_appl", "sv_shade", "sv_status", "wander", "weather", "photos", "photo_sec", "photo_caption"];
 /* Feste Warnregeln, die bei ihrer Funktion stehen: Schalter und Hausmodi dort, nicht unter „Warnungen“ */
 const ruleOf = (D, k) => [((D.alerts || {}).builtin || {})[k], ((D.alerts || {}).modes || {})[k]];
-const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag", "heizanalyse", "standort"];
+const MOVED = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "grundlast", "pv_ertrag", "heizanalyse", "standort", "wallbox"];
 const FLOW = ["flow_from", "flow_to", "flow_min"];
 const WACHT = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const alertsHere = (D) => {
@@ -83,7 +83,7 @@ const SEC_DATA = {
   lueftung: (D) => [D.lueftung, ruleOf(D, "lueftung")],
   luftqualitaet: (D) => [D.luft, ruleOf(D, "luft")],
   kameras: (D) => [D.kameras, D.camera_interval],
-  wallbox: (D) => D.wallbox,
+  wallbox: (D) => [D.wallbox, ruleOf(D, "wallbox")],
   heizung: (D) => [D.heating, ruleOf(D, "heizanalyse")],
   haushaltsgeraete: (D) => [D.appliances, ruleOf(D, "appliances")],
   beschattung: (D) => D.shading,

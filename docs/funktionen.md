@@ -180,6 +180,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   für beliebige Entitäten, z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
 - **Wallbox** in der Einfahrt: Ladeleistung, Ladestand, Reichweite, Lademodus und Ziel (EVCC, go-e, Easee, KEBA,
   openWB, OCPP und andere, erkannt über die Integration), dazu „Günstig laden“ und was das Laden gerade kostet.
+- **Ladeplan der Wallbox** (mit der Integration „evcc☀🚘“): In der Karte Abfahrt und Ziel wählen; evcc regelt das Laden
+  weiterhin selbst (Überschuss, günstigste Stunden bis zur Abfahrt), die Visu trägt nur den Plan ein und zeigt die
+  voraussichtliche Ladezeit, auch im Verlauf des Strompreises. Kennt evcc das Auto und seinen Ladestand, gilt das Ziel in %,
+  sonst in kWh; einen kWh-Plan trägt die Visu erst nach dem Anstecken ein, weil evcc ihn beim Abstecken vergisst. Pläne wirken nur in den Modi
+  „Smart“ bzw. „PV“. Der **Wochenplan** (Einstellungen → Energie → Wallbox) trägt immer die nächste Abfahrt ein und ersetzt dabei
+  den ersten Plan des Autos in evcc; einzelne Fahrten gehen vor, im Hausmodus „Urlaub“ ruht er. **Meldungen:** Auto ab 20 Uhr vor der Abfahrt nicht angesteckt
+  (nur wenn jemand zuhause ist), Ladeziel nicht zu schaffen oder Lademodus „Aus“, Laden fertig.
 - **„Fertig“-Meldungen für Haushaltsgeräte:** Waschmaschine, Trockner und Spülmaschine werden über die Leistung oder
   einen Programmstatus erkannt. Die Karte „Geräte“ zeigt Laufzeit, Restzeit, Energie und Kosten je Durchgang (mit
   Anteil eigenem Strom), „Waschmaschine fertig“ kommt auch per Push, und ein Tipp nennt die beste Startzeit nach

@@ -10,6 +10,7 @@ import { FACES, guessFace, homeLoc, weatherIdOf } from "./wetter.js";
 import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
 import { heimSettingsHTML } from "./heimkommen.js";
+import { lpSettingsHTML } from "./ladeplan.js";
 import { ortSettingsHTML } from "./standorte.js";
 import { vkSettingsHTML } from "./verkehr.js";
 import { sgSettingsHTML } from "./saugroboter.js";
@@ -122,10 +123,10 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
   ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"],
   ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"], ["sauger", "Saugroboter: Störung, Station, steht herum, fertig", "Warnung · Hinweis"],
-  ["standort", "Veraltete Standorte melden", "Hinweis"]];
+  ["standort", "Veraltete Standorte melden", "Hinweis"], ["wallbox", "Auto nicht angesteckt, Ladeziel nicht zu schaffen, fertig", "Warnung · Hinweis"]];
 /* Regeln mit eigener Funktion: Haustechnik (Geräte, Wartung, Wetter, Wasser, Lüftung) bzw. Energie (Grundlast, PV-Ertrag) */
 const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "heizanalyse", "sauger"];
-const RULE_ENERGY = ["grundlast", "pv_ertrag"];
+const RULE_ENERGY = ["grundlast", "pv_ertrag", "wallbox"];
 const RULE_ORT = ["standort"];  // steht bei „Standorte der Personen“, ebenfalls im Bereich Sicherheit
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
    („alerts.builtin.appliances“) oder { k, ohne } = Schlüssel ohne die Pfade, die in einem anderen Reiter stehen. */
@@ -663,7 +664,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const found = (c, parts) => (c ? `Erkannt: ${parts.filter(Boolean).join(" · ")}` : "Nichts erkannt.");
     const M = H.manual || {};
     if (part === "wb") return `<div class="set glass"><h2>${icon("mdi:ev-station")}Wallbox</h2>
-      <p class="hint">Die Karte „Wallbox“ erscheint auf der Raumseite der Einfahrt: Ladeleistung, Ladestand und Reichweite des Autos, geladene Energie, Lademodus (Aus, Sofort, Min + PV, PV) und Ziel-Ladestand. Passt zu EVCC und anderen Wallboxen. Leere Felder = automatisch.</p>
+      <p class="hint">Die Karte „Wallbox“ erscheint auf der Raumseite der Einfahrt: Ladeleistung, Ladestand und Reichweite des Autos, geladene Energie, Lademodus (z. B. Aus, Sofort, Smart, PV) und Ziel-Ladestand. Passt zu EVCC und anderen Wallboxen. Leere Felder = automatisch.</p>
       <p class="hint techfound">${esc(found(ew, [ew && `Raum ${areaName(ew.area)}`, ew && ew.power && "Ladeleistung", ew && ew.mode && "Lademodus", ew && ew.soc && "Ladestand", ew && ew.limit && "Ziel"]))}</p>
       ${tg("wallbox.enabled", W.enabled !== false, "Wallbox-Karte anzeigen")}
       <div class="srow"><span class="lbl">Raum</span>${areaSel("wallbox.area", W.area, AW.area)}</div>
@@ -676,6 +677,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${fld("wallbox", "range", "Reichweite", "km", AW.range)}
       ${fld("wallbox", "connected", "Fahrzeug angesteckt", "binary_sensor", AW.connected)}
       ${fld("wallbox", "charging", "Lädt", "binary_sensor", AW.charging)}
+      ${lpSettingsHTML(this, D, this._ruleRow(D, "wallbox", "Meldungen der Wallbox", "Warnung · Hinweis"))}
       ${this._setWbModes(D, ew)}
     </div>`;
     return `<div class="set glass"><h2>${icon("mdi:heating-coil")}Heizung</h2>
@@ -895,7 +897,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
       ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["luft", "Luftqualität"], ["kameras", "Kameras: offline, Festplatte"],
-      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"], ["sauger", "Saugroboter"], ["standort", "Standort veraltet"]];
+      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"], ["sauger", "Saugroboter"], ["standort", "Standort veraltet"], ["wallbox", "Wallbox: Ladeplan, fertig"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;

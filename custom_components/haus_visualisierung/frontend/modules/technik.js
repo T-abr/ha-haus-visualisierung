@@ -1,9 +1,10 @@
 /* Haus Visualisierung – Technik: Heizung (Speicher, Kamin, Heizkurve) und Wallbox (EVCC). */
 
-import { dc, dom, entName, esc, fmtState, icon, isOn, NF0, NF1, num, outdoorSensor, powerW, setText } from "./grundlagen.js";
+import { dc, dom, entName, esc, fmtState, icon, isOn, isUnav, NF0, NF1, num, outdoorSensor, powerW, setText } from "./grundlagen.js";
 import { finite } from "./verlauf.js";
 import { wbPriceHTML } from "./strompreis.js";
-import { isWallboxPlatform, labelled, labelledAreas, sameDevice } from "./erkennung.js";
+import { evccParts, isWallboxPlatform, labelled, labelledAreas, sameDevice } from "./erkennung.js";
+import { ladeplanHTML } from "./ladeplan.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -81,6 +82,7 @@ const STIL = defCss("technik", `
 .wbses small{font-size:12px;color:var(--hv-dim)}
 .wbses b{font-size:18px;font-weight:400;font-variant-numeric:tabular-nums}
 .wblim{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:13px}
+.wbal{font-size:12.5px;color:var(--hv-dim)}
 .wblim small{color:var(--hv-dim)}
 .wblim b{min-width:42px;text-align:center;font-variant-numeric:tabular-nums}
 .narrow .heatgrid,.narrow .heatgrid[data-n]{grid-template-columns:minmax(0,1fr)}
@@ -103,7 +105,8 @@ const HPUMP_RE = /(heiz(ungs|kreis)?_?pumpe|umw(ä|ae)lzpumpe|heating_?pump|circ
 const WB_RE = /(evcc|wallbox|wall_box|go_?e|easee|wattpilot|openwb|keba|ladestation|ladepunkt|loadpoint|charger)/i;
 const TANK_POS = (s) => (/(oben|top|ober)/i.test(s) ? 0 : /(mitte|middle|mid)/i.test(s) ? 1 : /(unten|bottom|unter)/i.test(s) ? 2 : 1.5);
 /* Bekannte Lademodi (EVCC); andere Wallboxen: Namen je Option in Einstellungen → Wallbox („-“ blendet aus) */
-const WB_MODES = { off: "Aus", now: "Sofort", minpv: "Min + PV", pv: "PV" };
+const WB_MODES = { off: "Aus", now: "Sofort", minpv: "Min + PV", pv: "PV", smart: "Smart" };
+const WB_ALWAYS = { off: "Aus", on: "An", once: "Einmalig" }; // evcc „Immer laden“ (nur im Modus Smart)
 const wbModeName = (W, o) => { const n = ((W && W.mode_names) || {})[o]; return n || WB_MODES[String(o).toLowerCase()] || String(o); };
 
 function entArea(h, e) {
@@ -163,18 +166,19 @@ function techCfg(h, L, areas) {
     const seed = [...lab("haus_wallbox"), ...ids.filter((e) => isWallboxPlatform(h, e))];
     const cand = [...new Set([...seed, ...seed.flatMap((e) => sameDevice(h, e)), ...ids.filter((e) => WB_RE.test(label(e)))])];
     const find = (doms, re, not) => cand.find((e) => doms.includes(dom(e)) && re.test(label(e)) && !(not && not.test(label(e)))) || "";
-    const power = pick(W.power) || cand.find((e) => e.startsWith("sensor.") && dc(S(e)) === "power" && /(charg|lade|power|leistung)/i.test(label(e)) && !/(pv|grid|netz|home|haus)/i.test(e)) || "";
-    const mode = pick(W.mode) || cand.find((e) => /^(select|input_select)\./.test(e) && (S(e).attributes.options || []).some((o) => ["pv", "now", "minpv"].includes(String(o).toLowerCase()))) || find(["select", "input_select"], /(mode|modus)/i);
-    const soc = pick(W.soc) || find(["sensor"], /(soc|ladestand)/i, /(limit|min|target|ziel|max)/i);
-    const limit = pick(W.limit) || find(["number", "input_number", "select"], /(limit|target|ziel)/i);
-    const energy = pick(W.energy) || cand.find((e) => e.startsWith("sensor.") && dc(S(e)) === "energy" && /(session|charged|geladen|sitzung)/i.test(label(e))) || "";
-    const connected = pick(W.connected) || find(["binary_sensor"], /(connected|plugged|angesteckt|verbunden)/i);
-    const charging = pick(W.charging) || find(["binary_sensor"], /(charging|l(ä|ae)dt)/i);
-    const range = pick(W.range) || find(["sensor"], /(range|reichweite)/i);
+    const ev = evccParts(h, [W.mode, W.power, W.soc, ...lab("haus_wallbox")].filter(Boolean)) || {}, always = ev.always || "";
+    const power = pick(W.power) || ev.power || cand.find((e) => e.startsWith("sensor.") && dc(S(e)) === "power" && /(charg|lade|power|leistung)/i.test(label(e)) && !/(pv|grid|netz|home|haus)/i.test(e)) || "";
+    const mode = pick(W.mode) || ev.mode || cand.find((e) => /^(select|input_select)\./.test(e) && (S(e).attributes.options || []).some((o) => ["pv", "now", "minpv"].includes(String(o).toLowerCase()))) || find(["select", "input_select"], /(mode|modus)/i);
+    const soc = pick(W.soc) || ev.soc || find(["sensor"], /(soc|ladestand)/i, /(limit|min|target|ziel|max)/i);
+    const limit = pick(W.limit) || ev.limit || find(["number", "input_number", "select"], /(limit|target|ziel)/i);
+    const energy = pick(W.energy) || ev.energy || cand.find((e) => e.startsWith("sensor.") && dc(S(e)) === "energy" && /(session|charged|geladen|sitzung)/i.test(label(e))) || "";
+    const connected = pick(W.connected) || ev.connected || find(["binary_sensor"], /(connected|plugged|angesteckt|verbunden)/i);
+    const charging = pick(W.charging) || ev.charging || find(["binary_sensor"], /(charging|l(ä|ae)dt)/i);
+    const range = pick(W.range) || ev.range || find(["sensor"], /(range|reichweite)/i);
     if (power || mode) {
       const area = (W.area && areas.get(W.area)) || byAreaLabel("haus_wallbox") || areas.get(entArea(h, power || mode)) || byAreaName(WB_AREA_RE);
-      wb = { area: area ? area.id : null, power, mode, soc, limit, energy, connected, charging, range };
-      [power, mode, soc, limit, energy, connected, charging, range].filter(Boolean).forEach((e) => used.add(e));
+      wb = { area: area ? area.id : null, power, mode, soc, limit, energy, connected, charging, range, always };
+      [power, mode, soc, limit, energy, connected, charging, range, always].filter(Boolean).forEach((e) => used.add(e));
     }
   }
   return { heat, wb, used };
@@ -362,7 +366,7 @@ function heatHover(c, frac) {
 
 /* ---------- Wallbox ---------- */
 function wbCardHTML(a) {
-  return `<div class="glass tech wb" data-u="wallbox" data-area="${esc(a.id)}"><div class="techh">${icon("mdi:ev-station")}<span>Wallbox</span><span class="techs"></span></div><div class="wbbody"></div>${wbPriceHTML()}</div>`;
+  return `<div class="glass tech wb" data-u="wallbox" data-area="${esc(a.id)}"><div class="techh">${icon("mdi:ev-station")}<span>Wallbox</span><span class="techs"></span></div><div class="wbbody"></div>${ladeplanHTML()}${wbPriceHTML()}</div>`;
 }
 
 function updateWallbox(el, ctx) {
@@ -384,6 +388,7 @@ function updateWallbox(el, ctx) {
   const ms = S(cfg.mode);
   const W = (ctx._layout && ctx._layout.wallbox) || {};
   const opts = ms ? (ms.attributes.options || []).filter((o) => wbModeName(W, o) !== "-") : [];
+  const al = S(cfg.always), alOpts = al && !isUnav(al) ? (al.attributes.options || []).filter((o) => WB_ALWAYS[o]) : [];
   const limSt = S(cfg.limit), limStep = limSt && limSt.attributes.step ? Number(limSt.attributes.step) : 5;
   el.classList.toggle("charging", charging);
   el.querySelector(".wbbody").innerHTML = `
@@ -395,7 +400,8 @@ function updateWallbox(el, ctx) {
       ${en ? `<button class="wbses" data-act="more" data-eid="${esc(cfg.energy)}"><small>Geladen</small><b>${enV === null ? "–" : `${NF1.format(enV)} ${esc(enU)}`}</b></button>` : ""}
     </div>
     ${opts.length ? `<div class="wbmodes" role="group" aria-label="Lademodus">${opts.map((o) => `<button class="altab sm${ms.state === o ? " on" : ""}" data-act="select-opt" data-eid="${esc(cfg.mode)}" data-opt="${esc(o)}"><span>${esc(wbModeName(W, o))}</span></button>`).join("")}
-      ${limSt && /^(number|input_number)\./.test(cfg.limit) ? `<span class="wblim"><small>Ziel</small><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${-limStep}" aria-label="Ziel senken" title="Ziel senken">${icon("mdi:minus")}</button><b>${lim === null ? "–" : `${NF0.format(lim)} %`}</b><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${limStep}" aria-label="Ziel erhöhen" title="Ziel erhöhen">${icon("mdi:plus")}</button></span>` : ""}</div>` : ""}`;
+      ${limSt && /^(number|input_number)\./.test(cfg.limit) ? `<span class="wblim"><small>Ziel</small><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${-limStep}" aria-label="Ziel senken" title="Ziel senken">${icon("mdi:minus")}</button><b>${lim === null ? "–" : `${NF0.format(lim)} %`}</b><button class="sbtn" data-act="num-step" data-eid="${esc(cfg.limit)}" data-step="${limStep}" aria-label="Ziel erhöhen" title="Ziel erhöhen">${icon("mdi:plus")}</button></span>` : ""}</div>` : ""}
+    ${alOpts.length ? `<div class="wbmodes" role="group" aria-label="Immer laden"><small class="wbal" title="Lädt mit Mindestleistung, auch ohne Überschuss">Immer laden</small>${alOpts.map((o) => `<button class="altab sm${al.state === o ? " on" : ""}" data-act="select-opt" data-eid="${esc(cfg.always)}" data-opt="${esc(o)}"><span>${WB_ALWAYS[o]}</span></button>`).join("")}</div>` : ""}`;
   setText(el, ".techs", charging ? `${NF1.format(kw ?? 0)} kW` : connected ? "angesteckt" : "");
 }
 

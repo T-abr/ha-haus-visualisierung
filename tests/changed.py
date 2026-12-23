@@ -29,6 +29,7 @@ GRUPPEN_FUER = {
     "modules/energie.js": {"energie", "panels"},
     "modules/solar.js": {"energie", "panels", "karten"},  # Anbindung an die Solar-Visualisierung
     "modules/technik.js": {"technik"},
+    "modules/ladeplan.js": {"ladeplan", "technik", "energie"},  # Ladeplan der Wallbox (evcc): Karte, Strompreis, Einstellungen
     "modules/strompreis.js": {"energie", "technik"},
     "modules/panel-alarmseite.js": {"alarme"},
     "modules/panel-klingel.js": {"klingel", "kameras"},

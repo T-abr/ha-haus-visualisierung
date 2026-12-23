@@ -17,7 +17,7 @@ const STIL = defCss("personen", `
 /* wie personen.py (PERSON_DEFAULT, TOPICS) */
 const PERSON_DEFAULT = { enabled: true, targets: [], levels: { alarm: true, warn: true, info: true }, where: "immer",
   quiet: false, quiet_from: "22:00", quiet_to: "06:30", quiet_night: false, topics_off: [] };
-const TOPICS = [["sicherheit", "Sicherheit"], ["klima", "Klima und Lüftung"], ["wetter", "Wetter"], ["geraete", "Haushaltsgeräte"],
+const TOPICS = [["sicherheit", "Sicherheit"], ["klima", "Klima und Lüftung"], ["wetter", "Wetter"], ["geraete", "Haushaltsgeräte und Wallbox"],
   ["technik", "Technik und Wartung"], ["eigene", "Eigene Regeln"]];
 const LEVELS = [["alarm", "Alarme"], ["warn", "Warnungen"], ["info", "Hinweise"]];
 const WHERE = [["immer", "immer"], ["zuhause", "nur wenn zuhause"], ["unterwegs", "nur wenn unterwegs"]];

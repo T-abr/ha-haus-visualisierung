@@ -392,6 +392,10 @@ def _heating(raw: dict) -> dict:
     return out
 
 
+def _hhmm(val: Any, default: str) -> str:
+    return val if isinstance(val, str) and _HHMM.match(val) else default
+
+
 def _wallbox(raw: dict) -> dict:
     out = copy.deepcopy(DEFAULT_LAYOUT["wallbox"])
     if isinstance(raw.get("enabled"), bool):
@@ -399,6 +403,18 @@ def _wallbox(raw: dict) -> dict:
     out["area"] = str(raw.get("area", ""))[:60] if isinstance(raw.get("area"), str) else ""
     for key in ("power", "mode", "soc", "limit", "energy", "connected", "charging", "range"):
         out[key] = _entity(raw.get(key))
+    plan = raw.get("plan") if isinstance(raw.get("plan"), dict) else {}
+    for key in ("week_on", "pause", "remind", "done"):
+        if isinstance(plan.get(key), bool):
+            out["plan"][key] = plan[key]
+    out["plan"]["remind_at"] = _hhmm(plan.get("remind_at"), out["plan"]["remind_at"])
+    week = plan.get("week") if isinstance(plan.get("week"), list) else []
+    for day, cur in zip(week, out["plan"]["week"]):
+        if isinstance(day, dict):
+            cur["on"] = day["on"] if isinstance(day.get("on"), bool) else cur["on"]
+            cur["time"] = _hhmm(day.get("time"), cur["time"])
+            cur["soc"] = _int(day.get("soc"), 10, 100, cur["soc"])
+            cur["kwh"] = _int(day.get("kwh"), 1, 200, cur["kwh"])
     names = raw.get("mode_names") if isinstance(raw.get("mode_names"), dict) else {}
     out["mode_names"] = {str(k)[:60]: v.strip()[:30] for k, v in list(names.items())[:20] if isinstance(v, str) and v.strip()}
     return out
