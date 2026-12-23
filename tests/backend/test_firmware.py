@@ -1,14 +1,18 @@
 """Display-Firmware aus den GitHub-Releases von ha-haus-display (firmware.py): laden, prüfen, zwischenspeichern, ausliefern."""
 import hashlib
 import json
+import threading
+from datetime import timedelta
 
 from aiohttp import ClientError
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from test_push import _setup
 
 from custom_components.haus_visualisierung.const import DOMAIN
 from custom_components.haus_visualisierung.display import PROTOCOL
-from custom_components.haus_visualisierung.firmware import NSPANEL, RELEASES_URL, URL, FirmwareStore, read_all
+from custom_components.haus_visualisierung.firmware import CHECK, FIRST_CHECK_S, NSPANEL, RELEASES_URL, URL, FirmwareStore, read_all
 
 DL = "https://github.com/T-abr/ha-haus-display/releases/download"
 
@@ -175,3 +179,22 @@ async def test_firmware_nspanel_getrennt(hass: HomeAssistant, aioclient_mock, ha
     neu.dir = tmp_path / "leer"
     _mock(aioclient_mock, (rd, fd))
     assert (await neu.async_check())["error"] == "Noch keine NSPanel-Firmware veröffentlicht"
+
+
+async def test_auto_check_in_event_loop(hass: HomeAssistant, monkeypatch) -> None:
+    """Die automatische Prüfung startet in der Ereignisschleife. Aus einem Worker-Thread gestartet, verliert HA
+    gelegentlich das Aufwachen einer anderen Aufgabe („Cannot enter into task“), und diese hängt für immer."""
+    threads = []
+
+    async def _check(self) -> dict:
+        threads.append(threading.current_thread())
+        return {}
+
+    monkeypatch.setattr(FirmwareStore, "async_check", _check)
+    fw = FirmwareStore(hass)
+    fw.async_start(lambda: True)
+    for wait in (timedelta(seconds=FIRST_CHECK_S + 1), CHECK + timedelta(seconds=1)):
+        async_fire_time_changed(hass, dt_util.utcnow() + wait)
+        await hass.async_block_till_done()
+    fw.async_stop()
+    assert threads == [threading.main_thread()] * 2

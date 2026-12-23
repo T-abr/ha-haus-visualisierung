@@ -224,6 +224,7 @@ class FirmwareStore:
     @callback
     def async_start(self, wanted: Callable[[], bool]) -> None:
         """Automatisch prüfen (erstmals nach FIRST_CHECK_S, dann alle CHECK), solange wanted() ein Display meldet."""
+        @callback  # ohne läuft _auto in einem Worker-Thread, und die Aufgabe startet dort statt in der Ereignisschleife
         def _auto(_now: Any) -> None:
             if wanted():
                 self.hass.async_create_background_task(self.async_check(), f"haus_visualisierung_{self.art.data}")
