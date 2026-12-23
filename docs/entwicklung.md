@@ -22,7 +22,8 @@ Für alle, die an der Integration mitarbeiten: Tests, CHANGELOG, Version und Rel
   `frontend/modules/` (ohne Build-Schritt). Das Panel setzt sich aus `panel.js` und den Teilen `panel-*.js` zusammen.
   Die Versionsnummer des Frontends steht in `frontend/modules/version.js`.
 - CI: GitHub Actions (`.github/workflows/tests.yml`) prüft bei jedem Pull Request und Push auf `main`
-  die Versionen, die Backend-Tests und die Bedienprüfungen.
+  die Versionen, die Backend-Tests und die Bedienprüfungen. Auf `main` entfallen die Tests, wenn genau dieser Code
+  schon am Pull Request grün war (`.github/lauf_noetig.sh`; läuft der noch, wird auf ihn gewartet).
 - Version setzen: `python3 scripts/bump_version.py patch|minor|major`, ZIP bauen: `python3 scripts/build_zip.py`.
 - Release: Nach dem Merge auf GitHub → Actions → „Release“ → „Run workflow“, Eingabe `sprung` (patch/minor/major).
   Der Workflow setzt die neue Version mit `bump_version.py --immer` (Einträge aus `changelog.d/` → neuer

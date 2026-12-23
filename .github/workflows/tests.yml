@@ -11,7 +11,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Nach dem Merge: nur prüfen, wenn der Stand nicht schon am Pull Request grün war (siehe .github/lauf_noetig.sh)
+  vergleich:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      noetig: ${{ steps.pruefen.outputs.noetig }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pruefen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/lauf_noetig.sh
+
   tests:
+    needs: vergleich
+    if: ${{ !cancelled() && needs.vergleich.outputs.noetig != 'nein' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
