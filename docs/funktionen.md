@@ -258,7 +258,14 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Fenster und Türen, Schlösser, Geräte wie Herd oder Bügeleisen, Licht, beim Gehen auch laufende Medien). Jede Zeile
   hat ihren Knopf, „Alles schließen“ erledigt alles auf einmal; umgeschaltet wird erst nach Bestätigung.
 - **Anwesenheits-Simulation** im Urlaub: Lichter und Rollos schalten nach dem Muster eines echten Tages der letzten
-  Wochen, leicht zufällig verschoben, und hören bei der Rückkehr sofort auf.
+  Wochen, leicht zufällig verschoben (Licht und Rollo eines Raums gemeinsam), und hören bei der Rückkehr sofort auf.
+  Vorlage sind nur Tage, an denen jemand zu Hause war; gute Tage speichert die Integration selbst, damit auch ein langer
+  Urlaub nicht die eigene Simulation nachspielt. Regeln (einzeln abschaltbar): Licht nur bei Dunkelheit; kein Licht in
+  Räumen, deren Rollos alle unten sind (Ausnahme je Raum, damit von außen etwas zu sehen bleibt); Rollos bleiben bei Sturm
+  stehen und schließen nicht bei offenem Fenster; am Ende gehen die selbst eingeschalteten Lichter aus. Im Modus „Abwesend“
+  (wenn gewählt) startet sie erst nach einer Wartezeit und bei Dunkelheit. Auf Wunsch ahmt eine Lampe abends einen Fernseher
+  nach. Die Einstellungen zeigen den Plan für heute samt Grund, wenn ein Licht wartet, und eine Vorschau, bevor es losgeht;
+  in der Kopfzeile steht „Simulation“, solange sie läuft.
 - **PIN für heikle Aktionen:** Tür öffnen, Alarm aus, Abwesend und Urlaub nur mit PIN, an Wandpanels und
   Wanddisplays oder überall. Die PIN bleibt in Home Assistant.
 - **Klingel-Overlay** mit Kamera, Live-Bild und Türöffner (Schalter, Taste oder Schloss).

@@ -42,6 +42,7 @@ function layoutRefs(L) {
   (HM.check_devices || []).forEach((e) => add(e, "Gute-Nacht-Check", "alarme"));
   const PS = L.presence_sim || {};
   add(PS.switch, "Anwesenheits-Simulation · Schalter", "alarme");
+  add(PS.tv_light, "Anwesenheits-Simulation · Fernseher", "alarme");
   (PS.entities || []).forEach((e) => add(e, "Anwesenheits-Simulation", "alarme"));
   (((L.alerts || {}).rules) || []).forEach((r, i) => add(r.entity, `Eigene Regel ${r.title || i + 1}`, "alarme"));
   (L.alarm_actions || []).forEach((a, i) => add(a.entity, `Aktion ${a.name || i + 1}`, "meldungen"));

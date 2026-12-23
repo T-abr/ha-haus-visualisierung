@@ -304,6 +304,7 @@ class AlertMonitor:
         await self.appliances.async_load()
         await self.post.async_load()
         await self.sauger.async_load()
+        await self.sim.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
         self.book.verkehr_info = self.verkehr.snapshot
