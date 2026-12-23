@@ -63,6 +63,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_verkehr_refresh)
     websocket_api.async_register_command(hass, ws_sauger)
     websocket_api.async_register_command(hass, ws_standort)
+    websocket_api.async_register_command(hass, ws_wallbox)
     display_setup.async_register(hass)
     automations.async_register(hass)
     clients.async_register(hass)
@@ -682,3 +683,20 @@ def ws_standort(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
     connection.send_result(msg["id"], monitor.standort.request(msg.get("person")))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/wallbox",
+    vol.Required("action"): vol.In(["set", "clear"]),
+    vol.Optional("at"): str,
+    vol.Optional("soc"): vol.All(int, vol.Range(min=10, max=100)),
+    vol.Optional("kwh"): vol.All(int, vol.Range(min=1, max=200)),
+})
+@callback
+def ws_wallbox(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Ladeplan der Wallbox (wallbox.py): einmalige Fahrt planen oder die nächste löschen/auslassen. Ergebnis {ok, text?}."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], monitor.wallbox.command(msg["action"], msg.get("at"), msg.get("soc"), msg.get("kwh")))

@@ -42,6 +42,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `Empfaenger`); Frontend `modules/personen.js` (Abschnitt in „Push-Benachrichtigungen“)
 - `standort.py` Standorte der Personen (Alter je GPS-Tracker, stille Abfrage, Rückfrage „Bist du zuhause?“, Regel „standort“, Befehl
   `standort`; `place()` liefert dem Hausmodus den Ort, `before_away()` die Wartezeit vor „Abwesend“); Frontend `modules/standorte.js`
+- `wallbox.py` Ladeplan der Wallbox über evcc (`evcc_intg`; evcc regelt selbst, hier nur Plan eintragen: % per `set_vehicle_plan`, sonst kWh
+  per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`); Frontend `modules/ladeplan.js`, Erkennung `evccParts`
 - `heimkommen.py` Heimkommen (GPS-Annäherung/Fahrzeit-Sensor, Meldung an Anwesende, Aktionen; Schnappschuss `heim` im
   Alarmbuch, Popup am Wanddisplay); Frontend `modules/heimkommen.js` (Schild am Personenbild, Schoner, Einstellungen)
 - `alarmanlage.py` Alarmanlage/Alarmo (Schalten mit hinterlegtem Code über Befehl `anlage`, Fehler `alarmo_failed_to_arm` → Warnung

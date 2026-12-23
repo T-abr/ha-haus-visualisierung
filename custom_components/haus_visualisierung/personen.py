@@ -35,7 +35,7 @@ TOPICS: list[tuple[str, str, tuple[str, ...]]] = [
      ("contact:", "lock:", "garage:", "alarmpanel:", "presence:", "safety:", "kameras:", "water_flow:", "standort:")),
     ("klima", "Klima und Lüftung", ("heat:", "mold:", "lueftung:")),
     ("wetter", "Wetter", ("wx:",)),
-    ("geraete", "Haushaltsgeräte fertig", ("appliance:",)),
+    ("geraete", "Haushaltsgeräte und Wallbox", ("appliance:", "wallbox:")),
     ("technik", "Technik und Wartung (Batterien, Geräte offline, Akku)", ("battery", "offline", "akku:", "maint:")),
     ("eigene", "Eigene Regeln", ("rule:",)),
 ]

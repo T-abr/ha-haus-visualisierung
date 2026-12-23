@@ -1674,6 +1674,69 @@ def wallbox():
     pg.evaluate("window.__api.set('binary_sensor.evcc_lp1_connected', 'off')"); pg.wait_for_timeout(200)
     check("WB: kein Fahrzeug", "Kein Fahrzeug" in wb.inner_text())
 
+@gruppe("ladeplan")
+def ladeplan():
+    # ---------- Ladeplan der Wallbox (evcc): neue Modi, Erkennung, Planen in % und kWh, Strompreis, Einstellungen ----------
+    evcc = """(() => { const a = window.__api, E = { ...a.hass.entities };
+      const reg = (e, key, state, attrs = {}) => { a.hass.states[e] = { entity_id: e, state, attributes: attrs, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() };
+        E[e] = { entity_id: e, area_id: "einfahrt", device_id: "lp", labels: [], platform: "evcc_intg", translation_key: key }; };
+      reg("select.xy_a", "mode", "smart", { options: ["off", "smart", "now"] });
+      reg("select.xy_b", "alwayscharge", "off", { options: ["off", "on", "once"] });
+      reg("sensor.xy_c", "chargepower", "3.6", { unit_of_measurement: "kW", device_class: "power" });
+      reg("sensor.xy_d", "vehiclesoc", "41", { unit_of_measurement: "%" });
+      a.hass.entities = E; a.set("sensor.xy_d", "42"); })()"""
+    snap = lambda js: (pg.evaluate(f"window.__api.alarmSnap.wallbox = {js}; window.__api.alarmPush()"), pg.wait_for_timeout(250))
+    basis = "ready: true, vehicle: 'Ioniq', connected: true, sent: true, error: '', evcc: null, start: null, end: null, off: false"
+    morgen = "(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(7, 0, 0, 0); return d.getTime() / 1000; })()"
+    pg.goto(dense + "?view=raum/einfahrt"); pg.wait_for_timeout(500)
+    pg.evaluate(evcc); pg.wait_for_timeout(600)
+    wb = pg.locator(f"{P} .tech.wb"); lp = wb.locator(".lplan"); t = wb.inner_text()
+    check("LP: Ladepunkt über translation_key erkannt", "3,6" in t and "42 %" in t)
+    check("LP: Modi Aus, Smart, Sofort und „Immer laden“", [x.strip() for x in wb.locator(".wbmodes").first.locator(".altab").all_inner_texts()] == ["Aus", "Smart", "Sofort"]
+          and "Immer laden" in t and [x.strip() for x in wb.locator(".wbmodes").nth(1).locator(".altab").all_inner_texts()] == ["Aus", "An", "Einmalig"])
+    wb.locator(".wbmodes").nth(1).locator(".altab", has_text="Einmalig").click(); pg.wait_for_timeout(150)
+    last = pg.evaluate("window.__api.log.at(-1)")
+    check("LP: „Einmalig“ → select_option once", last[1] == "select_option" and last[2]["option"] == "once" and last[2]["entity_id"] == "select.xy_b")
+    check("LP: ohne evcc-Daten kein Ladeplan", lp.inner_text().strip() == "")
+    snap(f"{{{basis}, kind: 'soc', plan: null}}")
+    check("LP: kein Plan", "Kein Ladeplan" in lp.inner_text() and lp.locator("[data-act=lp-weg]").count() == 0)
+    lp.locator("[data-act=lp-auf]").click(); pg.wait_for_timeout(150)
+    check("LP: Auto erkannt → Ziel nur in %", lp.locator('[data-lp="soc"]').count() == 1 and lp.locator('[data-lp="kwh"]').count() == 0)
+    lp.locator('[data-lp="zeit"]').fill("06:30"); lp.locator('[data-lp="soc"]').fill("90")
+    snap(f"{{{basis}, kind: 'soc', plan: null, connected: false}}")
+    check("LP: Eingaben bleiben beim Auffrischen", lp.locator('[data-lp="soc"]').input_value() == "90")
+    lp.locator("[data-act=lp-save]").click(); pg.wait_for_timeout(200)
+    msg = pg.evaluate("window.__api.log.filter((l) => l[1] === 'wallbox').at(-1)[2]")
+    check("LP: Speichern schickt Abfahrt und Ziel", msg["action"] == "set" and msg["at"].endswith("T06:30:00") and msg["soc"] == 90 and "kwh" not in msg)
+    snap(f"{{{basis}, kind: 'soc', plan: {{at: {morgen}, soc: 80, kwh: 20, src: 'woche'}}, start: {morgen} - 6 * 3600, end: {morgen} - 2 * 3600}}")
+    t = lp.inner_text()
+    check("LP: Plan mit voraussichtlicher Ladezeit", "Abfahrt morgen 07:00 Uhr · Ziel 80 %" in t and "01:00 bis 05:00 Uhr" in t and "Wochenplan" in t and "Auslassen" in t)
+    lp.locator("[data-act=lp-weg]").click(); pg.wait_for_timeout(150)
+    check("LP: Auslassen", pg.evaluate("window.__api.log.filter((l) => l[1] === 'wallbox').at(-1)[2].action") == "clear")
+    pg.evaluate(f"document.querySelector('{P}')._go('energie')"); pg.wait_for_timeout(600)
+    check("LP: Ladezeit im Strompreis-Verlauf", pg.locator(f"{P} .enpb .enpplan").count() == 1)
+    snap(f"{{{basis}, kind: 'soc', plan: null}}")
+    check("LP: ohne Plan verschwindet sie", pg.locator(f"{P} .enpb .enpplan").count() == 0)
+    snap(f"{{{basis}, kind: 'kwh', plan: {{at: {morgen}, soc: 80, kwh: 25, src: 'einmal'}}}}")
+    lp = pg.locator(f"{P} .tech.wb .lplan")
+    check("LP: Auto unbekannt → kWh", "Ziel 25 kWh" in lp.inner_text() and "Löschen" in lp.inner_text())
+    lp.locator("[data-act=lp-auf]").click(); pg.wait_for_timeout(150)
+    check("LP: Formular in kWh", lp.locator('[data-lp="kwh"]').input_value() == "25" and lp.locator('[data-lp="soc"]').count() == 0)
+    lp.locator("[data-act=lp-zu]").click(); pg.wait_for_timeout(100)
+    snap(f"{{{basis}, kind: 'kwh', off: true, plan: {{at: {morgen}, soc: 80, kwh: 25, src: 'einmal'}}}}")
+    check("LP: Hinweis bei Lademodus „Aus“", "wirkt so nicht" in lp.inner_text())
+    # Einstellungen
+    pg.evaluate(f"document.querySelector('{P}')._go('einstellungen/energie')"); pg.wait_for_timeout(500)
+    stab(pg, "energie", "wallbox")
+    pg.locator(f'{P} input[data-set="wallbox.plan.week_on"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
+    pg.locator(f'{P} [data-act=s-lp-tag][data-i="5"]').click(); pg.wait_for_timeout(200)
+    inp = pg.locator(f'{P} input[data-set="wallbox.plan.week.5.time"]'); inp.fill("09:30"); inp.blur(); pg.wait_for_timeout(100)
+    inp = pg.locator(f'{P} input[data-set="wallbox.plan.week.5.kwh"]'); inp.fill("12"); inp.blur(); pg.wait_for_timeout(100)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    pl = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.wallbox.plan)")
+    check("LP: Wochenplan gespeichert", pl["week_on"] is True and pl["week"][5] == {"on": True, "time": "09:30", "soc": 80, "kwh": 12} and pl["week"][0]["on"] is True)
+    pg.evaluate("window.__api.alarmSnap.wallbox = {}; window.__api.alarmPush()")
+
 @gruppe("technik")
 def technik_einstellungen():
     # ---------- Einstellungen → Haustechnik → Heizung, Energie → Wallbox (1.2.0) ----------

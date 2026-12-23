@@ -2,7 +2,7 @@
 
 Die Regeln stehen nur hier: feste Regeln (Fenster, Fenster beim Heizen, Melder, Schloss, Garagentor,
 Batterien, offline, Schimmelrisiko, Kühlgerät, Frost, Hitze, Briefkasten, Geräte, Wartung, Wetter, Grundlast und
-PV-Ertrag über energiewacht.py, veraltete Standorte über standort.py) und eigene Regeln. Das Panel, das Wandpanel
+PV-Ertrag über energiewacht.py, veraltete Standorte über standort.py, Ladeplan über wallbox.py) und eigene Regeln. Das Panel, das Wandpanel
 und die Displays zeigen die aktiven Meldungen nur an (Alarmmanager-Abo, alarms.py). So kommen Meldungen
 auch an, wenn kein Panel offen ist.
 """
@@ -53,6 +53,7 @@ from .mode import HouseMode
 from .alarmanlage import Alarmanlage
 from .saugroboter import Saugroboter
 from .standort import ACT_AWAY, ACT_HOME, Standorte
+from .wallbox import Ladeplan
 from .personen import Empfaenger, quiet_payload
 from .takt import takt
 from .presence import PresenceSimulator
@@ -296,6 +297,7 @@ class AlertMonitor:
         self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
         self.heim = Heimkommen(hass, self)
         self.standort = Standorte(hass, self)
+        self.wallbox = Ladeplan(hass, self)
         self.verkehr = Verkehr(hass, self)
         self.air = AirWatch()
 
@@ -308,9 +310,11 @@ class AlertMonitor:
         await self.sauger.async_load()
         await self.sim.async_load()
         await self.standort.async_load()
+        await self.wallbox.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
         self.book.standort_info = self.standort.snapshot
+        self.book.wallbox_info = self.wallbox.snapshot
         self.book.verkehr_info = self.verkehr.snapshot
         self.book.sauger_info = self.sauger.snapshot
         self.house.async_start()
@@ -319,6 +323,7 @@ class AlertMonitor:
         self.sim.async_start()
         self.heim.async_start()
         self.standort.async_start()
+        self.wallbox.async_start()
         self.verkehr.async_start()
         self.akku.async_start()
         self._rebuild()
@@ -343,6 +348,7 @@ class AlertMonitor:
         self.sim.async_stop()
         self.heim.async_stop()
         self.standort.async_stop()
+        self.wallbox.async_stop()
         self.verkehr.async_stop()
         self.akku.async_stop()
         for unsub in self._unsubs:
@@ -466,6 +472,7 @@ class AlertMonitor:
             if aid in rooms:
                 self._area_of[e] = rooms[aid]
         self.appliances.rebuild()
+        self.wallbox.rebuild()
         self.sauger.rebuild()
         sauger = {e for i in self.sauger._dev.values() for k in ("fehler", "problem") for e in i[k]}
         self._watch = (sauger | self._all | set(batteries) | set(self._panels) | set(self._outdoor.values()) | added
@@ -828,6 +835,9 @@ class AlertMonitor:
         if b.get("standort", True) and mode_ok("standort"):
             out.extend(Alert(key, "info", title, detail, "alarme", icon="mdi:map-marker-question-outline", eid=eid)
                        for key, title, detail, eid in self.standort.alerts(now))
+        if b.get("wallbox", True) and mode_ok("wallbox"):
+            out.extend(Alert(key, level, title, detail, "energie", icon=icon, to="energie")
+                       for key, level, title, detail, icon in self.wallbox.alerts(now))
         if b.get("akku", True):
             out.extend(Alert(key, "warn", title, detail, "", icon="mdi:battery-alert", eid=eid)
                        for key, title, detail, eid in self.akku.alerts())

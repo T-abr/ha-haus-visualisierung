@@ -3,6 +3,7 @@
 import { esc, icon, NF0, NF1, num, powerW, setHidden, setHtml, setText } from "./grundlagen.js";
 import { finite, TREND_BUCKET } from "./verlauf.js";
 import { labelled } from "./erkennung.js";
+import { planWindow } from "./ladeplan.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -17,6 +18,8 @@ const STIL = defCss("strompreis", `
 .enpb i.mittel{background-color:#9aa6b8}
 .enpb i.teuer{background-color:var(--hv-alert)}
 .enpb i.best{opacity:1}
+.enpplan{position:absolute;top:0;bottom:0;box-sizing:border-box;border:1px dashed var(--hv-text);border-radius:4px;opacity:.75;text-decoration:none;overflow:hidden}
+.enpplan ha-icon{--mdc-icon-size:14px;position:absolute;top:2px;left:2px}
 .enpb i.now{opacity:1;box-shadow:0 0 0 1px var(--hv-text)}
 .enpx{position:absolute;left:0;right:0;bottom:0;height:16px;font-size:12px;color:var(--hv-faint)}
 .enpx span{position:absolute;transform:translateX(-50%);white-space:nowrap}
@@ -250,7 +253,7 @@ function drawBars(box, info, now) {
   const show = sl.length >= 4;
   setHidden(box, !show);
   if (!show) return;
-  const sig = `${info.key}|${Math.floor(now / 300000)}`;
+  const pw = planWindow(), sig = `${info.key}|${Math.floor(now / 300000)}|${pw ? `${pw.s}-${pw.e}` : ""}`;
   if (box._sig === sig) return;
   box._sig = sig;
   const t0 = sl[0].s, t1 = sl[sl.length - 1].e, span = t1 - t0;
@@ -260,7 +263,7 @@ function drawBars(box, info, now) {
   setHtml(box.querySelector(".enpb"), sl.map((r) => {
     const cls = [r.p <= q1 ? "billig" : r.p >= q2 ? "teuer" : "mittel", r.s <= now && now < r.e ? "now" : "", b && r.e > b.s && r.s < b.e ? "best" : ""].filter(Boolean).join(" ");
     return `<i class="${cls}" style="left:${(((r.s - t0) / span) * 100).toFixed(2)}%;width:${(((r.e - r.s) / span) * 100).toFixed(2)}%;height:${Math.max(3, ((r.p - lo) / (hi - lo)) * 100).toFixed(1)}%" title="${esc(`${dayWord(r.s)} ${hhmm(r.s)} Uhr: ${ctTxt(r.p)}/kWh`)}"></i>`;
-  }).join(""));
+  }).join("") + (pw && pw.s < t1 && pw.e > t0 ? `<u class="enpplan" style="left:${(((Math.max(pw.s, t0) - t0) / span) * 100).toFixed(2)}%;width:${(((Math.min(pw.e, t1) - Math.max(pw.s, t0)) / span) * 100).toFixed(2)}%" title="${esc(`Auto lädt voraussichtlich ${windowTxt(pw)}`)}">${icon("mdi:ev-station")}</u>` : ""));
   const tk = [];
   for (let t = Math.ceil(t0 / 3600000) * 3600000; t < t1; t += 3600000) if (new Date(t).getHours() % 6 === 0) tk.push(t);
   setHtml(box.querySelector(".enpx"), tk.map((t) => `<span style="left:${(((t - t0) / span) * 100).toFixed(2)}%">${new Date(t).getHours() === 0 ? dayWord(t) : `${new Date(t).getHours()} Uhr`}</span>`).join(""));

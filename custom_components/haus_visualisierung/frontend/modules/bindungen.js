@@ -4,6 +4,7 @@ import { MODE_ICON, MODE_NAME, setIcon, setText, UPD } from "./grundlagen.js";
 import { chipWatch, updateChip, updateFloor, updateFocus, updateGroupCount, updateHero, updateKChip, updateKpi, updatePerson, updateRoof, updateRoom, updateSatz, updateSecSum, updateTile, updateWeather } from "./aktualisierer.js";
 import { alertWatch, curMode, navBadge, updateAlerts } from "./warnungen.js";
 import { updateTrend } from "./verlauf.js";
+import { updateLadeplan } from "./ladeplan.js";
 import { techWatch, updateHeat, updateWallbox } from "./technik.js";
 import { climRooms, humRooms, outdoorTempId, updateClimTrend, updateSpark } from "./klima.js";
 import { shadeWatch, updateShade } from "./wetter.js";
@@ -79,6 +80,8 @@ Object.assign(UPD, {
   person: { watch: (el) => [el.dataset.eid], run: updatePerson },
   gcount: { watch: (el) => (el._eids = (el.dataset.eids || "").split(",").filter(Boolean)), run: updateGroupCount },
   heat: { watch: (el, c) => techWatch(c._model.tech && c._model.tech.heat), run: updateHeat },
+  // Ladeplan (evcc): nur über den Alarm-Schnappschuss aktualisiert (_alRefresh)
+  lplan: { watch: () => [], run: updateLadeplan },
   wallbox: { watch: (el, c) => techWatch(c._model.tech && c._model.tech.wb), run: updateWallbox },
   energy: { watch: (el, c) => energyWatch(c._model.energy), run: updateEnergy },
   enday: { watch: (el, c) => energyIds(c._model.energy), run: updateEnDay },

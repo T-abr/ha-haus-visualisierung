@@ -193,6 +193,11 @@ const HILFE = {
   "wallbox.limit": "Bis zu diesem Ladestand wird geladen.",
   "wallbox.energy": "In der aktuellen Ladesitzung geladene Energie.",
   "wallbox.range": "Reichweite laut Auto.",
+  "wallbox.plan.week_on": "Trägt immer die nächste Abfahrt in evcc ein und ersetzt dort den ersten Plan des Autos. Aus = nur einzelne Fahrten aus der Wallbox-Karte.",
+  "wallbox.plan.pause": "Im Hausmodus „Urlaub“ gilt der Wochenplan nicht; einzeln geplante Fahrten bleiben.",
+  "alerts.builtin.wallbox": "Warnt, wenn das Auto vor einer geplanten Abfahrt nicht angesteckt ist oder das Ziel bis dahin nicht mehr zu schaffen ist, und meldet, wenn das Laden fertig ist.",
+  "wallbox.plan.remind_at": "Ab dieser Uhrzeit am Abend vor der Abfahrt kommt die Erinnerung, aber nur, wenn jemand zuhause ist (Hausmodus „Zuhause“ oder „Nacht“).",
+  "wallbox.plan.done": "Hinweis, sobald das Ziel erreicht ist und das Laden steht, einmal je Anstecken. Pausen wegen Wolken oder teurer Stunden zählen nicht.",
   "wallbox.connected": "Zeigt in der Karte, ob ein Auto angesteckt ist.",
   "wallbox.charging": "Zeigt in der Karte, ob gerade geladen wird.",
 

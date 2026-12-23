@@ -39,7 +39,7 @@ const ROLLEN = {
 };
 
 /* Integrationen (Plattform der Entität), an denen sich Geräte ohne passenden Namen erkennen lassen */
-const WALLBOX_PLATFORMS = new Set(["evcc", "goecharger", "go_e", "goe_charger", "easee", "wallbox", "keba", "openwb", "openwb2", "ocpp",
+const WALLBOX_PLATFORMS = new Set(["evcc", "evcc_intg", "goecharger", "go_e", "goe_charger", "easee", "wallbox", "keba", "openwb", "openwb2", "ocpp",
   "tesla_wall_connector", "wattpilot", "zaptec", "alfen_wallbox", "heidelberg_energy_control", "nrgkick", "vestel_evc", "smartevse", "peblar", "ohme"]);
 const WASTE_PLATFORMS = new Set(["waste_collection_schedule", "abfallplus", "awido", "awb_koeln", "abfall_io", "ics_calendar_waste"]);
 
@@ -71,6 +71,22 @@ const sameDevice = (h, e) => {
 };
 const platformOf = (h, e) => ((h.entities || {})[e] || {}).platform || "";
 const isWallboxPlatform = (h, e) => WALLBOX_PLATFORMS.has(platformOf(h, e));
+/* evcc-Integration („evcc☀🚘“): Entitäten eines Ladepunkts über translation_key, unabhängig von Sprache und Entitäts-ID */
+const EVCC_KEYS = { chargepower: "power", mode: "mode", vehiclesoc: "soc", limitsoc: "limit", sessionenergy: "energy", connected: "connected",
+  charging: "charging", vehiclerange: "range", alwayscharge: "always", vehiclename: "vehicle" };
+/** Zuordnung {power, mode, soc, …} des Ladepunkts (Gerät von `prefer`, sonst der erste mit Fahrzeugauswahl); null = kein evcc. */
+function evccParts(h, prefer = []) {
+  const points = new Map();
+  for (const [e, r] of Object.entries(h.entities || {})) {
+    const k = r.platform === "evcc_intg" && r.device_id && h.states[e] ? EVCC_KEYS[r.translation_key] : null;
+    if (!k) continue;
+    if (!points.has(r.device_id)) points.set(r.device_id, {});
+    points.get(r.device_id)[k] = e;
+  }
+  const own = prefer.map((e) => ((h.entities || {})[e] || {}).device_id).find((d) => d && points.has(d) && points.get(d).mode);
+  if (own) return points.get(own);
+  return [...points.values()].filter((p) => p.mode).sort((a, b) => !a.vehicle - !b.vehicle || a.mode.localeCompare(b.mode))[0] || null;
+}
 const isWastePlatform = (h, e) => WASTE_PLATFORMS.has(platformOf(h, e));
 
 /* ---------- Einheiten: Auswahl im Assistenten nach Art statt nach Namen ---------- */
@@ -244,6 +260,6 @@ function findLink(h, L, re) {
 }
 
 export {
-  activeLinks, energieAuto, findLink, haPages, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
+  activeLinks, energieAuto, evccParts, findLink, haPages, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
   labelled, labelledAreas, linkInstalled, linkSeg, platformOf, prefsSources, ROLLEN, sameDevice,
 };

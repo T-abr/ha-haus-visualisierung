@@ -23,7 +23,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 12 | Geräte-Warnungen (offline, Updates) | später | S | vorgemerkt |
 | 13 | Kamera-Raster auf Sicherheit | später | M | vorgemerkt |
 | 14 | Täglicher bzw. wöchentlicher Push-Bericht | später | M | vorgemerkt |
-| 15 | Intelligentes Laden der Wallbox | später | L | vorgemerkt |
+| 15 | Intelligentes Laden der Wallbox: Ladeplan, Wochenplan, Meldungen umgesetzt (evcc); offen: Abfahrt aus dem Kalender, Hausakku schonen, Kosten je Monat, 4"-Display | später | L | teilweise umgesetzt |
 | 16 | ~~Musik- und Medienseite~~ | später | L | umgesetzt |
 | 17 | ~~Display-Firmware aus GitHub-Releases statt mitgeliefert~~ | mittel | M | umgesetzt |
 | 18 | ~~Unwetter und „Regen kommt, Fenster offen“~~ | hoch | M | umgesetzt |

@@ -14,6 +14,7 @@ import { simAction } from "./anwesenheit.js";
 import { heimAction } from "./heimkommen.js";
 import { ortAction } from "./standorte.js";
 import { vkAction } from "./verkehr.js";
+import { lpAction, lpSetAction } from "./ladeplan.js";
 import { sgAction } from "./saugroboter.js";
 import { pushAction } from "./personen.js";
 import { defaultAction } from "./standard.js";
@@ -81,6 +82,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "post-clear": postClear(this, t); return;
       case "vk-map": case "vk-route": case "vk-close": case "vk-refresh": vkAction(this, act, t); return;
       case "sg-start": case "sg-pause": case "sg-home": case "sg-raeume": case "sg-close": case "sg-raum": case "sg-pick": case "sg-go": sgAction(this, act, t); return;
+      case "lp-auf": case "lp-zu": case "lp-save": case "lp-weg": lpAction(this, act, t); return;
       case "nav-mehr-zu": navSheet(this.shadowRoot, false); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }
@@ -151,6 +153,7 @@ const AktionenMixin = (Base) => class extends Base {
     if (act.startsWith("s-sim-") && simAction(this, act, t)) return;
     if (act.startsWith("s-heim-") && heimAction(this, act, t)) return;
     if (act.startsWith("s-ort-") && ortAction(this, act, t)) return;
+    if (act.startsWith("s-lp-") && lpSetAction(this, act, t)) return;
     if (act.startsWith("s-vk-") && vkAction(this, act, t)) return;
     if (act.startsWith("s-sg-") && sgAction(this, act, t)) return;
     if ((act === "s-push-plevel" || act === "s-push-topic") && pushAction(this, act, t)) return;
