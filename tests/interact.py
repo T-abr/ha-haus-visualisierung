@@ -235,6 +235,38 @@ def kompakt():
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(250)
     check("K: Umschalten auf Komfort", pg.locator(f"{P} .roof").count() == 1 and pg.locator(f"{P} .roofc").count() == 0)
 
+@gruppe("aufteilung")
+def design_seiten():
+    # ---------- Design je Seite: Kacheln füllen die Zeile, Räume rücken auf, Reihenfolgen, einheitliche Titel ----------
+    pg.set_viewport_size({"width": 1920, "height": 1100})
+    pg.goto(dense + "?ov=cockpit"); pg.wait_for_timeout(600)
+    check("DS: rechte Spalte am großen Monitor 380 px", round(pg.locator(f"{P} .cside").bounding_box()["width"]) == 380)
+    pg.set_viewport_size({"width": 1440, "height": 1000}); pg.wait_for_timeout(400)
+    check("DS: Raumnamen im Cockpit nicht abgeschnitten", pg.evaluate(f"[...{R}.querySelectorAll('.cmain .room .rname')].every(e => e.scrollWidth <= e.clientWidth)"))
+    pg.goto(dense + "?view=licht"); pg.wait_for_timeout(500)
+    lk = pg.evaluate(f"""(() => {{ const g = [...{R}.querySelectorAll('.etage')].find(e => e.textContent.includes('Wohnzimmer')).querySelectorAll('.rgroup');
+      const r = [...g].map(e => e.getBoundingClientRect()), w = r[r.length - 1]; const o = r.filter(x => x !== w && Math.abs(x.left - w.left) < 2).pop(); return o ? w.top - o.bottom : 99; }})()""")
+    check("DS: Räume rücken unter kurze Räume auf", 0 <= lk <= 12)
+    pg.goto(dense + "?view=beschattung"); pg.wait_for_timeout(500)
+    check("DS: Rollo-Zustand unter dem Namen", pg.locator(f"{P} .tile.row.cover .tn > .tstate").count() >= 2
+          and pg.evaluate(f"[...{R}.querySelectorAll('.tile.row.cover .tname')].every(e => e.scrollWidth <= e.clientWidth)"))
+    pg.goto(dense + "?view=klima&lueftung"); pg.wait_for_timeout(700)
+    k = [c.bounding_box() for c in pg.locator(f"{P} .kpaar > .glass").all()]
+    check("DS: Luftqualität neben Lüftung", len(k) == 2 and k[0]["y"] == k[1]["y"] and k[1]["x"] > k[0]["x"])
+    check("DS: Tabellenkopf nur einmal, keine Striche ohne Thermostat", pg.locator(f"{P} .khead").count() == 1 and "–" not in pg.locator(f"{P} .kna").first.inner_text())
+    check("DS: Filterbalken gelb in den letzten 10 %", pg.locator(f"{P} .lvfil.bald").count() == 1)
+    check("DS: Kartentitel ohne Großbuchstaben, fett", pg.evaluate(f"[...{R}.querySelectorAll('.trt, .techh')].every(e => getComputedStyle(e).textTransform === 'none' && getComputedStyle(e).fontWeight === '600')"))
+    pg.goto(dense + "?view=sicherheit"); pg.wait_for_timeout(500)
+    check("DS: Fenster & Türen zuerst", "Fenster" in pg.locator(f"{P} .sgrid > .section .st").first.inner_text())
+    pg.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on', { device_class: 'window' })"); pg.wait_for_timeout(200)
+    ob = pg.evaluate(f"(() => {{ const t = [...{R}.querySelectorAll('.tile.row.contact')].map(e => [e.getBoundingClientRect().top, e.classList.contains('alert')]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return t.lastIndexOf(true) < t.indexOf(false); }})()")
+    check("DS: Offenes steht oben, auch nach einer Änderung", ob)
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.goto(dense + "?view=raum/wohnzimmer"); pg.wait_for_timeout(500)
+    v = [c.bounding_box() for c in pg.locator(f"{P} .vstrip > .vchip").all()]
+    check("DS: Handy – Messwerte zu zweit nebeneinander", len(v) >= 2 and v[0]["y"] == v[1]["y"] and abs(v[0]["width"] - v[1]["width"]) < 1)
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+
 @gruppe("basis")
 def breite_monitore():
     # ---------- Gewerke-Seiten auf breiten Monitoren: Räume im Raster, große Räume doppelt breit ----------
@@ -2601,7 +2633,7 @@ def wetter():
     subs = [x for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "subscribe_forecast"]
     check("WE: ein Abo der Tagesvorhersage", len(subs) == 1 and subs[0][2] == {"entity_id": "weather.forecast_home", "forecast_type": "daily"})
     check("WE: Karte „Sonne & Wetter“ über den Rollos mit 5 Tagen", card.count() == 1 and pg.locator(f"{P} .shade .fc").count() == 5)
-    fc = pg.locator(f"{P} .shade .fcs").inner_text()
+    fc = pg.locator(f"{P} .shade .fcs").inner_text().replace("\xa0", " ")
     check("WE: Tage mit Höchst-/Tiefstwert und Regen", "Heute" in fc and "Morgen" in fc and "9°" in fc and "6 mm" in fc)
     check("WE: mild → keine Beschattung nötig", "Keine Beschattung nötig" in card.inner_text())
     # heißer Tag morgen, Rollos ohne Ausrichtung → allgemeiner Hinweis
@@ -3085,9 +3117,10 @@ def prognose():
       const p = document.querySelector('haus-visualisierung-panel'); p._dirty = true; p._schedule(); })()"""); pg.wait_for_timeout(300)
     pv = card.locator(".fcpv").inner_text()
     check("PR: Forecast.Solar – Dachflächen zusammengezählt, Wh umgerechnet", "heute 18,5 kWh" in pv and "noch 4,3" in pv and "morgen 24,5 kWh" in pv)
-    fpv = card.locator(".fpv")
-    check("PR: PV-Ertrag an Heute und Morgen", fpv.count() == 2 and fpv.nth(0).inner_text().strip() == "18,5" and fpv.nth(1).inner_text().strip() == "24,5")
-    check("PR: ertragreichster Tag hervorgehoben", "hi" in fpv.nth(1).get_attribute("class") and "hi" not in fpv.nth(0).get_attribute("class"))
+    check("PR: heute und morgen nur in der Zeile, nicht noch einmal je Tag", card.locator(".fpv").count() == 0)
+    pg.evaluate("window.__api.fcSet([[7, 7, 'rainy', 15], [10, 8, 'fog', 4], [9, 7, 'cloudy'], [16, 14, 'cloudy', 21], [6, 2, 'cloudy']])"); pg.wait_for_timeout(200)
+    check("PR: Regen in eigener Zeile, trockene Tage leer", [t.strip() for t in card.locator(".frain").all_text_contents()] == ["15\xa0mm", "4\xa0mm", "", "21\xa0mm", ""])
+    check("PR: nichts ragt aus den Tageskacheln", pg.evaluate(f"[...{R}.querySelectorAll('.cside .fc')].every(c => {{ const k = c.getBoundingClientRect(); return [...c.children].every(e => {{ const r = e.getBoundingClientRect(); return r.left >= k.left && r.right <= k.right; }}); }})"))
     pg.evaluate("window.__api.set('sensor.energy_production_tomorrow', '30', { unit_of_measurement: 'kWh' })"); pg.wait_for_timeout(200)
     check("PR: neue Werte frischen die Karte auf", "morgen 34,5 kWh" in card.locator(".fcpv").inner_text())
     # eingestellter Sensor geht vor

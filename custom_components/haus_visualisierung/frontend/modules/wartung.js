@@ -10,7 +10,7 @@
 
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon, isOn, NF0, num } from "./grundlagen.js";
-import { isCw300, ventEntities } from "./lueftung.js";
+import { FILTER_BALD, isCw300, ventEntities } from "./lueftung.js";
 import { sgHours, sgTasks } from "./saugroboter.js";
 import { langCls } from "./bausteine.js";
 import { defCss, useCss } from "./stile.js";
@@ -103,7 +103,7 @@ function hoursInfo(t, h) {
     const used = num(h && h.states[t.cw.filter_laufzeit]), limit = num(h && h.states[t.cw.filter_wechselintervall]);
     if (used === null) return { off: true };
     const flag = isOn(h.states[t.cw.filter_wechseln]), rest = limit ? limit - used : null;
-    return { used, limit, rest, status: flag || (rest !== null && rest <= 0) ? "due" : rest !== null && rest <= limit * SOON_FRAC ? "soon" : "ok" };
+    return { used, limit, rest, status: flag || (rest !== null && rest <= 0) ? "due" : rest !== null && rest <= limit * FILTER_BALD ? "soon" : "ok" };
   }
   const now = num(h && t.sensor ? h.states[t.sensor] : null), limit = Math.max(1, Number(t.hours) || 1), base = hoursBase(t);
   if (now === null) return { off: true, limit };

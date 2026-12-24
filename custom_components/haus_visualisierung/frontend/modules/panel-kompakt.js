@@ -79,7 +79,7 @@ const KompaktMixin = (Base) => class extends Base {
           const list = esc(e.join(","));
           const acts = kind === "light" ? `<button class="gbtn" data-act="list-lights" data-eids="${list}">${icon("mdi:lightbulb-group")}<span></span></button>`
             : kind === "cover" ? `<button class="gbtn" data-act="list-covers" data-svc="open_cover" data-eids="${list}" title="Alle öffnen" aria-label="Alle öffnen">${icon("mdi:arrow-up")}</button><button class="gbtn" data-act="list-covers" data-svc="close_cover" data-eids="${list}" title="Alle schließen" aria-label="Alle schließen">${icon("mdi:arrow-down")}</button>` : "";
-          return `<div class="rgroup${e.length > 4 ? " big" : ""}"><div class="rsub" data-u="gcount" data-kind="${kind}" data-eids="${list}">${icon(a.icon)}<span class="st" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${esc(a.name)}</span><span class="gc"></span><span class="sp"></span>${acts}</div>
+          return `<div class="rgroup${e.length > 4 ? " big" : ""}" style="--z:${e.length > 4 ? Math.ceil(e.length / 2) : e.length}"><div class="rsub" data-u="gcount" data-kind="${kind}" data-eids="${list}">${icon(a.icon)}<span class="st" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${esc(a.name)}</span><span class="gc"></span><span class="sp"></span>${acts}</div>
             <div class="rows">${e.map((x) => rowHTML(h, x, a)).join("")}</div></div>`;
         }).join("")}</div>`);
     }
@@ -107,7 +107,7 @@ const KompaktMixin = (Base) => class extends Base {
 
   _vClimateDense() {
     const m = this._model, h = this._hass;
-    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h);
+    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = wrapIf("kpaar", airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h));
     if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
@@ -118,12 +118,12 @@ const KompaktMixin = (Base) => class extends Base {
       const list = f.areas.filter((a) => a.tempId || a.climates.length);
       if (!list.length) continue;
       raeume += `<div class="fhead">${esc(f.name)}<span class="sp"></span></div><div class="glass ktable${tr ? " withspark" : ""}">
-        <div class="khead"><span>Raum</span><span>Ist</span><span>Feuchte</span>${tr ? `<span>24 h${k === "h" ? " Feuchte" : ""}</span>` : ""}<span>Thermostat</span></div>
+        ${raeume ? "" : `<div class="khead"><span>Raum</span><span>Ist</span><span>Feuchte</span>${tr ? `<span>24 h${k === "h" ? " Feuchte" : ""}</span>` : ""}<span>Thermostat</span></div>`}
         ${list.map((a) => {
           const cl = a.climates[0];
           const cell = cl ? `<div class="tile row climate kcell" data-u="tile" data-eid="${esc(cl)}" tabindex="0" role="button" data-act="more" data-long="1"><span class="tic">${icon("mdi:thermostat")}</span>
               <span class="rbtns"><button class="btn" data-act="clim" data-step="-1" data-eid="${esc(cl)}" aria-label="Kälter" title="Kälter">${icon("mdi:minus")}</button><span class="ttarget"></span><button class="btn" data-act="clim" data-step="1" data-eid="${esc(cl)}" aria-label="Wärmer" title="Wärmer">${icon("mdi:plus")}</button></span>
-              <span class="tstate"></span></div>` : `<span class="kna">–</span>`;
+              <span class="tstate"></span></div>` : `<span class="kna"></span>`;
           return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${airSlotHTML(a)}${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
         }).join("")}</div>`;
     }
@@ -149,8 +149,7 @@ const KompaktMixin = (Base) => class extends Base {
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       ${alertsCardHTML("wide")}
       ${p2HTML([
-    { html: anCard + wrapIf("sgrid", sec("Melder & Alarm", "mdi:smoke-detector-variant", safety) + sec("Schlösser", "mdi:lock", locks) + sec("Bewegung & Präsenz", "mdi:motion-sensor", pres)
-        + sec("Fenster & Türen", "mdi:window-closed-variant", contacts, true)) },
+    { html: anCard + wrapIf("sgrid", sec("Fenster & Türen", "mdi:window-closed-variant", contacts, true) + sec("Melder & Alarm", "mdi:smoke-detector-variant", safety) + sec("Schlösser", "mdi:lock", locks) + sec("Bewegung & Präsenz", "mdi:motion-sensor", pres)) },
     // Große Monitore: Kameras und Zeitleiste rechts
     { html: `${camCfg(this._layout) ? camCardHTML(h, cams, true) : cams.length ? `<div class="secttitle">${icon("mdi:cctv")}Kameras</div><div class="glass"><div class="tiles">${cams.map(([a, e]) => tileHTML(h, e, a)).join("")}</div></div>` : ""}${zlCard()}`, r: true, x: true },
   ])}`;

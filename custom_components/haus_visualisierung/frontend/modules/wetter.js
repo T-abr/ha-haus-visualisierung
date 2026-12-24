@@ -61,6 +61,10 @@ const FC_LISTENERS = new Set();
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
+/** Regenmenge als eigene Zeile der Tageskachel; bleibt bei trockenen Tagen leer stehen, sobald ein anderer Tag Regen hat (gleiche Höhe). */
+const wet = (d) => d.rain >= 0.5;
+const rainHTML = (d, days) => (days.some(wet) ? `<small class="frain">${wet(d) ? `${NF0.format(d.rain)}\u00a0mm` : "\u00a0"}</small>` : "");
+
 /** Einträge (täglich oder stündlich) zu Tagen zusammenfassen. */
 function toDays(list, hourly) {
   const by = new Map();
@@ -279,7 +283,7 @@ function updateShade(el, ctx) {
       ${w.text ? `<p>${esc(w.text)}</p>` : ""}${w.tipp ? `<p class="tip">${esc(w.tipp)}</p>` : ""}</${tag}>`).join(""));
   const days = res.days.slice(0, 5);
   setHtml(el.querySelector(".fcs"), days.length
-    ? days.map((d, i) => `<div class="fc${hotDay(d, res.lim) ? " hot" : ""}" title="${esc(condName(d.cond))}"><small>${WD(d.date, i)}</small>${icon(condIcon(d.cond))}<b>${fin(d.hi) ? `${NF0.format(d.hi)}°` : "–"}</b><small>${fin(d.lo) ? `${NF0.format(d.lo)}°` : ""}${d.rain >= 0.5 ? ` · ${NF0.format(d.rain)} mm` : ""}</small></div>`).join("")
+    ? days.map((d, i) => `<div class="fc${hotDay(d, res.lim) ? " hot" : ""}" title="${esc(condName(d.cond))}"><small>${WD(d.date, i)}</small>${icon(condIcon(d.cond))}<b>${fin(d.hi) ? `${NF0.format(d.hi)}°` : "–"}</b><small>${fin(d.lo) ? `${NF0.format(d.lo)}°` : ""}</small>${rainHTML(d, days)}</div>`).join("")
     : `<small class="fcnone">${res.wid ? "Vorhersage wird geladen …" : "Keine Wetter-Entität gefunden."}</small>`);
   const hs = res.hints;
   setHtml(el.querySelector(".shints"), hs.length
@@ -290,4 +294,4 @@ function updateShade(el, ctx) {
 /** Watch-Liste der Karte: Rollos, Wetter und Sonne. */
 const shadeWatch = (el, c) => [...(c._model.agg.covers || []), el.dataset.eid, "sun.sun", "sensor.haus_wetter"].filter(Boolean);
 
-export { condIcon, condName, coverFace, dayOf, FACES, fcDays, fcEnsure, fcListen, fcUnlisten, guessFace, homeLoc, shadeCardHTML, shadeHeadline, shadeHints, shadeWatch, sunPos, sunWindows, updateShade, W_COND, weatherIdOf };
+export { condIcon, condName, coverFace, dayOf, FACES, fcDays, fcEnsure, fcListen, fcUnlisten, guessFace, homeLoc, rainHTML, shadeCardHTML, shadeHeadline, shadeHints, shadeWatch, sunPos, sunWindows, updateShade, W_COND, weatherIdOf };

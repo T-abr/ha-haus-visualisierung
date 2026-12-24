@@ -207,7 +207,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 
 ## Wetter und Beschattung
 
-- **Vorhersage** für fünf Tage auf der Seite Beschattung, „morgen“ in der Kopfzeile und im Bildschirmschoner.
+- **Vorhersage** für fünf Tage auf der Seite Beschattung, „morgen“ in der Kopfzeile und im Bildschirmschoner. Regen steht je Tag in einer eigenen Zeile.
 - **Beschattungshinweise** wie „Morgen 30 °C: Südrollos bis 10:30 schließen“ aus Vorhersage, Sonnenstand am
   Standort und Ausrichtung der Fenster. Geschaltet wird nur auf Tippen, mit Rückfrage.
 - **Wetterwarnungen:** Unwetter vom Deutschen Wetterdienst (Integration „DWD Weather Warnings“), „Regen kommt“ bei

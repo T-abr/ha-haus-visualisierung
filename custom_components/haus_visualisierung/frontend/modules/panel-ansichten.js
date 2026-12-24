@@ -244,7 +244,7 @@ const AnsichtenMixin = (Base) => class extends Base {
 
   _vClimate() {
     const m = this._model, h = this._hass;
-    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h);
+    const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = wrapIf("kpaar", airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h));
     if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
@@ -282,15 +282,15 @@ const AnsichtenMixin = (Base) => class extends Base {
       ${svJumpsHTML(this._hass) || (solar ? `<button class="pbtn" data-act="link" data-path="${esc(solar.path)}">${icon(solar.icon || "mdi:solar-power-variant")}${esc(solar.title)}</button>` : "")}</div>`;
     const flow = `<div class="engrid">${energyFlowHTML(c)}${enDayHTML(tr)}</div>`, price = enPriceCard(c, this._model.price), base = ewCardHTML(), back = tr ? rbCard(this) : "";
     const trend = tr ? `<div class="voll">${enTrendHTML(c)}</div>` : "";
-    const wb = T.wb ? `<div class="voll">${wbCardHTML(this._model.areas.get(T.wb.area) || { id: "" })}</div>` : "";
+    const wb = T.wb ? wbCardHTML(this._model.areas.get(T.wb.area) || { id: "" }) : "";
     // Handy: Reiter statt einer langen Seite
     const tabs = ptabsHTML(this, "energie", [
-      { k: "jetzt", t: "Jetzt", i: "mdi:lightning-bolt", html: `${flow}<div class="pcards">${trend}${wb}</div>` },
+      { k: "jetzt", t: "Jetzt", i: "mdi:lightning-bolt", html: `${flow}<div class="pcards">${trend}${wrapIf("voll", wb)}</div>` },
       { k: "kosten", t: "Kosten", i: "mdi:currency-eur", html: wrapIf("pcards", price + base + (wc || "")) },
       { k: "rueck", t: "Rückblick", i: "mdi:calendar-month-outline", html: wrapIf("pcards", back) },
     ]);
     return head + (tabs || `${flow}
-      <div class="pcards">${price}${trend}${base}${wc || ""}${back}${wb}</div>`);
+      <div class="pcards">${price}${trend}${base}${wrapIf("pstapel", (wc || "") + wb)}${back}</div>`);
   }
 
   _vSecurity() {
@@ -311,10 +311,9 @@ const AnsichtenMixin = (Base) => class extends Base {
     return `<div class="ptitle"><h1>Sicherheit</h1><span class="psub" data-u="chip" data-k="contacts"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       ${p2HTML([
-    { html: anCard + wrapIf("sgrid", flat("Melder & Alarm", "mdi:smoke-detector-variant", safety) + flat("Schlösser", "mdi:lock", locks) + flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)) },
+    { html: anCard + this._byFloor("contact", contacts, null, false) + wrapIf("sgrid", flat("Melder & Alarm", "mdi:smoke-detector-variant", safety) + flat("Schlösser", "mdi:lock", locks) + flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)) },
     // Große Monitore: Kameras und Zeitleiste rechts neben Meldern und Kontakten
     { html: `${camCfg(this._layout) ? camCardHTML(h, cams, false) : flat("Kameras", "mdi:cctv", cams)}${zlCard()}`, r: true, x: true },
-    { html: this._byFloor("contact", contacts, null, false) },
   ])}`;
   }
 
@@ -359,7 +358,7 @@ const AnsichtenMixin = (Base) => class extends Base {
   /* ---------- Übersicht: Varianten ---------- */
   _floorBody(f) {
     const big = f.outdoor ? [] : f.areas.filter(isBigRoom), small = f.outdoor ? f.areas : f.areas.filter((a) => !isBigRoom(a));
-    return `${big.length ? `<div class="rooms">${big.map((a) => roomTileHTML(a)).join("")}</div>` : ""}${small.length ? `<div class="rchips">${small.map(roomChipHTML).join("")}</div>` : ""}`;
+    return `${big.length ? `<div class="rooms" style="--n:${big.length}">${big.map((a) => roomTileHTML(a)).join("")}</div>` : ""}${small.length ? `<div class="rchips">${small.map(roomChipHTML).join("")}</div>` : ""}`;
   }
   _floorHead(f) {
     return `<div class="cfhead"><span class="cfn">${esc(f.name)}</span><span class="sp"></span><span class="fstat"><span class="fl-lw">${icon("mdi:lightbulb-on-outline")}<span class="fl-l"></span></span><span class="fl-t"></span></span></div>`;

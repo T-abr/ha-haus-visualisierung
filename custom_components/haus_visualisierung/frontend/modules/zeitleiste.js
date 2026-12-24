@@ -25,7 +25,7 @@ const CSS = `
 .dense .zl{padding:9px 12px 12px;margin-bottom:12px;border-radius:16px}
 .sgrid+.zl,.glass+.zl{margin-top:16px}.dense .sgrid+.zl,.dense .glass+.zl{margin-top:12px}
 .zlf{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.zlf .altab b{font-weight:500;color:var(--hv-faint);margin-left:2px}.zlf .altab.on b{color:var(--hv-dim)}
+.zlf .altab b{font-weight:500;color:var(--hv-faint);margin-left:2px}.zlf .altab.on b{color:var(--hv-dim)}.zlf .altab.leer{opacity:.5}
 .zlmsg{display:flex;align-items:center;gap:8px;color:var(--hv-dim);font-size:13px;padding:10px 2px}
 .zlday+.zlday{margin-top:10px}
 .zldh{font-size:12px;color:var(--hv-dim);padding:4px 2px;border-bottom:1px solid var(--hv-line);margin-bottom:2px;display:flex;gap:8px}
@@ -162,6 +162,7 @@ function updateZl(el, ctx, force = false) {
   el.querySelectorAll('[data-act="zl-kind"]').forEach((b) => {
     const on = b.dataset.k === S.kind; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     const bb = b.querySelector("b"); if (bb) bb.textContent = r.data ? String(count(b.dataset.k)) : "";
+    b.classList.toggle("leer", !on && !!r.data && !count(b.dataset.k));  // nichts passiert: blass
     if (b.dataset.k === "sauger") setHidden(b, !on && !count("sauger"));  // nur mit Saugroboter-Fahrten
   });
   if (!r.data) {
