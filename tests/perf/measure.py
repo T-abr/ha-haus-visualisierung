@@ -4,9 +4,17 @@ Messaufbau: 4 Etagen × 6 Räume, je Raum 6 Lichter, 2 Rollos, Thermostat, Tempe
 Feuchte, Fensterkontakt, Bewegungsmelder, Batterie (≈ 400 Entitäten) plus 300 fremde
 Sensoren. Alle 250 ms ändert sich ein Zustand – abwechselnd ein fremder Sensor und
 eine Entität aus den Räumen. Werte werden auf eine Minute hochgerechnet.
+
+Der Aufbau der Seiten wird gegen die vorige Version gemessen (letzter Tag v*, anders: --gegen REF, aus: --ohne-vergleich):
+beide Stände abwechselnd im selben Lauf, je 3 × 15 Aufbauten, Median. So fällt auf, was wirklich langsamer wurde;
+Zahlen aus verschiedenen Läufen sind wegen der schwankenden Rechenleistung nicht vergleichbar.
 """
+import argparse
 import json
+import statistics
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -14,9 +22,59 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from harness_server import launch, start  # noqa: E402
 
-SECONDS = 20
+SECONDS = 10
+ROUNDS = 3
+SLOWER = 1.15  # ab 15 % (und 1 ms) gilt eine Seite als langsamer
+ROOT = Path(__file__).parents[2]
+
+ap = argparse.ArgumentParser(description="Performance-Messung der Haus Visualisierung")
+ap.add_argument("--gegen", metavar="REF", help="Vergleichsstand (Tag, Zweig, Commit); Standard: letzter Tag v*")
+ap.add_argument("--ohne-vergleich", action="store_true")
+ap.add_argument("--json", action="store_true")
+args = ap.parse_args()
+
+
+def previous() -> str | None:
+    """Letzter Versions-Tag (im flachen Klon vorher: git fetch --tags)."""
+    tags = subprocess.run(["git", "tag", "--list", "v*", "--sort=-v:refname"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    return tags[0] if tags else None
+
+
+def old_frontend(ref: str, target: str) -> Path:
+    """Frontend eines älteren Stands nach target auspacken."""
+    rel = "custom_components/haus_visualisierung/frontend"
+    tar = subprocess.run(["git", "archive", ref, rel], cwd=ROOT, capture_output=True, check=True).stdout
+    subprocess.run(["tar", "-x", "-C", target], input=tar, check=True)
+    return Path(target) / rel
+
+
+VIEWS = ["", "ov=cockpit", "ov=fokus", "raum/a1_1", "licht", "klima", "alarme", "energie"]
+NAMES = {"": "Übersicht Hausschnitt", "ov=cockpit": "Übersicht Cockpit", "ov=fokus": "Übersicht Aktiv-Fokus"}
+JS_BUILD = """() => { const p = window.__panel, a = [];
+  for (let i = 0; i < 15; i++) { const t = performance.now(); p._dirty = true; p._flush(); p.offsetHeight; a.push(performance.now() - t); }
+  return a.sort((x, y) => x - y)[7]; }"""
+
+
+def page(b, origin: str, view: str):
+    pg = b.new_page(viewport={"width": 1440, "height": 1000})
+    pg.goto(f"{origin}/index.html?big" + (f"&{view}" if view.startswith("ov=") else f"&view={view}" if view else ""))
+    pg.wait_for_timeout(800)
+    return pg
+
+
+def build_ms(b, origin: str, view: str) -> float:
+    pg = page(b, origin, view)
+    ms = pg.evaluate(JS_BUILD)
+    pg.close()
+    return ms
+
+
 srv, ORIGIN = start()
-base = f"{ORIGIN}/index.html?big"
+ref = None if args.ohne_vergleich else args.gegen or previous()
+if not ref and not args.ohne_vergleich:
+    print("Kein Tag v* gefunden (git fetch --tags), Messung ohne Vergleich.", file=sys.stderr)
+tmp = tempfile.TemporaryDirectory()
+srv_old, ORIGIN_OLD = start(old_frontend(ref, tmp.name)) if ref else (None, None)
 
 JS_RUN = """async (seconds) => {
   const p = window.__panel, api = window.__api;
@@ -53,11 +111,15 @@ JS_RUN = """async (seconds) => {
 rows = []
 with sync_playwright() as p:
     b = launch(p)
-    for view in ["", "ov=cockpit", "ov=fokus", "raum/a1_1", "licht", "klima", "alarme", "energie"]:
-        pg = b.new_page(viewport={"width": 1440, "height": 1000})
-        pg.goto(base + (f"&{view}" if view.startswith("ov=") else f"&view={view}" if view else ""))
-        pg.wait_for_timeout(800)
-        t0 = pg.evaluate("""() => { const p = window.__panel; const t = performance.now(); p._dirty = true; p._flush(); return performance.now() - t; }""")
+    for view in VIEWS:
+        new, old = [], []
+        for _ in range(ROUNDS):
+            new.append(build_ms(b, ORIGIN, view))
+            if ref:
+                old.append(build_ms(b, ORIGIN_OLD, view))
+        t0 = statistics.median(new)
+        t_old = statistics.median(old) if old else None
+        pg = page(b, ORIGIN, view)
         r = pg.evaluate(JS_RUN, SECONDS)
         # Setter einzeln messen: performance.now() ist im Browser auf 0,1 ms gerundet,
         # daher 2000 Aufrufe mit wechselnden Zuständen am Stück.
@@ -73,17 +135,25 @@ with sync_playwright() as p:
         }""")
         r["setterAvgUs"] = bench
         f = 60 / SECONDS
-        rows.append({"Seite": {"": "Übersicht Hausschnitt", "ov=cockpit": "Übersicht Cockpit", "ov=fokus": "Übersicht Aktiv-Fokus"}.get(view, view), "Aufbau ms": round(t0, 1), "beobachtete Entitäten": r["watched"],
+        rows.append({"Seite": NAMES.get(view, view), "Aufbau ms": round(t0, 1),
+                     **({f"Aufbau {ref} ms": round(t_old, 1), "Änderung": f"{(t0 / t_old - 1) * 100:+.0f} %"} if ref else {}),
+                     "beobachtete Entitäten": r["watched"],
                      "Aktualisierer/min": round(r["updates"] * f), "DOM-Änderungen/min": round(r["mutations"] * f),
                      "Neuaufbauten/min": round(r["renders"] * f), "hass-Setter Ø µs": r["setterAvgUs"]})
         pg.close()
     b.close()
 srv.shutdown()
+if srv_old:
+    srv_old.shutdown()
+tmp.cleanup()
 
 keys = list(rows[0].keys())
 print("| " + " | ".join(keys) + " |")
 print("| " + " | ".join("---" for _ in keys) + " |")
 for r in rows:
     print("| " + " | ".join(str(r[k]) for k in keys) + " |")
-if "--json" in sys.argv:
+slow = [r for r in rows if ref and r["Aufbau ms"] > r[f"Aufbau {ref} ms"] * SLOWER and r["Aufbau ms"] - r[f"Aufbau {ref} ms"] >= 1]
+if ref:
+    print(f"\nLangsamer als {ref}, Ursache vor dem Release prüfen: {', '.join(r['Seite'] for r in slow)}" if slow else f"\nKeine Seite baut langsamer auf als {ref}.")
+if args.json:
     print(json.dumps(rows, ensure_ascii=False))

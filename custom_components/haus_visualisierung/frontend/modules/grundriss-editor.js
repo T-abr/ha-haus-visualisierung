@@ -80,12 +80,6 @@ function edFloors(p) {
 
 function edDirty(p) {
   p._dirtySettings = true;
-  const msg = p.shadowRoot.querySelector(".savebar .msg");
-  if (msg) msg.textContent = "Ungespeicherte Änderungen";
-  const bar = p.shadowRoot.querySelector(".savebar");
-  if (bar) bar.classList.add("dirty");
-  const rs = p.shadowRoot.querySelector('.savebar [data-act="s-reset"]');
-  if (rs) rs.disabled = false;
   markDirty(p, (k) => p._tabDirty(k));
 }
 

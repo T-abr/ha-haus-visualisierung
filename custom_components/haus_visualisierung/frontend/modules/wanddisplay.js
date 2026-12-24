@@ -7,7 +7,7 @@
  * Schnittstelle: DISPLAY_PROTOKOLL.md; Firmware: Repository ha-haus-display. */
 
 import { entName, esc, icon, instant, relTime } from "./grundlagen.js";
-import { DOMAIN } from "./version.js";
+import { DOMAIN, FRONTEND } from "./version.js";
 
 /* Muss zu display.py passen (TILES, PAGES, Protokoll) */
 const DISPLAY_PROTOCOL = 1;
@@ -199,7 +199,7 @@ function displaySettingsHTML(ctx, D) {
 }
 
 /* ---------- Assistent: Gerät flashen, übernehmen, zuordnen ---------- */
-const EWT_URL = new URL("../vendor/esp-web-tools/install-button.js", import.meta.url).href;
+const EWT_URL = new URL("vendor/esp-web-tools/install-button.js", FRONTEND).href;
 const ESPHOME_WEB = "https://web.esphome.io";
 const POLL_MS = 5000;
 

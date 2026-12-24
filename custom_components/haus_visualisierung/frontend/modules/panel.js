@@ -1,6 +1,6 @@
 /* Haus Visualisierung – Panel: Navigation, Lebenszyklus, Gerüst und Seitenwahl. Die übrigen Methoden kommen aus den panel-*.js-Teilen. */
 
-import { DOMAIN, VERSION } from "./version.js";
+import { DOMAIN, FRONTEND, VERSION } from "./version.js";
 import { esc, hideHaChrome, icon, installNavGuard, isDense, panelPathOf, setText, themeFrame, UPD, weit, withDefaults } from "./grundlagen.js";
 import { linkMode } from "./modell.js";
 import { isRing } from "./aktualisierer.js";
@@ -37,7 +37,7 @@ import { clientSubscribe, startView } from "./verbunden.js";
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
 /** Ab dieser Breite des Inhaltsbereichs (px) werden Seiten zweispaltig */
 const W2_AB = 1550;
-const ENTRY_URL = new URL("../haus-visualisierung.js", import.meta.url);
+const ENTRY_URL = new URL("haus-visualisierung.js", FRONTEND);
 
 class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(AktionenMixin(EinstellungenMixin(KompaktMixin(AnsichtenMixin(
   AlarmseiteMixin(EchoMixin(WandpanelMixin(KlingelMixin(HvBase))))))))))) {
@@ -254,7 +254,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       const app = this.shadowRoot.querySelector(".app");
       if (app) app.classList.toggle("narrow", n);
       if (this._extEl) this._extEl.narrow = n;
-      if (app && isDense(this._layout) && this._view !== "extern") { this._dirty = true; this._schedule(); }
+      if (app && this._view !== "extern") { this._dirty = true; this._schedule(); }
     }
     // Schwelle „großer Monitor“ überschritten: klappbare Bereiche neu aufbauen (dort immer offen)
     const w = weit();
@@ -397,12 +397,12 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
         ${nav.sheet}
       </div>`;
     setCssRoot(this.shadowRoot);
-    this._updateW2();
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;
     this._saverMount();
     this._wire(this.shadowRoot);
     this._tickClock();
+    // Misst (und berechnet damit das Layout) genau einmal, nach allen Änderungen; schaltet auch „w2“ um
     this._updateNarrow();
     if (view === "extern") this._mountExt(this._arg);
     else { this._extEl = null; if (window.__hvEmbed && window.__hvEmbed.owner === this) window.__hvEmbed = null; }

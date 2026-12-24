@@ -19,11 +19,19 @@ Für alle, die an der Integration mitarbeiten: Tests, CHANGELOG, Version und Rel
   Welche Datei welche Gruppen auslöst, steht in `GRUPPEN_FUER` in `tests/changed.py`; gemeinsam genutzte Module,
   das Harness und neue, dort nicht eingetragene Frontend-Dateien lösen alle Gruppen aus. Die CI prüft immer alles.
 - Frontend: `frontend/haus-visualisierung.js` ist nur der Einstiegspunkt; der Code steckt in ES-Modulen unter
-  `frontend/modules/` (ohne Build-Schritt). Das Panel setzt sich aus `panel.js` und den Teilen `panel-*.js` zusammen.
+  `frontend/modules/` (läuft direkt aus dem Repo, ohne Build-Schritt). Das Panel setzt sich aus `panel.js` und den Teilen `panel-*.js` zusammen.
   Die Versionsnummer des Frontends steht in `frontend/modules/version.js`.
 - CI: GitHub Actions (`.github/workflows/tests.yml`) prüft bei jedem Pull Request und Push auf `main`
   die Versionen, die Backend-Tests und die Bedienprüfungen. Auf `main` entfallen die Tests, wenn genau dieser Code
   schon am Pull Request grün war (`.github/lauf_noetig.sh`; läuft der noch, wird auf ihn gewartet).
+- Zusammengefasstes Frontend: Im Installations-ZIP stecken statt der einzelnen Module wenige, verkleinerte Dateien
+  (`scripts/buendeln.py` mit esbuild, braucht Node.js; `build_zip.py` ruft es auf). Panel und nachgeladene Teile behalten
+  ihre Adressen, Gemeinsames liegt in `modules/teil-….js`. Eigene Dateien im Code immer über `FRONTEND` aus
+  `modules/version.js` ansprechen. Prüfen: `python3 scripts/buendeln.py`, dann
+  `HV_FRONTEND=dist/frontend python3 tests/interact.py basis karten grundriss` (die CI macht das für einige Gruppen;
+  Abschnitte, die Module direkt importieren und deren Zustand ändern, gehen nur mit den einzelnen Modulen).
+- Performance: `python3 tests/perf/measure.py` misst den Aufbau der Seiten abwechselnd mit dem letzten Versions-Tag
+  (`--gegen REF`, `--ohne-vergleich`; vorher `git fetch --tags`) und nennt Seiten, die langsamer geworden sind.
 - Version setzen: `python3 scripts/bump_version.py patch|minor|major`, ZIP bauen: `python3 scripts/build_zip.py`.
 - Release: Nach dem Merge auf GitHub → Actions → „Release“ → „Run workflow“, Eingabe `sprung` (patch/minor/major).
   Der Workflow setzt die neue Version mit `bump_version.py --immer` (Einträge aus `changelog.d/` → neuer

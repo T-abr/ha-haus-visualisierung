@@ -112,8 +112,7 @@ const KompaktMixin = (Base) => class extends Base {
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
     let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span>
-      <span class="psub" data-u="chip" data-k="heat"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climKindTog()}</div>
-      ${this._climCards()}`;
+      <span class="psub" data-u="chip" data-k="heat"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climRaeume() ? this._climKindTog() : ""}</div>`;
     let raeume = "";
     for (const f of m.floors) {
       const list = f.areas.filter((a) => a.tempId || a.climates.length);
@@ -128,8 +127,7 @@ const KompaktMixin = (Base) => class extends Base {
           return `<div class="krow" data-u="room" data-area="${esc(a.id)}"><span class="kname" tabindex="0" role="button" data-act="go" data-to="raum/${esc(a.id)}">${icon(a.icon)}${esc(a.name)}</span><span class="rt"></span><span class="khum"><span class="rh"></span>${airSlotHTML(a)}${a.humId && a.tempId ? '<small class="rdp"></small>' : ""}</span>${tr ? sparkHTML(a, k) : ""}${cell}</div>`;
         }).join("")}</div>`;
     }
-    // Große Monitore: Räume links, Luftqualität, Lüftung und Heizungs-Analyse rechts
-    return out + p2HTML([{ html: vent, r: true }, { html: raeume, x: true }, { html: haCardHTML(), r: true }], "breit");
+    return out + this._climBody(vent, raeume);
   }
 
   _vSecurityDense() {

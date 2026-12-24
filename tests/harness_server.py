@@ -11,27 +11,27 @@ import os
 import threading
 from pathlib import Path
 
+# HV_FRONTEND: anderer Frontend-Ordner, z. B. dist/frontend (zusammengefasst fürs Release) oder ein älterer Stand
 HARNESS = Path(__file__).parent / "harness"
-FRONTEND = Path(__file__).parents[1] / "custom_components" / "haus_visualisierung" / "frontend"
-PANEL = FRONTEND / "haus-visualisierung.js"
-CARDS = FRONTEND / "karten-loader.js"
-MODULES = FRONTEND / "modules"
-VENDOR = FRONTEND / "vendor"
+QUELLE = Path(__file__).resolve().parents[1] / "custom_components" / "haus_visualisierung" / "frontend"
+FRONTEND = Path(os.environ.get("HV_FRONTEND") or QUELLE).resolve()
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
+    frontend = FRONTEND
+
     def translate_path(self, path):
         p = path.split("?", 1)[0].split("#", 1)[0]
-        for f in (PANEL, CARDS):
-            if p == "/" + f.name:
-                return str(f)
+        if p in ("/haus-visualisierung.js", "/karten-loader.js"):
+            return str(self.frontend / p[1:])
         if p.startswith("/modules/"):
-            f = (MODULES / p[len("/modules/"):]).resolve()
-            if f.parent == MODULES.resolve():
-                return str(f)
+            f = (self.frontend / p[1:]).resolve()
+            if f.parent == self.frontend / "modules":
+                # Zusammengefasstes Frontend: Einzelmodule, die nur Mock und Prüfungen brauchen, kommen aus dem Repo
+                return str(f if f.exists() else QUELLE / p[1:])
         if p.startswith("/vendor/"):
-            f = (VENDOR / p[len("/vendor/"):]).resolve()
-            if VENDOR.resolve() in f.parents:
+            f = (self.frontend / p[1:]).resolve()
+            if self.frontend / "vendor" in f.parents:
                 return str(f)
         return super().translate_path(path)
 
@@ -43,9 +43,9 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def start():
-    """Server im Hintergrund starten. Gibt (Server, Basis-URL ohne Schrägstrich am Ende) zurück."""
-    handler = functools.partial(_Handler, directory=str(HARNESS))
+def start(frontend=None):
+    """Server im Hintergrund starten (frontend: anderer Ordner als FRONTEND). Gibt (Server, Basis-URL ohne Schrägstrich am Ende) zurück."""
+    handler = functools.partial(type("Handler", (_Handler,), {"frontend": Path(frontend or FRONTEND).resolve()}), directory=str(HARNESS))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_port}"

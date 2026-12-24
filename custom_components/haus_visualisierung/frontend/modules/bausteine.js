@@ -4,6 +4,7 @@ import { dc, dom, entName, esc, icon, isOn, weit } from "./grundlagen.js";
 import { CONTACT_DC, GROUP_META, PRESENCE_DC, SAFETY_DC } from "./modell.js";
 import { climRowsHTML, sparkHTML } from "./klima.js";
 import { airSlotHTML, hintSlotHTML } from "./luft.js";
+import { defCss, useCss } from "./stile.js";
 
 /* ------------------------------------------------------------------------ */
 /*  HTML-Bausteine                                                           */
@@ -187,6 +188,23 @@ function p2HTML(teile, cls = "") {
   return `<div class="p2${cls ? ` ${cls}` : ""}">${t.map((x) => `<div class="${x.r ? "p2r" : "p2l"}${x.x ? " p2x" : ""}">${x.html}</div>`).join("")}</div>`;
 }
 
+const PT_STIL = defCss("reiter", `
+.ptabs{display:flex;gap:4px;padding:4px;margin:0 0 12px;border-radius:14px;background:var(--hv-surface);border:1px solid var(--hv-line)}
+.ptab{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 8px;border-radius:10px;color:var(--hv-dim);font-size:13px;white-space:nowrap}
+.ptab ha-icon{--mdc-icon-size:17px}
+.ptab.on{background:rgba(124,196,255,.18);color:var(--hv-text)}
+`);
+/** Lange Seite am Handy in Reiter teilen: `teile` = [{ k, t, i, html }], leere fallen weg. Gebaut wird nur der gewählte
+ *  Reiter (gemerkt in ctx._ptab je Seite); ohne Handy-Breite oder bei nur einem Teil kommt null zurück (Seite wie gewohnt). */
+function ptabsHTML(ctx, view, teile) {
+  if (!ctx._isNarrow) return null;
+  const t = teile.filter((x) => x.html && x.html.trim());
+  if (t.length < 2) return null;
+  useCss(PT_STIL);
+  const cur = t.find((x) => x.k === (ctx._ptab || {})[view]) || t[0];
+  return `<div class="ptabs" role="group" aria-label="Teile der Seite">${t.map((x) => `<button class="ptab${x === cur ? " on" : ""}" data-act="ptab" data-view="${view}" data-k="${x.k}" aria-pressed="${x === cur}">${icon(x.i)}<span>${x.t}</span></button>`).join("")}</div>${cur.html}`;
+}
+
 /** Etagen (je fhead + Inhalt) für große Monitore nebeneinander (CSS `.etagen.multi`); eine Etage bleibt wie bisher */
 function etagenHTML(list) {
   return list.length > 1 ? `<div class="etagen multi">${list.map((x) => `<div class="etage">${x}</div>`).join("")}</div>` : list.join("");
@@ -194,4 +212,4 @@ function etagenHTML(list) {
 /** Hülle nur, wenn Inhalt da ist */
 const wrapIf = (cls, html) => (html && html.trim() ? `<div class="${cls}">${html}</div>` : "");
 
-export { CTRL_DOMAINS, etagenHTML, isBigRoom, langCls, p2HTML, roomActive, roomChipHTML, roomRowHTML, roomTileHTML, rowHTML, rowsSectionHTML, tileHTML, vchipHTML, wrapIf };
+export { CTRL_DOMAINS, etagenHTML, isBigRoom, langCls, p2HTML, ptabsHTML, roomActive, roomChipHTML, roomRowHTML, roomTileHTML, rowHTML, rowsSectionHTML, tileHTML, vchipHTML, wrapIf };
