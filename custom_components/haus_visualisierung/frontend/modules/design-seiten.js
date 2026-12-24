@@ -31,6 +31,7 @@ const STIL = defCss("design-seiten", `
 /* Bühne: füllt den Bildschirm, darunter die bisherige Seite */
 .dzh{position:relative;margin:calc(var(--dz-pt)*-1) calc(var(--dz-px)*-1) 22px;min-height:calc(100vh - var(--hv-top,0px));min-height:calc(100dvh - var(--hv-top,0px));display:flex;flex-direction:column;gap:14px;padding:22px 36px 22px;overflow:hidden}
 .app:not(.narrow) .dzh{height:calc(100vh - var(--hv-top,0px));height:calc(100dvh - var(--hv-top,0px));min-height:600px}
+.app.big:not(.narrow) .dzh{margin:calc(var(--dz-pt)/-1.15) calc(var(--dz-px)/-1.15) 22px;height:calc((100vh - var(--hv-top,0px))/1.15);height:calc((100dvh - var(--hv-top,0px))/1.15);min-height:520px}
 .dzkopf{position:relative;z-index:3;display:flex;align-items:center;gap:12px 20px;min-height:58px}
 .dzkopf .clock{font-size:76px;font-weight:300;letter-spacing:-4px;line-height:.95}.dzkopf .date{font-size:inherit;color:inherit;margin:0;white-space:nowrap}
 .dzkopf h1{margin:0;font-size:46px;font-weight:500;letter-spacing:-2px;line-height:1}

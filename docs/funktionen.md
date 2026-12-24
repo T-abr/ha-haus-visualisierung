@@ -448,8 +448,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Einstellung gibt es nur an einer Stelle, in jedem Abschnitt in derselben Reihenfolge (Hauptschalter, Quellen, Grenzwerte,
   Melderegel; Grenzwerte einer Warnregel direkt darunter); jede Zeile hat hinter dem Symbol ⓘ eine Erklärung (was sie bewirkt, wo man
   es sieht, Richtwerte), die beim Darüberfahren mit der Maus erscheint, am Handy beim Antippen. Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
-- **Design je Gerät** (Einstellungen → Darstellung → Design): bisheriges Design (Standard), „3D-Haus“ oder „Dunkel“; die
-  Wahl gilt sofort und nur für dieses Gerät, der Admin stellt andere Geräte unter „Verbundene Geräte“ um. Beide neuen
+- **Design je Gerät** (Einstellungen → Darstellung → Design): „3D-Haus“, „Dunkel“ oder das bisherige Design. Ohne eigene
+  Wahl gilt „3D-Haus“, auf dem Echo Show „Dunkel“. Die Wahl gilt sofort und nur für dieses Gerät, der Admin stellt andere Geräte unter „Verbundene Geräte“ um. Beide neuen
   Designs bringen Farben, Schrift, Karten, Regler und Navigation mit. „3D-Haus“ braucht ein Hauspaket, ohne Paket erscheint „Dunkel“.
   **Übersicht**, **Licht**, **Klima**, **Energie** und **Sicherheit** sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter
   beim Scrollen die bisherige Seite mit allen Karten. Alle übrigen Seiten (Raum, Beschattung, Musik, Kalender, Listen, Pflege, Alarme,
