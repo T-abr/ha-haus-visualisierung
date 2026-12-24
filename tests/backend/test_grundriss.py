@@ -102,6 +102,12 @@ async def test_upload_and_serve(hass: HomeAssistant, hass_client, hass_admin_use
     assert res["name"].endswith(".png") and (res["w"], res["h"]) == (200, 100)
     assert (await client.get(f"/api/{DOMAIN}/grundriss/{res['name']}")).headers["Content-Type"] == "image/png"
 
+    # Große Bilder kommen vollständig an (die Anfrage trifft in vielen Teilen ein)
+    big = _png(300, 200) + os.urandom(3 * 1024 * 1024)
+    res = await (await client.post(url, data=big)).json()
+    assert await (await client.get(f"/api/{DOMAIN}/grundriss/{res['name']}")).read() == big
+    assert (await client.post(url, data=b"x" * (8 * 1024 * 1024 + 1))).status == 413
+
     assert (await client.post(url, data=b"kein Bild")).status == 400
     assert (await client.post(f"/api/{DOMAIN}/grundriss_upload/..%2Fx", data=SVG)).status in (400, 404)
     assert (await client.get(f"/api/{DOMAIN}/grundriss/fehlt-0123456789ab.svg")).status == 404

@@ -58,7 +58,12 @@ GRUPPEN_FUER = {
     "modules/automationen.js": {"automationen", "aufteilung"},
     "modules/wanddisplay.js": {"displays"},
     "modules/standard.js": {"standard"},
-    "modules/verbunden.js": {"verbunden", "wandpanel", "standard", "barrierearm"},  # Verbundene Geräte (clients.py)
+    "modules/verbunden.js": {"verbunden", "design", "wandpanel", "standard", "barrierearm"},  # Verbundene Geräte (clients.py)
+    "modules/design.js": {"design", "verbunden"},  # Design je Gerät: Schalter, Farben, Navigation
+    "modules/regler.js": {"design"},  # Drehregler, Lichtsäule, Ring
+    "modules/hauspaket.js": {"design"},  # Hauspaket: hochladen, zuordnen, Vorschau
+    "schrift/geist-latin.woff2": {"design"},
+    "schrift/LIZENZ-geist.txt": set(),
     "modules/system.js": {"system"},
     "modules/pin.js": {"pin", "klingel", "alarme"},
     "modules/alarmanlage.js": {"alarmanlage", "alarme", "zeitleiste"},

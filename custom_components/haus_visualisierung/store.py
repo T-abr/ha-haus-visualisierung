@@ -23,6 +23,7 @@ from .const import (
 from .display import sanitize_displays
 from .maintenance import MODES as MAINT_MODES, UNITS as MAINT_UNITS
 from .grundriss import sanitize_grundriss
+from .hauspaket import sanitize_hauspaket
 from .lueftung import KEYS as VENT_KEYS, MODES as VENT_MODES
 from .personen import PERSON_DEFAULT, TOPIC_IDS, WHERE
 from .scenes import sanitize_scenes
@@ -927,6 +928,8 @@ def sanitize(raw: Any) -> dict:
         result["scenes"] = sanitize_scenes(raw["scenes"])
     if isinstance(raw.get("grundriss"), dict):
         result["grundriss"] = sanitize_grundriss(raw["grundriss"])
+    if isinstance(raw.get("hauspaket"), dict):
+        result["hauspaket"] = sanitize_hauspaket(raw["hauspaket"])
     if isinstance(raw.get("confirm_quick"), bool):
         result["confirm_quick"] = raw["confirm_quick"]
     if isinstance(raw.get("setup"), dict) and isinstance(raw["setup"].get("done"), bool):

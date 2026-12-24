@@ -448,6 +448,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Einstellung gibt es nur an einer Stelle, in jedem Abschnitt in derselben Reihenfolge (Hauptschalter, Quellen, Grenzwerte,
   Melderegel; Grenzwerte einer Warnregel direkt darunter); jede Zeile hat hinter dem Symbol ⓘ eine Erklärung (was sie bewirkt, wo man
   es sieht, Richtwerte), die beim Darüberfahren mit der Maus erscheint, am Handy beim Antippen. Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
+- **Design je Gerät** (Einstellungen → Darstellung → Design): bisheriges Design (Standard), „3D-Haus“ oder „Dunkel“; die
+  Wahl gilt sofort und nur für dieses Gerät, der Admin stellt andere Geräte unter „Verbundene Geräte“ um. Beide neuen
+  Designs bringen Farben, Schrift, Karten, Regler und Navigation mit, die Seiten selbst haben noch den bisherigen Aufbau.
+  „3D-Haus“ braucht ein Hauspaket, ohne Paket erscheint „Dunkel“.
+- **Hauspaket** (Einstellungen → Haus → Hauspaket): gerenderte Bilder des eigenen Hauses mit Positionen als ZIP
+  hochladen, Räume den Bereichen zuordnen und je Etage ansehen. Liegt nur in Home Assistant
+  (`/config/haus_visualisierung/hauspaket/`), abrufbar nur für angemeldete Benutzer. Aufbau: [Hauspaket](hauspaket.md).
 - **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei
   herunterladen und einspielen.

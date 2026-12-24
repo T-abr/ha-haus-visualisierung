@@ -33,6 +33,8 @@ import { updateWt, wtWatch } from "./wartung.js";
 import { updateHa } from "./heizanalyse.js";
 import { updateOrt } from "./standorte.js";
 import { camWatch, updateKam } from "./kameras.js";
+import { updateRegler } from "./design.js";
+import { mountHauspaket } from "./hauspaket.js";
 import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
 
 Object.assign(UPD, {
@@ -104,6 +106,9 @@ Object.assign(UPD, {
   gplan: { watch: gpWatch, run: updatePlan },
   // Grundriss 3D: PV-Module auf dem Dach (Leistung je String)
   gproof: { watch: pvRoofWatch, run: updatePvRoof },
+  // Einstellungen: Hauspaket (hochladen, zuordnen, Vorschau) und Regler zum Ausprobieren im Abschnitt „Design“
+  hauspaket: { watch: () => [], run: mountHauspaket },
+  regler: { watch: () => [], run: updateRegler },
   gpedit: { watch: () => [], run: mountEditor },
   // Grundriss: Alarm-Banner (über Meldungen aktualisiert) und Leiste der Zeitreise (eigener Takt)
   gpalarm: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlarmBanner },

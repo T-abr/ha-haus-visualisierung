@@ -1466,7 +1466,7 @@ def einstellungen_reiter():
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "saugroboter", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
           and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen", "verkehr"]
-          and sec_of("darstellung") == ["startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
+          and sec_of("darstellung") == ["design", "startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
     stab(pg, "raeume")
@@ -1867,7 +1867,7 @@ def technik_einstellungen():
 def standard_dashboard():
     # ---------- Als Standard-Dashboard von Home Assistant (Reiter „Darstellung & System“) ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?view=einstellungen/darstellung"); pg.wait_for_timeout(700); auf(pg)
+    pg.goto(dense + "?view=einstellungen/startseite"); pg.wait_for_timeout(700); auf(pg)
     pg.evaluate("localStorage.removeItem('defaultPanel')")
     sec = pg.locator(f"{P} .set[data-sec=default-panel]")
     btn = lambda a: sec.locator(f"[data-act=s-std-{a}]")
@@ -1947,6 +1947,102 @@ def verbundene_geraete():
     sec.locator("[data-act=s-cl-delete]").click(); pg.wait_for_timeout(300)
     check("VG: zweites Tippen entfernt das Gerät", ws("client_delete") and "Noch kein Gerät" in sec.inner_text())
     pg.evaluate("localStorage.removeItem('defaultPanel'); localStorage.setItem('hv-wallpanel', '0'); localStorage.setItem('hv-echo', '0')")
+
+
+@gruppe("design")
+def design_je_geraet():
+    # ---------- Design je Gerät: bisher (Standard), 3D-Haus, Dunkel; Hauspaket hochladen und Räume zuordnen ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    ws = lambda k: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == k]
+    design = lambda: pg.evaluate(f"{PP}.dataset.design || ''")
+    css = lambda sel, prop: pg.evaluate(f"(([s, k]) => {{ const e = {R}.querySelector(s); return e ? getComputedStyle(e)[k] : null; }})", [sel, prop])
+    pg.goto(dense + "?wandpanel=0&echo=0"); pg.wait_for_timeout(600)
+    pg.evaluate("localStorage.removeItem('hv-design')")
+    pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/design"); pg.wait_for_timeout(800)
+    check("DZ: ohne Wahl bleibt das bisherige Design, nichts davon geladen", design() == "" and pg.locator(f"{P} style[data-css=design]").count() == 0
+          and not pg.evaluate("[...document.fonts].some(f => f.family === 'Geist')") and pg.locator(f"{P} .dzk.on").get_attribute("data-v") == "")
+    cid = pg.evaluate("localStorage.getItem('hv-client-id')")
+    pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { start: 'klima' } } })"); pg.wait_for_timeout(200)
+    pg.locator(f"{P} .dzk[data-v=dunkel]").click(); pg.wait_for_timeout(400)
+    check("DZ: Dunkel gilt sofort, übrige Vorgaben des Geräts bleiben, kein Speichern nötig", ws("client_set")[-1]["client"] == cid
+          and ws("client_set")[-1]["cfg"] == {"start": "klima", "design": "dunkel"} and design() == "dunkel"
+          and css(".bg", "backgroundColor") == "rgb(11, 12, 16)" and not pg.evaluate(f"{PP}._dirtySettings"))
+    pg.wait_for_function("[...document.fonts].some(f => f.family === 'Geist' && f.status === 'loaded')", timeout=5000)
+    check("DZ: eigene Schrift geladen, gemerkt für den nächsten Start", css(".app", "fontFamily").startswith("Geist") and pg.evaluate("localStorage.getItem('hv-design')") == "dunkel")
+    # Regler: Drehregler und Lichtsäule mit Maus und Tastatur
+    val = lambda i: float(pg.locator(f"{P} [data-id={i}]").get_attribute("aria-valuenow"))
+    pg.locator(f"{P} [data-id=demo-soll] [data-rgd='1']").click()
+    check("RG: Plus erhöht um einen halben Grad", val("demo-soll") == 22 and "22,0°" in pg.locator(f"{P} [data-id=demo-soll]").inner_text())
+    b = pg.locator(f"{P} [data-id=demo-soll] > svg").bounding_box()
+    mx, my, r = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, b["width"] / 2 - 16
+    pg.mouse.move(mx, my - r); pg.mouse.down(); pg.mouse.move(mx + r, my, steps=4)
+    check("RG: Ziehen am Bogen folgt dem Zeiger", val("demo-soll") == 24.5)
+    pg.mouse.move(mx + 8, my + r, steps=4); pg.mouse.up()
+    check("RG: in der Lücke unten gilt das nähere Ende", val("demo-soll") == 26)
+    pg.locator(f"{P} [data-id=demo-soll]").focus(); pg.keyboard.press("ArrowDown")
+    check("RG: Pfeiltaste", val("demo-soll") == 25.5)
+    s = pg.locator(f"{P} [data-id=demo-licht] .saeule"); b = s.bounding_box()
+    s.click()
+    check("RG: Tippen auf die Lichtsäule schaltet aus", val("demo-licht") == 0 and "aus" in pg.locator(f"{P} [data-id=demo-licht]").inner_text())
+    s.click()
+    check("RG: erneutes Tippen bringt die letzte Helligkeit zurück", val("demo-licht") == 70)
+    pg.mouse.move(b["x"] + 20, b["y"] + 20); pg.mouse.down(); pg.mouse.move(b["x"] + 20, b["y"] + b["height"] / 2, steps=5); pg.mouse.up()
+    check("RG: Ziehen dimmt", val("demo-licht") == 50)
+    # 3D-Haus ohne Paket → Dunkel, mit Hinweis
+    pg.locator(f"{P} .dzk[data-v=haus3d]").click(); pg.wait_for_timeout(400)
+    check("DZ: 3D-Haus ohne Hauspaket zeigt Dunkel und führt zum Hochladen", design() == "dunkel" and pg.locator(f"{P} .dzk.on").get_attribute("data-v") == "haus3d")
+    pg.locator(f"{P} [data-act=go][data-to='einstellungen/hauspaket']").click(); pg.wait_for_timeout(500)
+    datei = lambda inhalt: pg.locator(f"{P} [data-hp=datei]").set_input_files({"name": "haus.zip", "mimeType": "application/zip", "buffer": inhalt})
+    datei(b"kaputt"); pg.wait_for_timeout(300)
+    check("HP: abgelehntes Paket nennt den Grund, nichts geändert", "fehlt haus.json" in pg.locator(f"{P} .toast").inner_text() and not pg.evaluate(f"{PP}._dirtySettings"))
+    datei(b"paket"); pg.wait_for_timeout(500)
+    D = "document.querySelector('haus-visualisierung-panel')._draft.hauspaket"
+    check("HP: Räume nach Namen zugeordnet, Unbekanntes bleibt offen", pg.evaluate(f"{D}") == {"id": "0123456789ab",
+          "raeume": {"wohnen": "wohnzimmer", "kueche": "kuche", "wc": "gaste_wc", "bad": "bad", "schlafen": "schlafzimmer"}}
+          and "5 von 6 Räumen" in pg.locator(f"{P} .hpst").inner_text() and pg.locator(f"{P} .hpr.leer").count() == 1)
+    pg.locator(f"{P} [data-hp=raum][data-raum=lager]").select_option("hauswirtschaftsraum"); pg.wait_for_timeout(300)
+    check("HP: Zuordnung von Hand", pg.evaluate(f"{D}.raeume.lager") == "hauswirtschaftsraum" and pg.locator(f"{P} .hpr.leer").count() == 0)
+    pg.locator(f"{P} .hpr[data-raum=wohnen]").click(); pg.wait_for_timeout(600)
+    check("HP: Vorschau zeigt Etage und Licht des Raums", pg.evaluate(f"[...{R}.querySelectorAll('.hpvor img[src]')].map(i => i.naturalWidth > 0)") == [True, True]
+          and css(".hpvor img[data-licht=wohnen]", "opacity") == "1")
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(500)
+    check("HP: gespeichert, 3D-Haus gilt", pg.evaluate(f"{PP}._layout.hauspaket.id") == "0123456789ab" and design() == "haus3d")
+    # Übersicht: Uhr und Datum stoßen nicht an die Badges (die eigene Schrift läuft breiter)
+    pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: 'dunkel' } } })")
+    pg.evaluate(f"{PP}._layout.overview_style = 'cockpit'; {PP}._go('')"); pg.wait_for_timeout(500)
+    check("DZ: Kopfzeile: Datum endet vor dem ersten Badge",
+          pg.evaluate(f"{R}.querySelector('.dtop .date').getBoundingClientRect().right <= {R}.querySelector('.dtop .kchips').getBoundingClientRect().left"))
+    pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: 'haus3d' } } })")
+    # Navigation im 3D-Haus: schwebende Leiste, verdeckt am Seitenende nichts
+    pg.evaluate(f"{PP}._go('klima')"); pg.wait_for_timeout(500)
+    rail = pg.locator(f"{P} .rail").bounding_box()
+    pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'); m.scrollTop = 1e6; }})()"); pg.wait_for_timeout(200)
+    unten = pg.evaluate(f"Math.max(...[...{R}.querySelector('.wrap').children].map(e => e.getBoundingClientRect().bottom))")
+    check("DZ: 3D-Haus: Leiste schwebt unten, Inhalt endet darüber", rail["y"] > 650 and rail["height"] < 80 and unten <= rail["y"])
+    pg.locator(f"{P} .rail .nav[title=Licht]").click(); pg.wait_for_timeout(300)
+    check("DZ: Leiste wechselt die Seite, gewählte Seite weiß", pg.evaluate(f"{PP}._view") == "licht" and css(".nav.active", "backgroundColor") == "rgb(255, 255, 255)")
+    # Handy: nichts ragt heraus, „Mehr“ über der Leiste
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(400)
+    rail = pg.locator(f"{P} .rail").bounding_box()
+    check("DZ: Handy: Leiste schwebt mit Rand", rail["x"] == 12 and rail["width"] == 366 and rail["y"] + rail["height"] <= 834
+          and pg.evaluate(f"(() => {{ const r = {R}.querySelector('.rail'); return r.scrollWidth <= r.clientWidth; }})()"))
+    pg.locator(f"{P} .nmehr").click(); pg.wait_for_timeout(300)
+    m = pg.locator(f"{P} .mpanel").bounding_box()
+    check("DZ: Handy: Blatt „Mehr“ endet über der Leiste", m["y"] + m["height"] <= rail["y"])
+    # Paket auf dem Server verschwunden (z. B. alte Sicherung eingespielt) → Dunkel
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    pg.evaluate("window.__api.layoutCb({ layout: { ...document.querySelector('haus-visualisierung-panel')._layout, hauspaket: { id: 'ffffffffffff', raeume: {} } } })"); pg.wait_for_timeout(500)
+    check("DZ: fehlendes Paket fällt auf Dunkel zurück", design() == "dunkel")
+    # Vorgabe vom Admin über „Verbundene Geräte“
+    pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/verbundene-geraete"); pg.wait_for_timeout(800)
+    pg.locator(f"{P} [data-act=s-cl-edit]").first.click(); pg.wait_for_timeout(200)
+    pg.locator(f"{P} [data-clf=design]").select_option("dunkel")
+    pg.locator(f"{P} [data-act=s-cl-save]").click(); pg.wait_for_timeout(300)
+    check("DZ: Verbundene Geräte stellt das Design um und zeigt es an", ws("client_set")[-1]["cfg"] == {"design": "dunkel"} and design() == "dunkel"
+          and "Design Dunkel" in pg.locator(f"{P} [data-cl-row]").first.inner_text())
+    pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: {} } })"); pg.wait_for_timeout(300)
+    check("DZ: ohne Vorgabe wieder das bisherige Design", design() == "" and pg.evaluate("localStorage.getItem('hv-design')") is None
+          and pg.locator(f"{P} style[data-css=design]").count() == 0)
 
 
 @gruppe("verbunden")

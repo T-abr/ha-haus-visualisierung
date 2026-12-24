@@ -281,6 +281,8 @@ DEFAULT_LAYOUT: dict = {
                   "dach_form": "sattel", "dach_stil": "glas", "dach_dreh": False, "dachboden": "", "nord": 0, "pv_seite": ["auto"] * 4, "pv_kwp": 0,
                   "pv_strings": [{"e": "", "kwp": 0} for _ in range(4)],
                   "floors": {}},
+    # Hauspaket fürs Design „3D-Haus“: Kennung des hochgeladenen Pakets, Raum im Paket → Bereich – siehe hauspaket.py
+    "hauspaket": {"id": "", "raeume": {}},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,
