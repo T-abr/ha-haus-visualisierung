@@ -58,6 +58,13 @@ Integration stellt binnen etwa einer Minute auf die neuen Dateien um, Wandpanels
 „Neustart erforderlich“ von HACS kann man dann ignorieren; braucht es doch einen, meldet ihn Home Assistant unter
 Einstellungen → Reparaturen.
 
+### Beta-Versionen
+
+Neue Funktionen gibt es manchmal vorab als Beta (z. B. `5.6.0-beta.1`). HACS bietet sie nur an, wenn man es einschaltet:
+Einstellungen → Geräte & Dienste → HACS → Haus Visualisierung → Schalter für Vorabversionen (Pre-release) aktivieren
+(Entität ist anfangs deaktiviert) und einschalten. Zurück zur letzten festen Version: Schalter aus, dann in HACS bei
+„Haus Visualisierung“ ⋮ → **Erneut herunterladen**, dort die Version wählen und Home Assistant neu starten.
+
 ### Von Hand
 
 1. ZIP `haus_visualisierung_vX.Y.Z.zip` aus den [Releases](https://github.com/T-abr/ha-haus-visualisierung/releases)

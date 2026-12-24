@@ -35,9 +35,9 @@ args = ap.parse_args()
 
 
 def previous() -> str | None:
-    """Letzter Versions-Tag (im flachen Klon vorher: git fetch --tags)."""
+    """Letzter Versions-Tag ohne Betas (im flachen Klon vorher: git fetch --tags)."""
     tags = subprocess.run(["git", "tag", "--list", "v*", "--sort=-v:refname"], cwd=ROOT, capture_output=True, text=True).stdout.split()
-    return tags[0] if tags else None
+    return next((t for t in tags if "-" not in t), None)
 
 
 def old_frontend(ref: str, target: str) -> Path:

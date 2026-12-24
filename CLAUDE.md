@@ -13,6 +13,7 @@ Bilder im README absolut (HACS löst relative Pfade nicht auf).
 - Kein Release aus einem Thread: keine Tags pushen, Versionsnummer nicht ändern. Release macht Tobias nach dem Merge
   über Actions → „Release“ → „Run workflow“ mit Eingabe `sprung` (patch/minor/major): Der Workflow setzt die Version
   mit `scripts/bump_version.py --immer` in einem eigenen PR, merged ihn selbst (Ruleset: nur PRs, 0 Freigaben) und taggt.
+  Mit Haken `beta` entsteht eine Vorabversion `X.Y.Z-beta.N` nur am Tag; `main` und `changelog.d/` bleiben unverändert.
 - CHANGELOG-Eintrag nicht in `CHANGELOG.md`, sondern als eigene Datei `changelog.d/<thema>.md` (vermeidet Konflikte
   beim Mergen), gegliedert mit `### Neu`, `### Behoben`, `### Geändert`/`### Verbessert`, `### Tests`; Aufbau in
   `changelog.d/README.md`, geprüft von `scripts/check_version.py`. Der Release-Workflow fasst die Dateien unter der
