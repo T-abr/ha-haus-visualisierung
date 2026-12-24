@@ -92,7 +92,7 @@ const STIL = defCss("design-seiten", `
 .dzrest .clock,.dzrest .date{display:none}.dzrest .clockbox{min-width:0;padding:0;border:0}
 .dzrest>.ptitle h1{font-size:28px;letter-spacing:-.8px}
 /* Niedrige Bildschirme */
-@media (max-height:700px){.app:not(.narrow) .dzkopf .clock{font-size:58px}.app:not(.narrow) .dzunter .clock{font-size:inherit}.dzgitter .dzsoll .rgd{width:170px}.dztag .w b{font-size:21px}.dztag .w small{font-size:13px}.app:not(.narrow) .dzh .msov,.app:not(.narrow) .dzh.d3 .dzen .zeilen{display:none}.app .dzh .dzf ha-icon{margin-bottom:2px}}
+@media (max-height:700px){.app:not(.narrow) .dzs .saeule{min-height:44px;border-radius:18px}.app:not(.narrow) .dzs .rgs b{margin-top:5px}.app:not(.narrow) .dzkopf .clock{font-size:58px}.app:not(.narrow) .dzunter .clock{font-size:inherit}.dzgitter .dzsoll .rgd{width:170px}.dztag .w b{font-size:21px}.dztag .w small{font-size:13px}.app:not(.narrow) .dzh .msov,.app:not(.narrow) .dzh.d3 .dzen .zeilen{display:none}.app .dzh .dzf ha-icon{margin-bottom:2px}}
 /* Hochkant (Tablet): Bild oben, Karten darunter */
 @media (max-aspect-ratio:1/1){.app:not(.narrow) .dzh.d3.ueber{height:auto;padding-bottom:112px}.app:not(.narrow) .dzh.d3.ueber .dzbild{position:relative;inset:auto;container-type:normal;margin:-22px -36px 0}.app:not(.narrow) .dzh.d3.ueber>.dzkopf{position:absolute;left:36px;right:36px;top:22px}.app:not(.narrow) .dzh.d3.ueber .dzbild .dzst{width:100%}
   .app:not(.narrow) .dzh.d3.ueber .dzen,.app:not(.narrow) .dzh.d3.ueber>.dzschnell{position:static;width:auto}.app:not(.narrow) .dzh.d3.ueber>.dzschnell{align-self:flex-start}
