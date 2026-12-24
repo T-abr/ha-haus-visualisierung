@@ -138,7 +138,7 @@ const STIL = defCss("musik", `
 .msfb .pl ha-icon{--mdc-icon-size:18px}
 .msfb .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msfb small{font-size:11.5px;color:var(--hv-dim);margin-top:-2px}
-.msnone{color:var(--hv-faint);font-size:13px}
+.msnone{grid-column:1/-1;color:var(--hv-faint);font-size:13px}
 .narrow .msfavs{display:flex;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .narrow .msfb{flex:none;width:104px}
 .narrow .mstabs,.narrow .mstgt{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}

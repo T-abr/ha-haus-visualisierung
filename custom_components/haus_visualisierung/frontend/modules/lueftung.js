@@ -24,10 +24,11 @@ const STIL = defCss("lueftung", `
 .lvfil .socbar{flex:1 1 120px}
 .lvfl{display:flex;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--hv-dim);font:inherit;font-size:13px;cursor:pointer}
 .lvfil.due .lvfl{color:var(--hv-warm)}
-.lvfil.due .socbar em{background:var(--hv-warm)}
+.lvfil.due .socbar em,.lvfil.bald .socbar em{background:var(--hv-warm)}
 .lvjump{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:12px}
 `);
 
+const FILTER_BALD = 0.1;  // Balken gelb in den letzten 10 % des Intervalls (wie „Demnächst“ auf der Seite Pflege)
 const LV_PANEL = "lueftung-cw300";
 const LV_PLATFORM = "lueftung_cw300";
 const LV_LABEL = "haus_lueftung";
@@ -212,7 +213,7 @@ function updateVent(el, ctx) {
       ${c.bypass_offnen ? stat("Bypass", bypass ? "offen" : "zu", auto ? "Automatik" : "von Hand", bypass ? "on" : "", c.bypass_offnen) : ""}
     </div>
     ${opts.length ? `<div class="wbmodes" role="group" aria-label="Lüftungsmodus">${opts.map((o) => `<button class="altab sm${cur === o ? " on" : ""}" ${optAttrs(c.modus, o)} aria-pressed="${cur === o}"><span>${esc(optName(M, o))}</span></button>`).join("")}</div>` : ""}
-    ${fp !== null ? `<div class="lvfil${due ? " due" : ""}"><button class="lvfl" data-act="more" data-eid="${esc(c.filter_laufzeit)}">${icon("mdi:air-filter")}<span>Filter ${NF0.format(fh)} von ${NF0.format(fmax)} h${due ? " · wechseln" : ""}</span></button>
+    ${fp !== null ? `<div class="lvfil${due ? " due" : fmax - fh <= fmax * FILTER_BALD ? " bald" : ""}"><button class="lvfl" data-act="more" data-eid="${esc(c.filter_laufzeit)}">${icon("mdi:air-filter")}<span>Filter ${NF0.format(fh)} von ${NF0.format(fmax)} h${due ? " · wechseln" : ""}</span></button>
       <i class="socbar"><em style="width:${fp.toFixed(1)}%"></em></i>
       ${due && c.filter_zurucksetzen ? `<button class="pbtn" data-act="run" data-eid="${esc(c.filter_zurucksetzen)}" data-confirm="always">${icon("mdi:restore")}<span>Filter zurücksetzen</span></button>` : ""}</div>` : ""}`;
   setText(el, ".techs", fault ? "Störung" : running === false ? "Lüfter aus" : modeTxt);
@@ -245,4 +246,4 @@ function updateVentSide(el, ctx) {
   setText(el, ".sides", fault ? "Störung" : "");
 }
 
-export { curOption, isCw300, LV_FIELDS, lvPanel, LV_MODES, MODES, modeMap, modeOptions, optAttrs, optName, updateVent, updateVentSide, ventCardHTML, ventCfg, ventEntities, ventMode, ventSideHTML, ventWatch };
+export { curOption, FILTER_BALD, isCw300, LV_FIELDS, lvPanel, LV_MODES, MODES, modeMap, modeOptions, optAttrs, optName, updateVent, updateVentSide, ventCardHTML, ventCfg, ventEntities, ventMode, ventSideHTML, ventWatch };
