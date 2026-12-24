@@ -136,7 +136,7 @@ function buehneHTML(p, key, o = {}) {
   return `<div class="dzst" data-u="dzst" data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
     ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
-    ${o.unter || ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="${lage(x, a)}" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
+    ${o.unter || ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
 
 /** Bild einsetzen, sobald es geladen ist; ein inzwischen überholtes Bild wird übergangen. */

@@ -4,6 +4,7 @@
  * „3D-Haus“ braucht ein Hauspaket (hauspaket.js); ohne Paket gilt „Dunkel“.
  * Umgesetzt wird es über das Attribut data-design am Panel: Hier werden die Farbvariablen aus stile.js (--hv-…) neu
  * belegt und Karten, Knöpfe, Felder und Navigation angepasst. Ohne neues Design lädt davon nichts.
+ * Aussehen der übrigen Seiten (Raum, Musik, Kalender, Schoner …): design-weitere.js.
  * Reihenfolge: DESIGN_CSS steht im Panel hinter STYLES und den Stilen der Module. */
 
 import { FRONTEND } from "./version.js";
@@ -11,6 +12,7 @@ import { esc, icon, instant } from "./grundlagen.js";
 import { paketDa, paketLaden } from "./hauspaket.js";
 import { dialHTML, reglerDemo, ringHTML, saeuleHTML } from "./regler.js";
 import { defCss, useCss } from "./stile.js";
+import { WEITERE_CSS } from "./design-weitere.js";
 
 const MERK = "hv-design";
 const DESIGNS = [["", "Bisheriges Design", "mdi:view-dashboard"], ["haus3d", "3D-Haus", "mdi:home-modern"], ["dunkel", "Dunkel", "mdi:weather-night"]];
@@ -49,7 +51,7 @@ function designAnwenden(p) {
   if (d === "haus3d") paketLaden(p._hass, p._layout).then(() => { if (designOf(p) !== d) { p._dirty = true; p._schedule(); } });
   if (!d) return "";
   ladeSchrift();
-  return `<style data-css="design">${DESIGN_CSS}</style>`;
+  return `<style data-css="design">${DESIGN_CSS}${WEITERE_CSS}</style>`;
 }
 
 const D3 = ":host([data-design=haus3d])", DD = ":host([data-design=dunkel])", N = ":host([data-design])";
@@ -138,7 +140,7 @@ function designHTML(p) {
   useCss(STIL);
   const w = designWahl(p), ohne = w === "haus3d" && !paketDa(p._layout);
   return `<div class="set glass"><h2>${icon("mdi:palette-swatch-outline")}Design ${instant("sofort, ohne Speichern")}</h2>
-    <p class="hint">Gilt nur für dieses Gerät. Übersicht, Licht, Klima, Energie und Sicherheit sind schon neu aufgebaut, die bisherigen Karten stehen darunter. Die übrigen Seiten haben die neuen Farben und folgen mit dem Aufbau. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
+    <p class="hint">Gilt nur für dieses Gerät. Übersicht, Licht, Klima, Energie und Sicherheit sind neu aufgebaut, die bisherigen Karten stehen darunter. Alle übrigen Seiten behalten ihren Aufbau im neuen Aussehen. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
     <div class="dzw" role="group" aria-label="Design auf diesem Gerät">${DESIGNS.map(([k, t, i]) => `<button class="dzk${w === k ? " on" : ""}" data-act="s-cl-design" data-v="${k}" aria-pressed="${w === k}"><i class="d-${k}"></i><span>${icon(i)}${esc(t)}</span></button>`).join("")}</div>
     ${ohne ? `<div class="srow"><span class="lbl">Noch kein Hauspaket<small class="st">Bis dahin zeigt dieses Gerät „Dunkel“.</small></span><button class="pbtn" data-act="go" data-to="einstellungen/hauspaket">${icon("mdi:upload")}Hauspaket hochladen</button></div>` : ""}
     <div class="fl-title">Neue Regler zum Ausprobieren (schaltet nichts)</div>

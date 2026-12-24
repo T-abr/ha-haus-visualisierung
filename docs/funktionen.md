@@ -452,7 +452,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Wahl gilt sofort und nur für dieses Gerät, der Admin stellt andere Geräte unter „Verbundene Geräte“ um. Beide neuen
   Designs bringen Farben, Schrift, Karten, Regler und Navigation mit. „3D-Haus“ braucht ein Hauspaket, ohne Paket erscheint „Dunkel“.
   **Übersicht**, **Licht**, **Klima**, **Energie** und **Sicherheit** sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter
-  beim Scrollen die bisherige Seite mit allen Karten. Die übrigen Seiten haben noch den bisherigen Aufbau.
+  beim Scrollen die bisherige Seite mit allen Karten. Alle übrigen Seiten (Raum, Beschattung, Musik, Kalender, Listen, Pflege, Alarme,
+  Automationen, Einstellungen), Bildschirmschoner und Klingel behalten ihren Aufbau und bekommen das neue Aussehen.
   - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Abend oder Nacht (Sonnenstand), beleuchtete Fenster je Raum so hell wie die
     Lampen, Autos nur, wenn sie da sind. Raumschild antippen schaltet das Licht, lange tippen öffnet den Raum; ein Punkt zeigt ein
     offenes Fenster. Dazu Akku und Verbrauch, PV, Warnung, Wetter, „Alles aus“, „Rollos runter“ und „Gute Nacht“.
@@ -469,6 +470,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Sicherheit*: 3D-Haus markiert Fenster, Türen und Garagentor am Haus (grün zu, orange offen) und die Kameras mit ihrem Blickfeld;
     daneben Alarmanlage zum Umschalten (ohne Alarmanlage der Hausmodus), die letzten Ereignisse und zwei Kamerabilder. Dunkel: Fenster und
     Türen als Kacheln, offene zuerst, und bis zu drei Kameras.
+  - *Große Monitore* (Inhalt ab etwa 1500 px breit): 3D-Haus zeigt rechts zwei Spalten: bei Licht zusätzlich die Räume der anderen
+    Etagen, bei Klima Balken für alle Räume und den Warmwasserspeicher, bei Energie Kosten, Ersparnis und Grundlast. Auf der Übersicht
+    kommen Drehregler, Alarmanlage, Auto und Musik neben das Haus, wenn dort Platz ist (Vollbild ab etwa 1900 px), bei Sicherheit bis zu vier Kameras. Dunkel zeigt auf der Übersicht
+    rechts zwei Spalten mit Szenen und auf den übrigen Seiten breitere Karten.
 - **Hauspaket** (Einstellungen → Haus → Hauspaket): gerenderte Bilder des eigenen Hauses mit Positionen als ZIP
   hochladen, Räume den Bereichen und Autos ihren Entitäten (Ladestand, zuhause) zuordnen, je Etage ansehen. Liegt nur in Home Assistant
   (`/config/haus_visualisierung/hauspaket/`), abrufbar nur für angemeldete Benutzer. Aufbau: [Hauspaket](hauspaket.md).

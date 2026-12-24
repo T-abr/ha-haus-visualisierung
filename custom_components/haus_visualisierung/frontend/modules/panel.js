@@ -35,11 +35,9 @@ import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 import { designAnwenden } from "./design.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
-import { lichtSeite, uebersichtSeite } from "./design-seiten.js";
+import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
-/** Ab dieser Breite des Inhaltsbereichs (px) werden Seiten zweispaltig */
-const W2_AB = 1550;
 const ENTRY_URL = new URL("haus-visualisierung.js", FRONTEND);
 
 class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(AktionenMixin(EinstellungenMixin(KompaktMixin(AnsichtenMixin(
@@ -274,6 +272,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const w2 = !this._isNarrow && main.offsetWidth >= W2_AB;
     this._isW2 = w2;
     if (app.classList.contains("w2") !== w2) app.classList.toggle("w2", w2);
+    // Neue Designs bauen am großen Monitor andere Spalten (gross und rechtsFrei in design-seiten.js)
+    if (dzVeraltet(this)) { this._dirty = true; this._schedule(); }
   }
 
   _subscribe() {
@@ -354,6 +354,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const h = this._hass;
     if (this._isNarrow === undefined) this._isNarrow = !!(this._narrowProp && !this._sbHidden()) || (this.clientWidth || window.innerWidth) < 760;
     this._isWide = weit();
+    this._dzGross = this._dzFrei = undefined;  // setzt gross() beim Aufbau einer Seite der neuen Designs
     const L = this._layout;
     let view = this._view || startView(this);
     if (OLD_VIEWS[view]) view = OLD_VIEWS[view];  // /batterien und /wartung sind jetzt die Seite „Pflege“

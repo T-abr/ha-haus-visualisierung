@@ -140,7 +140,8 @@ Frontend (`frontend/`):
   geladen, Variablen `--hv-*` überschrieben; `haus3d` ohne Paket → `dunkel`), `regler.js` (Drehregler, Lichtsäule, Ring), Schrift Geist in
   `frontend/schrift/`. Neues Aussehen dorthin, das bisherige Design bleibt unverändert.
   Seiten im neuen Aufbau: `design-seiten.js` (Übersicht, Licht: bildschirmfüllend, darunter die bisherige Seite; eigene Bindungen `DZ_UPD`) und
-  `design-fachseiten.js` (Klima, Energie, Sicherheit; Punkte des Hauspakets → Entitäten; Bindungen `DF_UPD`), Bild mit
+  `design-fachseiten.js` (Klima, Energie, Sicherheit; Punkte des Hauspakets → Entitäten; Bindungen `DF_UPD`); große Monitore: `gross(p)`/`spalten()` in
+  `design-seiten.js`. Aussehen aller übrigen Seiten, Schoner und Klingel: `design-weitere.js` (nur CSS). Bild mit
   Ebenen `buehne.js` (Tageszeit nach Sonnenstand, Licht je Raum, Autos aus `hauspaket.autos`, Raumschilder).
 - Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP enthält das Frontend
   zusammengefasst (`scripts/buendeln.py`) mit `.js.gz` daneben; eigene Dateien über `FRONTEND` aus `version.js` ansprechen, nicht relativ zu `import.meta.url`.

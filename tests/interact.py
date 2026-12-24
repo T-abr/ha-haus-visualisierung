@@ -2200,6 +2200,68 @@ def design_fachseiten():
 
 
 @gruppe("designseiten")
+def design_weitere_seiten():
+    # ---------- Neues Design: übrige Seiten (Aufbau bleibt), Schoner, Klingel und große Monitore ----------
+    css = lambda sel, prop: pg.evaluate(f"(([s, k]) => {{ const e = {R}.querySelector(s); return e ? getComputedStyle(e)[k] : null; }})", [sel, prop])
+    kasten = lambda sel: pg.locator(f"{P} {sel}").first.bounding_box()
+    WEISS = "rgb(255, 255, 255)"
+    listen = "window.__api.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch']); window.__api.todoSet('todo.pinnwand', 'Pinnwand', ['Paket']); window.__panel._dirty = true; window.__panel._flush();"
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    fachseite("", "raum/wohnzimmer")
+    check("DW: ohne neues Design bleibt der Raumkopf wie bisher", css(".hero.slim h1", "fontSize") == "22px" and css(".fhead, .shead .st", "fontSize") == "14px")
+    fachseite("haus3d", "raum/wohnzimmer")
+    glocke, knopf = kasten(".hero .hvbell"), kasten(".hero .pbtn.hl")
+    check("DW: Raumseite: großer Name, Glocke oben rechts, Knöpfe in der Zeile darunter", css(".hero.slim h1", "fontSize") == "46px" and glocke["x"] > 1200 and glocke["y"] + glocke["height"] <= knopf["y"] + 1)
+    check("DW: Raumseite: gleiche Gerätegruppen, Licht an ist gefärbt", pg.locator(f"{P} .sections .section").count() >= 4 and css(".tile.light.on .tic", "color") == "rgb(28, 22, 8)")
+    fachseite("dunkel", "alarme")
+    check("DW: Alarme: gewählter Reiter und Hausmodus weiß", css(".altab.on", "backgroundColor") == WEISS and css(".hmcard .hmb.on", "backgroundColor") == WEISS)
+    fachseite("dunkel", "einstellungen/etagen")
+    check("DW: Einstellungen: gewählter Abschnitt weiß, Bereiche nicht in Großbuchstaben", css(".snav.on", "backgroundColor") == WEISS and css(".stab", "textTransform") == "none")
+    # Schoner und Klingel
+    fachseite("haus3d", "")
+    pg.evaluate(f"{PP}._saverShow()"); pg.wait_for_timeout(200)
+    check("DW: Bildschirmschoner in der neuen Schrift, ohne Weichzeichner", css(".svclock", "fontFamily").startswith("Geist") and css(".svclock", "fontWeight") == "300" and css(".saver", "backdropFilter") in ("none", None))
+    pg.evaluate(f"{PP}._saverHide(); {PP}._showBell(true)"); pg.wait_for_timeout(200)
+    check("DW: Klingel mit runden Ecken und deckender Fläche", css(".bell", "borderTopLeftRadius") == "32px" and css(".bell", "backgroundColor") == "rgb(27, 30, 56)")
+    pg.evaluate(f"{PP}._closeBell()")
+    # Handy: nichts ragt heraus
+    pg.set_viewport_size({"width": 390, "height": 844})
+    for d in ("haus3d", "dunkel"):
+        for v in ("raum/wohnzimmer", "beschattung", "musik", "listen", "pflege", "alarme"):
+            fachseite(d, v, listen)
+            check(f"DW: Handy {d} {v}: nichts ragt heraus", pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'); return m.scrollWidth <= m.clientWidth; }})()"))
+    # Große Monitore: Karten rechts zweispaltig
+    pg.set_viewport_size({"width": 1920, "height": 1080})
+    fachseite("haus3d", "")
+    r, s = kasten(".dzgr"), kasten(".dzschnell")
+    check("DW: Monitor, Übersicht: Karten rechts über den Knöpfen", r["x"] > 1500 and r["y"] + r["height"] <= s["y"] and pg.locator(f"{P} .dzgr .dzsoll").count() == 1 and pg.locator(f"{P} .dzgr .dzf").count() >= 1)
+    pg.evaluate(f"(() => {{ const x = {R}.querySelector('.dzl.auto[data-auto=auto2]'); x.hidden = false; x.textContent = 'Stadtauto 64 %'; x.style.left = x.style.left.replace(/[\\d.]+%/, '90%'); x.style.top = x.style.top.replace(/[\\d.]+%/, '95%'); }})()")
+    w = kasten(".dzl.auto[data-auto=auto2]")
+    check("DW: Monitor, Übersicht: Autoschild bleibt neben den Karten und über den Knöpfen", w["x"] + w["width"] <= r["x"] and w["y"] + w["height"] <= s["y"])
+    pg.set_viewport_size({"width": 1600, "height": 1000}); pg.wait_for_timeout(600)
+    check("DW: Monitor, Übersicht: ohne Platz neben dem Haus bleibt das Bild frei", pg.locator(f"{P} .dzgr").count() == 0 and pg.locator(f"{P} .app.w2").count() == 1)
+    pg.set_viewport_size({"width": 1920, "height": 1080}); pg.wait_for_timeout(600)
+    check("DW: Monitor, Übersicht: Karten kommen mit dem Platz zurück", pg.locator(f"{P} .dzgr").count() == 1)
+    fachseite("haus3d", "licht")
+    sp = lambda: pg.locator(f"{P} .dzzwei > div")
+    check("DW: Monitor, Licht: zweite Spalte mit dem übrigen Haus", sp().count() == 2 and "Übriges Haus" in sp().nth(1).inner_text() and pg.locator(f"{P} .dzzwei [data-id=kuche]").count() == 1 and pg.locator(f"{P} .dzzwei [data-id=bad]").count() == 1)
+    a, b2 = sp().nth(0).bounding_box(), sp().nth(1).bounding_box()
+    check("DW: Monitor: Spalten stehen nebeneinander im Bild", a["y"] == b2["y"] and a["x"] + a["width"] < b2["x"] and b2["x"] + b2["width"] <= 1920)
+    fachseite("haus3d", "klima")
+    check("DW: Monitor, Klima: alle Räume als Balken neben der Etage", pg.locator(f"{P} .dzzwei .dzkbz").count() >= 7 and pg.locator(f"{P} .dzst .dzkt").count() == 2)
+    pg.set_viewport_size({"width": 1280, "height": 800}); pg.wait_for_timeout(600)
+    check("DW: kleineres Fenster baut wieder einspaltig", sp().count() == 0 and pg.locator(f"{P} .dzet .rechts .dzsoll").count() == 1 and pg.locator(f"{P} .dzkbz").count() == 0)
+    pg.set_viewport_size({"width": 1920, "height": 1080}); pg.wait_for_timeout(600)
+    check("DW: größeres Fenster baut wieder zweispaltig", sp().count() == 2)
+    fachseite("haus3d", "energie")
+    check("DW: Monitor, Energie: Heute im Einzelnen neben Kurve und Strompreis", "Im Einzelnen" in sp().nth(0).inner_text() and "Strompreis" in sp().nth(1).inner_text())
+    fachseite("dunkel", "")
+    check("DW: Monitor, Dunkel: Übersicht mit zwei Spalten", sp().count() == 2 and pg.locator(f"{P} .dzzwei .dzszk").count() == 1)
+    pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
+@gruppe("designseiten")
 def design_fachseiten_schmal():
     # ---------- Klima, Energie und Sicherheit im neuen Design auf Handy und Tablet hochkant: nichts ragt heraus ----------
     for w, hoch in ((390, 844), (800, 1280)):
