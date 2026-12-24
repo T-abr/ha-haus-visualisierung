@@ -3,6 +3,9 @@ const raum = (id, name, x, y, w, h) => ({ id, name, x: x + w / 2, y: y + h / 2, 
   licht: { bilder: { abend: `licht-${id}.png` }, x, y, w, h } });
 const aussenraum = (id, name, x, y) => ({ id, name, x, y, flaechen: [], licht: { bilder: { abend: `licht-aussen-${id}.png` }, x: x - 60, y: y - 50, w: 120, h: 80 } });
 const auto = (id, name, x, y) => ({ id, name, x, y: y + 60, ebene: { bilder: { abend: `auto-${id}.png` }, x: x - 110, y: y - 60, w: 220, h: 100 } });
+// Rollo mit eigenem Bild bzw. ohne (dann zeichnet die Bühne Lamellen)
+const rollo = (id, name, x, y, bild) => ({ id, name, raum: id, ecken: [[x, y], [x + 50, y + 2], [x + 50, y + 80], [x, y + 78]],
+  ...(bild ? { ebene: { bilder: { abend: `rollo-${id}.png` }, x: x - 5, y: y - 5, w: 60, h: 90 } } : {}) });
 export const beispielhaus = {
   format: 1, name: "Beispielhaus", stand: "2026-12-24",
   etagen: [
@@ -14,14 +17,14 @@ export const beispielhaus = {
   aussen: {
     wand: { w: 1280, h: 800, bilder: { tag: "haus-tag.png", abend: "haus.png", nacht: "haus-nacht.png" },
       raeume: [aussenraum("wohnen", "Wohnzimmer", 520, 420), aussenraum("kueche", "Küche", 760, 420), aussenraum("schlafen", "Schlafzimmer", 640, 270)],
-      autos: [auto("auto1", "Kombi", 520, 600), auto("auto2", "Stadtauto", 820, 600)], punkte: [{ art: "pv", name: "Dach", x: 900, y: 160 }] },
+      autos: [auto("auto1", "Kombi", 520, 600), auto("auto2", "Stadtauto", 820, 600)], rollos: [rollo("wohnen", "Wohnzimmer", 460, 420, true), rollo("schlafen", "Schlafzimmer", 600, 240, false), rollo("kueche", "Küche", 760, 420, true)], punkte: [{ art: "pv", name: "Dach", x: 900, y: 160 }] },
     energie: { w: 1280, h: 800, bilder: { abend: "haus-energie.png" }, raeume: [], autos: [auto("auto1", "Kombi", 520, 600)],
       punkte: [{ art: "pv", name: "Dach", x: 800, y: 160 }, { art: "pv", name: "Garten", x: 1000, y: 400 }, { art: "akku", name: "Akku", x: 440, y: 480 }, { art: "haus", name: "Haus", x: 640, y: 400 },
         { art: "wallbox", name: "Wallbox", x: 780, y: 520 }, { art: "speicher", name: "Speicher", x: 480, y: 260 }] },
     sicherheit: { w: 1280, h: 800, bilder: { abend: "haus-sicherheit.png" }, raeume: [], autos: [],
       punkte: [{ art: "fenster", name: "Schlafzimmer", raum: "schlafen", x: 640, y: 270 }, { art: "tuer", name: "Terrasse", raum: "wohnen", x: 520, y: 420 }, { art: "tuer", name: "Haustür", x: 760, y: 460 },
         { art: "tor", name: "Garagentor", x: 880, y: 480 }, { art: "fenster", name: "Nirgendwo", x: 900, y: 300 }, { art: "kamera", name: "Einfahrt", x: 960, y: 260, blick: [[960, 260], [760, 700], [1100, 700]] }] },
-    handy: { w: 390, h: 520, bilder: { abend: "haus-handy.png" }, raeume: [], autos: [], punkte: [] },
+    handy: { w: 390, h: 520, bilder: { abend: "haus-handy.png" }, raeume: [], autos: [], rollos: [rollo("wohnen", "Wohnzimmer", 150, 280, true)], punkte: [] },
   },
 };
 const svg = (w, h, inhalt) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inhalt}</svg>`;
@@ -29,6 +32,7 @@ export function beispielbild(name) {
   const r = beispielhaus.etagen.flatMap((e) => e.raeume).find((x) => name === `licht-${x.id}.png`);
   if (r) return svg(r.licht.w, r.licht.h, '<rect width="100%" height="100%" fill="#a06a20"/>');
   if (name.startsWith("licht-aussen")) return svg(120, 80, '<rect width="120" height="80" fill="#c08a30"/>');
+  if (name.startsWith("rollo-")) return svg(60, 90, '<path d="M5 5L55 7V85L5 83Z" fill="#9aa1a8"/>');
   if (name.startsWith("auto-")) return svg(220, 100, '<rect x="5" y="30" width="210" height="50" rx="20" fill="#c9ccd6"/><rect x="50" y="5" width="110" height="40" rx="16" fill="#8f95a8"/>');
   if (name.startsWith("haus")) {
     const handy = name.includes("handy"), [w, h] = handy ? [390, 520] : [1280, 800], [himmel, wand] = name.includes("tag") ? ["#8fb4e0", "#efe6cf"] : name.includes("nacht") ? ["#0b0d1c", "#3a3a4c"] : ["#3c4270", "#8d8676"];

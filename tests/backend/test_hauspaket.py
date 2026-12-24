@@ -27,6 +27,9 @@ HAUS = {
     "aussen": {"wand": {"w": 640, "h": 400, "bilder": {"abend": "haus.jpg"}, "raeume": [{"id": "wohn", "x": 90, "y": 80}],
                         "autos": [{"id": "auto1", "name": "Auto", "x": 500, "y": 300,
                                    "ebene": {"bilder": {"abend": "auto.png"}, "x": 450, "y": 260, "w": 120, "h": 80}}],
+                        "rollos": [{"id": "wohn", "name": "Terrassentür", "raum": "wohn", "ecken": [[10, 10], [60, 12], [60, 90], [10, 88]],
+                                    "ebene": {"bilder": {"tag": "rollo.webp"}, "x": 5, "y": 5, "w": 60, "h": 90}},
+                                   {"id": "bad", "ecken": [[1, 1], [2, 1], [2, 2]]}, {"id": "wohn", "ecken": [[1, 1], [2, 1], [2, 2], [1, 2]]}],
                         "punkte": [{"art": "kamera", "name": "Einfahrt", "x": 20, "y": 30, "blick": [[20, 30], [0, 400], [9999, 400]]},
                                    {"art": "tuer", "x": 5, "y": 5, "blick": [[1, 1], [2, 2], [3, 1]]}, {"art": "ufo", "x": 1, "y": 1}]}},
 }
@@ -44,7 +47,7 @@ def _zip(haus=HAUS, ordner: str = "", ohne: str = "", **mehr: bytes) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr(f"{ordner}haus.json", haus if isinstance(haus, (str, bytes)) else json.dumps(haus))
-        for n in ("eg.png", "eg-tag.png", "eg-wohn.webp", "haus.jpg", "auto.png"):
+        for n in ("eg.png", "eg-tag.png", "eg-wohn.webp", "haus.jpg", "auto.png", "rollo.webp"):
             if n != ohne:
                 z.writestr(ordner + n, mehr.get(n.split(".")[0], None) or _bild(n))
         z.writestr("../boese.png", _bild("x.png"))
@@ -60,7 +63,9 @@ def test_beschreibung() -> None:
     # Blickfeld nur bei Kameras
     assert wand["punkte"] == [{"art": "kamera", "name": "Einfahrt", "x": 20.0, "y": 30.0, "blick": [[20.0, 30.0], [0.0, 400.0], [640.0, 400.0]]},
                               {"art": "tuer", "name": "", "x": 5.0, "y": 5.0}] and wand["autos"][0]["ebene"]["w"] == 120
-    assert bildnamen(haus) == {"eg.png", "eg-tag.png", "eg-wohn.webp", "haus.jpg", "auto.png"}
+    assert bildnamen(haus) == {"eg.png", "eg-tag.png", "eg-wohn.webp", "haus.jpg", "auto.png", "rollo.webp"}
+    # Rollos nur mit vier Ecken, jede Kennung einmal
+    assert [(r["id"], r["raum"], r["ecken"][2]) for r in wand["rollos"]] == [("wohn", "wohn", [60.0, 90.0])]
 
     roh = copy.deepcopy(HAUS)
     roh["etagen"][0]["bilder"] = {"abend": "eg.png", "tag": "../eg.png", "nacht": "eg.svg", "mittag": "eg.png"}
@@ -77,11 +82,12 @@ def test_beschreibung() -> None:
 
 
 def test_layout() -> None:
-    assert sanitize({})["hauspaket"] == DEFAULT_LAYOUT["hauspaket"] == {"id": "", "raeume": {}, "autos": {}}
+    assert sanitize({})["hauspaket"] == DEFAULT_LAYOUT["hauspaket"] == {"id": "", "raeume": {}, "autos": {}, "rollos": {}}
     assert sanitize({"hauspaket": {"id": "0123456789ab", "raeume": {"wohn": "wohnzimmer", "x y": "a", "bad": "", "c": 3},
-                                   "autos": {"auto1": {"soc": "sensor.akku", "da": "kaputt", "x": "sensor.y"}, "auto2": {"da": ""}, "a b": {"soc": "sensor.z"}}}})["hauspaket"] == {
-        "id": "0123456789ab", "raeume": {"wohn": "wohnzimmer"}, "autos": {"auto1": {"soc": "sensor.akku"}}}
-    assert sanitize({"hauspaket": {"id": "../x", "raeume": [], "autos": 3}})["hauspaket"] == {"id": "", "raeume": {}, "autos": {}}
+                                   "autos": {"auto1": {"soc": "sensor.akku", "da": "kaputt", "x": "sensor.y"}, "auto2": {"da": ""}, "a b": {"soc": "sensor.z"}},
+                                   "rollos": {"wohn": "cover.wohnzimmer", "bad": "light.bad", "x y": "cover.x"}}})["hauspaket"] == {
+        "id": "0123456789ab", "raeume": {"wohn": "wohnzimmer"}, "autos": {"auto1": {"soc": "sensor.akku"}}, "rollos": {"wohn": "cover.wohnzimmer"}}
+    assert sanitize({"hauspaket": {"id": "../x", "raeume": [], "autos": 3, "rollos": []}})["hauspaket"] == {"id": "", "raeume": {}, "autos": {}, "rollos": {}}
 
 
 async def test_hochladen_und_ausliefern(hass: HomeAssistant, hass_client, hass_client_no_auth, hass_admin_user) -> None:
@@ -94,7 +100,7 @@ async def test_hochladen_und_ausliefern(hass: HomeAssistant, hass_client, hass_c
     assert resp.status == 200 and res["haus"]["name"] == "Beispielhaus"
     ordner = paket_dir(hass) / res["id"]
     # nur Genanntes ausgepackt, nichts außerhalb, keine Reste
-    assert sorted(p.name for p in ordner.iterdir()) == ["auto.png", "eg-tag.png", "eg-wohn.webp", "eg.png", "haus.jpg", "haus.json"]
+    assert sorted(p.name for p in ordner.iterdir()) == ["auto.png", "eg-tag.png", "eg-wohn.webp", "eg.png", "haus.jpg", "haus.json", "rollo.webp"]
     assert [p.name for p in paket_dir(hass).iterdir()] == [res["id"]] and not (paket_dir(hass).parent / "boese.png").exists()
 
     assert await (await client.get(f"{basis}/{res['id']}")).json() == res["haus"]
