@@ -1998,7 +1998,7 @@ def design_je_geraet():
     datei(b"paket"); pg.wait_for_timeout(500)
     D = "document.querySelector('haus-visualisierung-panel')._draft.hauspaket"
     check("HP: Räume nach Namen zugeordnet, Unbekanntes bleibt offen", pg.evaluate(f"{D}") == {"id": "0123456789ab",
-          "raeume": {"wohnen": "wohnzimmer", "kueche": "kuche", "wc": "gaste_wc", "bad": "bad", "schlafen": "schlafzimmer"}}
+          "raeume": {"wohnen": "wohnzimmer", "kueche": "kuche", "wc": "gaste_wc", "bad": "bad", "schlafen": "schlafzimmer"}, "autos": {}}
           and "5 von 6 Räumen" in pg.locator(f"{P} .hpst").inner_text() and pg.locator(f"{P} .hpr.leer").count() == 1)
     pg.locator(f"{P} [data-hp=raum][data-raum=lager]").select_option("hauswirtschaftsraum"); pg.wait_for_timeout(300)
     check("HP: Zuordnung von Hand", pg.evaluate(f"{D}.raeume.lager") == "hauswirtschaftsraum" and pg.locator(f"{P} .hpr.leer").count() == 0)
@@ -2043,6 +2043,76 @@ def design_je_geraet():
     pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: {} } })"); pg.wait_for_timeout(300)
     check("DZ: ohne Vorgabe wieder das bisherige Design", design() == "" and pg.evaluate("localStorage.getItem('hv-design')") is None
           and pg.locator(f"{P} style[data-css=design]").count() == 0)
+
+
+@gruppe("designseiten")
+def design_uebersicht_licht():
+    # ---------- Neues Design: Übersicht und Licht (3D-Haus, Dunkel), darunter die bisherige Seite ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    calls = lambda: [x for x in pg.evaluate("window.__api.log") if x[0] == "light"]
+    grund = lambda: pg.evaluate(f"(async () => {{ const i = {R}.querySelector('.dzst .grund'); return i && i.src ? (await (await fetch(i.src)).text()) : ''; }})()")
+    deck = lambda raum: float(pg.evaluate(f"{R}.querySelector('.dzst .licht[data-id={raum}]').style.opacity || 0"))
+    def design(d, view=""):
+        pg.goto(dense + f"?wandpanel=0&echo=0&view={view}"); pg.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); pg.wait_for_timeout(300)
+        pg.evaluate("""d => { window.__api.hpId = '0123456789ab';
+            window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: 'cockpit', hauspaket: { id: '0123456789ab', autos: { auto1: { soc: 'sensor.growatt_modbus_battery_soc', da: 'person.tobias' } },
+              raeume: { wohnen: 'wohnzimmer', kueche: 'kuche', wc: 'gaste_wc', bad: 'bad', schlafen: 'schlafzimmer' } } } });
+            window.__api.set('sun.sun', 'below_horizon', { elevation: -3 });
+            window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: d ? { design: d } : {} } }); }""", d)
+        pg.wait_for_timeout(700)
+    design("")
+    check("DS: ohne neues Design bleiben die Seiten wie bisher", pg.locator(f"{P} .dzh, {P} .dzrest").count() == 0 and pg.locator(f"{P} .cockpit").count() == 1)
+    # Übersicht 3D-Haus
+    design("haus3d")
+    h = pg.locator(f"{P} .dzh").bounding_box()
+    check("DS: 3D-Haus füllt den Bildschirm, bisherige Karten folgen darunter", h["y"] == 0 and h["height"] == 800 and pg.locator(f"{P} .dzrest .cockpit").count() == 1
+          and pg.locator(f"{P} .dzrest .clock").is_hidden() and ":" in pg.locator(f"{P} .dzkopf .clock").inner_text())
+    abend = grund()
+    pg.evaluate("window.__api.set('sun.sun', 'above_horizon', { elevation: 30 })"); pg.wait_for_timeout(300); tag = grund()
+    pg.evaluate("window.__api.set('sun.sun', 'below_horizon', { elevation: -20 })"); pg.wait_for_timeout(300); nacht = grund()
+    check("DS: Bild wechselt mit dem Sonnenstand", len({abend, tag, nacht}) == 3 and "" not in (abend, tag, nacht))
+    k = pg.locator(f"{P} .dzst .dzr[data-area=kuche]")
+    check("DS: Raumschild zeigt Temperatur und Licht, Fenster leuchtet", "21,8°" in k.inner_text() and "an" in k.get_attribute("class").split() and deck("kueche") > 0.9)
+    k.click(); pg.wait_for_timeout(400)
+    check("DS: Tippen schaltet das Licht, Fenster wird dunkel", calls()[-1][1] == "turn_off" and "an" not in k.get_attribute("class").split() and deck("kueche") == 0)
+    check("DS: offenes Fenster am Schild und als Warnung", pg.locator(f"{P} .dzst .dzr[data-area=schlafzimmer] .auf").is_visible() and "Fenster offen" in pg.locator(f"{P} .dzwarn").inner_text())
+    auto = lambda i: "weg" not in pg.locator(f"{P} img.auto[data-id={i}]").get_attribute("class").split()
+    check("DS: Autos stehen da, Ladestand am Schild", auto("auto1") and auto("auto2") and "Kombi 78 %" in pg.locator(f"{P} .dzl[data-auto=auto1]").inner_text())
+    pg.evaluate("window.__api.set('person.tobias', 'not_home')"); pg.wait_for_timeout(200)
+    check("DS: Auto weg, wenn es nicht zuhause ist", not auto("auto1") and auto("auto2") and pg.locator(f"{P} .dzl[data-auto=auto1]").is_hidden())
+    b = pg.locator(f"{P} .dzst .dzr[data-area=wohnzimmer]").bounding_box()
+    pg.mouse.move(b["x"] + 20, b["y"] + 20); pg.mouse.down(); pg.wait_for_timeout(700); pg.mouse.up(); pg.wait_for_timeout(400)
+    check("DS: langes Tippen öffnet den Raum", pg.evaluate(f"[{PP}._view, {PP}._arg]") == ["raum", "wohnzimmer"])
+    # Licht 3D-Haus
+    pg.evaluate(f"{PP}._go('licht')"); pg.wait_for_timeout(500)
+    check("DS: Licht zeigt die Etage, darunter alle Lampen", pg.locator(f"{P} .dzetagen .an").inner_text() == "Erdgeschoss" and "Alle Lampen" in pg.locator(f"{P} .dzrest h1").inner_text()
+          and pg.locator(f"{P} .dzrest .tile[data-eid^='light.']").count() > 10)
+    s = pg.locator(f"{P} .dzs [data-id=wohnzimmer] .saeule"); b = s.bounding_box(); vor = deck("wohnen")
+    pg.mouse.move(b["x"] + 20, b["y"] + b["height"] / 2); pg.mouse.down(); pg.mouse.move(b["x"] + 20, b["y"] + b["height"] * 0.8, steps=4)
+    check("DS: beim Ziehen folgt das Bild sofort", 0 < deck("wohnen") < vor)
+    pg.mouse.up(); pg.wait_for_timeout(200); c = calls()[-1]
+    check("DS: Loslassen dimmt die eingeschalteten Lampen des Raums", c[1] == "turn_on" and c[2]["brightness_pct"] == 20 and sorted(c[2]["entity_id"]) == ["light.wohnzimmer_decke", "light.wohnzimmer_stehlampe"])
+    pg.locator(f"{P} .dzs [data-id=gaste_wc] .saeule").click(); pg.wait_for_timeout(200)
+    check("DS: Tippen auf eine leere Säule schaltet ohne feste Helligkeit ein", calls()[-1][1] == "turn_on" and "brightness_pct" not in calls()[-1][2])
+    pg.locator(f"{P} .dzetagen button:not(.an)").click(); pg.wait_for_timeout(400)
+    check("DS: Etage wechseln", pg.locator(f"{P} .dzst .dzr[data-area=bad]").count() == 1 and pg.locator(f"{P} .dzst .dzr[data-area=kuche]").count() == 0)
+    # Dunkel
+    design("dunkel")
+    check("DS: Dunkel: Energie, Licht und Drehregler, kein Hausbild", pg.locator(f"{P} .dztag").count() == 1 and pg.locator(f"{P} .dzs .rgs").count() == 6 and pg.locator(f"{P} .dzst").count() == 0
+          and "Solar" in pg.locator(f"{P} .dztag").inner_text() and pg.locator(f"{P} .dzrest .cockpit").count() == 1)
+    pg.locator(f"{P} .dzsoll [data-rgd='1']").click(); pg.locator(f"{P} .dzsoll [data-rgd='1']").click(); pg.wait_for_timeout(900)
+    kl = [x for x in pg.evaluate("window.__api.log") if x[0] == "climate"]
+    check("DS: zweimal Plus stellt das Thermostat einmal", len(kl) == 1 and kl[0][1] == "set_temperature" and kl[0][2]["temperature"] == 22.5)
+    pg.locator(f"{P} .dzsoll select").select_option("kuche"); pg.wait_for_timeout(400)
+    check("DS: Raum am Drehregler wählen", pg.locator(f"{P} .dzsoll").get_attribute("data-eid") == "climate.kuche_fbh")
+    # Handy: nichts ragt heraus
+    pg.set_viewport_size({"width": 390, "height": 844})
+    for d in ("haus3d", "dunkel"):
+        for v in ("", "licht"):
+            design(d, v)
+            check(f"DS: Handy {d} {v or 'Übersicht'}: nichts ragt heraus", pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'); return m.scrollWidth <= m.clientWidth && [...{R}.querySelectorAll('.dzh button, .dzh .glass')].every(e => {{ const b = e.getBoundingClientRect(); return !b.width || e.closest('.dzst') || (b.left >= 0 && b.right <= 390); }}); }})()"))
+    pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
 
 
 @gruppe("verbunden")

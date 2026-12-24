@@ -86,10 +86,10 @@ const KompaktMixin = (Base) => class extends Base {
     return etagenHTML(out);  // große Monitore: Etagen nebeneinander
   }
 
-  _vLightsDense() {
+  _vLightsDense(titel = "Licht") {
     const all = this._model.agg.lights;
     if (!all.length) return pageEmpty("Licht", "mdi:lightbulb-off-outline", "Keine Lichter in den Bereichen gefunden.");
-    return `<div class="ptitle"><h1>Licht</h1><span class="psub" data-u="chip" data-k="lights"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
+    return `<div class="ptitle"><h1>${titel}</h1><span class="psub" data-u="chip" data-k="lights"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
       <button class="pbtn${this._onlyOn ? " on" : ""}" data-act="only-on">${icon("mdi:filter-variant")}Nur eingeschaltete</button>
       <button class="pbtn" data-act="lights-off" data-eids="${esc(all.join(","))}">${icon("mdi:lightbulb-off-outline")}Alle aus</button></div>
       <div class="lwrap${this._onlyOn ? " only-on" : ""}">${this._listByFloor("light", (a) => a.lights, (e) => `<button class="pbtn" data-act="lights-off" data-eids="${esc(e.join(","))}">${icon("mdi:lightbulb-off-outline")}Etage aus</button>`)}</div>`;

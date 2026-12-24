@@ -450,10 +450,17 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   es sieht, Richtwerte), die beim Darüberfahren mit der Maus erscheint, am Handy beim Antippen. Was nur ein Gerät betrifft (Rolle, Startseite, Beim Öffnen, Schoner-Zeiten), steht beim Gerät.
 - **Design je Gerät** (Einstellungen → Darstellung → Design): bisheriges Design (Standard), „3D-Haus“ oder „Dunkel“; die
   Wahl gilt sofort und nur für dieses Gerät, der Admin stellt andere Geräte unter „Verbundene Geräte“ um. Beide neuen
-  Designs bringen Farben, Schrift, Karten, Regler und Navigation mit, die Seiten selbst haben noch den bisherigen Aufbau.
-  „3D-Haus“ braucht ein Hauspaket, ohne Paket erscheint „Dunkel“.
+  Designs bringen Farben, Schrift, Karten, Regler und Navigation mit. „3D-Haus“ braucht ein Hauspaket, ohne Paket erscheint „Dunkel“.
+  **Übersicht** und **Licht** sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter beim Scrollen alle bisherigen
+  Karten bzw. alle einzelnen Lampen. Die übrigen Seiten haben noch den bisherigen Aufbau.
+  - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Abend oder Nacht (Sonnenstand), beleuchtete Fenster je Raum so hell wie die
+    Lampen, Autos nur, wenn sie da sind. Raumschild antippen schaltet das Licht, lange tippen öffnet den Raum; ein Punkt zeigt ein
+    offenes Fenster. Dazu Akku und Verbrauch, PV, Warnung, Wetter, „Alles aus“, „Rollos runter“ und „Gute Nacht“.
+  - *Übersicht, Dunkel*: Energie heute mit Verlauf, Lichtsäulen je Raum (ziehen dimmt, tippen schaltet), Drehregler für die
+    Solltemperatur eines wählbaren Raums, Alarmanlage, Auto, Gute Nacht und Musik.
+  - *Licht*: 3D-Haus zeigt die gewählte Etage mit dem Licht der Räume, daneben Lichtsäulen und Szenen; Dunkel alle Räume als Lichtsäulen.
 - **Hauspaket** (Einstellungen → Haus → Hauspaket): gerenderte Bilder des eigenen Hauses mit Positionen als ZIP
-  hochladen, Räume den Bereichen zuordnen und je Etage ansehen. Liegt nur in Home Assistant
+  hochladen, Räume den Bereichen und Autos ihren Entitäten (Ladestand, zuhause) zuordnen, je Etage ansehen. Liegt nur in Home Assistant
   (`/config/haus_visualisierung/hauspaket/`), abrufbar nur für angemeldete Benutzer. Aufbau: [Hauspaket](hauspaket.md).
 - **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei

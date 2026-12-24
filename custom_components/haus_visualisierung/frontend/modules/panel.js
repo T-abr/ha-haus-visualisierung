@@ -34,6 +34,7 @@ import { energyPrefs } from "./erkennung.js";
 import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 import { designAnwenden } from "./design.js";
+import { lichtSeite, uebersichtSeite } from "./design-seiten.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
 /** Ab dieser Breite des Inhaltsbereichs (px) werden Seiten zweispaltig */
@@ -509,7 +510,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const d = isDense(this._layout);
     switch (view) {
       case "raum": return d ? this._vRoomDense(this._arg) : this._vRoom(this._arg);
-      case "licht": return d ? this._vLightsDense() : this._vLights();
+      case "licht": return lichtSeite(this, (titel) => (d ? this._vLightsDense(titel) : this._vLights(titel)));
       case "beschattung": return d ? this._vCoversDense() : this._vCovers();
       case "klima": return d ? this._vClimateDense() : this._vClimate();
       case "energie": return this._vEnergy();
@@ -520,11 +521,11 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "listen": return lsPageHTML(this);
       case "musik": return msPageHTML(this);
       case "grundriss": return planPageHTML(this);
-      case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : this._vOverview();
+      case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : uebersichtSeite(this, () => this._vOverview());
       case "einstellungen": return this._vSettings();
       case "einrichtung": return asPageHTML(this);
       case "extern": return `<div class="extwrap"><div class="extload">${icon("mdi:loading", "spin")}Lade …</div></div>`;
-      default: return this._vOverview();
+      default: return uebersichtSeite(this, () => this._vOverview());
     }
   }
 

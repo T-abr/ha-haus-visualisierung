@@ -138,7 +138,7 @@ function designHTML(p) {
   useCss(STIL);
   const w = designWahl(p), ohne = w === "haus3d" && !paketDa(p._layout);
   return `<div class="set glass"><h2>${icon("mdi:palette-swatch-outline")}Design ${instant("sofort, ohne Speichern")}</h2>
-    <p class="hint">Gilt nur für dieses Gerät. Das neue Design entsteht in Etappen: Farben, Schrift, Karten und Navigation sind schon da, der Aufbau der Seiten folgt. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
+    <p class="hint">Gilt nur für dieses Gerät. Übersicht und Licht sind schon neu aufgebaut, die bisherigen Karten stehen darunter. Die übrigen Seiten haben die neuen Farben und folgen mit dem Aufbau. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
     <div class="dzw" role="group" aria-label="Design auf diesem Gerät">${DESIGNS.map(([k, t, i]) => `<button class="dzk${w === k ? " on" : ""}" data-act="s-cl-design" data-v="${k}" aria-pressed="${w === k}"><i class="d-${k}"></i><span>${icon(i)}${esc(t)}</span></button>`).join("")}</div>
     ${ohne ? `<div class="srow"><span class="lbl">Noch kein Hauspaket<small class="st">Bis dahin zeigt dieses Gerät „Dunkel“.</small></span><button class="pbtn" data-act="go" data-to="einstellungen/hauspaket">${icon("mdi:upload")}Hauspaket hochladen</button></div>` : ""}
     <div class="fl-title">Neue Regler zum Ausprobieren (schaltet nichts)</div>

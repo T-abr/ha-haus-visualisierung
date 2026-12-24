@@ -139,6 +139,8 @@ Frontend (`frontend/`):
 - Design je Gerät: `design.js` (`cfg.design` in `clients.py`: fehlt = bisher, `haus3d`, `dunkel`; Attribut `data-design` am Panel, CSS nur dann
   geladen, Variablen `--hv-*` überschrieben; `haus3d` ohne Paket → `dunkel`), `regler.js` (Drehregler, Lichtsäule, Ring), Schrift Geist in
   `frontend/schrift/`. Neues Aussehen dorthin, das bisherige Design bleibt unverändert.
+  Seiten im neuen Aufbau: `design-seiten.js` (Übersicht, Licht: bildschirmfüllend, darunter die bisherige Seite; eigene Bindungen `DZ_UPD`), Bild mit
+  Ebenen `buehne.js` (Tageszeit nach Sonnenstand, Licht je Raum, Autos aus `hauspaket.autos`, Raumschilder).
 - Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP enthält das Frontend
   zusammengefasst (`scripts/buendeln.py`) mit `.js.gz` daneben; eigene Dateien über `FRONTEND` aus `version.js` ansprechen, nicht relativ zu `import.meta.url`.
 - Lange Seiten am Handy: Reiter über `ptabsHTML` (`bausteine.js`; Energie, Klima), gebaut wird nur der gewählte. Speichern-Leiste

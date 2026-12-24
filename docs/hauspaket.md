@@ -3,6 +3,7 @@
 Das Design „3D-Haus“ zeigt fertig gerenderte Bilder deines Hauses. Sie kommen als **Hauspaket** in die Visualisierung:
 eine ZIP-Datei mit den Bildern und einer Beschreibung `haus.json`, die sagt, wo auf den Bildern die Räume, Fenster,
 Kameras usw. liegen. Hochladen unter Einstellungen → Haus → Hauspaket, danach die Räume den Bereichen zuordnen und speichern.
+Bei den Autos lassen sich Ladestand und „zuhause“ (z. B. `device_tracker`) wählen; ohne Angabe steht das Auto immer da.
 
 Das Paket zeigt dein echtes Haus. Es liegt nur in deinem Home Assistant (`/config/haus_visualisierung/hauspaket/`, also
 auch in dessen Sicherung) und ist nur für angemeldete Benutzer abrufbar. Bilder, Grundrisse und Kamerastandorte bitte
@@ -56,7 +57,7 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `format` | immer `1` |
 | `name`, `stand` | Anzeige in den Einstellungen |
 | `etagen` | mindestens eine; `bilder` ist das Grundbild ohne eingeschaltetes Licht |
-| `bilder` | ein Bild je Tageszeit `tag`, `abend`, `nacht`; mindestens eins, fehlende ersetzt der Abend bzw. ein vorhandenes |
+| `bilder` | ein Bild je Tageszeit `tag`, `abend`, `nacht`; mindestens eins, fehlende ersetzt der Abend bzw. ein vorhandenes. Gewählt wird nach der Höhe der Sonne: Tag über 4°, Nacht unter −8°, dazwischen Abend |
 | `raeume[].x`, `y` | Mitte des Raumschilds |
 | `raeume[].flaechen` | Bodenfläche als Vielecke (zum Antippen und Einfärben), auch mehrere je Raum |
 | `raeume[].licht` | Bild mit dem Licht dieses Raums; wird aufhellend über das Grundbild gelegt (Schwarz bleibt unsichtbar) |

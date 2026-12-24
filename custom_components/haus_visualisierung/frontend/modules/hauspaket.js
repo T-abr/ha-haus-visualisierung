@@ -1,7 +1,7 @@
 /* Haus Visualisierung – Hauspaket fürs Design „3D-Haus“ (Backend: hauspaket.py, Aufbau der ZIP: docs/hauspaket.md).
  * Laden: paketLaden holt die Beschreibung (Etagen, Räume, Ansichten), paketBild einzelne Bilder als Blob-Adresse; beides
  * per fetchWithAuth, die Bilder gibt es nur für angemeldete Benutzer. raumBereich ordnet Räume im Paket den Bereichen zu.
- * Einstellungen → Haus → Hauspaket: hochladen, entfernen, Räume zuordnen, Vorschau je Etage. */
+ * Einstellungen → Haus → Hauspaket: hochladen, entfernen, Räume und Autos zuordnen, Vorschau je Etage. */
 
 import { DOMAIN } from "./version.js";
 import { esc, icon } from "./grundlagen.js";
@@ -88,6 +88,21 @@ const STIL = defCss("hauspaket", `
 `);
 const S = { etage: "", an: new Set() };
 
+/** Autos aller Außenansichten, jedes einmal: [{id, name}] */
+const autosOf = (haus) => [...new Map(Object.values(haus.aussen || {}).flatMap((a) => a.autos || []).map((a) => [a.id, { id: a.id, name: a.name }])).values()];
+/** Zwei Felder je Auto: Ladestand und „zuhause?“ */
+function autosHTML(h, D, haus) {
+  const autos = autosOf(haus), Z = (D.hauspaket || {}).autos || {};
+  if (!autos.length) return "";
+  const ids = Object.keys(h.states).sort(), opt = (e) => `<option value="${esc(e)}">${esc(h.states[e].attributes.friendly_name || e)}</option>`;
+  const feld = (a, k, dl, ph, lbl) => `<input class="inp" list="${dl}" data-hp="auto" data-auto="${esc(a.id)}" data-k="${k}" value="${esc((Z[a.id] || {})[k] || "")}" placeholder="${ph}" aria-label="${esc(a.name)}: ${lbl}">`;
+  return `<div class="fl-title">Autos</div>
+    <p class="hint">Mit „zuhause“ ist das Auto im Bild nur zu sehen, wenn es da ist; ohne Angabe steht es immer da. Der Ladestand steht am Auto.</p>
+    <datalist id="dl-hpsoc">${ids.filter((e) => /^(sensor|number|input_number)\./.test(e) && h.states[e].attributes.unit_of_measurement === "%").map(opt).join("")}</datalist>
+    <datalist id="dl-hpda">${ids.filter((e) => /^(device_tracker|person|binary_sensor|input_boolean)\./.test(e)).map(opt).join("")}</datalist>
+    ${autos.map((a) => `<div class="srow"><span class="lbl">${esc(a.name)}</span>${feld(a, "soc", "dl-hpsoc", "Ladestand (sensor.…)", "Ladestand")}${feld(a, "da", "dl-hpda", "zuhause (device_tracker.…)", "zuhause")}</div>`).join("")}`;
+}
+
 const areasOf = (h) => Object.values((h && h.areas) || {}).map((a) => ({ id: a.area_id, name: a.name || a.area_id })).sort((a, b) => a.name.localeCompare(b.name, "de"));
 
 function hauspaketHTML(p, D) {
@@ -107,7 +122,7 @@ function hauspaketHTML(p, D) {
     rest = `<div class="ftabs" role="group" aria-label="Etage">${haus.etagen.map((e) => `<button class="ftab${e.id === et.id ? " active" : ""}" data-hp="etage" data-v="${esc(e.id)}" aria-pressed="${e.id === et.id}">${esc(e.name)}</button>`).join("")}</div>
       <div class="hpvor"><div class="hpb"><img alt="${esc(et.name)}" data-hpimg="${esc(bildZu(et.bilder))}" style="aspect-ratio:${et.w}/${et.h}">${et.raeume.map(licht).join("")}</div>${et.raeume.map(schild).join("")}</div>
       <p class="hint">Tippen auf einen Raum zeigt sein Licht in der Vorschau, geschaltet wird nichts.</p>
-      ${et.raeume.map(wahl).join("")}`;
+      ${et.raeume.map(wahl).join("")}${autosHTML(p._hass, D, haus)}`;
   }
   return `<div class="set glass"><h2>${icon("mdi:home-export-outline")}Hauspaket</h2>
     <p class="hint">Bilder und Positionen deines Hauses für das Design „3D-Haus“, als eine ZIP-Datei. Das Paket bleibt in deinem Home Assistant und ist nur für angemeldete Benutzer abrufbar.</p>
@@ -128,7 +143,7 @@ async function hochladen(p, el, datei) {
     haeuser.set(res.id, res.haus);
     // Einstellungen inzwischen verlassen: nichts übernehmen, das Paket räumt das Backend wieder ab
     if (!p._draft) return;
-    p._draft.hauspaket = { id: res.id, raeume: ordneZu(res.haus, areasOf(p._hass), (p._draft.hauspaket || {}).raeume) };
+    p._draft.hauspaket = { id: res.id, raeume: ordneZu(res.haus, areasOf(p._hass), (p._draft.hauspaket || {}).raeume), autos: (p._draft.hauspaket || {}).autos || {} };
     S.etage = ""; S.an.clear();
     p._toast("Paket geprüft. Zuordnung ansehen, dann speichern.");
     p._rerenderSettings();
@@ -156,12 +171,18 @@ function mountHauspaket(el, p) {
       if (t.value) R[t.dataset.raum] = t.value; else delete R[t.dataset.raum];
       p._rerenderSettings();
     }
+    if (art === "auto" && p._draft) {
+      const A = p._draft.hauspaket.autos = p._draft.hauspaket.autos || {}, a = { ...A[t.dataset.auto], [t.dataset.k]: t.value.trim() };
+      if (!a[t.dataset.k]) delete a[t.dataset.k];
+      if (Object.keys(a).length) A[t.dataset.auto] = a; else delete A[t.dataset.auto];
+      p._rerenderSettings();
+    }
   });
   el.addEventListener("click", (e) => {
     const t = e.target.closest("button[data-hp]"), art = t && t.dataset.hp;
     if (art === "etage") S.etage = t.dataset.v;
     else if (art === "licht") { if (!S.an.delete(t.dataset.raum)) S.an.add(t.dataset.raum); }
-    else if (art === "weg" && p._draft) { p._draft.hauspaket = { id: "", raeume: {} }; p._rerenderSettings(); return; }
+    else if (art === "weg" && p._draft) { p._draft.hauspaket = { id: "", raeume: {}, autos: {} }; p._rerenderSettings(); return; }
     else return;
     neuZeichnen(p);
   });

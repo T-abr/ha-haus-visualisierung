@@ -74,10 +74,11 @@ def test_beschreibung() -> None:
 
 
 def test_layout() -> None:
-    assert sanitize({})["hauspaket"] == DEFAULT_LAYOUT["hauspaket"] == {"id": "", "raeume": {}}
-    assert sanitize({"hauspaket": {"id": "0123456789ab", "raeume": {"wohn": "wohnzimmer", "x y": "a", "bad": "", "c": 3}}})["hauspaket"] == {
-        "id": "0123456789ab", "raeume": {"wohn": "wohnzimmer"}}
-    assert sanitize({"hauspaket": {"id": "../x", "raeume": []}})["hauspaket"] == {"id": "", "raeume": {}}
+    assert sanitize({})["hauspaket"] == DEFAULT_LAYOUT["hauspaket"] == {"id": "", "raeume": {}, "autos": {}}
+    assert sanitize({"hauspaket": {"id": "0123456789ab", "raeume": {"wohn": "wohnzimmer", "x y": "a", "bad": "", "c": 3},
+                                   "autos": {"auto1": {"soc": "sensor.akku", "da": "kaputt", "x": "sensor.y"}, "auto2": {"da": ""}, "a b": {"soc": "sensor.z"}}}})["hauspaket"] == {
+        "id": "0123456789ab", "raeume": {"wohn": "wohnzimmer"}, "autos": {"auto1": {"soc": "sensor.akku"}}}
+    assert sanitize({"hauspaket": {"id": "../x", "raeume": [], "autos": 3}})["hauspaket"] == {"id": "", "raeume": {}, "autos": {}}
 
 
 async def test_hochladen_und_ausliefern(hass: HomeAssistant, hass_client, hass_client_no_auth, hass_admin_user) -> None:

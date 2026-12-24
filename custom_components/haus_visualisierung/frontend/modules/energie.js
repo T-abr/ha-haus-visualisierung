@@ -311,8 +311,16 @@ function energySeries(ctx, force) {
 
 function enLoad(el, ctx) {
   const c = ctx._model.energy;
-  const rerun = () => ctx.shadowRoot.querySelectorAll('[data-u="enday"],[data-u="entrend"],[data-u="enprice"]').forEach((x) => { if (x.isConnected) { x._force = true; UPD[x.dataset.u].run(x, ctx); x._force = false; } });
+  const rerun = () => ctx.shadowRoot.querySelectorAll('[data-u="enday"],[data-u="entrend"],[data-u="enprice"],[data-u="dzen"],[data-u="dztag"]').forEach((x) => { if (x.isConnected) { x._force = true; UPD[x.dataset.u].run(x, ctx); x._force = false; } });
   return trendEnsure(ctx._hass, energyIds(c), rerun);
+}
+
+/** Seiten im neuen Design: Bilanz und Kurven seit Mitternacht; null, solange der Verlauf lädt. */
+function energyToday(el, ctx) {
+  if (enLoad(el, ctx)) return null;
+  const E = energySeries(ctx, el._force), mid = new Date(E.now); mid.setHours(0, 0, 0, 0);
+  const pts = (arr) => (arr ? Array.from(arr, (v, k) => [Math.min(E.now, E.start + k * TREND_BUCKET), v]).filter((p) => p[0] >= mid.getTime()) : []);
+  return { day: E.day, pv: pts(E.S.pv), use: pts(E.S.use), mid: mid.getTime(), now: E.now };
 }
 
 function enDayHTML(withDay = true) {
@@ -615,4 +623,4 @@ function updateEnPriceCard(el, ctx) {
   updateEnPrice(el, ctx, E, hist);
 }
 
-export { enDayHTML, enPriceCard, updateEnPriceCard, energyCfg, energyFlowHTML, energyIds, energyWatch, enHover, enTrendHTML, updateEnDay, updateEnergy, updateEnTrend };
+export { areaPath, energyNow, energyToday, kwhTxt, kwTxt, enDayHTML, enPriceCard, updateEnPriceCard, energyCfg, energyFlowHTML, energyIds, energyWatch, enHover, enTrendHTML, updateEnDay, updateEnergy, updateEnTrend };

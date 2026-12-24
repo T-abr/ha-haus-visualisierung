@@ -34,10 +34,18 @@ import { updateHa } from "./heizanalyse.js";
 import { updateOrt } from "./standorte.js";
 import { camWatch, updateKam } from "./kameras.js";
 import { updateRegler } from "./design.js";
+import { buehneWatch, updateBuehne, updateRaumSchild } from "./buehne.js";
+import { DZ_UPD, updateModusFeld, updateWarnPille } from "./design-seiten.js";
 import { mountHauspaket } from "./hauspaket.js";
 import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
 
 Object.assign(UPD, {
+  // Neues Design: Bühne mit Bild und Schildern (buehne.js), Karten der Seiten (design-seiten.js)
+  ...DZ_UPD,
+  dzst: { watch: buehneWatch, run: updateBuehne },
+  dzraum: { watch: (el, c) => { const a = c._model.areas.get(el.dataset.area); return a ? [...a.lights, ...a.contacts, a.tempId].filter(Boolean) : []; }, run: updateRaumSchild },
+  dzwarn: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateWarnPille },
+  dzmodus: { watch: (el, c) => [...alertWatch(c._model, c._layout), ...Object.keys(c._hass.states).filter((e) => e.startsWith("person."))], run: updateModusFeld },
   alerts: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlerts },
   // Hauptventil dazu: „Hauptventil schließen“ verschwindet, sobald es zu ist
   alarmpage: { watch: (el, c) => [...alertWatch(c._model, c._layout), ...(c._model.water && c._model.water.valve ? [c._model.water.valve] : [])], run: (el, c) => c._renderAlarmPage(el) },

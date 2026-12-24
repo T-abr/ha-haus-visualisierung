@@ -275,7 +275,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
 
   _alRefresh() {
     if (!this.shadowRoot) return;
-    this.shadowRoot.querySelectorAll('[data-u="alarmpage"], [data-u="alerts"], [data-u="navbadge"], [data-k="alerts"], [data-u="hmode"], [data-u="sim"], [data-u="focus"], [data-u="gplan"], [data-u="gpalarm"], [data-u="post"], [data-u="verkehr"], [data-u="sauger"], [data-u="ort"], [data-u="lplan"], [data-u="enprice"], [data-u="person"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+    this.shadowRoot.querySelectorAll('[data-u="alarmpage"], [data-u="alerts"], [data-u="navbadge"], [data-k="alerts"], [data-u="hmode"], [data-u="sim"], [data-u="focus"], [data-u="gplan"], [data-u="gpalarm"], [data-u="post"], [data-u="verkehr"], [data-u="sauger"], [data-u="ort"], [data-u="lplan"], [data-u="enprice"], [data-u="person"], [data-u="dzwarn"], [data-u="dzmodus"], [data-u="dzauto"], [data-u="dzst"]').forEach((el) => UPD[el.dataset.u].run(el, this));
   }
 
   _onAlarms(snap) {
