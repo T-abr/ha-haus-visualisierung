@@ -97,6 +97,30 @@ def test_fehlerhafte_datei(tmp_path):
     assert (repo / "changelog.d/kaputt.md").exists()
 
 
+def test_beta_zaehlt_nach_tags(tmp_path):
+    repo = _kopie(tmp_path)
+    (repo / "changelog.d/x.md").write_text("### Neu\n- X.\n", encoding="utf-8")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "Start"]):
+        subprocess.run([*git, *args], cwd=repo, check=True)
+    # Betas anderer Zielversionen zählen nicht mit, 10 kommt nach 9
+    for tag in ("v1.0.0", "v1.0.1-beta.4", "v1.1.0-beta.9", "v1.1.0-beta.10"):
+        subprocess.run([*git, "tag", tag], cwd=repo, check=True)
+    r = _run(repo, "scripts/bump_version.py", "minor", "--beta", "--immer")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert json.loads((repo / COMP / "manifest.json").read_text())["version"] == "1.1.0-beta.11"
+    assert _run(repo, "scripts/check_version.py").returncode == 0
+    r = _run(repo, "scripts/release_notes.py")
+    assert r.returncode == 0 and "- X." in r.stdout
+    # main unverändert: eine andere Zielversion beginnt bei 1, eine veröffentlichte bekommt keine Beta mehr
+    subprocess.run([*git, "checkout", "-q", "."], cwd=repo, check=True)
+    assert "→ 2.0.0-beta.1" in _run(repo, "scripts/bump_version.py", "major", "--beta", "--immer").stdout
+    subprocess.run([*git, "checkout", "-q", "."], cwd=repo, check=True)
+    subprocess.run([*git, "tag", "v1.1.0"], cwd=repo, check=True)
+    r = _run(repo, "scripts/bump_version.py", "minor", "--beta", "--immer")
+    assert r.returncode == 1 and "schon veröffentlicht" in r.stderr
+
+
 def test_repo_eintraege_gueltig():
     r = _run(ROOT, "scripts/changelog.py", "--pruefen")
     assert r.returncode == 0, r.stdout

@@ -40,3 +40,7 @@ Für alle, die an der Integration mitarbeiten: Tests, CHANGELOG, Version und Rel
   Einmalig nötig: Settings → Actions → General → Workflow permissions → „Allow GitHub Actions to create and approve
   pull requests“. `sprung: keiner` übernimmt die Version aus `manifest.json`; ein von Hand gepushter Tag `vX.Y.Z`
   (muss zur Version passen) startet ihn ebenfalls.
+- Beta: derselbe Knopf mit Haken `beta`. `sprung` nennt die Zielversion: `minor` bei 5.5.0 ergibt 5.6.0-beta.1, beim
+  nächsten Mal 5.6.0-beta.2. Gebaut wird der Stand von `main`, `main` selbst bleibt unverändert: Version und
+  CHANGELOG-Abschnitt stehen nur im Commit am Tag, die Einträge in `changelog.d/` bleiben für das richtige Release liegen.
+  Auf GitHub ist es eine Vorabversion („Pre-release“). Das Release danach läuft wie gewohnt ohne Haken.

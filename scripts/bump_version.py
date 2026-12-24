@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Neue Version setzen.
 
-  python3 scripts/bump_version.py patch|minor|major|X.Y.Z [--commit] [--tag] [--immer]
+  python3 scripts/bump_version.py patch|minor|major|X.Y.Z [--beta] [--commit] [--tag] [--immer]
 
 Einzige Quelle ist manifest.json. Das Skript überträgt die Nummer nach const.py und ins
 Frontend (frontend/modules/version.js) und fügt die Einträge aus changelog.d/ (plus einen noch vorhandenen
@@ -9,6 +9,8 @@ Abschnitt „## Unveröffentlicht“) als neuen Versionsabschnitt ins CHANGELOG.
 (siehe scripts/changelog.py). Ohne „### Performance“ (Ergebnis von tests/perf/measure.py) wird keine Version gesetzt.
 --immer: fehlt „### Performance“, gibt es nur eine Warnung; ohne Einträge bekommt die neue Version einen leeren
 Abschnitt. Fehlerhafte Eintragsdateien brechen immer ab.
+--beta: Vorabversion der Zielversion, z. B. minor bei 5.5.0 → 5.6.0-beta.1; gezählt wird nach den vorhandenen
+Git-Tags v5.6.0-beta.*. Der Stand ist nur für den Beta-Tag gedacht und gehört nicht auf main.
 """
 import argparse
 import datetime as dt
@@ -34,9 +36,19 @@ def next_version(cur: str, part: str) -> str:
     raise SystemExit(f"Unbekannt: {part}")
 
 
+def next_beta(ziel: str) -> str:
+    """Nächste freie Vorabversion zur Zielversion (nach den Git-Tags, vorher: git fetch --tags)."""
+    tags = subprocess.run(["git", "tag", "--list", f"v{ziel}*"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split()
+    if f"v{ziel}" in tags:
+        raise SystemExit(f"Version {ziel} ist schon veröffentlicht, davon gibt es keine Beta mehr.")
+    nummern = [int(m[1]) for t in tags if (m := re.fullmatch(rf"v{re.escape(ziel)}-beta\.(\d+)", t))]
+    return f"{ziel}-beta.{max(nummern, default=0) + 1}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("part")
+    ap.add_argument("--beta", action="store_true")
     ap.add_argument("--commit", action="store_true")
     ap.add_argument("--tag", action="store_true")
     ap.add_argument("--immer", action="store_true")
@@ -44,6 +56,8 @@ def main() -> int:
 
     cur = manifest_version()
     new = next_version(cur, args.part)
+    if args.beta:
+        new = next_beta(new)
     text = CHANGELOG.read_text(encoding="utf-8")
     today = dt.date.today().isoformat()
     body, fehler = sammeln(text)
