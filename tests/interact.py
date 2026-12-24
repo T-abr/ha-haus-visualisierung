@@ -1998,10 +1998,12 @@ def design_je_geraet():
     datei(b"paket"); pg.wait_for_timeout(500)
     D = "document.querySelector('haus-visualisierung-panel')._draft.hauspaket"
     check("HP: Räume nach Namen zugeordnet, Unbekanntes bleibt offen", pg.evaluate(f"{D}") == {"id": "0123456789ab",
-          "raeume": {"wohnen": "wohnzimmer", "kueche": "kuche", "wc": "gaste_wc", "bad": "bad", "schlafen": "schlafzimmer"}, "autos": {}}
+          "raeume": {"wohnen": "wohnzimmer", "kueche": "kuche", "wc": "gaste_wc", "bad": "bad", "schlafen": "schlafzimmer"}, "autos": {}, "rollos": {}}
           and "5 von 6 Räumen" in pg.locator(f"{P} .hpst").inner_text() and pg.locator(f"{P} .hpr.leer").count() == 1)
     pg.locator(f"{P} [data-hp=raum][data-raum=lager]").select_option("hauswirtschaftsraum"); pg.wait_for_timeout(300)
     check("HP: Zuordnung von Hand", pg.evaluate(f"{D}.raeume.lager") == "hauswirtschaftsraum" and pg.locator(f"{P} .hpr.leer").count() == 0)
+    pg.locator(f"{P} [data-hp=rollo][data-rollo=wohnen]").select_option("cover.wohnzimmer_fenster"); pg.wait_for_timeout(300)
+    check("HP: Rollo eines Fensters wählen", pg.evaluate(f"{D}.rollos") == {"wohnen": "cover.wohnzimmer_fenster"})
     pg.locator(f"{P} .hpr[data-raum=wohnen]").click(); pg.wait_for_timeout(600)
     check("HP: Vorschau zeigt Etage und Licht des Raums", pg.evaluate(f"[...{R}.querySelectorAll('.hpvor img[src]')].map(i => i.naturalWidth > 0)") == [True, True]
           and css(".hpvor img[data-licht=wohnen]", "opacity") == "1")
@@ -2196,6 +2198,56 @@ def design_fachseiten():
     fachseite("haus3d", "energie", paket=False)
     check("DF: 3D-Haus ohne Hauspaket zeigt den Aufbau von Dunkel", pg.locator(f"{P} .dzh.dd.energie").count() == 1)
     pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
+@gruppe("designseiten")
+def design_rollos():
+    # ---------- Neues Design: Beschattung mit Rollos am Haus (3D-Haus, Dunkel) ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    calls = lambda: [x for x in pg.evaluate("window.__api.log") if x[0] == "cover"]
+    clip = lambda r: pg.evaluate(f"(() => {{ const s = {R}.querySelector('.dzro[data-rollo={r}]'); return !s || s.hidden ? '' : s.firstElementChild.style.clipPath; }})()")
+    unten = lambda r: float(clip(r).split(",")[2].split()[1].rstrip("%"))
+    setz = lambda e, s, v: (pg.evaluate("([e, s, v]) => window.__api.set(e, s, { ...window.__panel._hass.states[e].attributes, current_position: v })", [e, s, v]), pg.wait_for_timeout(250))
+    fachseite("haus3d", "beschattung")
+    check("DR: Haus mit Rollos, darunter alle Rollos", pg.locator(f"{P} .dzst .dzro").count() == 2 and "Alle Rollos" in pg.locator(f"{P} .dzrest h1").inner_text() and pg.locator(f"{P} .dzrest .tile[data-eid^='cover.']").count() >= 4)
+    check("DR: Tore haben keine Säule", pg.locator(f"{P} .dzrol, {P} [data-u=dzrol] [data-id=einfahrt]").count() == 0 and pg.locator(f"{P} [data-u=dzrol] .rgs").count() >= 4)
+    # Schlafzimmer zu: ganz bedeckt; Wohnzimmer: Mittel aus 100 und 60 = 80 % offen
+    halb = unten("wohnen")
+    check("DR: Rollo am Haus steht wie in Home Assistant", unten("schlafen") > 97 and 15 < halb < 35)
+    s = pg.locator(f"{P} .dzrs[data-area=wohnzimmer]")
+    check("DR: Schild zeigt den Stand", "80 % offen" in s.inner_text() and "Rollos zu" in pg.locator(f"{P} [data-u=dzrok]").inner_text())
+    setz("cover.wohnzimmer_fenster", "closing", 30)
+    check("DR: beim Fahren folgt das Bild, der Knopf hält an", unten("wohnen") > halb and "fährt runter" in s.inner_text() and s.locator(".k.halt").count() == 1)
+    s.locator(".k.halt").click(); pg.wait_for_timeout(200); c = calls()[-1]
+    check("DR: Stopp gilt für die Rollos des Raums", c[1] == "stop_cover" and sorted(c[2]["entity_id"]) == ["cover.wohnzimmer_fenster", "cover.wohnzimmer_terrassentur"])
+    setz("cover.wohnzimmer_fenster", "open", 60)
+    s.locator(".k").nth(1).click(); pg.wait_for_timeout(200)
+    check("DR: Runter am Schild schließt den Raum", calls()[-1][1] == "close_cover" and len(calls()[-1][2]["entity_id"]) == 2)
+    setz("cover.schlafzimmer_rollo", "closed", 0)
+    b = pg.locator(f"{P} [data-u=dzrol] [data-id=schlafzimmer] .saeule").bounding_box(); n = len(calls())
+    pg.mouse.move(b["x"] + 20, b["y"] + b["height"] - 4); pg.mouse.down(); pg.mouse.move(b["x"] + 20, b["y"] + b["height"] * 0.4, steps=4)
+    check("DR: beim Ziehen folgt das Bild sofort, gefahren wird noch nicht", 30 < unten("schlafen") < 50 and len(calls()) == n)
+    pg.mouse.up(); pg.wait_for_timeout(200); c = calls()[-1]
+    check("DR: Loslassen fährt auf die Position", c[1] == "set_cover_position" and c[2]["position"] == 60 and c[2]["entity_id"] == ["cover.schlafzimmer_rollo"])
+    # Übersicht: Rollos zu verdecken das Licht, das Fenster führt zur Beschattung
+    fachseite("haus3d", "", "window.__api.set('light.kuche_decke', 'on', {}); window.__api.set('sun.sun', 'below_horizon', { elevation: -20 })")
+    licht = lambda r: float(pg.evaluate(f"{R}.querySelector('.dzst .licht[data-id={r}]').style.opacity || 0"))
+    setz("light.wohnzimmer_decke", "on", None); vor = licht("wohnen")
+    setz("cover.wohnzimmer_fenster", "closed", 0); setz("cover.wohnzimmer_terrassentur", "closed", 0)
+    check("DR: geschlossene Rollos lassen kein Licht nach draußen", vor > 0 and licht("wohnen") == 0)
+    pg.evaluate(f"{R}.querySelector('.dzrt').click()"); pg.wait_for_timeout(400)
+    check("DR: Tippen auf ein Fenster öffnet die Beschattung", pg.evaluate(f"{PP}._view") == "beschattung")
+    fachseite("dunkel", "beschattung")
+    check("DR: Dunkel: Säulen und Knöpfe ohne Bild", pg.locator(f"{P} .dzst").count() == 0 and pg.locator(f"{P} [data-u=dzrol] .rgs").count() >= 4 and pg.locator(f"{P} .dzschnell button").count() == 3)
+    fachseite("", "beschattung")
+    check("DR: bisheriges Design unverändert", pg.locator(f"{P} .dzh").count() == 0 and "Beschattung" in pg.locator(f"{P} .ptitle h1").inner_text())
+    for w, hoch in ((390, 844), (800, 1280)):
+        pg.set_viewport_size({"width": w, "height": hoch})
+        for d in ("haus3d", "dunkel"):
+            fachseite(d, "beschattung")
+            check(f"DR: {w} px {d}: nichts ragt heraus", pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'); return m.scrollWidth <= m.clientWidth && [...{R}.querySelectorAll('.dzh button, .dzh .glass')].every(e => {{ const b = e.getBoundingClientRect(); return !b.width || (b.left >= -1 && b.right <= innerWidth + 1); }}); }})()"))
+    pg.evaluate("localStorage.removeItem('hv-design')")
     pg.set_viewport_size({"width": 1280, "height": 800})
 
 

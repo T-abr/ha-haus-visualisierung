@@ -1,5 +1,5 @@
 /* Haus Visualisierung – Seiten der neuen Designs („3D-Haus“, „Dunkel“): Übersicht und Licht; Klima, Energie und
- * Sicherheit stehen in design-fachseiten.js.
+ * Sicherheit stehen in design-fachseiten.js, Beschattung in design-rollos.js.
  * Jede Seite beginnt mit einer Bühne, die den Bildschirm füllt; darunter folgt beim Scrollen die bisherige Seite mit allen
  * weiteren Karten (panel-ansichten.js, panel-kompakt.js), es geht also nichts verloren. Ohne neues Design liefern
  * uebersichtSeite und lichtSeite nur die bisherige Seite.
@@ -198,7 +198,7 @@ const uhrHTML = (unter) => `<div class="clock"></div><div class="dzunter">${unte
 
 function ueber3d(p, key) {
   const eng = p._isNarrow, st = anBtnHTML(p._hass) || modusHTML(p);
-  const bild = `<div class="dzbild">${buehneHTML(p, key, { schilder: !eng, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
+  const bild = `<div class="dzbild">${buehneHTML(p, key, { schilder: !eng, rolloTipp: true, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
   const kopf = `<header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${lichtSumme()}`)}<span class="sp"></span>${eng ? "" : warnHTML()}<div class="dzpille">${wetterHTML(p)}${st}</div></header>`;
   const en = p._model.energy ? '<section class="glass dzk dzen" data-u="dzen" aria-label="Energie"></section>' : "";
   const frei = gross(p) && rechtsFrei(p, key);

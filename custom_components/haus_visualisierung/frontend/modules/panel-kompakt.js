@@ -95,13 +95,13 @@ const KompaktMixin = (Base) => class extends Base {
       <div class="lwrap${this._onlyOn ? " only-on" : ""}">${this._listByFloor("light", (a) => a.lights, (e) => `<button class="pbtn" data-act="lights-off" data-eids="${esc(e.join(","))}">${icon("mdi:lightbulb-off-outline")}Etage aus</button>`)}</div>`;
   }
 
-  _vCoversDense() {
+  _vCoversDense(titel = "Beschattung") {
     const m = this._model;
     const all = m.visibleAreas.flatMap((a) => a.covers);
     if (!all.length) return pageEmpty("Beschattung", "mdi:window-shutter", "Keine Rollos, Jalousien oder Markisen gefunden.");
     const btns = (e) => `<button class="pbtn" data-act="list-covers" data-svc="open_cover" data-eids="${esc(e.join(","))}">${icon("mdi:arrow-up")}Auf</button>
       <button class="pbtn" data-act="list-covers" data-svc="close_cover" data-eids="${esc(e.join(","))}">${icon("mdi:arrow-down")}Zu</button>`;
-    return `<div class="ptitle"><h1>Beschattung</h1><span class="psub" data-u="chip" data-k="covers"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${btns(m.agg.covers)}</div>
+    return `<div class="ptitle"><h1>${titel}</h1><span class="psub" data-u="chip" data-k="covers"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${btns(m.agg.covers)}</div>
       ${this._shadeCard()}${this._listByFloor("cover", (a) => a.covers, btns)}`;
   }
 

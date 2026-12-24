@@ -13,7 +13,8 @@ Ein Hauspaket ist eine ZIP-Datei mit ``haus.json`` (Etagen, Räume, Ansichten, P
   ``haus.json`` bleibt im Original liegen und wird bei jedem Lesen geprüft; so kann eine spätere Version mehr daraus lesen.
 - Aufräumen: Pakete, die das Layout nicht nennt, werden nach einem Tag beim Start gelöscht (wie beim Grundriss).
 
-Layout ``hauspaket``: {id: <kennung> oder "", raeume: {<Raum im Paket>: <Bereich>}}.
+Layout ``hauspaket``: {id: <kennung> oder "", raeume: {<Raum im Paket>: <Bereich>}, autos: {<Auto>: {soc, da}},
+rollos: {<Rollo im Paket>: <cover-Entität>}}.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ FORMAT = 1
 BESCHREIBUNG = "haus.json"
 MB = 1024 * 1024
 MAX_ZIP, MAX_BILD, MAX_GESAMT, MAX_JSON = 100 * MB, 12 * MB, 150 * MB, 2 * MB
-MAX_BILDER, MAX_ETAGEN, MAX_RAEUME, MAX_PUNKTE, MAX_AUTOS, MAX_ECKEN, MAX_FLAECHEN = 400, 10, 60, 200, 10, 64, 20
+MAX_BILDER, MAX_ETAGEN, MAX_RAEUME, MAX_PUNKTE, MAX_AUTOS, MAX_ROLLOS, MAX_ECKEN, MAX_FLAECHEN = 400, 10, 60, 200, 10, 60, 64, 20
 PAKET_RE = re.compile(r"^[0-9a-f]{12}$")
 BILD_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.(png|jpg|webp)$")
 KEY_RE = re.compile(r"^[a-z0-9_]{1,40}$")
@@ -127,6 +128,23 @@ def _raeume(v: Any, w: float, h: float) -> list[dict]:
     return out
 
 
+def _rollos(v: Any, w: float, h: float) -> list[dict]:
+    """Fenster mit Rollo: vier Ecken (oben links, oben rechts, unten rechts, unten links), dazu das Bild des geschlossenen Rollos."""
+    out, seen = [], set()
+    for r in _liste(v, MAX_ROLLOS):
+        rid, raum, ecken = r.get("id"), r.get("raum"), _flaechen([r.get("ecken")], w, h)
+        if not isinstance(rid, str) or not KEY_RE.match(rid) or rid in seen or not ecken or len(ecken[0]) != 4:
+            continue
+        seen.add(rid)
+        rollo = {"id": rid, "name": _text(r.get("name"), rid), "ecken": ecken[0]}
+        if isinstance(raum, str) and KEY_RE.match(raum):
+            rollo["raum"] = raum
+        if ebene := _ebene(r.get("ebene"), w, h):
+            rollo["ebene"] = ebene
+        out.append(rollo)
+    return out
+
+
 def _grund(v: Any) -> dict | None:
     """Gemeinsames einer Etage oder Ansicht: Größe, Grundbilder, Räume."""
     if not isinstance(v, dict):
@@ -173,7 +191,7 @@ def pruefe_haus(raw: Any) -> dict:
                 punkte.append({"art": p["art"], "name": _text(p.get("name")), **ort,
                                **({"raum": raum} if isinstance(raum, str) and KEY_RE.match(raum) else {}),
                                **({"blick": blick[0]} if blick else {})})
-        aussen[key] = {**grund, "autos": autos, "punkte": punkte}
+        aussen[key] = {**grund, "autos": autos, "rollos": _rollos(roh[key].get("rollos"), w, h), "punkte": punkte}
     return {"format": FORMAT, "name": _text(raw.get("name"), "Haus"), "stand": _text(raw.get("stand")), "etagen": etagen, "aussen": aussen}
 
 
@@ -181,7 +199,7 @@ def bildnamen(haus: dict) -> set[str]:
     """Alle Bilder, die die geprüfte Beschreibung nennt."""
     namen: set[str] = set()
     for teil in (*haus["etagen"], *haus["aussen"].values()):
-        ebenen = [r["licht"] for r in teil["raeume"] if "licht" in r] + [a["ebene"] for a in teil.get("autos", []) if "ebene" in a]
+        ebenen = [r["licht"] for r in teil["raeume"] if "licht" in r] + [x["ebene"] for x in (*teil.get("autos", []), *teil.get("rollos", [])) if "ebene" in x]
         for b in (teil, *ebenen):
             namen.update(b["bilder"].values())
     return namen
@@ -275,8 +293,9 @@ def cleanup(folder: Path, layout: dict, now: float | None = None) -> None:
 
 
 def sanitize_hauspaket(raw: Any) -> dict:
-    """Layout „hauspaket“ prüfen: Kennung, Raum im Paket → Bereich, Auto im Paket → Entitäten (Ladestand, zuhause)."""
-    out: dict = {"id": "", "raeume": {}, "autos": {}}
+    """Layout „hauspaket“ prüfen: Kennung, Raum im Paket → Bereich, Auto im Paket → Entitäten (Ladestand, zuhause),
+    Rollo im Paket → cover-Entität."""
+    out: dict = {"id": "", "raeume": {}, "autos": {}, "rollos": {}}
     if not isinstance(raw, dict):
         return out
     if isinstance(raw.get("id"), str) and PAKET_RE.match(raw["id"]):
@@ -291,6 +310,10 @@ def sanitize_hauspaket(raw: Any) -> dict:
             ents = {k: auto[k] for k in ("soc", "da") if isinstance(auto.get(k), str) and valid_entity_id(auto[k])}
             if ents:
                 out["autos"][aid] = ents
+    rollos = raw.get("rollos") if isinstance(raw.get("rollos"), dict) else {}
+    for rid, eid in list(rollos.items())[:MAX_ROLLOS]:
+        if isinstance(rid, str) and KEY_RE.match(rid) and isinstance(eid, str) and eid.startswith("cover.") and valid_entity_id(eid):
+            out["rollos"][rid] = eid
     return out
 
 

@@ -1,6 +1,7 @@
-/* Haus Visualisierung – Regler des neuen Designs: Drehregler (Solltemperatur), Lichtsäule (Helligkeit) und Ring (Anteil).
+/* Haus Visualisierung – Regler des neuen Designs: Drehregler (Solltemperatur), Lichtsäule (Helligkeit), Rollosäule (Stellung) und Ring (Anteil).
  * Reines HTML/SVG aus Funktionen, bedient über reglerAn(wurzel, fn): fn(id, wert, fertig) wird beim Ziehen laufend
- * (fertig = false) und beim Loslassen, Tippen oder per Pfeiltaste einmal mit fertig = true aufgerufen.
+ * (fertig = false) und beim Loslassen, Tippen oder per Pfeiltaste einmal mit fertig = true aufgerufen,
+ * nach bloßem Tippen auf eine Säule mit getippt = true als viertem Wert.
  * Farben kommen aus den Variablen --hv-…, die Regler passen also in jedes Design. */
 
 import { esc, icon, NF0, NF1 } from "./grundlagen.js";
@@ -25,6 +26,11 @@ const STIL = defCss("regler", `
 .rgs.zieht .stand{transition:none}
 .rgs .sic{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;color:var(--hv-text);transition:color .3s}.rgs .sic ha-icon{--mdc-icon-size:28px}
 .rgs.an .sic{color:#1C1608}
+/* Rollosäule: der Behang hängt von oben herunter, --v = offen */
+.rgs.rollo .saeule{background:linear-gradient(rgba(140,200,255,.3),rgba(140,200,255,.12))}
+.rgs.rollo .stand{bottom:auto;top:0;height:calc(100% - var(--v));background:repeating-linear-gradient(#D5D9E2 0 9px,#A9AFBC 9px 11px);box-shadow:0 3px 8px rgba(5,6,18,.4)}
+.rgs.rollo .sic{color:var(--hv-text)}.rgs.rollo.zu .sic{color:#1C1E2B}.rgs.weg{opacity:.5}
+.rgs.ziel .saeule::after{content:"";position:absolute;left:0;right:0;bottom:var(--z);height:3px;margin-bottom:-1px;background:var(--hv-warm)}
 .rgs b{display:block;margin-top:10px;font-size:15px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rgs small{font-size:15px;color:var(--hv-dim);font-variant-numeric:tabular-nums}
 .rgr{position:relative;width:104px}.rgr svg{display:block;width:100%;height:auto}
 .rgr circle{fill:none;stroke-width:8}.rgr .bahn{stroke:var(--hv-surface-2)}.rgr .wert{stroke-linecap:round;transition:stroke-dasharray .4s}
@@ -60,6 +66,15 @@ function saeuleHTML(o) {
     <div class="saeule"><span class="stand"></span><span class="sic">${icon(o.icon || "mdi:lightbulb")}</span></div><b>${esc(o.name)}</b><small>${v ? `${v} %` : "aus"}</small></div>`;
 }
 
+/** Rollosäule. o: { id, v (0 = zu, 100 = offen), name, icon } */
+const rolloTxt = (v) => (v <= 0 ? "zu" : v >= 100 ? "offen" : `${v} %`);
+function rolloHTML(o) {
+  useCss(STIL);
+  const v = Math.round(klemme(Number(o.v) || 0, 0, 100));
+  return `<div class="rgs rollo${v < 20 ? " zu" : ""}" data-rg="rollo" data-id="${esc(o.id)}" data-lo="0" data-hi="100" data-step="5" data-v="${v}" style="--v:${v}%" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Rollo ${esc(o.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}" aria-valuetext="${rolloTxt(v)}">
+    <div class="saeule"><span class="stand"></span><span class="sic">${icon(o.icon || "mdi:window-shutter")}</span></div><b>${esc(o.name)}</b><small>${rolloTxt(v)}</small></div>`;
+}
+
 /** Ring für einen Anteil in %. o: { v, name, farbe } */
 function ringHTML(o) {
   useCss(STIL);
@@ -81,10 +96,10 @@ function reglerSetzen(el, wert) {
     el.setAttribute("aria-valuetext", `${zahl(v)} Grad`);
     return;
   }
-  const n = Math.round(v), txt = n ? `${n} %` : "aus";
-  if (n) el.dataset.zuletzt = n;
+  const n = Math.round(v), rollo = el.dataset.rg === "rollo", txt = rollo ? rolloTxt(n) : n ? `${n} %` : "aus";
+  if (n && !rollo) el.dataset.zuletzt = n;
   el.style.setProperty("--v", `${n}%`);
-  el.classList.toggle("an", n > 0);
+  el.classList.toggle(rollo ? "zu" : "an", rollo ? n < 20 : n > 0);
   el.querySelector("small").textContent = txt;
   el.setAttribute("aria-valuetext", txt);
 }
@@ -107,7 +122,9 @@ const TIPP = 6;  // bis so viele Pixel ist es ein Tippen, kein Ziehen
 function reglerAn(wurzel, fn) {
   if (wurzel._rg) { wurzel._rg.fn = fn; return; }
   const Z = wurzel._rg = { fn, el: null };
-  const setze = (el, v, fertig) => { reglerSetzen(el, v); Z.fn(el.dataset.id, +el.dataset.v, fertig); };
+  const setze = (el, v, fertig, getippt = false) => { reglerSetzen(el, v); Z.fn(el.dataset.id, +el.dataset.v, fertig, getippt); };
+  // Ziel beim Tippen: Licht aus bzw. letzte Helligkeit, Rollo ganz zu bzw. ganz auf
+  const tippZiel = (el, v) => (el.dataset.rg === "rollo" ? (v >= 50 ? 0 : 100) : v ? 0 : +el.dataset.zuletzt);
   const schritt = (el, n) => setze(el, raste(+el.dataset.v + n * +el.dataset.step, +el.dataset.lo, +el.dataset.hi, +el.dataset.step), true);
   wurzel.addEventListener("pointerdown", (e) => {
     const griff = e.target.closest(".fang,.saeule"), el = griff && griff.closest("[data-rg]");
@@ -132,7 +149,7 @@ function reglerAn(wurzel, fn) {
     // Abgebrochen (z. B. weil die Seite gescrollt wird): zurück auf den Wert davor
     if (e.type === "pointercancel") { if (zieht) setze(el, alt, true); }
     else if (zieht) setze(el, +el.dataset.v, true);
-    else setze(el, alt ? 0 : +el.dataset.zuletzt, true);   // Tippen auf die Säule: aus bzw. letzte Helligkeit
+    else setze(el, tippZiel(el, alt), true, true);
   };
   wurzel.addEventListener("pointerup", ende);
   wurzel.addEventListener("pointercancel", ende);
@@ -143,11 +160,11 @@ function reglerAn(wurzel, fn) {
   wurzel.addEventListener("keydown", (e) => {
     const el = e.target.closest("[data-rg]");
     if (!el || e.target !== el) return;
-    const saeule = el.dataset.rg === "saeule", weit = saeule ? 10 : 1;
+    const saeule = el.dataset.rg !== "dial", weit = el.dataset.rg === "saeule" ? 10 : el.dataset.rg === "rollo" ? 2 : 1;
     const n = { ArrowUp: weit, ArrowRight: weit, ArrowDown: -weit, ArrowLeft: -weit, PageUp: weit * 2, PageDown: -weit * 2 }[e.key];
     if (n) schritt(el, n);
     else if (e.key === "Home" || e.key === "End") setze(el, +el.dataset[e.key === "Home" ? "lo" : "hi"], true);
-    else if (saeule && (e.key === "Enter" || e.key === " ")) setze(el, +el.dataset.v ? 0 : +el.dataset.zuletzt, true);
+    else if (saeule && (e.key === "Enter" || e.key === " ")) setze(el, tippZiel(el, +el.dataset.v), true, true);
     else return;
     e.preventDefault();
   });
@@ -156,4 +173,4 @@ function reglerAn(wurzel, fn) {
 /** Ausprobieren ohne Wirkung (Einstellungen → Design). */
 const reglerDemo = (el) => reglerAn(el, () => {});
 
-export { dialHTML, reglerAn, reglerDemo, reglerSetzen, ringHTML, saeuleHTML };
+export { dialHTML, reglerAn, reglerDemo, reglerSetzen, ringHTML, rolloHTML, saeuleHTML };

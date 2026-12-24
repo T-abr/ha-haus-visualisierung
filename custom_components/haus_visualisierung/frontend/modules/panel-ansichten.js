@@ -210,12 +210,12 @@ const AnsichtenMixin = (Base) => class extends Base {
       ${this._byFloor("light", (a) => a.lights, (e) => `<button class="pbtn" data-act="lights-off" data-eids="${esc(e.join(","))}">${icon("mdi:lightbulb-off-outline")}Etage aus</button>`)}`;
   }
 
-  _vCovers() {
+  _vCovers(titel = "Beschattung") {
     const all = this._model.agg.covers.concat(this._model.visibleAreas.flatMap((a) => a.covers).filter((e) => !this._model.agg.covers.includes(e)));
     if (!all.length) return pageEmpty("Beschattung", "mdi:window-shutter", "Keine Rollos, Jalousien oder Markisen gefunden.");
     const btns = (e) => `<button class="pbtn" data-act="list-covers" data-svc="open_cover" data-eids="${esc(e.join(","))}">${icon("mdi:arrow-up")}Auf</button>
       <button class="pbtn" data-act="list-covers" data-svc="close_cover" data-eids="${esc(e.join(","))}">${icon("mdi:arrow-down")}Zu</button>`;
-    return `<div class="ptitle"><h1>Beschattung</h1><span class="psub" data-u="chip" data-k="covers"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${btns(this._model.agg.covers)}</div>
+    return `<div class="ptitle"><h1>${titel}</h1><span class="psub" data-u="chip" data-k="covers"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${btns(this._model.agg.covers)}</div>
       ${this._shadeCard()}${this._byFloor("cover", (a) => a.covers, btns)}`;
   }
 

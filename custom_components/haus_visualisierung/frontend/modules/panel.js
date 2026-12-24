@@ -35,6 +35,7 @@ import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 import { designAnwenden } from "./design.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
+import { rolloSeite } from "./design-rollos.js";
 import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
@@ -513,7 +514,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     switch (view) {
       case "raum": return d ? this._vRoomDense(this._arg) : this._vRoom(this._arg);
       case "licht": return lichtSeite(this, (titel) => (d ? this._vLightsDense(titel) : this._vLights(titel)));
-      case "beschattung": return d ? this._vCoversDense() : this._vCovers();
+      case "beschattung": return rolloSeite(this, (titel) => (d ? this._vCoversDense(titel) : this._vCovers(titel)));
       case "klima": return klimaSeite(this, (titel) => (d ? this._vClimateDense(titel) : this._vClimate(titel)));
       case "energie": return energieSeite(this, (titel) => this._vEnergy(titel));
       case "sicherheit": return sicherSeite(this, (titel) => (d ? this._vSecurityDense(titel) : this._vSecurity(titel)));
