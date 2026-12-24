@@ -40,7 +40,8 @@ sind PNG, JPG (Endung `.jpg`) oder WebP, die Namen bestehen aus Buchstaben, Ziff
       "raeume": [],
       "autos": [{"id": "auto1", "name": "Auto", "x": 300, "y": 600,
                  "ebene": {"bilder": {"abend": "auto1.webp"}, "x": 200, "y": 520, "w": 220, "h": 130}}],
-      "punkte": [{"art": "fenster", "name": "Fenster vorn", "raum": "wohnen", "x": 520, "y": 480}]
+      "punkte": [{"art": "fenster", "name": "Fenster vorn", "raum": "wohnen", "x": 520, "y": 480},
+                 {"art": "kamera", "name": "Einfahrt", "x": 700, "y": 300, "blick": [[700, 300], [500, 700], [900, 700]]}]
     }
   }
 }
@@ -61,10 +62,19 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `raeume[].x`, `y` | Mitte des Raumschilds |
 | `raeume[].flaechen` | Bodenfläche als Vielecke (zum Antippen und Einfärben), auch mehrere je Raum |
 | `raeume[].licht` | Bild mit dem Licht dieses Raums; wird aufhellend über das Grundbild gelegt (Schwarz bleibt unsichtbar) |
-| `aussen` | Außenansichten: `wand` (Übersicht), `handy` (Übersicht am Handy), `energie`, `sicherheit`; alle freiwillig |
+| `aussen` | Außenansichten: `wand` (Übersicht), `handy` (am Handy für Übersicht, Energie und Sicherheit), `energie`, `sicherheit`; alle freiwillig. Fehlt `energie`, nimmt die Seite `wand`; fehlt `sicherheit`, erscheint sie im Aufbau von „Dunkel“ |
 | `aussen.*.raeume` | wie bei den Etagen, z. B. Fenster eines Raums mit seinem Licht |
 | `aussen.*.autos` | Autos als eigene, durchsichtige Ebene (`ebene`), damit sie nur zu sehen sind, wenn sie da sind |
 | `aussen.*.punkte` | Stellen am Haus: `art` ist `fenster`, `tuer`, `tor`, `kamera`, `pv`, `akku`, `wallbox`, `speicher`, `haus` oder `licht`; `raum` freiwillig |
+| `aussen.*.punkte[].blick` | nur bei `kamera`, freiwillig: Blickfeld als Vieleck |
+
+### Was an den Punkten erscheint
+
+- **Energie:** `pv` zeigt die Anlage mit demselben Namen, bei gleicher Anzahl die Anlagen der Reihe nach, sonst die Summe am ersten Punkt.
+  `akku`, `wallbox` und `pv` sind mit `haus` durch laufende Linien verbunden; `speicher` zeigt den Warmwasserspeicher.
+- **Sicherheit:** `fenster`, `tuer` und `tor` finden ihre Sensoren über `raum` (Bereich aus der Zuordnung und passende Geräteklasse), ohne
+  Raum über den `name`, z. B. „Haustür“ (Kontakt, sonst Schloss). Ohne passende Entität bleibt der Punkt unsichtbar. `kamera` gehört zur
+  Kamera, deren Name den Namen des Punkts enthält, sonst bei gleicher Anzahl der Reihe nach.
 
 `x`, `y`, `w`, `h` einer Ebene (`licht`, `ebene`) sagen, wo das Bild auf dem Grundbild liegt; so müssen die Bilder nur den
 nötigen Ausschnitt enthalten. Unbekannte Angaben werden übergangen.

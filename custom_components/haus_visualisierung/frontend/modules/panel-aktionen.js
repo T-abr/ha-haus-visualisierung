@@ -7,6 +7,7 @@ import { rangeSet } from "./verlauf.js";
 import { rbShift } from "./rueckblick.js";
 import { ewDay } from "./grundlast.js";
 import { haReload } from "./heizanalyse.js";
+import { SOLL_KEY } from "./design-seiten.js";
 import { zlAction } from "./zeitleiste.js";
 import { buildModel } from "./modell.js";
 import { ALARMS, curMode } from "./warnungen.js";
@@ -82,6 +83,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "neu-laden": location.reload(); return;
       case "roof": { if (this._model && this._model.energy) { this._go("energie"); return; } const l = (this._layout.links || [])[0]; if (l && l.path) this._openLink(l.path); return; }
       case "dz-etage": this._dzEtage = t.dataset.v; this._dirty = true; this._schedule(); return;
+      case "dz-soll": try { localStorage.setItem(SOLL_KEY, t.dataset.v); } catch (err) { /* privater Modus */ } this._dirty = true; this._schedule(); return;
       case "dz-runter": { const r = this.shadowRoot.querySelector(".dzrest"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       case "menu": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "bell-close": case "bell-live": case "bell-protect": case "bell-unlock": this._bellAction(act, t); return;

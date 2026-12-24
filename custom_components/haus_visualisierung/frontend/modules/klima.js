@@ -233,6 +233,12 @@ function climStatsH(h, m, rooms, L) {
   ].join(""), avgNow, o.hId ? num(h.states[o.hId]) : null];
 }
 
+/** Alle Fühler der Seite in einer Abfrage laden (auch Außenbereiche und die andere Karte); true, solange geladen wird. */
+function climLoad(ctx) {
+  const rerun = () => ctx.shadowRoot.querySelectorAll('[data-u="climtrend"],[data-u="spark"],[data-u="dzklv"]').forEach((x) => x.isConnected && UPD[x.dataset.u].run(x, ctx));
+  return trendEnsure(ctx._hass, climPageIds(ctx._hass, ctx._model, ctx._layout), rerun);
+}
+
 function updateClimTrend(el, ctx) {
   useCss(STIL);
   const h = ctx._hass, m = ctx._model, L = ctx._layout, now = Date.now();
@@ -244,9 +250,7 @@ function updateClimTrend(el, ctx) {
   setText(el, ".trr", R.label);
   let outS;
   if (days === 1) {
-    // alle Fühler der Seite in einer Abfrage – auch Außenbereiche und die andere Karte
-    const rerun = () => ctx.shadowRoot.querySelectorAll('[data-u="climtrend"],[data-u="spark"]').forEach((x) => x.isConnected && UPD[x.dataset.u].run(x, ctx));
-    if (trendEnsure(h, climPageIds(h, m, L), rerun)) { setHidden(msg, false); msg.innerHTML = `${icon("mdi:loading", "spin")}Lade Verlauf …`; return; }
+    if (climLoad(ctx)) { setHidden(msg, false); msg.innerHTML = `${icon("mdi:loading", "spin")}Lade Verlauf …`; return; }
     outS = (out && trendSeries(h, out)) || [];
   } else {
     // Langzeitstatistik nur für die Fühler dieser Karte
@@ -470,4 +474,4 @@ function climRowsHTML(a, h) {
   }).join("")}</div>`;
 }
 
-export { absHum, climRowsHTML, climHover, isIndoor, climRooms, climTrendHTML, COMFORT, dewPoint, humRooms, MOLD_HYST, outdoorClim, outdoorHumId, outdoorTemp, outdoorTempId, roomTarget, sparkHover, sparkHTML, trendEnsure, tempDev, trendSeries, updateClimTrend, updateSpark, ventAdvice, weatherId };
+export { absHum, climLoad, climRowsHTML, climHover, isIndoor, climRooms, climTrendHTML, COMFORT, dewPoint, humRooms, MOLD_HYST, outdoorClim, outdoorHumId, outdoorTemp, outdoorTempId, roomTarget, sparkHover, sparkHTML, trendEnsure, tempDev, trendSeries, updateClimTrend, updateSpark, ventAdvice, weatherId };

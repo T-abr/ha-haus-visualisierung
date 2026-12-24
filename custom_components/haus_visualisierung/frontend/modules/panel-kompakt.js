@@ -105,13 +105,13 @@ const KompaktMixin = (Base) => class extends Base {
       ${this._shadeCard()}${this._listByFloor("cover", (a) => a.covers, btns)}`;
   }
 
-  _vClimateDense() {
+  _vClimateDense(titel = "Klima") {
     const m = this._model, h = this._hass;
     const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = wrapIf("kpaar", airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h));
-    if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
+    if (!rooms.length && vent) return `<div class="ptitle"><h1>${titel}</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
-    let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span>
+    let out = `<div class="ptitle"><h1>${titel}</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span>
       <span class="psub" data-u="chip" data-k="heat"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climRaeume() ? this._climKindTog() : ""}</div>`;
     let raeume = "";
     for (const f of m.floors) {
@@ -130,7 +130,7 @@ const KompaktMixin = (Base) => class extends Base {
     return out + this._climBody(vent, raeume);
   }
 
-  _vSecurityDense() {
+  _vSecurityDense(titel = "Sicherheit") {
     const m = this._model, h = this._hass;
     const pairs = (k, filter = () => true) => m.visibleAreas.flatMap((a) => (a.groups[k] || []).filter(filter).map((e) => [a, e]));
     const anCard = anCardHTML(h);
@@ -145,7 +145,7 @@ const KompaktMixin = (Base) => class extends Base {
       const head = `${icon(ic)}<span class="st">${title}</span><span class="gc">${list.length}</span><span class="sp"></span>${collapsed ? icon("mdi:chevron-down", "chev") : ""}`;
       return collapsed ? `<details class="section glass"><summary class="shead">${head}</summary>${rows}</details>` : `<div class="section glass${langCls(list)}"><div class="shead">${head}</div>${rows}</div>`;
     };
-    return `<div class="ptitle"><h1>Sicherheit</h1><span class="sp"></span>
+    return `<div class="ptitle"><h1>${titel}</h1><span class="sp"></span>
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       ${alertsCardHTML("wide")}
       ${p2HTML([

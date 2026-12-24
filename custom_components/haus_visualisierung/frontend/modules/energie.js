@@ -3,7 +3,7 @@
 import { batteryIcon, dc, esc, icon, isOn, NF0, NF1, num, powerW, setHidden, setHtml, setIcon, setText, setWidth, UPD } from "./grundlagen.js";
 import { axisCut, axisKey, DAY_MS, finite, longEnsure, longSeries, rangeChips, rangeGet, RANGES, TREND_BUCKET, TREND_GAP, TREND_MS, trendAt, trendPath } from "./verlauf.js";
 import { trendEnsure, trendSeries } from "./klima.js";
-import { enPriceHTML, priceInfo, unitFactor, updateEnPrice } from "./strompreis.js";
+import { costToday, enPriceHTML, priceInfo, unitFactor, updateEnPrice } from "./strompreis.js";
 import { calcOwn, energyPvW, energySoc, headerOf } from "./solar.js";
 import { energieAuto } from "./erkennung.js";
 import { defCss, useCss } from "./stile.js";
@@ -285,7 +285,8 @@ function energySeries(ctx, force) {
     for (let k = 0; k < n; k++) for (const r of rows) if (finite(r[k])) out[k] = (finite(out[k]) ? out[k] : 0) + r[k];
     return out;
   };
-  const pv = c.pvs.length > 1 ? sumOf(c.pvs.map((x) => get(x.e)).map((r) => r && r.map((v) => (finite(v) ? Math.max(0, v) : v)))) : get(c.pv);
+  const pvs = c.pvs.length > 1 ? c.pvs.map((x) => get(x.e)).map((r) => r && r.map((v) => (finite(v) ? Math.max(0, v) : v))) : [get(c.pv)];
+  const pv = sumOf(pvs);
   const bat = c.bats.length > 1 ? sumOf(c.bats.map((x) => get(x.e, x.inv))) : get(c.bat, c.batInv);
   const grid = get(c.grid, c.gridInv), house = get(c.house);
   const use = new Float64Array(n).fill(NaN);
@@ -300,6 +301,7 @@ function energySeries(ctx, force) {
   const dt = TREND_BUCKET / 3600000;
   const sum = (arr, fn) => { if (!arr) return null; let s = 0, any = false; for (let k = k0; k < n; k++) if (finite(arr[k])) { s += fn(arr[k]) * dt; any = true; } return any ? s : null; };
   const day = { pv: sum(pv, (v) => Math.max(0, v)), imp: sum(grid, (v) => Math.max(0, v)), exp: sum(grid, (v) => Math.max(0, -v)) };
+  day.pvs = pvs.map((r) => sum(r, (v) => Math.max(0, v)));
   let tot = 0, anyT = false;
   if (grid) for (let k = k0; k < n; k++) if (finite(grid[k])) { tot += Math.max(0, (pv && finite(pv[k]) ? Math.max(0, pv[k]) : 0) + grid[k] - (bat && finite(bat[k]) ? bat[k] : 0)) * dt; anyT = true; }
   day.use = anyT ? tot : sum(house, (v) => Math.max(0, v));
@@ -311,7 +313,7 @@ function energySeries(ctx, force) {
 
 function enLoad(el, ctx) {
   const c = ctx._model.energy;
-  const rerun = () => ctx.shadowRoot.querySelectorAll('[data-u="enday"],[data-u="entrend"],[data-u="enprice"],[data-u="dzen"],[data-u="dztag"]').forEach((x) => { if (x.isConnected) { x._force = true; UPD[x.dataset.u].run(x, ctx); x._force = false; } });
+  const rerun = () => ctx.shadowRoot.querySelectorAll('[data-u="enday"],[data-u="entrend"],[data-u="enprice"],[data-u="dzen"],[data-u="dztag"],[data-u="dzheute"]').forEach((x) => { if (x.isConnected) { x._force = true; UPD[x.dataset.u].run(x, ctx); x._force = false; } });
   return trendEnsure(ctx._hass, energyIds(c), rerun);
 }
 
@@ -321,6 +323,19 @@ function energyToday(el, ctx) {
   const E = energySeries(ctx, el._force), mid = new Date(E.now); mid.setHours(0, 0, 0, 0);
   const pts = (arr) => (arr ? Array.from(arr, (v, k) => [Math.min(E.now, E.start + k * TREND_BUCKET), v]).filter((p) => p[0] >= mid.getTime()) : []);
   return { day: E.day, pv: pts(E.S.pv), use: pts(E.S.use), mid: mid.getTime(), now: E.now };
+}
+
+/** Preis-Verlauf des Sensors, wenn er selbst keine Preisliste liefert */
+function priceHist(ctx, E) {
+  const c = ctx._model.energy, h = ctx._hass, st = c.price && h.states[c.price], f = st ? unitFactor(st.attributes.unit_of_measurement) : null;
+  return st && f !== null && !priceInfo(h, ctx._model.price).slots.length ? rasterSeries(trendSeries(h, c.price), E.start, E.now, f) : null;
+}
+/** Kosten seit Mitternacht (erst nach energyToday, dann ist der Verlauf geladen); null ohne Netz oder Preis. */
+function energyCost(ctx) {
+  const c = ctx._model.energy, p = ctx._model.price;
+  if (!c || !c.grid || !p) return null;
+  const E = energySeries(ctx);
+  return costToday(E, priceInfo(ctx._hass, p), p, priceHist(ctx, E));
 }
 
 function enDayHTML(withDay = true) {
@@ -604,7 +619,7 @@ function enHover(el, frac) {
 const enPriceCard = (c, p) => (p && (p.sensor || (c && c.grid)) ? enPriceHTML() : "");
 
 function updateEnPriceCard(el, ctx) {
-  const c = ctx._model.energy, p = ctx._model.price, h = ctx._hass;
+  const c = ctx._model.energy, p = ctx._model.price;
   if (!p) return;
   const cost = !!(c && c.grid);
   setHidden(el.querySelector(".enpch"), !cost); setHidden(el.querySelector(".enpcost"), !cost);
@@ -618,9 +633,7 @@ function updateEnPriceCard(el, ctx) {
   }
   el._drawn = now;
   const E = energySeries(ctx, el._force);
-  const st = c.price && h.states[c.price], f = st ? unitFactor(st.attributes.unit_of_measurement) : null;
-  const hist = st && f !== null && !priceInfo(h, p).slots.length ? rasterSeries(trendSeries(h, c.price), E.start, E.now, f) : null;
-  updateEnPrice(el, ctx, E, hist);
+  updateEnPrice(el, ctx, E, priceHist(ctx, E));
 }
 
-export { areaPath, energyNow, energyToday, kwhTxt, kwTxt, enDayHTML, enPriceCard, updateEnPriceCard, energyCfg, energyFlowHTML, energyIds, energyWatch, enHover, enTrendHTML, updateEnDay, updateEnergy, updateEnTrend };
+export { areaPath, energyCost, energyNow, energyToday, kwhTxt, kwTxt, enDayHTML, enPriceCard, updateEnPriceCard, energyCfg, energyFlowHTML, energyIds, energyWatch, enHover, enTrendHTML, updateEnDay, updateEnergy, updateEnTrend };

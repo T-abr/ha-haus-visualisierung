@@ -169,8 +169,10 @@ def pruefe_haus(raw: Any) -> dict:
         for p in _liste(roh[key].get("punkte"), MAX_PUNKTE):
             if p.get("art") in PUNKTE and (ort := _ort(p, w, h)):
                 raum = p.get("raum")
+                blick = _flaechen([p.get("blick")], w, h) if p["art"] == "kamera" else []
                 punkte.append({"art": p["art"], "name": _text(p.get("name")), **ort,
-                               **({"raum": raum} if isinstance(raum, str) and KEY_RE.match(raum) else {})})
+                               **({"raum": raum} if isinstance(raum, str) and KEY_RE.match(raum) else {}),
+                               **({"blick": blick[0]} if blick else {})})
         aussen[key] = {**grund, "autos": autos, "punkte": punkte}
     return {"format": FORMAT, "name": _text(raw.get("name"), "Haus"), "stand": _text(raw.get("stand")), "etagen": etagen, "aussen": aussen}
 

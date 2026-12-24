@@ -15,6 +15,12 @@ export const beispielhaus = {
     wand: { w: 1280, h: 800, bilder: { tag: "haus-tag.png", abend: "haus.png", nacht: "haus-nacht.png" },
       raeume: [aussenraum("wohnen", "Wohnzimmer", 520, 420), aussenraum("kueche", "Küche", 760, 420), aussenraum("schlafen", "Schlafzimmer", 640, 270)],
       autos: [auto("auto1", "Kombi", 520, 600), auto("auto2", "Stadtauto", 820, 600)], punkte: [{ art: "pv", name: "Dach", x: 900, y: 160 }] },
+    energie: { w: 1280, h: 800, bilder: { abend: "haus-energie.png" }, raeume: [], autos: [auto("auto1", "Kombi", 520, 600)],
+      punkte: [{ art: "pv", name: "Dach", x: 800, y: 160 }, { art: "pv", name: "Garten", x: 1000, y: 400 }, { art: "akku", name: "Akku", x: 440, y: 480 }, { art: "haus", name: "Haus", x: 640, y: 400 },
+        { art: "wallbox", name: "Wallbox", x: 780, y: 520 }, { art: "speicher", name: "Speicher", x: 480, y: 260 }] },
+    sicherheit: { w: 1280, h: 800, bilder: { abend: "haus-sicherheit.png" }, raeume: [], autos: [],
+      punkte: [{ art: "fenster", name: "Schlafzimmer", raum: "schlafen", x: 640, y: 270 }, { art: "tuer", name: "Terrasse", raum: "wohnen", x: 520, y: 420 }, { art: "tuer", name: "Haustür", x: 760, y: 460 },
+        { art: "tor", name: "Garagentor", x: 880, y: 480 }, { art: "fenster", name: "Nirgendwo", x: 900, y: 300 }, { art: "kamera", name: "Einfahrt", x: 960, y: 260, blick: [[960, 260], [760, 700], [1100, 700]] }] },
     handy: { w: 390, h: 520, bilder: { abend: "haus-handy.png" }, raeume: [], autos: [], punkte: [] },
   },
 };

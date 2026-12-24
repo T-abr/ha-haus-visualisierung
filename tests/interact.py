@@ -2115,6 +2115,105 @@ def design_uebersicht_licht():
     pg.set_viewport_size({"width": 1280, "height": 800})
 
 
+def fachseite(d, view, extra="", paket=True):
+    """Seite im Design d öffnen (Beispielhaus zugeordnet); extra: JavaScript nach dem Laden"""
+    pg.goto(dense + f"?wandpanel=0&echo=0&view={view}"); pg.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); pg.wait_for_timeout(200)
+    pg.evaluate("""([d, paket]) => { window.__api.hpId = '0123456789ab';
+        window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: paket ? { id: '0123456789ab', autos: {},
+          raeume: { wohnen: 'wohnzimmer', kueche: 'kuche', wc: 'gaste_wc', bad: 'bad', schlafen: 'schlafzimmer' } } : {} } });
+        window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: d ? { design: d } : {} } }); }""", [d, paket])
+    if extra: pg.evaluate(extra)
+    pg.wait_for_timeout(700)
+
+
+@gruppe("designseiten")
+def design_fachseiten():
+    # ---------- Neues Design: Klima, Energie und Sicherheit (3D-Haus, Dunkel), darunter die bisherige Seite ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    seite = lambda: pg.locator(f"{P} .dzh")
+    unten = lambda: pg.locator(f"{P} .dzrest h1").inner_text()
+    farbe = lambda raum: pg.evaluate(f"{R}.querySelector('.dzwaerme polygon[data-area={raum}]').style.fill")
+    for v, t in (("klima", "Klima"), ("energie", "Energie"), ("sicherheit", "Sicherheit")):
+        fachseite("", v)
+        check(f"DF: {t} ohne neues Design wie bisher", seite().count() == 0 and pg.locator(f"{P} .ptitle h1").inner_text() == t)
+    # Klima 3D-Haus
+    fachseite("haus3d", "klima")
+    b = seite().bounding_box()
+    check("DF: Klima füllt den Bildschirm, bisherige Seite darunter", b["height"] == 800 and unten() == "Räume und Verläufe" and pg.locator(f"{P} .dzrest .ktable").count() > 0)
+    check("DF: Klima: Draußen und Innen im Kopf", "Draußen" in seite().inner_text() and "innen im Schnitt" in seite().inner_text())
+    k = pg.locator(f"{P} .dzkt[data-area=kuche]")
+    check("DF: Raumschild mit Temperatur und Abweichung, Etage ohne fremde Schilder", "21,8°" in k.inner_text() and "+0,8" in k.inner_text() and pg.locator(f"{P} .dzst .dzr.ohne").count() == 0)
+    warm = farbe("kuche")
+    pg.evaluate("window.__api.set('sensor.kuche_temperatur', '18.2')"); pg.wait_for_timeout(300)
+    check("DF: Raumfarbe folgt der Abweichung", warm != farbe("kuche") and "−2,8" in k.inner_text())
+    k.click(); pg.wait_for_timeout(500)
+    check("DF: Tippen auf den Raum stellt den Drehregler um", pg.locator(f"{P} .dzsoll").get_attribute("data-eid") == "climate.kuche_fbh" and "wahl" in pg.locator(f"{P} .dzkt[data-area=kuche]").get_attribute("class")
+          and pg.locator(f"{P} .dzklk .fa.in").inner_text() == "Küche" and pg.locator(f"{P} .dzklv path.in").count() == 1)
+    pg.locator(f"{P} .dzetagen button:not(.an)").click(); pg.wait_for_timeout(400)
+    check("DF: Klima: Etage wechseln", pg.locator(f"{P} .dzkt[data-area=bad]").count() == 1 and pg.locator(f"{P} .dzkt[data-area=schlafzimmer] .auf").is_visible())
+    # Klima Dunkel
+    fachseite("dunkel", "klima")
+    z = pg.locator(f"{P} .dzkbz[data-area=wohnzimmer]")
+    check("DF: Klima Dunkel: Balken je Raum mit Strich fürs Soll", "22,4°" in z.inner_text() and z.locator("u").is_visible() and pg.locator(f"{P} .dzst").count() == 0 and pg.locator(f"{P} .dzsoll").count() == 1)
+    pg.evaluate("localStorage.removeItem('hv-dz-raum')")
+    # Energie 3D-Haus
+    fachseite("haus3d", "energie")
+    s = lambda q: pg.locator(f"{P} .dzep .dzl[data-k={q}]")
+    check("DF: Energie: Schilder am Haus, eine Anlage steht am ersten PV-Punkt", s("pv0").is_visible() and s("pv1").count() == 0 and "Akku 78 %" in s("akku").inner_text() and "612 W" in s("haus").inner_text() and unten() == "Energie im Detail")
+    l = lambda q: pg.locator(f"{P} .dzep .f[data-k={q}]").get_attribute("class").split()
+    check("DF: Energie: Linien laufen zum Haus bzw. in den Akku", "aus" not in l("pv0") and "rev" not in l("pv0") and "rev" in l("akku"))
+    pg.evaluate("window.__api.set('sensor.growatt_modbus_battery_power', '-900'); window.__api.set('sensor.growatt_modbus_pv_power', '0')"); pg.wait_for_timeout(300)
+    check("DF: Energie: Akku entlädt, PV ruht", "rev" not in l("akku") and "entlädt" in s("akku").inner_text() and "aus" in l("pv0") and "PV ruht" in s("pv0").inner_text())
+    h = pg.locator(f"{P} .dzheute")
+    check("DF: Energie: Heute mit Erzeugt, Verbraucht und Kosten", all(x in h.inner_text() for x in ("Erzeugt", "Verbraucht", "Kosten", "€")) and h.locator("svg path.pv").count() == 1)
+    check("DF: Energie: Strompreis als Balken", pg.locator(f"{P} .dzpreis .enpb i").count() > 10 and "ct" in pg.locator(f"{P} .dzpreis h2").inner_text())
+    # Energie Dunkel
+    fachseite("dunkel", "energie")
+    check("DF: Energie Dunkel: Fluss, Balken und Kurve", pg.locator(f"{P} .dzgitter .eflow .enode").count() >= 4 and pg.locator(f"{P} .dzheute .bz").count() == 2 and "Gespart" in pg.locator(f"{P} .dzheute").inner_text())
+    # Sicherheit 3D-Haus, mit Alarmanlage
+    AN = "alarm_control_panel.alarmo"
+    anlage = f"window.__api.add('{AN}', 'disarmed', {{ friendly_name: 'Alarmanlage', supported_features: 1 | 2 | 4 }}, null, {{ platform: 'alarmo' }}); window.__panel._dirty = true; window.__panel._flush();"
+    fachseite("haus3d", "sicherheit", anlage)
+    pt = lambda n: pg.locator(f"{P} .dzpt[data-name={n}]")
+    offen = lambda n: "offen" in pt(n).get_attribute("class").split()
+    check("DF: Sicherheit: Punkte am Haus, offenes Fenster hervorgehoben", offen("Schlafzimmer") and not offen("Terrasse") and not offen("Garagentor") and not offen("Haustür") and pt("Nirgendwo").count() == 0
+          and pg.locator(f"{P} .dzkegel polygon").count() == 1 and pg.locator(f"{P} .dzpt.kam").count() == 1 and unten() == "Alles zur Sicherheit")
+    pille = pg.locator(f"{P} [data-u=dztp]")
+    check("DF: Sicherheit: Kopfzeile nennt Fenster und Schloss", "1 Fenster offen" in seite().inner_text() and "verriegelt" in pille.inner_text())
+    pg.evaluate("window.__api.set('cover.garagentor', 'open'); window.__api.set('lock.haustur', 'unlocked'); window.__api.set('binary_sensor.schlafzimmer_fenster', 'off')"); pg.wait_for_timeout(300)
+    check("DF: Sicherheit: Garagentor und Schloss offen, Fenster zu", offen("Garagentor") and offen("Haustür") and not offen("Schlafzimmer") and "1 Tür offen" in seite().inner_text() and "Schloss offen" in pille.inner_text())
+    seg = pg.locator(f"{P} .dzseg button")
+    check("DF: Alarmanlage: Aus, Zuhause, Nacht, Abwesend", [x.strip() for x in seg.all_inner_texts()] == ["Aus", "Zuhause", "Nacht", "Abwesend"] and "an" in seg.first.get_attribute("class").split())
+    seg.nth(2).click(); pg.wait_for_timeout(300)
+    last = pg.evaluate("(window.__api.log.filter(x => x[1] === 'anlage').pop() || [])[2]")
+    check("DF: Alarmanlage auf Nacht schalten", bool(last) and last["action"] == "arm_night" and last["entity_id"] == AN)
+    check("DF: Sicherheit: zwei Kameras im Bild", pg.locator(f"{P} .dzcam img[data-cam]").count() == 2)
+    # Sicherheit Dunkel, ohne Alarmanlage: Hausmodus
+    fachseite("dunkel", "sicherheit")
+    ft = pg.locator(f"{P} .dzftl button")
+    check("DF: Sicherheit Dunkel: offene zuerst, Hausmodus statt Alarmanlage", "offen, Schlafzimmer" in ft.first.inner_text() and ft.count() == 5 and pg.locator(f"{P} .dzseg [data-act=hm-set]").count() == 4)
+    # 3D-Haus ohne Paket: Aufbau von „Dunkel“
+    fachseite("haus3d", "energie", paket=False)
+    check("DF: 3D-Haus ohne Hauspaket zeigt den Aufbau von Dunkel", pg.locator(f"{P} .dzh.dd.energie").count() == 1)
+    pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
+@gruppe("designseiten")
+def design_fachseiten_schmal():
+    # ---------- Klima, Energie und Sicherheit im neuen Design auf Handy und Tablet hochkant: nichts ragt heraus ----------
+    for w, hoch in ((390, 844), (800, 1280)):
+        pg.set_viewport_size({"width": w, "height": hoch})
+        for d in ("haus3d", "dunkel"):
+            for v in ("klima", "energie", "sicherheit"):
+                fachseite(d, v)
+                # Tablet: nur der neue Teil; die Raumtabelle der bisherigen Klimaseite ist dort breiter als der Platz
+                check(f"DF: {w} breit, {d} {v}: nichts ragt heraus", pg.evaluate("""w => { const r = window.__panel.shadowRoot, m = r.querySelector('.main'), h = r.querySelector('.dzh');
+                    return (w > 400 || m.scrollWidth <= m.clientWidth) && [...h.querySelectorAll('button, .glass')].every(e => { const b = e.getBoundingClientRect(); return !b.width || e.closest('.dzst') || (b.left >= 0 && b.right <= w); }); }""", w))
+    pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
 @gruppe("verbunden")
 def akku_schonladen():
     # ---------- Akku-Schonladen je Gerät: Akku-Sensor (Vorschlag aus dem Namen), Steckdose, Schwellen ----------

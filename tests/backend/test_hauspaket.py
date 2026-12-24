@@ -27,7 +27,8 @@ HAUS = {
     "aussen": {"wand": {"w": 640, "h": 400, "bilder": {"abend": "haus.jpg"}, "raeume": [{"id": "wohn", "x": 90, "y": 80}],
                         "autos": [{"id": "auto1", "name": "Auto", "x": 500, "y": 300,
                                    "ebene": {"bilder": {"abend": "auto.png"}, "x": 450, "y": 260, "w": 120, "h": 80}}],
-                        "punkte": [{"art": "kamera", "name": "Einfahrt", "x": 20, "y": 30}, {"art": "ufo", "x": 1, "y": 1}]}},
+                        "punkte": [{"art": "kamera", "name": "Einfahrt", "x": 20, "y": 30, "blick": [[20, 30], [0, 400], [9999, 400]]},
+                                   {"art": "tuer", "x": 5, "y": 5, "blick": [[1, 1], [2, 2], [3, 1]]}, {"art": "ufo", "x": 1, "y": 1}]}},
 }
 
 
@@ -56,7 +57,9 @@ def test_beschreibung() -> None:
     haus = pruefe_haus(copy.deepcopy(HAUS))
     eg, wand = haus["etagen"][0], haus["aussen"]["wand"]
     assert [r["name"] for r in eg["raeume"]] == ["Wohnzimmer", "flur"] and "licht" not in eg["raeume"][1]
-    assert wand["punkte"] == [{"art": "kamera", "name": "Einfahrt", "x": 20.0, "y": 30.0}] and wand["autos"][0]["ebene"]["w"] == 120
+    # Blickfeld nur bei Kameras
+    assert wand["punkte"] == [{"art": "kamera", "name": "Einfahrt", "x": 20.0, "y": 30.0, "blick": [[20.0, 30.0], [0.0, 400.0], [640.0, 400.0]]},
+                              {"art": "tuer", "name": "", "x": 5.0, "y": 5.0}] and wand["autos"][0]["ebene"]["w"] == 120
     assert bildnamen(haus) == {"eg.png", "eg-tag.png", "eg-wohn.webp", "haus.jpg", "auto.png"}
 
     roh = copy.deepcopy(HAUS)

@@ -63,14 +63,21 @@ function zlLoad(h, days, force, cb) {
   const now = Date.now();
   if ((!r || force || (!r.loading && now - r.at > TTL)) && h && h.callWS) {
     const prev = r && r.data;
-    r = { at: now, data: prev || null, err: null, loading: true };
+    r = { at: now, data: prev || null, err: null, loading: true, cbs: new Set() };
     CACHE.set(days, r);
     h.callWS({ type: "haus_visualisierung/zeitleiste", days })
       .then((res) => { r.data = res || { events: [] }; r.err = null; })
       .catch((e) => { r.err = (e && e.message) || "Fehler"; })
-      .finally(() => { r.loading = false; r.at = Date.now(); r.gen = ++GEN; cb(); });
+      .finally(() => { r.loading = false; r.at = Date.now(); r.gen = ++GEN; const cbs = [...r.cbs]; r.cbs.clear(); cbs.forEach((f) => f()); });
   }
+  if (r && r.loading) r.cbs.add(cb);  // auch wer während eines Abrufs dazukommt, wird danach gerufen
   return r || { loading: false, data: null, err: "nicht verbunden" };
+}
+/** Neueste Ereignisse für die Seiten im neuen Design (selber Abruf wie die Karte): null beim Laden, false, wenn sie nicht abrufbar ist. */
+function zlNeueste(h, n, cb, ohne = []) {
+  const r = zlLoad(h, S.days, false, cb);
+  if (!r.data) return r.loading ? null : false;
+  return (r.data.events || []).filter((e) => !ohne.includes(e.typ)).slice(0, n).map((e) => { const [, , title, sub] = rowOf(e, h); return { zeit: `${dayKey(e.ts) === dayKey(Date.now() / 1000) ? "" : `${WD[new Date(e.ts * 1000).getDay()]} `}${hhmm(e.ts)}`, title, sub }; });
 }
 
 const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -199,4 +206,4 @@ function zlAction(act, t, ctx) {
 
 const zlCard = () => zlCardHTML();
 
-export { dayLabel, zlAction, zlBodyHTML, zlCard, updateZl };
+export { dayLabel, zlAction, zlBodyHTML, zlCard, zlNeueste, updateZl };
