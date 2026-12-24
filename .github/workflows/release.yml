@@ -71,9 +71,27 @@ jobs:
           git push origin "$ZWEIG"
           PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Version $NEU" -f head="$ZWEIG" -f base=main \
             -f body="Automatisch vom Workflow „Release“ (Sprung: $SPRUNG)." --jq .number)
-          if ! SHA=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f merge_method=squash \
-              -f commit_title="Version $NEU (#$PR)" -f sha="$(git rev-parse HEAD)" --jq .sha); then
-            echo "::error::Pull Request #$PR ließ sich nicht mergen (neuer Commit auf main oder Ruleset). Bitte neu starten."
+          # GitHub lehnt den Merge direkt nach dem Anlegen manchmal ab („Base branch was modified“, HTTP 405), obwohl
+          # main unverändert ist: dann kurz warten und erneut versuchen. Hat sich main wirklich bewegt, abbrechen.
+          KOPF=$(git rev-parse HEAD)
+          BASIS=$(git rev-parse HEAD~1)
+          SHA=""
+          GRUND="GitHub hat den Merge mehrfach abgelehnt (Meldung im Log)"
+          for WARTEN in 5 10 20 30 0; do
+            if ANTWORT=$(gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f merge_method=squash \
+                -f commit_title="Version $NEU (#$PR)" -f sha="$KOPF" --jq .sha); then
+              SHA="$ANTWORT"
+              break
+            fi
+            STAND=$(git ls-remote origin refs/heads/main | cut -f1) || STAND=""
+            if [ -n "$STAND" ] && [ "$STAND" != "$BASIS" ]; then
+              GRUND="main hat inzwischen einen neuen Commit"
+              break
+            fi
+            sleep "$WARTEN"
+          done
+          if [ -z "$SHA" ]; then
+            echo "::error::Pull Request #$PR ließ sich nicht mergen: $GRUND. Bitte neu starten."
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -f state=closed >/dev/null || true
             git push origin --delete "$ZWEIG" || true
             exit 1
