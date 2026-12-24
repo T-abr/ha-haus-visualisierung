@@ -2,6 +2,44 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.5.0 – 2026-12-24
+
+### Behoben
+- Wetterkarte der Übersicht: Tiefstwert und Regen ragten aus den Tageskacheln. Der Regen steht jetzt in einer eigenen
+  Zeile (auch auf der Seite Beschattung).
+- Darstellung „Komfort“: Die Chips für Rollos und Innentemperatur waren größer als die übrigen.
+
+### Geändert
+- Wetterkarte: Der PV-Ertrag für heute und morgen steht nur noch in der Zeile oben, nicht zusätzlich je Tag.
+- Übersicht (Cockpit): rechte Spalte an großen Monitoren breiter, Raumkacheln füllen die Zeile, Namen sind ganz zu lesen.
+- Licht und Beschattung: Räume rücken unter kürzere Räume auf; bei Rollos steht der Zustand unter dem Namen.
+- Klima: Luftqualität und Lüftung nebeneinander, Tabellenkopf nur einmal, keine Striche bei Räumen ohne Thermostat;
+  Filterbalken der Lüftung gelb in den letzten 10 % des Intervalls (wie auf der Seite Pflege).
+- Energie: Wallbox unter „Wasser & Gas“ und vor dem Rückblick; an großen Monitoren füllt sie die Lücke daneben.
+- Sicherheit: „Fenster & Türen“ zuerst, Offenes oben; in „Was war los?“ sind Filter ohne Einträge blass.
+- Kartentitel auf allen Seiten einheitlich fett, Großbuchstaben nur noch für Etagen.
+- Pflege: Wartung so breit wie die Batterien. Einstellungen → Etagen & Bereiche: nur vorhandene Geräte, richtige Einzahl.
+- Raumseite am Handy: Messwerte zu zweit nebeneinander. Musik: Hinweis ohne Favoriten über die ganze Breite.
+
+### Verbessert
+- Energie und Klima am Handy: Reiter statt einer langen Seite. Energie: Jetzt (Energiefluss, Leistung, Wallbox), Kosten
+  (Strompreis, Grundlast, Wasser & Gas), Rückblick. Klima: Räume, Verlauf, Luft & Heizung. Der gewählte Reiter bleibt gemerkt,
+  bis die Seite neu geladen wird; am Computer und Tablet bleibt alles auf einer Seite.
+- Einstellungen: Die Speichern-Leiste erscheint erst, wenn es etwas zu speichern gibt, und nennt den Bereich sofort.
+- Leiste am Computer: bei niedrigem Fenster enger, „Einstellungen“ bleibt unten immer erreichbar.
+- Übersicht am Handy, Darstellung „Komfort“: Warnungen stehen oben, die übrigen Status-Chips in einer Zeile zum Wischen.
+
+### Performance
+- Seitenaufbau: Das Layout wurde seit 4.1.0 bei jedem Aufbau zweimal berechnet. Gegen 5.4.3 im selben Lauf gemessen
+  (`tests/perf/measure.py`): Licht 17 statt 28 ms, Übersicht 12–14 statt 16–17 ms, die übrigen Seiten gleich oder etwas schneller.
+- Das Installations-ZIP enthält das Frontend zusammengefasst und verkleinert (11 statt über 70 Dateien). Laden auf einem simulierten
+  langsamen Tablet: nach einem Update etwa 270 statt 710 ms, sonst 100 statt 170 ms.
+
+### Tests
+- Bedienprüfungen für Wetterkacheln, Raumkacheln, Reihenfolgen und einheitliche Titel.
+- `tests/perf/measure.py` vergleicht mit der letzten Version und nennt Seiten, die langsamer geworden sind.
+- Bedienprüfungen „handy_reiter“ und „leiste_niedriges_fenster“; die CI prüft einige Gruppen zusätzlich mit dem zusammengefassten Frontend.
+
 ## 5.4.3 – 2026-12-23
 
 ### Neu
