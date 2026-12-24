@@ -1,0 +1,69 @@
+# Hauspaket
+
+Das Design „3D-Haus“ zeigt fertig gerenderte Bilder deines Hauses. Sie kommen als **Hauspaket** in die Visualisierung:
+eine ZIP-Datei mit den Bildern und einer Beschreibung `haus.json`, die sagt, wo auf den Bildern die Räume, Fenster,
+Kameras usw. liegen. Hochladen unter Einstellungen → Haus → Hauspaket, danach die Räume den Bereichen zuordnen und speichern.
+
+Das Paket zeigt dein echtes Haus. Es liegt nur in deinem Home Assistant (`/config/haus_visualisierung/hauspaket/`, also
+auch in dessen Sicherung) und ist nur für angemeldete Benutzer abrufbar. Bilder, Grundrisse und Kamerastandorte bitte
+nicht in ein öffentliches Repository oder in einen Fehlerbericht legen.
+
+## Inhalt der ZIP
+
+`haus.json` und alle Bilder liegen nebeneinander, entweder direkt in der ZIP oder gemeinsam in einem Ordner. Bilder
+sind PNG, JPG (Endung `.jpg`) oder WebP, die Namen bestehen aus Buchstaben, Ziffern, `-` und `_`. Grenzen: ZIP 100 MB, je Bild
+12 MB, ausgepackt 150 MB, 400 Bilder. Dateien, die `haus.json` nicht nennt, werden nicht übernommen.
+
+```json
+{
+  "format": 1,
+  "name": "Beispielhaus",
+  "stand": "2026-12-24",
+  "etagen": [
+    {
+      "id": "eg", "name": "Erdgeschoss", "w": 900, "h": 675,
+      "bilder": {"tag": "eg-tag.webp", "abend": "eg-abend.webp", "nacht": "eg-nacht.webp"},
+      "raeume": [
+        {
+          "id": "wohnen", "name": "Wohnzimmer", "x": 240, "y": 160,
+          "flaechen": [[[40, 40], [440, 40], [440, 280], [40, 280]]],
+          "licht": {"bilder": {"abend": "eg-wohnen-licht.webp"}, "x": 30, "y": 20, "w": 430, "h": 290}
+        }
+      ]
+    }
+  ],
+  "aussen": {
+    "wand": {
+      "w": 1280, "h": 800,
+      "bilder": {"abend": "haus-abend.jpg"},
+      "raeume": [],
+      "autos": [{"id": "auto1", "name": "Auto", "x": 300, "y": 600,
+                 "ebene": {"bilder": {"abend": "auto1.webp"}, "x": 200, "y": 520, "w": 220, "h": 130}}],
+      "punkte": [{"art": "fenster", "name": "Fenster vorn", "raum": "wohnen", "x": 520, "y": 480}]
+    }
+  }
+}
+```
+
+## Angaben
+
+Alle Positionen zählen von links oben in den Einheiten, die `w` und `h` der Etage bzw. Ansicht vorgeben. Die Bilder
+dürfen höher aufgelöst sein, müssen aber dasselbe Seitenverhältnis haben. Kennungen (`id`) bestehen aus Kleinbuchstaben, Ziffern
+und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu den Bereichen erhalten.
+
+| Angabe | Bedeutung |
+| --- | --- |
+| `format` | immer `1` |
+| `name`, `stand` | Anzeige in den Einstellungen |
+| `etagen` | mindestens eine; `bilder` ist das Grundbild ohne eingeschaltetes Licht |
+| `bilder` | ein Bild je Tageszeit `tag`, `abend`, `nacht`; mindestens eins, fehlende ersetzt der Abend bzw. ein vorhandenes |
+| `raeume[].x`, `y` | Mitte des Raumschilds |
+| `raeume[].flaechen` | Bodenfläche als Vielecke (zum Antippen und Einfärben), auch mehrere je Raum |
+| `raeume[].licht` | Bild mit dem Licht dieses Raums; wird aufhellend über das Grundbild gelegt (Schwarz bleibt unsichtbar) |
+| `aussen` | Außenansichten: `wand` (Übersicht), `handy` (Übersicht am Handy), `energie`, `sicherheit`; alle freiwillig |
+| `aussen.*.raeume` | wie bei den Etagen, z. B. Fenster eines Raums mit seinem Licht |
+| `aussen.*.autos` | Autos als eigene, durchsichtige Ebene (`ebene`), damit sie nur zu sehen sind, wenn sie da sind |
+| `aussen.*.punkte` | Stellen am Haus: `art` ist `fenster`, `tuer`, `tor`, `kamera`, `pv`, `akku`, `wallbox`, `speicher`, `haus` oder `licht`; `raum` freiwillig |
+
+`x`, `y`, `w`, `h` einer Ebene (`licht`, `ebene`) sagen, wo das Bild auf dem Grundbild liegt; so müssen die Bilder nur den
+nötigen Ausschnitt enthalten. Unbekannte Angaben werden übergangen.

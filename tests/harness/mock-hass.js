@@ -1,6 +1,7 @@
 import { evaluate as evalAlertRules, FLOW, MOLD, POST, TEMP } from "./mock-alerts.js";
 
 // Nachgebautes hass-Objekt mit Registern, Zuständen und Diensten.
+import { beispielbild, beispielhaus } from "./beispielhaus.js";
 import { withDefaults } from "./modules/grundlagen.js";
 export function makeHass({ big = false, komfort = false, ov = "haus", hs = "kompakt", einrichtung = false, wasser = false, lueftung = false, warnregeln = false } = {}) {
   const states = {}, entities = {}, devices = {}, areas = {}, floors = {};
@@ -259,6 +260,14 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         const w = vb ? Math.round(Number(vb[1])) : 1200, hh = vb ? Math.round(Number(vb[2])) : 800;
         return new Response(JSON.stringify({ name, w, h: hh }), { status: 200, headers: { "Content-Type": "application/json" } });
       }
+      // Hauspaket (wie hauspaket.py) mit einem erfundenen Beispielhaus; ein Upload mit dem Inhalt „kaputt“ wird abgelehnt
+      if (method === "POST" && String(url).endsWith("/hauspaket_upload")) {
+        const kaputt = (await opts.body.text()) === "kaputt";
+        if (!kaputt) api.hpId = "0123456789ab";
+        return new Response(JSON.stringify(kaputt ? { message: "In der ZIP fehlt haus.json" } : { id: api.hpId, haus: beispielhaus }), { status: kaputt ? 400 : 200 });
+      }
+      const hp = String(url).match(/\/hauspaket\/([0-9a-f]{12})(?:\/([^/?]+))?$/);
+      if (hp && hp[1] === api.hpId) return hp[2] ? new Response(new Blob([beispielbild(hp[2])], { type: "image/svg+xml" })) : new Response(JSON.stringify(beispielhaus));
       const get = String(url).match(/\/grundriss\/([^/?]+)$/);
       if (get && api.gpFiles[decodeURIComponent(get[1])]) return new Response(api.gpFiles[decodeURIComponent(get[1])], { status: 200 });
       return new Response("", { status: 404 });

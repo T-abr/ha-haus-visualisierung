@@ -33,6 +33,7 @@ import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
 import { energyPrefs } from "./erkennung.js";
 import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
+import { designAnwenden } from "./design.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
 /** Ab dieser Breite des Inhaltsbereichs (px) werden Seiten zweispaltig */
@@ -389,7 +390,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const verNote = this._serverVersion && this._serverVersion !== VERSION
       ? `<div class="notice">Version ${esc(this._serverVersion)} ist installiert, angezeigt wird noch ${VERSION}. <button class="pbtn sm" data-act="neu-laden">${icon("mdi:refresh")}Neu laden</button></div>` : "";
 
-    this.shadowRoot.innerHTML = `<style>${STYLES}</style>${pageCss()}
+    const design = designAnwenden(this);
+    this.shadowRoot.innerHTML = `<style>${STYLES}</style>${pageCss()}${design}
       <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}${this._wallIsOn() && this._wallCfg().big_font ? " big" : ""}${this._isW2 ? " w2" : ""}">
         <div class="bg"></div>
         ${nav.rail}

@@ -38,6 +38,8 @@ import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
 import { autoSwitch, oneCamPerDevice, protectCams, pvPanel } from "./kameras.js";
 import { planSettingsHTML } from "./grundriss.js";
+import { hauspaketHTML } from "./hauspaket.js";
+import { designHTML } from "./design.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -135,7 +137,7 @@ const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
 const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const WACHT_PATHS = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const SET_TAB_KEYS = {
-  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss"],
+  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss", "hauspaket"],
   alarme: ["house_mode", "standort", "pin", "presence_sim", "kameras", "camera_interval", "doorbell", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox",
@@ -306,7 +308,8 @@ const EinstellungenMixin = (Base) => class extends Base {
         <p class="hint">Erscheinen in der Navigation, z. B. Solar Visualisierung, Protect Visualisierung oder Solarthermie. Die Seiten öffnen sich innerhalb der Haus Visualisierung, die Navigation links bleibt. Layout und Inhalt bleiben wie im Original. „Haus-Farben“ übernimmt Hintergrund, Karten- und Textfarben der Haus Visualisierung, „Original-Farben“ lässt das Design der Seite unverändert, „Eigene Seite“ öffnet sie außerhalb. Funktioniert für eigene Panels (z. B. Solar, Protect, Solarthermie) und für Dashboards (z. B. <code>/dashboard-kameras</code>). Im Feld für den Pfad stehen alle Seiten dieser Home-Assistant-Installation zur Auswahl; eine gewählte Seite füllt leeren Titel und Symbol.</p>
         <datalist id="dl-pages">${haPages(this._hass, this._panel && this._panel.url_path).map((pg) => `<option value="${esc(pg.path)}">${esc(pg.title)}</option>`).join("")}</datalist>
         <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>
-      ${planSettingsHTML(this, D)}`;
+      ${planSettingsHTML(this, D)}
+      ${hauspaketHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}
       ${ortSettingsHTML(this, D, this._ruleRow(D, "standort", "Veraltete Standorte melden", "Hinweis"))}
@@ -358,6 +361,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${heimSettingsHTML(this, D)}
       ${vkSettingsHTML(this, D)}`;
     else if (tab === "darstellung") body = `
+      ${designHTML(this)}
       ${defaultSettingsHTML(this, `<div class="srow"><span class="lbl">Startseite der Visualisierung</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`)}
       <div class="set glass"><h2>${icon("mdi:palette-outline")}Aussehen</h2>
         <div class="srow"><span class="lbl">Kachelgröße<small>Kompakt: mehr auf einen Blick · Komfort: große Kacheln fürs Wandpanel</small></span><select class="inp" data-set="density"><option value="kompakt" ${D.density !== "komfort" ? "selected" : ""}>Kompakt</option><option value="komfort" ${D.density === "komfort" ? "selected" : ""}>Komfort</option></select></div>

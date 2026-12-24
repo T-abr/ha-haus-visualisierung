@@ -242,6 +242,16 @@ def cleanup(folder: Path, layout: dict, now: float | None = None) -> None:
             _LOGGER.debug("Grundriss: %s nicht löschbar: %s", f.name, err)
 
 
+async def read_body(request: web.Request, limit: int) -> bytes | None:
+    """Ganzen Inhalt einer Anfrage lesen, None über ``limit`` Bytes. (``content.read(n)`` liefert nur, was schon da ist.)"""
+    data = bytearray()
+    async for chunk in request.content.iter_any():
+        data += chunk
+        if len(data) > limit:
+            return None
+    return bytes(data)
+
+
 class GrundrissView(HomeAssistantView):
     """Grundriss-Bild ausliefern (nur angemeldet)."""
 
@@ -276,8 +286,8 @@ class GrundrissUploadView(HomeAssistantView):
             return self.json_message("Nur für Administratoren", HTTPStatus.UNAUTHORIZED)
         if not ID_RE.match(floor):
             return self.json_message("Ungültige Etage", HTTPStatus.BAD_REQUEST)
-        data = await request.content.read(MAX_BYTES + 1)
-        if len(data) > MAX_BYTES:
+        data = await read_body(request, MAX_BYTES)
+        if data is None:
             return self.json_message("Bild zu groß (höchstens 8 MB)", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         res = await hass.async_add_executor_job(save_image, img_dir(hass), floor, data)
         if res is None:

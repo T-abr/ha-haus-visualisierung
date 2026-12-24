@@ -39,6 +39,13 @@ from .backup import BackupBook
 from .clients import ClientBook
 from .fotos import FotoView, PhotoAlbum
 from .grundriss import GrundrissUploadView, GrundrissView, cleanup as grundriss_cleanup, img_dir as grundriss_dir
+from .hauspaket import (
+    HauspaketBildView,
+    HauspaketUploadView,
+    HauspaketView,
+    cleanup as hauspaket_cleanup,
+    paket_dir,
+)
 from .klingel import KlingelBildView, RingBook
 from .musik import CoverView
 from .maintenance import MaintenanceBook
@@ -109,6 +116,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # Grundriss je Etage: Bilder hochladen (Admins) und ausliefern
     hass.http.register_view(GrundrissView())
     hass.http.register_view(GrundrissUploadView())
+    # Hauspaket fürs Design „3D-Haus“: ZIP hochladen (Admins), Beschreibung und Bilder ausliefern
+    hass.http.register_view(HauspaketUploadView())
+    hass.http.register_view(HauspaketView())
+    hass.http.register_view(HauspaketBildView())
     # Cover der Musik-Player verkleinert fürs Wanddisplay (Zugang mit dem Schlüssel der Entität)
     hass.http.register_view(CoverView())
 
@@ -188,8 +199,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         fw_store: FirmwareStore = hass.data[DOMAIN][store_key(art)]
         fw_store.async_start(wanted)
         entry.async_on_unload(fw_store.async_stop)
-    # Grundriss: nicht mehr genutzte Bilder beim Start aufräumen
+    # Grundriss und Hauspaket: nicht mehr genutzte Bilder beim Start aufräumen
     hass.async_add_executor_job(grundriss_cleanup, grundriss_dir(hass), hass.data[DOMAIN]["store"].data)
+    hass.async_add_executor_job(hauspaket_cleanup, paket_dir(hass), hass.data[DOMAIN]["store"].data)
     # Hausmodus (select.hausmodus) und Anzahl aktiver Meldungen (sensor.haus_alarme_aktiv)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

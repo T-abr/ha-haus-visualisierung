@@ -29,9 +29,9 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
             if f.parent == self.frontend / "modules":
                 # Zusammengefasstes Frontend: Einzelmodule, die nur Mock und Prüfungen brauchen, kommen aus dem Repo
                 return str(f if f.exists() else QUELLE / p[1:])
-        if p.startswith("/vendor/"):
+        for ordner in ("vendor", "schrift"):
             f = (self.frontend / p[1:]).resolve()
-            if self.frontend / "vendor" in f.parents:
+            if p.startswith(f"/{ordner}/") and self.frontend / ordner in f.parents:
                 return str(f)
         return super().translate_path(path)
 

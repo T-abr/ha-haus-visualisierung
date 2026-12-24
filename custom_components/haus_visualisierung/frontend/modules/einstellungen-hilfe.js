@@ -325,6 +325,7 @@ const HILFE = {
 
 /* Einführung für Abschnitte ohne eigenen Hinweistext */
 const INTRO = {
+  design: "Farben, Schrift, Karten und Navigation auf diesem Gerät: bisheriges Design, 3D-Haus oder Dunkel.",
   aussehen: "Wie die Visualisierung aussieht: Kachelgröße, Kopfzeile, Übersicht und Glas-Effekt. Gilt für alle Geräte; einzelne Geräte können unter Geräte → Verbundene Geräte eigene Vorgaben bekommen.",
   "navigation-am-computer": "Reihenfolge und Sichtbarkeit der Seiten in der Leiste links auf breiten Bildschirmen. Ausgeblendete Seiten bleiben über ihre Adresse und den Schnellzugriff erreichbar.",
   "navigation-auf-dem-handy": "Welche Seiten unten in der Leiste am Handy fest stehen; alle anderen öffnet „Mehr“.",

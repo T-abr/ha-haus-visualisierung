@@ -96,6 +96,9 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante; bei Bedarf per `import()` nachgeladen:
   `grundriss-3d.js` 3D-Ansicht mit Dach/PV über `load3d`, `grundriss-editor.js` Editor in
   Einstellungen → Haus; Erweiterungen in `FEATS`, langer Tipp über `data-long="gp"` → `basis.js` `_longPress`)
+- `hauspaket.py` Hausbilder fürs Design „3D-Haus“ (ZIP hochladen, prüfen, nur angemeldet ausliefern; Aufbau `docs/hauspaket.md`; Layout
+  `hauspaket`); Frontend `modules/hauspaket.js` (Laden, Raum → Bereich, Einstellungen). Das Repo ist öffentlich: echte Hausbilder,
+  Grundrisse und Kamerastandorte nie einchecken, Tests nutzen das erfundene `tests/harness/beispielhaus.js`
 - `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
   `async_track_time_interval` anlegen
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf nachts um 3 Uhr, Ablage, signierte Auslieferung)
@@ -132,6 +135,9 @@ Frontend (`frontend/`):
 - Stile: `stile.js` nur Gemeinsames (Rahmen, Navigation, Kacheln, Räume, Übersicht, Warnungen, Handy). CSS einer Seite oder
   Karte steht im Modul selbst (`const STIL = defCss("<modul>", …)`) und kommt erst per `useCss(STIL)` in Funktionen, die
   HTML bauen, in die Seite (bleibt danach drin). Neue Klassen, die nur ein Modul nutzt, dorthin, nicht in `stile.js`.
+- Design je Gerät: `design.js` (`cfg.design` in `clients.py`: fehlt = bisher, `haus3d`, `dunkel`; Attribut `data-design` am Panel, CSS nur dann
+  geladen, Variablen `--hv-*` überschrieben; `haus3d` ohne Paket → `dunkel`), `regler.js` (Drehregler, Lichtsäule, Ring), Schrift Geist in
+  `frontend/schrift/`. Neues Aussehen dorthin, das bisherige Design bleibt unverändert.
 - Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP enthält das Frontend
   zusammengefasst (`scripts/buendeln.py`) mit `.js.gz` daneben; eigene Dateien über `FRONTEND` aus `version.js` ansprechen, nicht relativ zu `import.meta.url`.
 - Lange Seiten am Handy: Reiter über `ptabsHTML` (`bausteine.js`; Energie, Klima), gebaut wird nur der gewählte. Speichern-Leiste
