@@ -2,6 +2,32 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 5.5.1-beta.1 – 2026-12-24
+
+### Neu
+- **Beta-Versionen:** Neue Funktionen lassen sich vorab als `X.Y.Z-beta.N` veröffentlichen. HACS zeigt sie nur, wenn
+  dort Vorabversionen eingeschaltet sind (Anleitung im README).
+- **Design je Gerät** (Einstellungen → Darstellung → Design, für andere Geräte unter „Verbundene Geräte“ → Bearbeiten):
+  „3D-Haus“ und „Dunkel“ mit eigener Schrift, neuen Farben, Karten und einer schwebenden Navigation, dazu Drehregler und
+  Lichtsäulen (Vorschau in den Einstellungen). Standard bleibt das bisherige Design. Die Seiten behalten vorerst ihren Aufbau.
+- **Hauspaket** (Einstellungen → Haus → Hauspaket): eigene Hausbilder mit Positionen als ZIP hochladen, Räume den
+  Bereichen zuordnen (Vorschlag nach Namen), Vorschau je Etage mit Licht. Das Paket bleibt in Home Assistant und ist nur für
+  angemeldete Benutzer abrufbar; ohne Paket zeigt „3D-Haus“ das Design „Dunkel“. Aufbau der ZIP: `docs/hauspaket.md`.
+- Neues Design: Die Übersicht ist in „3D-Haus“ und „Dunkel“ neu aufgebaut. „3D-Haus“ zeigt das eigene Haus passend zu Tag, Abend und Nacht,
+  mit beleuchteten Fenstern je Raum, Autos und Raumschildern (tippen schaltet das Licht, lange tippen öffnet den Raum). „Dunkel“ zeigt
+  Energie heute, Lichtsäulen, Drehregler, Alarmanlage, Auto und Musik. Alle bisherigen Karten folgen beim Scrollen darunter.
+- Neues Design: Seite „Licht“ mit der Etage im 3D-Haus bzw. Lichtsäulen für alle Räume; darunter wie bisher jede einzelne Lampe.
+- Hauspaket: Autos aus dem Paket bekommen Ladestand und „zuhause“; sie sind dann nur zu sehen, wenn sie da sind.
+
+### Behoben
+- Grundriss: Hochgeladene Bilder ab etwa 128 KB konnten abgeschnitten gespeichert werden, jetzt wird immer der ganze Inhalt gelesen.
+
+### Tests
+- Zählung der Beta-Versionen nach den vorhandenen Tags.
+- Hauspaket (Prüfung der Beschreibung, Upload, Auslieferung, Aufräumen), Design je Gerät und Regler, großer Grundriss-Upload;
+  im Testaufbau mit einem erfundenen Beispielhaus.
+- Bedienprüfungen für Übersicht und Licht im neuen Design (Gruppe „designseiten“).
+
 ## 5.5.0 – 2026-12-24
 
 ### Behoben
