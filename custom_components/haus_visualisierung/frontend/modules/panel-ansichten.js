@@ -202,10 +202,10 @@ const AnsichtenMixin = (Base) => class extends Base {
     return nebeneinander ? etagenHTML(out) : out.join("");
   }
 
-  _vLights() {
+  _vLights(titel = "Licht") {
     const all = this._model.agg.lights;
     if (!all.length) return pageEmpty("Licht", "mdi:lightbulb-off-outline", "Keine Lichter in den Bereichen gefunden.");
-    return `<div class="ptitle"><h1>Licht</h1><span class="psub" data-u="chip" data-k="lights"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
+    return `<div class="ptitle"><h1>${titel}</h1><span class="psub" data-u="chip" data-k="lights"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
       <button class="pbtn" data-act="lights-off" data-eids="${esc(all.join(","))}">${icon("mdi:lightbulb-off-outline")}Alle aus</button></div>
       ${this._byFloor("light", (a) => a.lights, (e) => `<button class="pbtn" data-act="lights-off" data-eids="${esc(e.join(","))}">${icon("mdi:lightbulb-off-outline")}Etage aus</button>`)}`;
   }

@@ -275,9 +275,10 @@ class HvBase extends HTMLElement {
     const at = { clientX: e.clientX, clientY: e.clientY };
     this._longT = setTimeout(() => { this._suppress = true; this._longPress(t, at); }, 550);
   }
-  /** Langer Tipp: Detaildialog; im Grundriss (data-long="gp") das Menü des Raums */
+  /** Langer Tipp: Detaildialog; im Grundriss (data-long="gp") das Menü des Raums, am Raumschild (data-long="raum") die Seite des Raums */
   _longPress(t, at) {
     if (t.dataset.long === "gp") { this._pressAt = at; this._action("gp-menu", t); }
+    else if (t.dataset.long === "raum") this._go(`raum/${t.dataset.area}`);
     else this._more(t.dataset.eid);
   }
   _onUp() {

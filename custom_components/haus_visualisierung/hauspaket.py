@@ -33,7 +33,7 @@ from typing import Any
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, valid_entity_id
 from homeassistant.helpers.http import KEY_HASS
 
 from .const import DOMAIN
@@ -273,8 +273,8 @@ def cleanup(folder: Path, layout: dict, now: float | None = None) -> None:
 
 
 def sanitize_hauspaket(raw: Any) -> dict:
-    """Layout „hauspaket“ prüfen: Kennung und Zuordnung Raum im Paket → Bereich."""
-    out: dict = {"id": "", "raeume": {}}
+    """Layout „hauspaket“ prüfen: Kennung, Raum im Paket → Bereich, Auto im Paket → Entitäten (Ladestand, zuhause)."""
+    out: dict = {"id": "", "raeume": {}, "autos": {}}
     if not isinstance(raw, dict):
         return out
     if isinstance(raw.get("id"), str) and PAKET_RE.match(raw["id"]):
@@ -283,6 +283,12 @@ def sanitize_hauspaket(raw: Any) -> dict:
     for rid, area in list(raeume.items())[: MAX_ETAGEN * MAX_RAEUME]:
         if isinstance(rid, str) and KEY_RE.match(rid) and isinstance(area, str) and ID_RE.match(area):
             out["raeume"][rid] = area
+    autos = raw.get("autos") if isinstance(raw.get("autos"), dict) else {}
+    for aid, auto in list(autos.items())[:MAX_AUTOS]:
+        if isinstance(aid, str) and KEY_RE.match(aid) and isinstance(auto, dict):
+            ents = {k: auto[k] for k in ("soc", "da") if isinstance(auto.get(k), str) and valid_entity_id(auto[k])}
+            if ents:
+                out["autos"][aid] = ents
     return out
 
 

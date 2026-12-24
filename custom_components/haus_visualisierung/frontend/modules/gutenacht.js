@@ -238,4 +238,4 @@ const GuteNachtMixin = (Base) => class extends Base {
   }
 };
 
-export { checkItems, CHECK_MODES, GuteNachtMixin };
+export { checkItems, CHECK_MODES, checkOn, GuteNachtMixin };

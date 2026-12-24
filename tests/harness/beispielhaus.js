@@ -1,6 +1,8 @@
 // Erfundenes Beispielhaus fürs Hauspaket (echte Hausbilder und Grundrisse gehören nicht ins öffentliche Repository).
 const raum = (id, name, x, y, w, h) => ({ id, name, x: x + w / 2, y: y + h / 2, flaechen: [[[x, y], [x + w, y], [x + w, y + h], [x, y + h]]],
   licht: { bilder: { abend: `licht-${id}.png` }, x, y, w, h } });
+const aussenraum = (id, name, x, y) => ({ id, name, x, y, flaechen: [], licht: { bilder: { abend: `licht-aussen-${id}.png` }, x: x - 60, y: y - 50, w: 120, h: 80 } });
+const auto = (id, name, x, y) => ({ id, name, x, y: y + 60, ebene: { bilder: { abend: `auto-${id}.png` }, x: x - 110, y: y - 60, w: 220, h: 100 } });
 export const beispielhaus = {
   format: 1, name: "Beispielhaus", stand: "2026-12-24",
   etagen: [
@@ -9,11 +11,23 @@ export const beispielhaus = {
     { id: "og", name: "Obergeschoss", w: 800, h: 500, bilder: { tag: "etage-tag.png" },
       raeume: [raum("bad", "Badezimmer", 40, 40, 300, 420), raum("schlafen", "Schlafzimmer", 360, 40, 400, 420)] },
   ],
-  aussen: { wand: { w: 1280, h: 800, bilder: { abend: "haus.png" }, raeume: [], autos: [], punkte: [] } },
+  aussen: {
+    wand: { w: 1280, h: 800, bilder: { tag: "haus-tag.png", abend: "haus.png", nacht: "haus-nacht.png" },
+      raeume: [aussenraum("wohnen", "Wohnzimmer", 520, 420), aussenraum("kueche", "Küche", 760, 420), aussenraum("schlafen", "Schlafzimmer", 640, 270)],
+      autos: [auto("auto1", "Kombi", 520, 600), auto("auto2", "Stadtauto", 820, 600)], punkte: [{ art: "pv", name: "Dach", x: 900, y: 160 }] },
+    handy: { w: 390, h: 520, bilder: { abend: "haus-handy.png" }, raeume: [], autos: [], punkte: [] },
+  },
 };
 const svg = (w, h, inhalt) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inhalt}</svg>`;
 export function beispielbild(name) {
   const r = beispielhaus.etagen.flatMap((e) => e.raeume).find((x) => name === `licht-${x.id}.png`);
   if (r) return svg(r.licht.w, r.licht.h, '<rect width="100%" height="100%" fill="#a06a20"/>');
+  if (name.startsWith("licht-aussen")) return svg(120, 80, '<rect width="120" height="80" fill="#c08a30"/>');
+  if (name.startsWith("auto-")) return svg(220, 100, '<rect x="5" y="30" width="210" height="50" rx="20" fill="#c9ccd6"/><rect x="50" y="5" width="110" height="40" rx="16" fill="#8f95a8"/>');
+  if (name.startsWith("haus")) {
+    const handy = name.includes("handy"), [w, h] = handy ? [390, 520] : [1280, 800], [himmel, wand] = name.includes("tag") ? ["#8fb4e0", "#efe6cf"] : name.includes("nacht") ? ["#0b0d1c", "#3a3a4c"] : ["#3c4270", "#8d8676"];
+    const k = handy ? 0.36 : 1, X = (v) => (v - (handy ? 100 : 0)) * k, Y = (v) => v * k + (handy ? 120 : 0);
+    return svg(w, h, `<rect width="${w}" height="${h}" fill="${himmel}"/><rect y="${Y(560)}" width="${w}" height="${h}" fill="#23263c"/><rect x="${X(420)}" y="${Y(230)}" width="${560 * k}" height="${330 * k}" fill="${wand}"/><path d="M${X(380)} ${Y(230)}L${X(700)} ${Y(90)}L${X(1020)} ${Y(230)}Z" fill="#2b2d3f"/>`);
+  }
   return svg(800, 500, '<rect width="800" height="500" rx="16" fill="#e8e4da"/><path d="M450 40V280M40 290H760M250 300V460" stroke="#8a8578" stroke-width="12"/>');
 }
