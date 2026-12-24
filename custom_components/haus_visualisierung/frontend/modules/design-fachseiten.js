@@ -9,7 +9,7 @@ import { dc, entName, esc, HOUSE_MODES, icon, isOn, MODE_NAME, NF0, NF1, num, se
 import { anInfo, anMain, anWatch } from "./alarmanlage.js";
 import { ansicht, autoStand, autoWatch, buehneHTML, ladeText } from "./buehne.js";
 import { designOf } from "./design.js";
-import { energieLage, etagenHTML, etageVon, grundStil, leer, mehrHTML, menuKnopf, sollHTML, sollRaeume, sollRaum, STILL_W, tagKurve, wartet, warnHTML } from "./design-seiten.js";
+import { energieLage, etagenHTML, etageVon, gross, grundStil, leer, mehrHTML, menuKnopf, sollHTML, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, wartet, warnHTML } from "./design-seiten.js";
 import { energyCost, energyFlowHTML, energyNow, energyToday, energyWatch, kwhTxt, kwTxt } from "./energie.js";
 import { ewData } from "./grundlast.js";
 import { paketHaus, raumBereich } from "./hauspaket.js";
@@ -75,6 +75,10 @@ const STIL = defCss("design-fachseiten", `
 .app:not(.narrow) .dzgitter.sicher{grid-template-columns:minmax(290px,340px) minmax(0,1fr)}.app .dzh .glass.dzft{flex:1 1 58%;min-height:0;display:flex;flex-direction:column}
 .dzftl{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;margin-top:14px;overflow:auto;align-content:start}.dzftl button{display:flex;align-items:center;gap:11px;min-height:60px;padding:8px 13px;border-radius:18px;background:var(--hv-surface);text-align:left;min-width:0}.dzftl button.offen{background:var(--hv-alert);color:#2A0B05}.dzftl ha-icon{--mdc-icon-size:22px;color:var(--hv-ok)}.dzftl .offen ha-icon{color:inherit}.dzftl .weg ha-icon{color:var(--hv-faint)}.dzftl span{min-width:0}.dzftl b,.dzftl small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dzftl b{font-size:15px;font-weight:600}.dzftl small{font-size:13px;color:var(--hv-dim)}.dzftl .offen small{color:inherit}
 .app:not(.narrow) .dzgitter .dzkams{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:14px;flex:1 1 42%;min-height:120px}.app:not(.narrow) .dzgitter .dzcam{aspect-ratio:auto;height:100%}.app:not(.narrow) .dzgitter .dzkams[style*="--n:1"]{max-width:460px}
+/* Große Monitore: Karten rechts in zwei Spalten, bis zu vier Kameras */
+.w2 .dzh.d3>.dzseite:not(.links){width:var(--dzr)}.w2 .dzh.d3>.dzseite.dzzwei{width:calc(var(--dzr)*2 + 14px);flex-direction:row;align-items:flex-end}.w2 .dzseite.dzzwei>div{pointer-events:none}.w2 .dzseite.dzzwei>div>*{pointer-events:auto}.w2 .dzh.d3>.dzseite.links{width:var(--dzr)}
+.w2 .dzh.d3>.dzkams{display:grid;grid-template-columns:repeat(2,300px)}.w2 .dzh.d3>.dzkams[style*="--n:1"]{grid-template-columns:300px}.w2 .dzh.d3>.dzkams .dzcam{width:auto}
+.w2 .dzet .dzzwei .dzsoll .rgd{width:210px}.w2 .dzet .dzzwei .dzkb{flex:0 1 auto}.w2 .dzzwei .dzkbl{grid-auto-rows:minmax(34px,46px);align-content:start}
 /* Niedrige Bildschirme */
 @media (max-height:700px){.app:not(.narrow) .dzh.dd.energie .dztag{display:none}.app:not(.narrow) .dzh.d3 .glass.dzklk{display:none}.app:not(.narrow) .dzet .rechts .dzsoll .rgd{width:150px}.app:not(.narrow) .dzh.d3>.dzseite .kurve{display:none}.app:not(.narrow) .dzseg button{padding:6px 2px}}
 /* Hochkant (Tablet): Karten unter dem Bild */
@@ -124,20 +128,25 @@ function kleiner(f) {
   const [mx, my] = [0, 1].map((i) => f.reduce((s, x) => s + x[i], 0) / f.length), ys = f.map((x) => x[1]), hoch = (Math.max(...ys) - Math.min(...ys)) * 0.1;
   return f.map(([x, y]) => [mx + (x - mx) * 0.76, my - hoch + (y - my) * 0.76]);
 }
+/** Karte „Räume“: Balken je Raum mit Strich fürs Soll; ab 8 Räumen zweispaltig, wenn der Platz reicht (breit) */
+function raeumeKarte(p, breit) {
+  const l = klimaRaeume(p);
+  const balken = l.map((a) => `<button class="dzkbz${istWahl(p, a) ? " wahl" : ""}" data-area="${esc(a.id)}" ${raumTipp(p, a)}><span>${esc(a.name)}</span><span class="bahn"><i></i><u hidden></u></span><b></b></button>`).join("");
+  return `<section class="glass dzk dzkb" data-u="dzkb"><h2>Räume<small>Strich = Solltemperatur</small></h2><div class="dzkbl${breit && l.length > 7 ? " zwei" : ""}">${balken}</div></section>`;
+}
+const speicherKarte = (p) => (p._model.heizung && p._model.heizung.tank.length ? '<section class="glass dzk dzsp" data-u="dzsp"></section>' : "");
 function klima3d(p, haus) {
-  const e = etageVon(p, haus, false), key = `etage:${e.id}`, tabs = etagenHTML(haus, e), da = new Set(klimaRaeume(p).map((a) => a.id));
+  const G = gross(p), e = etageVon(p, haus, false), key = `etage:${e.id}`, tabs = etagenHTML(haus, e), da = new Set(klimaRaeume(p).map((a) => a.id));
   const flaechen = e.raeume.flatMap((r) => { const b = raumBereich(p._layout, r.id); return da.has(b) ? r.flaechen.map((f) => `<polygon data-area="${esc(b)}" points="${kleiner(f).map((x) => x.map((v) => v.toFixed(1)).join(",")).join(" ")}"/>`) : []; }).join("");
   const schild = (a, stil) => (da.has(a.id) ? `<div class="dzr dzkt${istWahl(p, a) ? " wahl" : ""}" data-u="dzkt" data-area="${esc(a.id)}" data-long="raum" role="button" tabindex="0" ${raumTipp(p, a)} style="${stil}"><span>${esc(a.name)}</span><b></b><i class="auf" hidden title="Fenster oder Tür offen"></i></div>` : "");
   const bild = buehneHTML(p, key, { schilder: true, raum: schild, unter: `<svg class="dzwaerme" data-u="dzwaerme" viewBox="0 0 ${e.w} ${e.h}" preserveAspectRatio="none" aria-hidden="true">${flaechen}</svg>` });
   return `<section class="dzh d3 klima">${kopf(p, "Klima", klimaUnter, tabs)}${warnEng(p)}
-    <div class="dzet"><div class="platz">${bild}${legende()}</div>${p._isNarrow ? tabs : ""}<div class="rechts">${sollHTML(p)}${luftKarte(p)}${kurveKarte()}</div></div>${mehrHTML(p)}</section>`;
+    <div class="dzet"><div class="platz">${bild}${legende()}</div>${p._isNarrow ? tabs : ""}${spalten(p, sollHTML(p) + luftKarte(p) + (G ? speicherKarte(p) : ""), (G ? raeumeKarte(p, false) : "") + kurveKarte(), "rechts")}</div>${mehrHTML(p)}</section>`;
 }
 function klimaDunkel(p) {
-  const l = klimaRaeume(p), H = p._model.heizung;
-  const balken = l.map((a) => `<button class="dzkbz${istWahl(p, a) ? " wahl" : ""}" data-area="${esc(a.id)}" ${raumTipp(p, a)}><span>${esc(a.name)}</span><span class="bahn"><i></i><u hidden></u></span><b></b></button>`).join("");
   return `<section class="dzh dd klima">${kopf(p, "Klima", klimaUnter)}${warnEng(p)}
-    <div class="dzgitter"><div><section class="glass dzk dzkb" data-u="dzkb"><h2>Räume<small>Strich = Solltemperatur</small></h2><div class="dzkbl${l.length > 7 ? " zwei" : ""}">${balken}</div></section>${kurveKarte()}</div>
-    <div>${sollHTML(p)}${luftKarte(p)}${H && H.tank.length ? '<section class="glass dzk dzsp" data-u="dzsp"></section>' : ""}</div></div>${mehrHTML(p)}</section>`;
+    <div class="dzgitter"><div>${raeumeKarte(p, true)}${kurveKarte()}</div>
+    <div>${sollHTML(p)}${luftKarte(p)}${speicherKarte(p)}</div></div>${mehrHTML(p)}</section>`;
 }
 /** Seite Klima; bisher(titel) baut die bisherige Seite. */
 const klimaSeite = (p, bisher) => seite(p, "Klima", "Räume und Verläufe", bisher, klimaRaeume(p).length > 0, (d3) => {
@@ -255,7 +264,7 @@ function flussHTML(p, key) {
 function energie3d(p, key) {
   const c = p._model.energy, eng = p._isNarrow;
   return `<section class="dzh d3 ueber energie${viele(p)}">${kopf(p, "Energie", energieUnter, netzPille(c))}<div class="dzbild">${buehneHTML(p, key, { schilder: true, raum: () => "", dazu: flussHTML(p, key) })}</div>
-    ${warnEng(p)}${eng ? `<section class="glass dzk dzen" data-u="dzen" aria-label="Energie"></section>` : ""}<div class="dzseite">${heuteKarte(p, "kurve")}${preisKarte(p)}</div>${mehrHTML(p)}</section>`;
+    ${warnEng(p)}${eng ? `<section class="glass dzk dzen" data-u="dzen" aria-label="Energie"></section>` : ""}${spalten(p, gross(p) ? heuteKarte(p, "einzeln") : "", heuteKarte(p, "kurve") + preisKarte(p), "dzseite")}${mehrHTML(p)}</section>`;
 }
 function energieDunkel(p) {
   const c = p._model.energy;
@@ -294,7 +303,7 @@ function updateFluss(el, p) {
   el.querySelectorAll(".f").forEach((l) => { const w = fl[l.dataset.k], an = !!w && Math.abs(w) > STILL_W; l.classList.toggle("aus", !an); l.classList.toggle("rev", an && w < 0); });
 }
 const PV_FARBE = ["var(--hv-warm)", "#FF9D66", "#FFE7B0"];
-/** Karte „Heute“: neben dem Hausbild mit Kurve, im Design „Dunkel“ als Balken je Anlage mit Kosten und Grundlast */
+/** Karte „Heute“ („einzeln“: am großen Monitor daneben dasselbe in Balken): neben dem Hausbild mit Kurve, im Design „Dunkel“ als Balken je Anlage mit Kosten und Grundlast */
 function updateHeute(el, p) {
   const c = p._model.energy, T = energyToday(el, p), D = T ? T.day : {}, K = T ? energyCost(p) : null, da = (v) => (T && v !== null && v !== undefined ? kwhTxt(v) : "–");
   const autark = `<h2>Heute${T && D.autark !== null ? `<small>${NF0.format(D.autark * 100)} % eigener Strom</small>` : ""}</h2>`;
@@ -306,7 +315,7 @@ function updateHeute(el, p) {
   const W = p._layout.show_trends === false ? null : ewData(p._hass, () => { if (el.isConnected) updateHeute(el, p); }), recent = W && W.base ? W.base.recent : null;
   const teile = c.pvs.length > 1 && T && D.pvs.length === c.pvs.length ? c.pvs.map((x, i) => [x.name || `PV ${i + 1}`, D.pvs[i], PV_FARBE[i]]) : c.pvs.length ? [["Solar", D.pv, PV_FARBE[0]]] : [];
   const alle = [...teile, ["Verbrauch", D.use, "#7DB7FF"]], max = Math.max(1, ...alle.map((x) => x[1] || 0));
-  setHtml(el, `${autark}${alle.map(([t, v, f]) => `<div class="bz" style="--f:${f}"><span>${esc(t)}<b>${da(v)}</b></span><span class="bahn"><i style="width:${(((v || 0) / max) * 100).toFixed(1)}%"></i></span></div>`).join("")}
+  setHtml(el, `${el.dataset.art === "einzeln" ? "<h2>Im Einzelnen</h2>" : autark}${alle.map(([t, v, f]) => `<div class="bz" style="--f:${f}"><span>${esc(t)}<b>${da(v)}</b></span><span class="bahn"><i style="width:${(((v || 0) / max) * 100).toFixed(1)}%"></i></span></div>`).join("")}
     <div class="dzzl">${K ? zeile("#B9A4FF", "mdi:currency-eur", "Kosten", eurTxt(K.cost)) + (K.saved > 0.005 ? zeile("var(--hv-ok)", "mdi:piggy-bank-outline", "Gespart", eurTxt(K.saved)) : "") : ""}${Number.isFinite(recent) ? zeile("var(--hv-dim)", "mdi:sleep", "Grundlast", `${NF0.format(recent)} W`) : ""}</div>`);
 }
 function updatePreis(el, p) {
@@ -375,12 +384,12 @@ const sicherUnter = '<div data-u="dzsi"></div>';
 
 function sicher3d(p, key) {
   return `<section class="dzh d3 ueber sicher${viele(p)}">${kopf(p, "Sicherheit", sicherUnter, tuerPille(p))}<div class="dzbild">${buehneHTML(p, key, { schilder: true, raum: () => "", unter: kegelHTML(p, key), dazu: sicherPunkte(p, key) })}</div>
-    ${warnEng(p)}<div class="dzseite links">${anlageKarte(p)}${zuletztKarte(p, 5)}</div>${kamerasHTML(p, 2)}${mehrHTML(p)}</section>`;
+    ${warnEng(p)}<div class="dzseite links">${anlageKarte(p)}${zuletztKarte(p, gross(p) ? 9 : 5)}</div>${kamerasHTML(p, gross(p) ? 4 : 2)}${mehrHTML(p)}</section>`;
 }
 function sicherDunkel(p) {
   const n = kontakte(p).length + tore(p).length + schloesser(p).length;
   return `<section class="dzh dd sicher">${kopf(p, "Sicherheit", sicherUnter, tuerPille(p))}${warnEng(p)}
-    <div class="dzgitter sicher"><div>${anlageKarte(p)}${zuletztKarte(p, 9)}</div><div>${n ? '<section class="glass dzk dzft" data-u="dzft"><h2>Fenster und Türen<small></small></h2><div class="dzftl"></div></section>' : ""}${kamerasHTML(p, 3)}</div></div>${mehrHTML(p)}</section>`;
+    <div class="dzgitter sicher"><div>${anlageKarte(p)}${zuletztKarte(p, 9)}</div><div>${n ? '<section class="glass dzk dzft" data-u="dzft"><h2>Fenster und Türen<small></small></h2><div class="dzftl"></div></section>' : ""}${kamerasHTML(p, gross(p) ? 4 : 3)}</div></div>${mehrHTML(p)}</section>`;
 }
 /** Seite Sicherheit */
 const sicherSeite = (p, bisher) => seite(p, "Sicherheit", "Alles zur Sicherheit", bisher, hatSicherheit(p), (d3) => {

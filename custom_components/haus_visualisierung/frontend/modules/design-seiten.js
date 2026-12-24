@@ -22,6 +22,8 @@ import { evalAlerts } from "./warnungen.js";
 import { weatherIdOf } from "./wetter.js";
 import { defCss, useCss } from "./stile.js";
 
+/** Breite des Inhaltsbereichs, ab der die Seiten zweispaltig werden (Klasse w2) */
+const W2_AB = 1550;
 const GLAS = "background:rgba(20,21,38,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),0 18px 50px rgba(5,6,18,.35)";
 const STIL = defCss("design-seiten", `
 .main{--dz-pt:22px;--dz-px:28px}.dense .main{--dz-pt:14px;--dz-px:20px}.app.narrow .main{--dz-pt:14px;--dz-px:12px}
@@ -92,6 +94,16 @@ const STIL = defCss("design-seiten", `
 /* Bisherige Seite darunter: Uhr und Datum stehen schon oben */
 .dzrest .clock,.dzrest .date{display:none}.dzrest .clockbox{min-width:0;padding:0;border:0}
 .dzrest>.ptitle h1{font-size:28px;letter-spacing:-.8px}
+/* Große Monitore (Klasse w2, siehe gross()): Karten rechts in zwei Spalten, am Hausbild der Übersicht eine Spalte dazu */
+.dzzwei{display:flex;gap:14px;min-width:0;min-height:0}.dzgitter>.dzzwei,.dzet>.dzzwei{flex-direction:row}
+.dzzwei>div{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px}
+.w2 .dzh{--dzr:330px}.w2 .dzgitter{grid-template-columns:minmax(0,1fr) 380px}.w2 .dzgitter.zwei,.w2 .dzet{grid-template-columns:minmax(0,1fr) calc(var(--dzr)*2 + 14px)}
+.w2 .dzh.viele .dzl.auto{--dzunten:calc(100cqh - 200px)}.dzbild:has(~.dzgr) .dzl.auto{--dzmax:calc(100cqw - var(--dzr) - 36px - 118px)}.w2 .dzh.d3>.dzgr{position:absolute;z-index:2;right:36px;top:96px;bottom:100px;width:var(--dzr);display:flex;flex-direction:column;justify-content:flex-end;gap:14px;pointer-events:none}.dzgr>*{pointer-events:auto;flex:none}.w2 .dzh.d3.viele>.dzgr{bottom:176px}
+.app.w2 .dzgitter .rest{flex:none}
+.app .dzh.d3 .mscard,.app .dzh.dd .mscard{border-radius:28px;padding:18px 20px}
+@media (min-width:2200px) and (min-height:1100px){.w2 .dzh{--dzr:390px}.w2 .dzgitter{grid-template-columns:minmax(0,1fr) 430px}.w2 .dzkopf h1{font-size:60px}.w2 .dzkopf .clock{font-size:98px}.w2 .dzunter .clock{font-size:inherit}.w2 .dzunter,.w2 .dzh.dd .dzunter{font-size:21px}
+  .w2 .dzen{width:360px}.w2 .dzst .dzr:not(.dzkt),.w2 .dzst .dzl{font-size:18px}.w2 .dzst .dzr:not(.dzkt){height:48px;padding:0 20px 0 14px}}
+@media (max-height:930px){.w2 .dzh.d3>.dzgr .mscard{display:none}}@media (max-height:760px){.w2 .dzh.d3>.dzgr{display:none}}
 /* Niedrige Bildschirme */
 @media (max-height:700px){.app:not(.narrow) .dzs .saeule{min-height:44px;border-radius:18px}.app:not(.narrow) .dzs .rgs b{margin-top:5px}.app:not(.narrow) .dzkopf .clock{font-size:58px}.app:not(.narrow) .dzunter .clock{font-size:inherit}.dzgitter .dzsoll .rgd{width:170px}.dztag .w b{font-size:21px}.dztag .w small{font-size:13px}.app:not(.narrow) .dzh .msov,.app:not(.narrow) .dzh.d3 .dzen .zeilen{display:none}.app .dzh .dzf ha-icon{margin-bottom:2px}}
 /* Hochkant (Tablet): Bild oben, Karten darunter */
@@ -125,6 +137,24 @@ const STIL = defCss("design-seiten", `
 const grundStil = () => useCss(STIL);
 
 /* ---------- Bausteine ---------- */
+/** Großer Monitor? Wie die Klasse w2 (panel.js, _updateW2); vor dem ersten Aufbau aus der Breite geschätzt. Der Wert, mit dem
+ *  gebaut wurde, bleibt in _dzGross (Platz neben dem Haus: _dzFrei): Ändert er sich, baut _updateW2 die Seite neu (dzVeraltet). */
+function gross(p) {
+  p._dzGross = !p._isNarrow && (p._isW2 ?? p.clientWidth - (designOf(p) === "dunkel" ? 70 : 0) >= W2_AB);
+  return p._dzGross;
+}
+/** Übersicht 3D-Haus: Ist rechts neben Haus und Schildern Platz für eine Kartenspalte? Das Bild füllt die Bühne ab links oben (.dzbild),
+ *  gerechnet wird mit dem Raum- oder PV-Schild, das am weitesten rechts steht; Autoschilder rücken bei Bedarf nach links (--dzmax) und über die Knöpfe (--dzunten). Kleinere oder hohe Fenster behalten das freie Bild. */
+const SCHILD_HALB = 118;
+function rechtsFrei(p, key) {
+  const a = ansicht(p._layout, key), W = p.clientWidth, H = p.clientHeight, spalte = W >= 2200 && H >= 1100 ? 390 : 330;
+  const x = Math.max(...[...a.raeume, ...(a.punkte || []).filter((q) => q.art === "pv").slice(0, 1)].map((q) => q.x / a.w), 0);
+  return x * Math.max(W, (H * a.w) / a.h) + SCHILD_HALB <= W - 36 - spalte;
+}
+/** Passt der Aufbau noch zur Fenstergröße? */
+const dzVeraltet = (p) => p._dzGross !== undefined && (p._dzGross !== p._isW2 || (p._dzFrei && p._dzFrei.frei !== (p._isW2 && rechtsFrei(p, p._dzFrei.key))));
+/** Karten einer Seitenspalte: am großen Monitor zwei Spalten nebeneinander, sonst untereinander; cls = Klasse des Rahmens */
+const spalten = (p, a, b, cls = "") => (gross(p) && b ? `<div class="${cls} dzzwei"><div>${a}</div><div>${b}</div></div>` : `<div class="${cls}">${a}${b}</div>`);
 const mitLicht = (p) => p._model.visibleAreas.filter((a) => a.lights.length);
 /** Räume mit Lampen, beleuchtete zuerst (Reihenfolge steht bis zum nächsten Aufbau der Seite) */
 const beleuchtetZuerst = (p) => { const an = (a) => raumLicht(p._hass, a).an > 0, l = mitLicht(p); return [...l.filter(an), ...l.filter((a) => !an(a))]; };
@@ -171,7 +201,10 @@ function ueber3d(p, key) {
   const bild = `<div class="dzbild">${buehneHTML(p, key, { schilder: !eng, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
   const kopf = `<header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${lichtSumme()}`)}<span class="sp"></span>${eng ? "" : warnHTML()}<div class="dzpille">${wetterHTML(p)}${st}</div></header>`;
   const en = p._model.energy ? '<section class="glass dzk dzen" data-u="dzen" aria-label="Energie"></section>' : "";
-  if (!eng) return `<section class="dzh d3 ueber${p._wallIsOn() ? "" : " viele"}">${bild}${kopf}${en}${schnellHTML(p)}${mehrHTML(p)}</section>`;
+  const frei = gross(p) && rechtsFrei(p, key);
+  p._dzFrei = { key, frei };
+  const rechts = frei ? `<div class="dzgr">${sollHTML(p)}<div class="dzpaar">${paarHTML(p)}</div>${msCardHTML(p._hass, p._layout, "side")}</div>` : "";
+  if (!eng) return `<section class="dzh d3 ueber${p._wallIsOn() ? "" : " viele"}">${bild}${kopf}${en}${rechts}${schnellHTML(p)}${mehrHTML(p)}</section>`;
   const raeume = beleuchtetZuerst(p).slice(0, 4);
   return `<section class="dzh d3 ueber">${kopf}${bild}${warnHTML()}${raeume.length ? `<div class="dzraeume">${raeume.map((a) => raumSchild(p, a)).join("")}</div>` : ""}${en}${schnellHTML(p)}</section>`;
 }
@@ -199,17 +232,22 @@ function sollHTML(p) {
     ${dialHTML({ id: x.eid, v: t.temperature, lo: Math.max(5, t.min_temp ?? 5), hi: Math.min(35, t.max_temp ?? 30), step: t.target_temp_step || 0.5, name: `Solltemperatur ${x.a.name}`, sub: " " })}</section>`;
 }
 
+/** Kleine Felder nebeneinander: Raumtemperatur (x, nur am Handy), Alarmanlage oder Warnungen, Auto */
+function paarHTML(p, x = null) {
+  const h = p._hass, feld = (u, ic, attr) => `<button class="glass dzf" data-u="${u}" ${attr}>${icon(ic)}<i class="gr" style="font-style:normal"></i><b></b><span></span></button>`;
+  return (x ? feld("dztemp", "mdi:thermometer", `data-act="go" data-to="klima" data-area="${esc(x.a.id)}"`) : "")
+    + (anMain(h) ? feld("dzanlage", "mdi:shield-check", `data-act="an-open" data-eid="${esc(anMain(h))}"`) : feld("dzmodus", "mdi:home-account", 'data-act="go" data-to="alarme"'))
+    + (p._model.tech.wb ? feld("dzauto", "mdi:car-electric", 'data-act="go" data-to="energie"') : "");
+}
+const szenenKarte = (p, areas, n) => `<section class="glass dzk dzszk"><h2>Szenen</h2>${szenenHTML(p, areas, n)}</section>`;
+
 function ueberDunkel(p) {
   const h = p._hass, eng = p._isNarrow, m = p._model, raeume = beleuchtetZuerst(p).slice(0, eng ? 4 : 6), x = eng ? sollRaum(p) : null;
   const k = (act, ic, t, attr = "") => `<button class="glass dzf quer" data-act="${act}" ${attr}>${icon(ic)}<b>${t}</b>${icon("mdi:chevron-right")}</button>`;
-  const feld = (u, ic, attr) => `<button class="glass dzf" data-u="${u}" ${attr}>${icon(ic)}<i class="gr" style="font-style:normal"></i><b></b><span></span></button>`;
   const licht = raeume.length ? `<section class="glass dzk dzlicht"><h2>Licht<small data-u="dzsum" data-kurz="1"></small></h2>${saeulenHTML(p, raeume)}</section>` : "";
-  const paar = (x ? feld("dztemp", "mdi:thermometer", `data-act="go" data-to="klima" data-area="${esc(x.a.id)}"`) : "")
-    + (anMain(h) ? feld("dzanlage", "mdi:shield-check", `data-act="an-open" data-eid="${esc(anMain(h))}"`) : feld("dzmodus", "mdi:home-account", 'data-act="go" data-to="alarme"'))
-    + (m.tech.wb ? feld("dzauto", "mdi:car-electric", 'data-act="go" data-to="energie"') : "");
   return `<section class="dzh dd ueber"><header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${wetterHTML(p, true)}`)}<span class="sp"></span>${eng ? "" : warnHTML()}</header>${eng ? warnHTML() : ""}
-    <div class="dzgitter"><div>${m.energy ? '<section class="glass dzk dztag" data-u="dztag" tabindex="0" role="button" data-act="roof" aria-label="Energie heute"></section>' : ""}${licht}</div>
-    <div>${eng ? "" : sollHTML(p)}<div class="dzpaar">${paar}</div>${nachtHTML(p, k)}${msCardHTML(h, p._layout, "side")}</div></div>${mehrHTML(p)}</section>`;
+    <div class="dzgitter${gross(p) ? " zwei" : ""}"><div>${m.energy ? '<section class="glass dzk dztag" data-u="dztag" tabindex="0" role="button" data-act="roof" aria-label="Energie heute"></section>' : ""}${licht}</div>
+    ${spalten(p, `${eng ? "" : sollHTML(p)}<div class="dzpaar">${paarHTML(p, x)}</div>${nachtHTML(p, k)}`, msCardHTML(h, p._layout, "side") + (gross(p) ? szenenKarte(p, m.visibleAreas, 5) : ""))}</div>${mehrHTML(p)}</section>`;
 }
 
 /** Bis die Beschreibung des Pakets da ist, zeigt die Bühne nur den Hintergrund; danach einmal neu aufbauen. */
@@ -255,10 +293,12 @@ const etagenHTML = (haus, e) => (haus.etagen.length > 1 ? `<div class="dzetagen"
 function licht3d(p, haus) {
   const e = etageVon(p, haus), Z = (p._layout.hauspaket || {}).raeume || {};
   const areas = [...new Set(e.raeume.map((r) => p._model.areas.get(Z[r.id])).filter(Boolean))], hell = areas.filter((a) => a.lights.length);
-  const tabs = etagenHTML(haus, e);
+  const tabs = etagenHTML(haus, e), G = gross(p), sonst = G ? beleuchtetZuerst(p).filter((a) => !areas.includes(a)).slice(0, 8) : [];
+  const hier = hell.length ? `<section class="glass dzk dzlicht"><h2>Helligkeit</h2>${saeulenHTML(p, hell)}</section>` : "";
+  const uebrige = sonst.length ? `<section class="glass dzk dzlicht"><h2>Übriges Haus</h2>${saeulenHTML(p, sonst)}</section>` : "";
   return `<section class="dzh d3 licht"><header class="dzkopf">${menuKnopf()}<h1>Licht</h1><div class="dzunter">${p._isNarrow ? "" : '<div class="clock"></div>'}<div data-u="dzsum"></div></div><span class="sp"></span>${p._isNarrow ? "" : tabs}</header>
     <div class="dzet"><div class="platz">${buehneHTML(p, `etage:${e.id}`, { schilder: true, ohneTemp: true })}</div>${p._isNarrow ? tabs : ""}
-      <div class="rechts">${hell.length ? `<section class="glass dzk dzlicht"><h2>Helligkeit</h2>${saeulenHTML(p, hell)}</section>` : ""}<section class="glass dzk dzszk"><h2>Szenen</h2>${szenenHTML(p, areas)}</section></div></div>${mehrHTML(p)}</section>`;
+      ${spalten(p, hier, uebrige + szenenKarte(p, areas, G ? 5 : 3), "rechts")}</div>${mehrHTML(p)}</section>`;
 }
 function lichtDunkel(p) {
   const raeume = beleuchtetZuerst(p);
@@ -405,4 +445,4 @@ const DZ_UPD = {
   dzauto: { watch: (el, p) => wbIds(p), run: updateAutoFeld },
 };
 
-export { DZ_UPD, energieLage, etagenHTML, etageVon, grundStil, leer, lichtSeite, mehrHTML, menuKnopf, SOLL_KEY, sollHTML, sollRaeume, sollRaum, STILL_W, tagKurve, uebersichtSeite, updateModusFeld, updateWarnPille, wartet, warnHTML };
+export { DZ_UPD, dzVeraltet, energieLage, etagenHTML, etageVon, gross, grundStil, leer, lichtSeite, mehrHTML, menuKnopf, SOLL_KEY, sollHTML, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, uebersichtSeite, updateModusFeld, updateWarnPille, W2_AB, wartet, warnHTML };
