@@ -27,7 +27,7 @@ const STIL = defCss("rueckblick", `
 .rbc.part b{color:var(--hv-faint)}
 .rbl{display:flex;flex-direction:column;min-width:0;font-size:13px}
 .rbl small{font-size:12px;color:var(--hv-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rbsec{margin:10px 0 2px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--hv-dim)}
+.rbsec{margin:10px 0 2px;font-size:12px;font-weight:600;color:var(--hv-dim)}
 .rbtab .rbsec:first-of-type{margin-top:4px}
 .rbmsg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--hv-dim);padding:6px 0}
 .rbrecw{margin-top:12px}

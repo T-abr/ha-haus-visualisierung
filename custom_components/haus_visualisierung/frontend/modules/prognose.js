@@ -3,7 +3,7 @@
  * sonst automatisch Forecast.Solar oder Solcast. */
 
 import { esc, icon, NF0, NF1, num, setHtml } from "./grundlagen.js";
-import { condIcon, condName, fcDays, shadeHeadline, shadeHints, weatherIdOf } from "./wetter.js";
+import { condIcon, condName, fcDays, rainHTML, shadeHeadline, shadeHints, weatherIdOf } from "./wetter.js";
 import { outdoorTemp } from "./klima.js";
 import { pvIstHTML } from "./grundlast.js";
 import { defCss, useCss } from "./stile.js";
@@ -158,14 +158,16 @@ function updateFcast(el, ctx) {
     days = [...sv.byOffset.keys()].sort((a, b) => a - b).slice(0, 5).map((k) => { const d = new Date(t0); d.setDate(d.getDate() + k); return { date: d, hi: null, lo: null, cond: null, rain: 0 }; });
   }
   const today = midnight(new Date()).getTime();
+  // heute und morgen stehen schon in der Zeile „PV“: je Tag nur, wenn die Prognose weiter reicht oder das Wetter fehlt
+  const pvDays = !!sv && (!wid || [...sv.byOffset.keys()].some((k) => k > 1 && k < 5));
   const maxPv = sv ? Math.max(0, ...sv.byOffset.values()) : 0;
   setHtml(el.querySelector(".fcs"), days.length
     ? days.map((d) => {
       const off = Math.round((d.date.getTime() - today) / 86400000), pv = sv ? sv.byOffset.get(off) : undefined;
       const sunny = fin(pv) && maxPv > 0 && pv >= maxPv * 0.9;
       return `<div class="fc" title="${esc([condName(d.cond), fin(pv) ? `PV ${kwhTxt(pv)} kWh` : ""].filter(Boolean).join(" · "))}"><small>${WD(d.date, off)}</small>${d.cond ? icon(condIcon(d.cond)) : ""}
-        ${fin(d.hi) ? `<b>${NF0.format(d.hi)}°</b>` : ""}${fin(d.lo) || d.rain >= 0.5 ? `<small>${fin(d.lo) ? `${NF0.format(d.lo)}°` : ""}${d.rain >= 0.5 ? ` · ${NF0.format(d.rain)}\u00a0mm` : ""}</small>` : ""}
-        ${fin(pv) ? `<i class="fpv${sunny ? " hi" : ""}">${icon("mdi:white-balance-sunny")}${kwhTxt(pv)}</i>` : ""}</div>`;
+        ${fin(d.hi) ? `<b>${NF0.format(d.hi)}°</b>` : ""}${fin(d.lo) ? `<small>${NF0.format(d.lo)}°</small>` : ""}${rainHTML(d, days)}
+        ${pvDays && fin(pv) ? `<i class="fpv${sunny ? " hi" : ""}">${icon("mdi:white-balance-sunny")}${kwhTxt(pv)}</i>` : ""}</div>`;
     }).join("")
     : `<small class="fcnone">${wid ? "Vorhersage wird geladen …" : "Keine Vorhersage"}</small>`);
   // wichtigster Beschattungshinweis, Tipp führt zur Seite Beschattung

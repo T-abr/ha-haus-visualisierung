@@ -111,7 +111,7 @@ function rowHTML(h, eid, area, opts = {}) {
     case "switch": case "input_boolean": case "fan": case "siren":
       return row("switch", `${ic}${nm}<span class="tstate"></span><span class="pill"></span>`, "toggle");
     case "cover":
-      return row("cover", `<span class="fill cfill"></span>${ic}${nm}<span class="tstate"></span><span class="rbtns">
+      return row("cover", `<span class="fill cfill"></span>${ic}<span class="tn"><span class="tname">${name}</span>${sub}<span class="tstate"></span></span><span class="rbtns">
         ${b("cover", 'data-svc="open_cover"', "mdi:arrow-up", "Öffnen")}${b("cover", 'data-svc="stop_cover"', "mdi:stop", "Stopp")}${b("cover", 'data-svc="close_cover"', "mdi:arrow-down", "Schließen")}</span>`);
     case "climate": case "water_heater":
       return row("climate", `${ic}${nm}<span class="tval"></span><span class="rbtns">${b("clim", 'data-step="-1"', "mdi:minus", "Kälter")}<span class="ttarget"></span>${b("clim", 'data-step="1"', "mdi:plus", "Wärmer")}</span>`);

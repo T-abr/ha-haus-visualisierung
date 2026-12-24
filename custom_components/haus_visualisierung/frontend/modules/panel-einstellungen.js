@@ -254,7 +254,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         const pins = D.pins[a.id] || [];
         const open = this._openArea === a.id;
         return `<div class="sitem" data-sort-id="${esc(a.id)}"><div class="srow${hidden ? " hiddenarea" : ""}">
-            ${many ? dragHandle(`${a.name} verschieben`) : ""}${icon(a.icon)}<span class="lbl">${esc(a.name)}<small class="st">${a.lights.length} Lichter · ${a.covers.length} Rollos · ${pins.length} Pins</small></span>
+            ${many ? dragHandle(`${a.name} verschieben`) : ""}${icon(a.icon)}<span class="lbl">${esc(a.name)}<small class="st">${[[a.lights.length, "Licht", "Lichter"], [a.covers.length, "Rollo", "Rollos"], [pins.length, "Pin", "Pins"]].filter(([n]) => n).map(([n, e, v]) => `${n} ${n === 1 ? e : v}`).join(" · ")}</small></span>
             <button class="sbtn${open ? " on" : ""}" data-act="s-area-open" data-area="${esc(a.id)}" aria-label="Raum-Pins" title="Raum-Pins">${icon("mdi:pin")}</button>
             <button class="sbtn" data-act="s-area-hide" data-area="${esc(a.id)}" aria-label="${hidden ? "Einblenden" : "Ausblenden"}" title="${hidden ? "Einblenden" : "Ausblenden"}">${icon(hidden ? "mdi:eye-off" : "mdi:eye")}</button>
           </div>

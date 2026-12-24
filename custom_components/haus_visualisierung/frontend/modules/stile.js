@@ -161,7 +161,12 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .w2 .p2>.p2l{grid-column:1}.w2 .p2>.p2r{grid-column:2}.w2 .p2>.p2x{grid-row:1/span 2}
 /* Karten paarweise (Energie): breite Karten .voll über alle Spalten; sehr breite Monitore bekommen eine dritte Spalte */
 .pcards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
-.pcards>*,.pcards>.voll>*{margin:0!important}
+.pcards>*,.pcards>.voll>*,.pstapel>*{margin:0!important}
+.pstapel{display:flex;flex-direction:column;gap:16px;min-width:0}.dense .pstapel{gap:12px}
+/* Klima: Luftqualität und Lüftung nebeneinander, wenn der Platz reicht */
+.kpaar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-bottom:16px}
+.dense .kpaar{gap:12px;margin-bottom:12px}.kpaar>*{margin:0!important}
+.sgrid+.sgrid{margin-top:16px}
 .w2 .pcards{grid-template-columns:repeat(auto-fill,minmax(min(100%,720px),1fr));grid-auto-flow:row dense}
 .w2 .pcards>.voll{grid-column:1/-1}
 /* Etagen nebeneinander (Licht, Beschattung, Kontakte), ab ca. 2200 px drei */
@@ -297,6 +302,8 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .dense .fl-t{display:none}
 .fbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;padding:10px}
 .dense .rooms{padding:0;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+/* Cockpit: Kacheln füllen die Zeile. Wunschbreite = Platz durch Anzahl der Räume (--n), mindestens 200 px (Namen passen), höchstens 300 px */
+.app:not(.narrow) .cmain .rooms{grid-template-columns:repeat(auto-fill,minmax(max(200px,min(300px,(100% - (var(--n,6) - 1)*8px)/var(--n,6) - 1px)),1fr))}
 .dense .room{min-height:0;padding:9px 11px 9px;border-radius:14px}
 .dense .room-head .ri{--mdc-icon-size:16px}.dense .rname{font-size:13px}
 .dense .room-clim{padding-top:4px;gap:8px}.dense .rt{font-size:23px}
@@ -342,6 +349,8 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .vchip .tic{width:24px;height:24px;border-radius:50%}.vchip .tic ha-icon{--mdc-icon-size:15px}
 .vchip .tname{display:inline;font-size:12.5px;font-weight:400;-webkit-line-clamp:unset}
 .vchip .tval,.vchip .tstate{position:static;color:var(--hv-text);font-weight:500;font-size:12.5px}
+.narrow .vstrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.narrow .vchip{min-width:0}.narrow .vchip .tic{flex:none}.narrow .vchip .tname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .vchip .tval:empty,.vchip .tstate:empty{display:none}
 .vchip.on .tic{color:var(--hv-accent);background:rgba(90,160,255,.2)}
 .vchip.alert{border-color:rgba(255,107,91,.45)}.vchip.alert .tic{color:var(--hv-alert);background:rgba(255,107,91,.2)}
@@ -361,6 +370,10 @@ details[open]>summary.shead{padding-bottom:2px}
 .tile.row .tsub{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile.row .tmeta{font-size:12px;color:var(--hv-dim)}
 .tile.row .tstate{flex:none;font-size:12px}
+/* Rollos: Zustand unter dem Namen */
+.tile.row .tn>.tstate{flex:none;max-width:100%;text-align:left;white-space:nowrap}
+/* Offene Fenster und Türen stehen in der Liste oben */
+.rows>.tile.contact.alert,.tiles>.tile.contact.alert{order:-1}
 .tile.row .tval{position:relative;z-index:1;font-size:15px;font-weight:300;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rbtns{position:relative;z-index:1;display:flex;align-items:center;gap:4px;flex:none}
 .rbtns .btn{width:30px;height:30px;flex:none;border-radius:9px}
@@ -385,6 +398,8 @@ details[open]>summary.shead{padding-bottom:2px}
 .only-on .fhead:has(+ .rlist:not(:has(.tile.light.on))){display:none}
 /* Breite Monitore: Räume im Raster statt Mehrspaltensatz (der stapelte wenige Räume in 2 Spalten), große Räume doppelt breit */
 @media (min-width:1200px){.rlist{columns:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start}
+/* Räume rücken auf: Zeilen zu 4 px, jeder Raum belegt so viele, wie er hoch ist (--z = Gerätezeilen); höherer Inhalt dehnt die Zeilen */
+.rlist{grid-auto-rows:minmax(4px,auto)}.rgroup{grid-row:span calc(12 + 13*var(--z,1))}.only-on .rgroup{grid-row:auto}
 .rgroup.big{grid-column:span 2}.rgroup.big .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .sgrid>.section.big{grid-column:span 2}
 /* Lange Listen (Klasse lang, ab 8 Einträgen): ganze Breite, Einträge je nach Platz 2- oder 3-spaltig */
@@ -419,6 +434,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .fc.hot b,.fc.hot ha-icon{color:var(--hv-warm)}.fcnone{color:var(--hv-dim)}
 .fcast{padding:10px 12px 12px;margin-bottom:12px}.fcast.side{margin-bottom:0;border-radius:16px}
 .fcast .fc{padding:6px 2px;gap:2px}.fcast .fc ha-icon{--mdc-icon-size:22px}.fcast .fc b{font-size:15px}
+.fc .frain{color:var(--hv-cool)}
 .fcast.side .fcs{gap:4px}.fcast.side .fc small{font-size:12px}
 .appl{padding:10px 12px 12px;margin-bottom:12px}.appl.side{margin-bottom:0;border-radius:16px}
 @keyframes aplspin{0%,80%{transform:rotate(0)}100%{transform:rotate(360deg)}}
@@ -444,7 +460,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .ktable.withspark .krow{grid-template-columns:1fr auto auto}.narrow .krow .kspark{grid-column:1/-1;order:5}
 .narrow .ctc{margin:0 34px 18px 30px}
 .khead,.krow{display:grid;grid-template-columns:minmax(150px,230px) 70px 96px 1fr;align-items:center;gap:10px;padding:6px 14px}
-.khead{font-size:12px;color:var(--hv-faint);letter-spacing:.1em;text-transform:uppercase;padding-top:10px;padding-bottom:2px}
+.khead{font-size:12px;color:var(--hv-faint);padding-top:10px;padding-bottom:2px}
 .krow+.krow{border-top:1px solid var(--hv-line)}
 .kname{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;cursor:pointer}.kname ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
 .krow .rt{font-size:18px;font-weight:300}.krow .rh{font-size:13px;color:var(--hv-dim)}
@@ -472,6 +488,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .cfhead .fl-lw{flex-direction:row;gap:3px}
 .dense .cfhead .fl-t{display:inline}
 .cockpit{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:start}
+.w2 .cockpit{grid-template-columns:minmax(0,1fr) 380px}
 .cmain{display:flex;flex-direction:column;gap:12px;min-width:0}
 .cfloor{border-radius:16px}
 .cfloor .fbody{padding:10px 12px 12px}
@@ -732,6 +749,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .section,.narrow .rows,.narrow .tile.row{min-width:0;max-width:100%}
 .narrow .tile.row .tstate{max-width:46%;white-space:normal;text-align:right;line-height:1.25;overflow-wrap:anywhere}
 .narrow .tile.row .tn{flex:1 1 0}
+.narrow .tile.row .tn>.tstate{max-width:100%;text-align:left;white-space:nowrap}
 .narrow .tile.row.lock .tstate{display:none}
 .narrow .ground{margin:0 -8px}
 /* Handy: Navigation passt immer in die Breite; bei vielen Einträgen nur Symbole, Beschriftung am aktiven Eintrag */
@@ -796,9 +814,12 @@ details[open]>summary.shead{padding-bottom:2px}
 /* Technik: Heizung und Wallbox */
 .tech{padding:12px 16px 14px;margin-bottom:16px}
 .dense .tech{padding:10px 12px 12px;margin-bottom:12px;border-radius:16px}
-.techh{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-dim);margin-bottom:10px}
+/* Kartentitel überall gleich (wie .shead .st, .qhead); Großbuchstaben nur für Etagen */
+.techh,.trt{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--hv-text)}
+.dense .techh,.dense .trt{font-size:14px}
+.techh{margin-bottom:10px}.trt{margin-right:auto}
 .techh ha-icon{--mdc-icon-size:17px;color:var(--hv-heat)}.wb .techh ha-icon{color:var(--hv-ok)}
-.techs{margin-left:auto;letter-spacing:0;text-transform:none;font-size:13px;color:var(--hv-text);font-variant-numeric:tabular-nums}
+.techs{margin-left:auto;font-weight:400;font-size:13px;color:var(--hv-text);font-variant-numeric:tabular-nums}
 @keyframes hvflame{0%,100%{box-shadow:0 0 0 0 rgba(255,120,50,.0)}50%{box-shadow:0 0 18px 2px rgba(255,120,50,.35)}}
 .pump{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-size:12.5px;color:var(--hv-dim);text-align:left}
 .pump span{display:flex;align-items:center;gap:4px}.pump ha-icon{--mdc-icon-size:16px}
@@ -819,8 +840,7 @@ details[open]>summary.shead{padding-bottom:2px}
 .trend{padding:12px 16px 10px;margin-bottom:16px}
 .dense .trend{padding:9px 12px 8px;margin-bottom:12px;border-radius:16px}
 .trh{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;margin-bottom:8px}
-.trt{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--hv-dim);margin-right:auto}
-.trt ha-icon{--mdc-icon-size:16px}
+.trt ha-icon{--mdc-icon-size:17px;color:var(--hv-dim)}
 .trc{position:relative;height:120px;margin:0 34px 18px;touch-action:pan-y;cursor:crosshair}
 .dense .trc{height:92px}
 .trc svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -870,10 +890,10 @@ details[open]>summary.shead{padding-bottom:2px}
 .narrow .engrid{grid-template-columns:minmax(0,1fr)}
 @media (max-width:1100px){.engrid{grid-template-columns:minmax(0,1fr)}}
 /* Wartungsplaner */
-.wgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:980px}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:980px}.wgrid.wpflege{max-width:none}
 .wgrid .section{margin-bottom:0}
 /* Große Monitore: Wartung ohne Höchstbreite, Aufgaben links, Batteriewechsel rechts; Automationen zweispaltig */
-.w2 .wgrid.wpflege{max-width:none;grid-template-columns:repeat(auto-fill,minmax(min(100%,720px),1fr))}
+.w2 .wgrid.wpflege{grid-template-columns:repeat(auto-fill,minmax(min(100%,720px),1fr))}
 .w2 .wgrid.wpflege.wzwei{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr}
 .w2 .wzwei>.wsec{grid-column:1}.w2 .wzwei>.wsec.batt{grid-column:2;grid-row:1/-1}
 .w2 .wgrid.wauto{max-width:none}.w2 .wauto>.ausearch{max-width:480px}
