@@ -1,11 +1,12 @@
 /* Haus Visualisierung – Bühne im Design „3D-Haus“: fertig gerendertes Bild (Außenansicht oder Etage) aus dem Hauspaket mit
- * Ebenen darüber: Licht je Raum (aufhellend, Stärke = Helligkeit der Lampen), Autos (nur, wenn sie da sind) und Schilder.
+ * Ebenen darüber: Licht je Raum (aufhellend, Stärke = Helligkeit der Lampen), Rollos (rollos.js), Autos (nur, wenn sie da sind) und Schilder.
  * Das Grundbild richtet sich nach dem Sonnenstand (Tag, Abend, Nacht). Geladen wird nur, was zu sehen ist: das Licht eines
  * Raums erst, wenn dort eine Lampe brennt. Dazu das Licht je Raum als ein Wert (raumLicht, setzeRaumLicht) für die
  * Lichtsäulen beider neuen Designs. */
 
 import { esc, icon, isOn, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { bildZu, paketBild, paketHaus, raumBereich } from "./hauspaket.js";
+import { lichtRest, rolloEbenen, rolloTippHTML, rolloWatch, updateRollos } from "./rollos.js";
 import { homeLoc, sunPos } from "./wetter.js";
 import { ALARMS } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
@@ -116,7 +117,7 @@ function updateRaumSchild(el, p) {
   el.setAttribute("aria-label", `${a.name}${t === null ? "" : `, ${NF1.format(t)} Grad`}${a.lights.length ? `, Licht ${an ? "an" : "aus"}` : ""}${auf ? ", Fenster oder Tür offen" : ""}`);
 }
 
-/** Bühne; o: { schilder (Räume und Autos), ohneTemp, raum(Bereich, Lage) für eigene Raumschilder ("" = keins),
+/** Bühne; o: { schilder (Räume und Autos), rolloTipp (Fenster führen zur Beschattung), ohneTemp, raum(Bereich, Lage) für eigene Raumschilder ("" = keins),
  *  unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
 function buehneHTML(p, key, o = {}) {
   useCss(STIL);
@@ -136,7 +137,7 @@ function buehneHTML(p, key, o = {}) {
   return `<div class="dzst" data-u="dzst" data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
     ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
-    ${o.unter || ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
+    ${rolloEbenen(p, a)}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
 
 /** Bild einsetzen, sobald es geladen ist; ein inzwischen überholtes Bild wird übergangen. */
@@ -151,7 +152,7 @@ const staerke = (pct, zeit) => (pct <= 0 ? 0 : (0.4 + (0.6 * pct) / 100) * (zeit
 
 function buehneWatch(el, p) {
   const ids = [...el.querySelectorAll("[data-bereich]")].flatMap((i) => (p._model.areas.get(i.dataset.bereich) || { lights: [] }).lights);
-  return ["sun.sun", ...new Set(ids), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
+  return ["sun.sun", ...new Set([...ids, ...rolloWatch(p, ansicht(p._layout, el.dataset.ansicht))]), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
 }
 function updateBuehne(el, p) {
   const h = p._hass, a = ansicht(p._layout, el.dataset.ansicht);
@@ -161,10 +162,11 @@ function updateBuehne(el, p) {
   setzeBild(p, el.querySelector(".grund"), bildZu(a.bilder, zeit));
   el.querySelectorAll(".licht").forEach((img) => {
     const area = p._model.areas.get(img.dataset.bereich), r = a.raeume.find((x) => x.id === img.dataset.id);
-    const s = area && r ? staerke(raumLicht(h, area).pct, zeit) : 0;
+    const s = area && r ? staerke(raumLicht(h, area).pct, zeit) * lichtRest(p, a, r.id) : 0;
     if (s) setzeBild(p, img, bildZu(r.licht.bilder, zeit));
     img.style.opacity = s;
   });
+  updateRollos(el, p, a, zeit, (img, name) => setzeBild(p, img, name));
   for (const x of a.autos || []) {
     const S = autoStand(p, x), img = el.querySelector(`img.auto[data-id="${x.id}"]`), sch = el.querySelector(`[data-auto="${x.id}"]`);
     if (img) { if (S.da) setzeBild(p, img, bildZu(x.ebene.bilder, zeit)); img.classList.toggle("weg", !S.da); }

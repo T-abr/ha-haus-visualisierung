@@ -283,7 +283,8 @@ DEFAULT_LAYOUT: dict = {
                   "floors": {}},
     # Hauspaket fürs Design „3D-Haus“: Kennung des hochgeladenen Pakets, Raum im Paket → Bereich,
     # Auto im Paket → {"soc": Ladestand, "da": zuhause?} – siehe hauspaket.py
-    "hauspaket": {"id": "", "raeume": {}, "autos": {}},
+    # Rollo im Paket → cover-Entität (ohne Angabe die Rollos des Raums)
+    "hauspaket": {"id": "", "raeume": {}, "autos": {}, "rollos": {}},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,

@@ -3,7 +3,7 @@
 Das Design „3D-Haus“ zeigt fertig gerenderte Bilder deines Hauses. Sie kommen als **Hauspaket** in die Visualisierung:
 eine ZIP-Datei mit den Bildern und einer Beschreibung `haus.json`, die sagt, wo auf den Bildern die Räume, Fenster,
 Kameras usw. liegen. Hochladen unter Einstellungen → Haus → Hauspaket, danach die Räume den Bereichen zuordnen und speichern.
-Bei den Autos lassen sich Ladestand und „zuhause“ (z. B. `device_tracker`) wählen; ohne Angabe steht das Auto immer da.
+Bei Räumen mit mehreren Rollos lässt sich je Fenster das passende wählen. Bei den Autos lassen sich Ladestand und „zuhause“ (z. B. `device_tracker`) wählen; ohne Angabe steht das Auto immer da.
 
 Das Paket zeigt dein echtes Haus. Es liegt nur in deinem Home Assistant (`/config/haus_visualisierung/hauspaket/`, also
 auch in dessen Sicherung) und ist nur für angemeldete Benutzer abrufbar. Bilder, Grundrisse und Kamerastandorte bitte
@@ -40,6 +40,8 @@ sind PNG, JPG (Endung `.jpg`) oder WebP, die Namen bestehen aus Buchstaben, Ziff
       "raeume": [],
       "autos": [{"id": "auto1", "name": "Auto", "x": 300, "y": 600,
                  "ebene": {"bilder": {"abend": "auto1.webp"}, "x": 200, "y": 520, "w": 220, "h": 130}}],
+      "rollos": [{"id": "wohnen", "name": "Wohnzimmer", "raum": "wohnen", "ecken": [[500, 440], [560, 442], [560, 520], [500, 518]],
+                  "ebene": {"bilder": {"tag": "rollo-wohnen-tag.webp", "abend": "rollo-wohnen-abend.webp"}, "x": 496, "y": 436, "w": 68, "h": 88}}],
       "punkte": [{"art": "fenster", "name": "Fenster vorn", "raum": "wohnen", "x": 520, "y": 480},
                  {"art": "kamera", "name": "Einfahrt", "x": 700, "y": 300, "blick": [[700, 300], [500, 700], [900, 700]]}]
     }
@@ -65,6 +67,7 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `aussen` | Außenansichten: `wand` (Übersicht), `handy` (am Handy für Übersicht, Energie und Sicherheit), `energie`, `sicherheit`; alle freiwillig. Fehlt `energie`, nimmt die Seite `wand`; fehlt `sicherheit`, erscheint sie im Aufbau von „Dunkel“ |
 | `aussen.*.raeume` | wie bei den Etagen, z. B. Fenster eines Raums mit seinem Licht |
 | `aussen.*.autos` | Autos als eigene, durchsichtige Ebene (`ebene`), damit sie nur zu sehen sind, wenn sie da sind |
+| `aussen.*.rollos` | Fenster mit Rollo, freiwillig: `ecken` der Fensteröffnung in der Reihenfolge oben links, oben rechts, unten rechts, unten links; `raum` ist ein Raum des Pakets. `ebene` ist das Bild mit ganz geschlossenem Rollo (deckend), gezeigt wird davon von oben so viel, wie das Rollo unten ist. Ohne `ebene` zeichnet die Visualisierung Lamellen. Im Grundbild sollten die Rollos ganz offen sein |
 | `aussen.*.punkte` | Stellen am Haus: `art` ist `fenster`, `tuer`, `tor`, `kamera`, `pv`, `akku`, `wallbox`, `speicher`, `haus` oder `licht`; `raum` freiwillig |
 | `aussen.*.punkte[].blick` | nur bei `kamera`, freiwillig: Blickfeld als Vieleck |
 
