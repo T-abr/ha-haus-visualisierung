@@ -38,6 +38,15 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .rail .grow{flex:1}
 .main{position:relative;z-index:1;flex:1;overflow-y:auto;overflow-x:hidden;padding:22px 28px 48px}
 .wrap{width:100%;margin:0}
+/* Niedriges Fenster am Computer: Leiste enger; „Einstellungen“ bleibt unten immer erreichbar */
+.app:not(.narrow) .rail:not(.wnav) .nend{position:sticky;bottom:-12px;z-index:1;flex:none;background:#121826}
+.app:not(.narrow) .rail:not(.wnav) .nend.active{background:#2a3040}
+@media (max-height:980px){
+.app:not(.narrow):not(.dense) .rail:not(.wnav){gap:1px;padding-top:8px}
+.app:not(.narrow):not(.dense) .rail:not(.wnav) .nav{padding:6px 0 5px;gap:2px}
+.app:not(.narrow) .rail:not(.wnav) .logo{margin-bottom:4px}.app:not(.narrow) .rail:not(.wnav) .logo svg{width:32px;height:32px}
+.app:not(.narrow) .rail:not(.wnav) hr{margin:4px 0}
+}
 /* Kopfzeile */
 .top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
 .menu{display:none;width:40px;height:40px;border-radius:12px;align-items:center;justify-content:center;background:var(--hv-surface)}
@@ -63,6 +72,10 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .chip.warm .ic{background:rgba(255,196,87,.2);color:var(--hv-warm)}.chip.alert .ic{background:rgba(255,107,91,.2);color:var(--hv-alert)}
 .chip.ok .ic{background:rgba(79,209,139,.18);color:var(--hv-ok)}.chip.heat .ic{background:rgba(255,138,61,.2);color:var(--hv-heat)}
 .chip.dim{color:var(--hv-dim)}
+/* Handy, „Komfort“: Auffälliges oben, der Rest in einer Zeile zum Wischen */
+.chips.auf{margin:14px 0 8px}.chips.auf .chip.ok{display:none}
+.chips.wisch{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px 14px 0;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.chips.wisch .chip{flex:none}
 .chip.alert{border-color:rgba(255,107,91,.35)}
 /* Hausschnitt */
 .house{position:relative;margin:0 auto}
@@ -539,8 +552,8 @@ details[open]>summary.shead{padding-bottom:2px}
 .ract{position:relative;font-size:12px;color:var(--hv-dim);margin-top:4px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .room.lit .ract{color:#ffe2a8}
 .secttitle .gc{font-size:12px;font-weight:400;color:var(--hv-dim)}
-.calm{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:16px}
-.calm ha-icon{--mdc-icon-size:30px;color:var(--hv-cool)}.calm b{display:block;font-size:17px;font-weight:500}.calm small{color:var(--hv-dim);font-size:13px}
+.glass.calm{display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:16px}
+.glass.calm ha-icon{--mdc-icon-size:30px;color:var(--hv-cool)}.glass.calm b{display:block;font-size:17px;font-weight:500}.glass.calm small{color:var(--hv-dim);font-size:13px}
 .fcalm{border-radius:16px;padding:6px 12px}
 .crow2{display:flex;align-items:center;gap:12px;padding:6px 0}
 .crow2+.crow2{border-top:1px solid var(--hv-line)}

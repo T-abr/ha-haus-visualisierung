@@ -77,7 +77,7 @@ function navHTML(h, L, model, isAdmin, o) {
   const on = (e) => (e.act === "link" ? o.isLink(e.path) : o.active === e.key);
   const btn = (e) => {
     const i = fixed.indexOf(e.key);
-    return `<button class="nav${on(e) ? " active" : ""}${i < 0 ? " nmore" : ""}${navHidden(L, e.key) ? " nhide" : ""}" ${i >= 0 ? `style="--o:${i}" ` : ""}${attrs(e)} title="${esc(e.title)}">${icon(e.icon)}${o.badge(e.key)}<span>${esc(e.title)}</span></button>`;
+    return `<button class="nav${on(e) ? " active" : ""}${i < 0 ? " nmore" : ""}${navHidden(L, e.key) ? " nhide" : ""}${e.end ? " nend" : ""}" ${i >= 0 ? `style="--o:${i}" ` : ""}${attrs(e)} title="${esc(e.title)}">${icon(e.icon)}${o.badge(e.key)}<span>${esc(e.title)}</span></button>`;
   };
   const G = desktopGroups(entries, L);
   const main = [...entries.filter((e) => e.key === "overview"), ...G.pages].map(btn).join("");

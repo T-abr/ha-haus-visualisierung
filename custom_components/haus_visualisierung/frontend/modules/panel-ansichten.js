@@ -3,7 +3,7 @@
 
 import { dom, entName, esc, icon, isDense, isOn, num } from "./grundlagen.js";
 import { GROUPS } from "./modell.js";
-import { etagenHTML, isBigRoom, langCls, p2HTML, roomChipHTML, roomRowHTML, roomTileHTML, rowHTML, tileHTML, wrapIf } from "./bausteine.js";
+import { etagenHTML, isBigRoom, langCls, p2HTML, ptabsHTML, roomChipHTML, roomRowHTML, roomTileHTML, rowHTML, tileHTML, wrapIf } from "./bausteine.js";
 import { focusRooms } from "./aktualisierer.js";
 import { alertsCardHTML } from "./warnungen.js";
 import { trendCardHTML } from "./verlauf.js";
@@ -93,9 +93,15 @@ const AnsichtenMixin = (Base) => class extends Base {
     }
   }
 
+  /** Status-Chips. Handy, Darstellung „Komfort“: Auffälliges immer sichtbar, der Rest in einer Zeile zum Wischen */
   _chips() {
     const spec = [["alerts", "alarme"], ["lights", "licht"], ["contacts", "sicherheit"], ["covers", "beschattung"], ["temp", "klima"], ["heat", "klima"], ["batt", "batterien"], ["unav", ""]];
-    return `<div class="chips">${spec.map(([k, to]) => `<button class="chip" data-u="chip" data-k="${k}" data-act="go" data-to="${to}"><span class="ic">${icon("mdi:circle")}</span><span class="ct"></span></button>`).join("")}</div>`;
+    const chip = ([k, to]) => `<button class="chip" data-u="chip" data-k="${k}" data-act="go" data-to="${to}"><span class="ic">${icon("mdi:circle")}</span><span class="ct"></span></button>`;
+    if (this._isNarrow && !isDense(this._layout)) {
+      const oben = ["alerts", "contacts", "batt"], teil = (f) => spec.filter(([k]) => oben.includes(k) === f).map(chip).join("");
+      return `<div class="chips auf">${teil(true)}</div><div class="chips wisch">${teil(false)}</div>`;
+    }
+    return `<div class="chips">${spec.map(chip).join("")}</div>`;
   }
 
   /* ---------- Übersicht: Hausschnitt ---------- */
@@ -242,8 +248,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
-    let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climKindTog()}</div>
-      ${this._climCards()}`;
+    let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climRaeume() ? this._climKindTog() : ""}</div>`;
     // Thermostate stehen in der Raumkachel (Soll − / +), nicht mehr als eigene Blöcke darunter
     let raeume = "";
     for (const f of m.floors) {
@@ -251,7 +256,18 @@ const AnsichtenMixin = (Base) => class extends Base {
       if (!list.length) continue;
       raeume += `<div class="fhead">${esc(f.name)}<span class="sp"></span></div><div class="rooms" style="padding:0">${list.map((a) => roomTileHTML(a, true, { spark: tr && !!(k === "h" ? a.humId : a.tempId), kind: k, dp: true, clim: h })).join("")}</div>`;
     }
-    return out + p2HTML([{ html: vent, r: true }, { html: raeume, x: true }, { html: haCardHTML(), r: true }], "breit");
+    return out + this._climBody(vent, raeume);
+  }
+  /** Reiter der Klimaseite am Handy: Räume sichtbar? (nur dort gehört die Auswahl „Verlauf je Raum“ hin) */
+  _climRaeume() { return !this._isNarrow || ((this._ptab || {}).klima || "raeume") === "raeume"; }
+  /** Inhalt der Klimaseite: am Handy Reiter, sonst Verläufe oben, darunter Räume neben Luft, Lüftung und Heizungs-Analyse */
+  _climBody(vent, raeume) {
+    const cards = this._climCards(), ha = haCardHTML();
+    return ptabsHTML(this, "klima", [
+      { k: "raeume", t: "Räume", i: "mdi:floor-plan", html: raeume },
+      { k: "verlauf", t: "Verlauf", i: "mdi:chart-line", html: cards },
+      { k: "luft", t: "Luft & Heizung", i: "mdi:air-filter", html: vent + ha },
+    ]) || cards + p2HTML([{ html: vent, r: true }, { html: raeume, x: true }, { html: ha, r: true }], "breit");
   }
 
   /* ---------- Energie ---------- */
@@ -262,14 +278,19 @@ const AnsichtenMixin = (Base) => class extends Base {
     const L = this._layout, T = this._model.tech || {};
     const solar = activeLinks(this._hass, L).find((l) => l.path && /(solar|pv|energ)/i.test(`${l.path} ${l.title}`));
     const tr = L.show_trends !== false;
-    return `<div class="ptitle"><h1>Energie</h1><span class="psub ensub"><span class="ct"></span></span><span class="sp"></span>
-      ${svJumpsHTML(this._hass) || (solar ? `<button class="pbtn" data-act="link" data-path="${esc(solar.path)}">${icon(solar.icon || "mdi:solar-power-variant")}${esc(solar.title)}</button>` : "")}</div>
-      <div class="engrid">${energyFlowHTML(c)}${enDayHTML(tr)}</div>
-      <div class="pcards">${enPriceCard(c, this._model.price)}
-      ${tr ? `<div class="voll">${enTrendHTML(c)}</div>` : ""}
-      ${ewCardHTML()}
-      ${wrapIf("pstapel", wc + (T.wb ? wbCardHTML(this._model.areas.get(T.wb.area) || { id: "" }) : ""))}
-      ${tr ? rbCard(this) : ""}</div>`;
+    const head = `<div class="ptitle"><h1>Energie</h1><span class="psub ensub"><span class="ct"></span></span><span class="sp"></span>
+      ${svJumpsHTML(this._hass) || (solar ? `<button class="pbtn" data-act="link" data-path="${esc(solar.path)}">${icon(solar.icon || "mdi:solar-power-variant")}${esc(solar.title)}</button>` : "")}</div>`;
+    const flow = `<div class="engrid">${energyFlowHTML(c)}${enDayHTML(tr)}</div>`, price = enPriceCard(c, this._model.price), base = ewCardHTML(), back = tr ? rbCard(this) : "";
+    const trend = tr ? `<div class="voll">${enTrendHTML(c)}</div>` : "";
+    const wb = T.wb ? wbCardHTML(this._model.areas.get(T.wb.area) || { id: "" }) : "";
+    // Handy: Reiter statt einer langen Seite
+    const tabs = ptabsHTML(this, "energie", [
+      { k: "jetzt", t: "Jetzt", i: "mdi:lightning-bolt", html: `${flow}<div class="pcards">${trend}${wrapIf("voll", wb)}</div>` },
+      { k: "kosten", t: "Kosten", i: "mdi:currency-eur", html: wrapIf("pcards", price + base + (wc || "")) },
+      { k: "rueck", t: "Rückblick", i: "mdi:calendar-month-outline", html: wrapIf("pcards", back) },
+    ]);
+    return head + (tabs || `${flow}
+      <div class="pcards">${price}${trend}${base}${wrapIf("pstapel", (wc || "") + wb)}${back}</div>`);
   }
 
   _vSecurity() {

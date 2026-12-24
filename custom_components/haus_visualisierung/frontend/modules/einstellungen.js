@@ -185,7 +185,7 @@ function placeTip(t) {
   const r = t.getBoundingClientRect(), w = pop.offsetWidth, hgt = pop.offsetHeight;
   const x = Math.max(box.left + 8, Math.min(r.left - 10, box.right - w - 8));
   // Unten begrenzen Bildschirm, Bereich und die Speichern-Leiste (am Handy über der Leiste unten)
-  const bar = t.getRootNode().querySelector(".savebar"), bot = Math.min(box.bottom, innerHeight, bar ? bar.getBoundingClientRect().top : innerHeight);
+  const bar = t.getRootNode().querySelector(".savebar.dirty"), bot = Math.min(box.bottom, innerHeight, bar ? bar.getBoundingClientRect().top : innerHeight);
   const below = r.bottom + 6 + hgt <= bot - 8 || r.top - 6 - hgt < Math.max(box.top, 0);
   pop.style.left = `${Math.round(x - r.left)}px`;
   pop.style.top = `${Math.round(below ? r.height + 6 : -hgt - 6)}px`;
@@ -270,6 +270,14 @@ function markDirty(p, tabDirty) {
   useCss(STIL);
   const root = p.shadowRoot;
   root.querySelectorAll(".set[data-sk], .snav[data-sk]").forEach((s) => s.classList.toggle("dirty", secDirty(p, s.dataset.sk)));
+  // Speichern-Leiste erscheint mit der ersten Änderung und nennt die Bereiche
+  const bar = root.querySelector(".savebar");
+  if (bar) {
+    bar.classList.toggle("dirty", !!p._dirtySettings);
+    const alt = bar.querySelector(".where"), neu = p._dirtySettings ? p._dirtyWhere() : "";
+    if (alt) alt.remove();
+    if (neu) bar.querySelector(".msg").insertAdjacentHTML("afterend", neu);
+  }
   if (tabDirty) root.querySelectorAll(".stab[data-tab]").forEach((b) => b.classList.toggle("dirty", tabDirty(b.dataset.tab)));
 }
 

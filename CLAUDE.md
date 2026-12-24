@@ -132,7 +132,10 @@ Frontend (`frontend/`):
 - Stile: `stile.js` nur Gemeinsames (Rahmen, Navigation, Kacheln, Räume, Übersicht, Warnungen, Handy). CSS einer Seite oder
   Karte steht im Modul selbst (`const STIL = defCss("<modul>", …)`) und kommt erst per `useCss(STIL)` in Funktionen, die
   HTML bauen, in die Seite (bleibt danach drin). Neue Klassen, die nur ein Modul nutzt, dorthin, nicht in `stile.js`.
-- Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP legt `.js.gz` daneben.
+- Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP enthält das Frontend
+  zusammengefasst (`scripts/buendeln.py`) mit `.js.gz` daneben; eigene Dateien über `FRONTEND` aus `version.js` ansprechen, nicht relativ zu `import.meta.url`.
+- Lange Seiten am Handy: Reiter über `ptabsHTML` (`bausteine.js`; Energie, Klima), gebaut wird nur der gewählte. Speichern-Leiste
+  der Einstellungen nur bei Änderungen: nach jeder Änderung ohne Neuaufbau `markDirty` aufrufen.
 
 Tests: `tests/backend/` (pytest mit echter HA-Instanz), `tests/interact.py` (Playwright gegen `tests/harness/`
 mit `mock-hass.js`/`mock-alerts.js`), `tests/perf/`. CI: `.github/workflows/tests.yml` prüft immer alles,

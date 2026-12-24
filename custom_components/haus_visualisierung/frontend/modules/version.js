@@ -2,5 +2,8 @@
 
 const VERSION = "5.4.3";
 const DOMAIN = "haus_visualisierung";
+/** Adresse des Ordners frontend/ – auch im Release, wo die Module zusammengefasst an anderer Stelle liegen (scripts/buendeln.py).
+ *  Immer hierüber auf eigene Dateien verweisen, nicht relativ zu import.meta.url. */
+const FRONTEND = new URL(import.meta.url.replace(/[?#].*$/, "").replace(/(modules\/)?[^/]*$/, ""));
 
-export { DOMAIN, VERSION };
+export { DOMAIN, FRONTEND, VERSION };

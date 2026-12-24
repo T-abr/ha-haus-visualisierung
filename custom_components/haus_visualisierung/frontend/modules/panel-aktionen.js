@@ -69,6 +69,13 @@ const AktionenMixin = (Base) => class extends Base {
       case "ew-day": { const card = t.closest('[data-u="grundlast"]'); if (card) ewDay(card, this, t.dataset.d); return; }
       case "rb-month": { const card = t.closest('[data-u="rback"]'); if (card) rbShift(card, this, Number(t.dataset.d) || 0); return; }
       case "clim-kind": this._ck = t.dataset.k === "h" ? "h" : "t"; try { localStorage.setItem("hv-clim-kind", this._ck); } catch (err) { /* egal */ } this._render(); return;
+      case "ptab": {
+        // Reiter einer langen Seite am Handy (Energie, Klima)
+        this._ptab = { ...(this._ptab || {}), [t.dataset.view]: t.dataset.k };
+        this._render();
+        this.shadowRoot.querySelector(".main").scrollTop = 0;
+        return;
+      }
       case "nav": this._go(t.dataset.to); return;
       case "link": navSheet(this.shadowRoot, false); this._openLink(t.dataset.path); return;
       case "nav-raw": this._navigate(t.dataset.path); return;

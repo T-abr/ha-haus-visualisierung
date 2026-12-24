@@ -74,10 +74,11 @@ const STIL = defCss("panel-einstellungen", `
 .tml{display:flex;flex-direction:column;gap:3px}
 .tml small{font-size:12px;color:var(--hv-dim)}
 .savebar{position:sticky;bottom:12px;display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:12px 16px;margin-top:8px;z-index:3}
+/* Nur bei offenen Änderungen sichtbar (Klasse dirty, siehe markDirty) */
+.savebar:not(.dirty){display:none}
 .savebar .msg{flex:1;color:var(--hv-dim);font-size:13px}
 .savebar .where{flex:1;min-width:0;color:var(--hv-dim);font-size:12px}
 .savebar.dirty .msg{flex:0 1 auto;color:var(--hv-text);font-weight:600}
-.savebar .pbtn:disabled{opacity:.45;cursor:default}
 /* ====== Eingebettete Panels ====== */
 .lmode{width:auto;min-width:150px}
 /* Schmal (Handy, kleines Tablet) */
@@ -230,8 +231,8 @@ const EinstellungenMixin = (Base) => class extends Base {
           ${pre}${cur ? cur.html : ""}
         </div>
       </div>
-      <div class="savebar glass${this._dirtySettings ? " dirty" : ""}"><span class="msg">${this._dirtySettings ? "Ungespeicherte Änderungen" : "Alles gespeichert"}</span>${this._dirtySettings ? this._dirtyWhere() : ""}
-        <button class="pbtn" data-act="s-reset"${this._dirtySettings ? "" : " disabled"}>${icon("mdi:undo")}Verwerfen</button>
+      <div class="savebar glass${this._dirtySettings ? " dirty" : ""}"><span class="msg">Ungespeicherte Änderungen</span>${this._dirtySettings ? this._dirtyWhere() : ""}
+        <button class="pbtn" data-act="s-reset">${icon("mdi:undo")}Verwerfen</button>
         <button class="pbtn primary" data-act="s-save">${icon("mdi:content-save")}Speichern</button></div>`;
   }
 
@@ -1219,8 +1220,6 @@ const EinstellungenMixin = (Base) => class extends Base {
       const v = String(t.value || "").trim();
       if (v) M[eid] = color ? v.toLowerCase() : v.slice(0, 40); else delete M[eid];
       this._dirtySettings = true;
-      const msg = this.shadowRoot.querySelector(".savebar .msg");
-      if (msg) msg.textContent = "Ungespeicherte Änderungen";
       markDirty(this, (k) => this._tabDirty(k));
       return;
     }
@@ -1228,8 +1227,6 @@ const EinstellungenMixin = (Base) => class extends Base {
       const redraw = displayInput(this._draft, t, this._layout.displays);
       this._dirtySettings = true;
       if (redraw) { this._rerenderSettings(); return; }
-      const msg = this.shadowRoot.querySelector(".savebar .msg");
-      if (msg) msg.textContent = "Ungespeicherte Änderungen";
       markDirty(this, (k) => this._tabDirty(k));
       return;
     }
@@ -1244,8 +1241,6 @@ const EinstellungenMixin = (Base) => class extends Base {
       const v = String(t.value || "").trim().slice(0, 30);
       if (v) N[t.dataset.wbMode] = v; else delete N[t.dataset.wbMode];
       this._dirtySettings = true;
-      const msg = this.shadowRoot.querySelector(".savebar .msg");
-      if (msg) msg.textContent = "Ungespeicherte Änderungen";
       markDirty(this, (k) => this._tabDirty(k));
       return;
     }
@@ -1274,8 +1269,6 @@ const EinstellungenMixin = (Base) => class extends Base {
       const S = this._draft.shading = { ...(this._draft.shading || {}) }, F = S.facing = { ...(S.facing || {}) };
       if (t.value) F[t.dataset.shadeFace] = t.value; else delete F[t.dataset.shadeFace];
       this._dirtySettings = true;
-      const msg = this.shadowRoot.querySelector(".savebar .msg");
-      if (msg) msg.textContent = "Ungespeicherte Änderungen";
       markDirty(this, (k) => this._tabDirty(k));
       return;
     }
@@ -1304,8 +1297,6 @@ const EinstellungenMixin = (Base) => class extends Base {
       }
     }
     if ((/^(heating|wallbox)\./.test(t.dataset.set) && e.type === "change" && !/\.manual\./.test(t.dataset.set)) || (/^displays\.\d+\.saver$/.test(t.dataset.set) && e.type === "change") || (/^displays\.\d+\.custom\.\d+\.(icon|tiles\.\d+\.(icon|entity))$/.test(t.dataset.set) && e.type === "change") || /^alerts\.rules\.\d+\.op$/.test(t.dataset.set) || /^alarm_actions\.\d+\.type$/.test(t.dataset.set) || (/^presence_sim\.(tv_light|behind_covers)$/.test(t.dataset.set) && e.type === "change") || (t.dataset.set === "doorbell.lock" && e.type === "change") || (/^maintenance\.tasks\.\d+\.(mode|sensor)$/.test(t.dataset.set) && e.type === "change")) { this._rerenderSettings(); return; }
-    const msg = this.shadowRoot.querySelector(".savebar .msg");
-    if (msg) msg.textContent = "Ungespeicherte Änderungen";
     markDirty(this, (k) => this._tabDirty(k));
   }
 };

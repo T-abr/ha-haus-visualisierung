@@ -99,6 +99,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 
 - **Klimaseite** mit Haus-Durchschnitt und Außentemperatur über 24 Stunden, eine Woche, einen Monat oder ein Jahr
   sowie einem Verlauf je Raum, umschaltbar zwischen Temperatur und Feuchte.
+  Am Handy ist die Seite in Reiter geteilt: Räume, Verlauf, Luft & Heizung.
 - **Luftfeuchte und Taupunkt:** Wohlfühlbereich 40–60 %, feuchtester und trockenster Raum, Taupunkt innen, außen und
   je Raum.
 - **Warnung „Schimmelrisiko – jetzt lüften“** ab 65 % Raumfeuchte für mindestens 30 Minuten; kurzes Duschen oder
@@ -129,6 +130,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Energie-Seite:** Energiefluss mit PV, Netz, Speicher, Wallbox und Haus, Autarkie und Eigenverbrauch jetzt und
   heute, Leistung der letzten 24 Stunden, Energie je Tag für Woche und Monat bzw. je Monat fürs Jahr. Ein Tipp aufs
   Dach der Übersicht öffnet die Seite.
+  Am Handy gibt es die Reiter Jetzt, Kosten und Rückblick.
 - **Mehrere PV-Anlagen und Akkus:** bis zu 3 PV-Anlagen (oben in einer Reihe) und 3 Akkus (rechts untereinander), je mit
   eigenem Knoten, Namen und eigener Linie zum Haus. Kopfzeile, Bilanz, Verlauf, berechneter Hausverbrauch, Wanddisplay
   und Energiewacht rechnen mit der Summe; der Gesamt-Ladestand ist nach Kapazität gewichtet (sonst Mittelwert).

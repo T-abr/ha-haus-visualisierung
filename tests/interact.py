@@ -7,6 +7,7 @@
 Jeder Abschnitt ist eine Funktion mit @gruppe("…") und beginnt mit pg.goto(…), damit er auch allein
 läuft. Welche Gruppen zu geänderten Dateien gehören, wählt tests/changed.py aus.
 """
+import os
 import re
 import sys
 from pathlib import Path
@@ -58,6 +59,11 @@ def auf(pg):
         if not zu.count():
             break
         zu.first.evaluate("e => e.click()")
+
+
+def reiter(seite, k):
+    """Reiter einer langen Seite am Handy wählen (Energie: jetzt, kosten, rueck; Klima: raeume, verlauf, luft)."""
+    seite.locator(f'{P} .ptab[data-k="{k}"]').click(); seite.wait_for_timeout(400)
 
 
 def drag(handle, target, after=False, steps=12):
@@ -1013,6 +1019,49 @@ def handy_navigation():
     check("NV: am Computer alle Einträge links, kein Mehr", not mp.locator(f"{P} .nmehr").is_visible() and mp.locator(f"{P} .rail .nav[data-to=beschattung]").is_visible() and mp.locator(f"{P} .rail .nav[data-to=einstellungen]").is_visible())
     ctx.close()
 
+@gruppe("handy")
+def handy_reiter():
+    # ---------- Lange Seiten am Handy in Reiter geteilt, Status-Chips in „Komfort“ verdichtet ----------
+    hoehe = f"(() => {{ const m = {PP}.shadowRoot.querySelector('.main'); return m.scrollHeight / m.clientHeight; }})()"
+    mp = b.new_page(viewport={"width": 390, "height": 844}); mp.on("pageerror", lambda e: errs.append(str(e)))
+    for art, q in (("Kompakt", dense + "?"), ("Komfort", base + "&")):
+        mp.goto(q + "wasser&lueftung&view=energie"); mp.wait_for_timeout(700)
+        ptabs = mp.locator(f"{P} .ptab")
+        check(f"HR: {art} – Energie mit Jetzt, Kosten, Rückblick", ptabs.all_inner_texts() == ["Jetzt", "Kosten", "Rückblick"]
+              and mp.locator(f"{P} .eflow").count() == 1 and mp.locator(f"{P} .enprice").count() == 0 and mp.evaluate(hoehe) < 2.6)
+        reiter(mp, "kosten")
+        check(f"HR: {art} – Kosten zeigt Strompreis und Wasser, nicht den Fluss", mp.locator(f"{P} .enprice").count() == 1 and mp.locator(f"{P} .wcard").count() == 1 and mp.locator(f"{P} .eflow").count() == 0)
+        mp.evaluate(f"{PP}._go('licht')"); mp.wait_for_timeout(200); mp.evaluate(f"{PP}._go('energie')"); mp.wait_for_timeout(300)
+        check(f"HR: {art} – Reiter bleibt beim Zurückkehren gewählt", mp.locator(f"{P} .ptab.on").inner_text() == "Kosten")
+        mp.goto(q + "lueftung&view=klima"); mp.wait_for_timeout(700)
+        check(f"HR: {art} – Klima beginnt mit den Räumen", mp.locator(f"{P} .ptab.on").inner_text() == "Räume" and mp.locator(f"{P} .ctrend").count() == 0 and mp.locator(f"{P} .cktog").count() == 1)
+        reiter(mp, "luft")
+        check(f"HR: {art} – Luft & Heizung", mp.locator(f"{P} .lv").count() == 1 and mp.locator(f"{P} .hacard").count() == 1 and mp.locator(f"{P} .cktog").count() == 0 and mp.evaluate(WIDE) == [])
+    # Drehen bzw. Verbreitern: ganze Seite ohne Reiter
+    mp.set_viewport_size({"width": 1100, "height": 844}); mp.wait_for_timeout(500)
+    check("HR: breit ohne Reiter, alles auf einer Seite", mp.locator(f"{P} .ptab").count() == 0 and mp.locator(f"{P} .ctrend").count() == 2 and mp.locator(f"{P} .lv").count() == 1)
+    mp.set_viewport_size({"width": 390, "height": 844})
+    mp.goto(base + "&warnregeln"); mp.wait_for_timeout(700)
+    oben = mp.evaluate(f"""(() => {{ const R = {PP}.shadowRoot, v = (s) => [...R.querySelectorAll(s + ' .chip')].filter((c) => c.offsetParent).map((c) => c.getBoundingClientRect());
+      const w = v('.chips.wisch'); return {{ auf: v('.chips.auf').every((r) => r.right <= 390), zeile: new Set(w.map((r) => Math.round(r.top))).size, n: w.length, hoch: Math.max(...w.map((r) => r.height)) }}; }})()""")
+    check("HR: Komfort – Warnungen ganz sichtbar, übrige Chips in einer Zeile", oben["auf"] and oben["zeile"] == 1 and oben["n"] >= 3 and oben["hoch"] < 50
+          and mp.evaluate(f"(() => {{ const m = {PP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth; }})()"))
+    mp.close()
+
+
+@gruppe("navigation")
+def leiste_niedriges_fenster():
+    # ---------- Niedriges Fenster am Computer: „Einstellungen“ bleibt in der Leiste erreichbar ----------
+    for q in (base + "&lueftung", dense + "?lueftung"):
+        for hoch in (900, 700, 500):
+            pg.set_viewport_size({"width": 1440, "height": hoch}); pg.goto(q); pg.wait_for_timeout(500)
+            r = pg.locator(f"{P} .nav.nend").bounding_box()
+            check(f"NL: {hoch} px – Einstellungen sichtbar", r is not None and r["y"] >= 0 and r["y"] + r["height"] <= hoch)
+    pg.set_viewport_size({"width": 1440, "height": 900}); pg.goto(base + "&lueftung"); pg.wait_for_timeout(500)
+    check("NL: 900 px – alle Einträge passen ohne Scrollen", pg.evaluate(f"(() => {{ const r = {PP}.shadowRoot.querySelector('.rail'); return r.scrollHeight <= r.clientHeight; }})()"))
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+
+
 @gruppe("navigation")
 def wandpanel_navigation():
     # ---------- Wandpanel: eigene feste Seiten links (nav_wall), übrige im Blatt „Mehr“ rechts daneben, „Ruhe“ immer sichtbar ----------
@@ -1559,15 +1608,21 @@ def einstellungen_speichern():
     leg = pg.locator(f"{P} .mlegend")
     check("SP: Legende der Hausmodi über den Regeln (Handy hat keine Tooltips)", leg.count() >= 1 and all(t in leg.first.inner_text() for t in ("Zuhause", "Nacht", "Abwesend", "Urlaub")))
     check("SP: Hausmodus-Symbole tragen ihren Namen", pg.locator(f'{P} .mchip[data-path="alerts.modes.contacts"][data-m=nacht]').get_attribute("aria-label") == "Nacht")
-    check("SP: ohne Änderungen ist „Verwerfen“ gesperrt", pg.locator(f"{P} [data-act=s-reset]").is_disabled())
+    check("SP: ohne Änderungen keine Speichern-Leiste", pg.locator(f"{P} .savebar").is_hidden())
     pg.locator(f'{P} .mchip[data-path="alerts.modes.contacts"][data-m=nacht]').click(); pg.wait_for_timeout(200)
-    check("SP: Leiste nennt den Bereich mit offenen Änderungen", "Sicherheit" in pg.locator(f"{P} .savebar .where").inner_text() and not pg.locator(f"{P} [data-act=s-reset]").is_disabled())
+    check("SP: Leiste nennt den Bereich mit offenen Änderungen", "Sicherheit" in pg.locator(f"{P} .savebar .where").inner_text() and pg.locator(f"{P} [data-act=s-reset]").is_visible())
     # Ein anderes Gerät speichert inzwischen etwas, das hier nicht geändert wurde
     pg.evaluate("window.__api.hass.callWS({ type: 'x/save', changes: [{ path: ['camera_interval'], value: 42 }] })"); pg.wait_for_timeout(200)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout)")
     check("SP: Speichern schickt nur Geändertes – Wert des anderen Geräts bleibt", saved["camera_interval"] == 42 and saved["alerts"]["modes"]["contacts"] == ["zuhause", "abwesend", "urlaub"])
-    check("SP: danach alles gespeichert", pg.locator(f"{P} .savebar .msg").inner_text() == "Alles gespeichert" and pg.locator(f"{P} .savebar .where").count() == 0)
+    check("SP: danach alles gespeichert", pg.locator(f"{P} .savebar").is_hidden() and pg.locator(f"{P} .savebar .where").count() == 0)
+    # Textfeld ohne Neuaufbau: Leiste erscheint schon beim Tippen und nennt den Bereich, Verwerfen blendet sie wieder aus
+    pg.locator(f'{P} [data-set="battery_critical"]').fill("12"); pg.wait_for_timeout(150)
+    check("SP: Leiste erscheint beim Tippen", pg.locator(f"{P} .savebar").is_visible() and "Sicherheit" in pg.locator(f"{P} .savebar .where").inner_text())
+    pg.locator(f"{P} [data-act=s-reset]").click(); pg.wait_for_timeout(300)
+    check("SP: Verwerfen blendet die Leiste aus", pg.locator(f"{P} .savebar").is_hidden())
+    pg.locator(f'{P} .mchip[data-path="alerts.modes.contacts"][data-m=nacht]').click(); pg.wait_for_timeout(200)
     # Handy: Leiste klebt direkt über der Navigation, nicht mitten im Bild, und verdeckt das Ende des Abschnitts nicht
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
     lage = pg.evaluate(f"""(() => {{ const s = {PP}.shadowRoot, b = s.querySelector('.savebar').getBoundingClientRect(),
@@ -2374,7 +2429,7 @@ def klima_feuchte():
     saved = [x for x in pg.evaluate("window.__api.log") if x[0] == "ws"]
     check("SR: gespeicherte Grenze gilt im Diagramm", pg.evaluate(f"{PP}._layout.alerts.mold_hum") == 70 and pg.locator(f"{P} .ctrend.k-h .ctlimt").inner_text() == "Schimmel ab 70 %")
     # Handy
-    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(400)
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(400); reiter(pg, "verlauf")
     ov = pg.evaluate(f"(() => {{ const r = {R}; const m = r.querySelector('.main') || r.querySelector('.content') || document.documentElement; return [...r.querySelectorAll('.ctrend, .cktog, .ktable')].some(e => e.getBoundingClientRect().right > 391); }})()")
     check("KF: Handy 390 px – beide Karten und Umschalter ohne Überbreite", not ov and pg.locator(f"{P} .ctrend").count() == 2)
     pg.set_viewport_size({"width": 1440, "height": 1000})
@@ -2433,7 +2488,7 @@ def klima_zeitraum():
     ch.locator('[data-act=range][data-r="1"]').click(); pg.wait_for_timeout(300)
     check("KZ: zurück auf 24 h – Kurven wieder da", "Luftfeuchte 24 h" in ch.locator(".trt").text_content() and "nodata" not in ch.get_attribute("class")
           and all(n > 200 for n in pg.evaluate(f"[...{R}.querySelectorAll('.ctrend.k-h .ctp')].map(p => (p.getAttribute('d') || '').length)")))
-    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=klima"); mp.wait_for_timeout(800)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=klima"); mp.wait_for_timeout(800); reiter(mp, "verlauf")
     mp.locator(f'{P} .ctrend.k-t [data-act=range][data-r="365"]').click(); mp.wait_for_timeout(400)
     check("KZ: Handy – Umschalter in eigener Zeile, nichts steht über", mp.evaluate(WIDE) == [] and mp.locator(f"{P} .ctrend.k-t .rng").bounding_box()["width"] < 390)
     mp.evaluate("Object.keys(localStorage).filter(k => k.startsWith('hv-range-')).forEach(k => localStorage.removeItem(k))"); mp.close()
@@ -3366,7 +3421,7 @@ def strompreis():
     inp = pg.locator(f'{P} input[data-set="price.fixed_ct"]'); inp.fill("25.5"); inp.dispatch_event("change"); pg.wait_for_timeout(100)
     check("SP: Einstellung landet im Entwurf", pg.evaluate(f"{PP}._draft.price.fixed_ct") == 25.5)
     pg.locator(f'{P} .nav[data-to=""]').click(); pg.wait_for_timeout(250)
-    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(800)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(800); reiter(mp, "kosten")
     geo = mp.evaluate(f"""(() => {{ const R = document.querySelector('{P}').shadowRoot; const m = R.querySelector('.main'), c = R.querySelector('.enprice').getBoundingClientRect();
       return [m.scrollWidth - m.clientWidth, c.right <= 390]; }})()""")
     check("SP: Handy 390 px – Strompreis ohne seitliches Scrollen", geo[0] <= 0 and geo[1])
@@ -3584,7 +3639,7 @@ def rueckblick():
     check("RB: ohne Preissensor – Kosten mit festem Preis", "festem Preis 30,0 ct/kWh" in rb.locator(".rbnote").inner_text() and abs(F["cost"] - F["imp"] / 1000 * 0.3) < 0.01)
     pg.goto(dense + "?view=energie&norec"); pg.wait_for_timeout(700)
     check("RB: ohne Recorder – Hinweis statt Tabelle", "Keine Langzeitstatistik" in rb.locator(".rbmsg").inner_text() and rb.locator(".rbr").count() == 0 and not rb.locator(".rbrecw").is_visible())
-    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(900)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(900); reiter(mp, "rueck")
     geo = mp.evaluate(f"""(() => {{ const R = document.querySelector('{P}').shadowRoot; const m = R.querySelector('.main'), c = R.querySelector('.rback').getBoundingClientRect();
       const cells = [...R.querySelectorAll('.rback .rbc b, .rback .rbc em')].filter(e => e.scrollWidth > e.clientWidth + 1).length;
       return [m.scrollWidth - m.clientWidth, c.right <= 390, cells, R.querySelectorAll('.rback .rbr[data-k]').length]; }})()""")
@@ -4231,7 +4286,11 @@ def karten_bei_bedarf():
     res = "performance.getEntriesByType('resource').map(e => new URL(e.name).pathname).filter(n => n.endsWith('.js'))"
     pg.goto(f"{ORIGIN}/mock-hass.js"); pg.wait_for_timeout(100)
     files = pg.evaluate(f"import('/karten-loader.js').then(() => new Promise(r => setTimeout(r, 200))).then(() => {res})")
-    check("K: ohne Karte nur Lader und Version geladen", sorted(files) == ["/karten-loader.js", "/modules/version.js"])
+    if os.environ.get("HV_FRONTEND"):  # zusammengefasst fürs Release: Lader plus kleine gemeinsame Teile, nicht der Kartencode
+        check("K: ohne Karte nur Lader und kleine Teile geladen", "/karten-loader.js" in files and len(files) <= 4 and "/modules/karten.js" not in files
+              and pg.evaluate("performance.getEntriesByType('resource').filter(e => e.name.endsWith('.js')).reduce((a, e) => a + e.decodedBodySize, 0)") < 12000)
+    else:
+        check("K: ohne Karte nur Lader und Version geladen", sorted(files) == ["/karten-loader.js", "/modules/version.js"])
     check("K: Karten angemeldet und im Kartenwähler", pg.evaluate("!!customElements.get('haus-raum-card') && !!customElements.get('haus-hausschnitt-card') && window.customCards.filter(c => c.type.startsWith('haus-')).length === 2"))
     check("K: Vorschlag und Größe vor dem Laden", pg.evaluate("[customElements.get('haus-raum-card').getStubConfig({ areas: { kueche: {} } }).area, document.createElement('haus-hausschnitt-card').getCardSize()]") == ["kueche", 8])
     pg.goto(f"{ORIGIN}/cards.html"); pg.wait_for_timeout(800)
@@ -4729,7 +4788,7 @@ def wasser_gas():
           and pg.evaluate("window.__api.hass.states['valve.hauptventil'].state") == "closed" and pg.locator(f"{P} .aldetail [data-act=valve-close]").count() == 0)
     pg.locator(f'{P} .alrow[data-key="{key}"]').click(); pg.wait_for_timeout(300)
     check("WG: Dauerfluss im Alarmmanager mit Sprung zur Energie-Seite", "Dauerfluss" in pg.locator(f"{P} .aldetail .alt").inner_text() and pg.locator(f'{P} .aldetail [data-act=go][data-to="energie"]').count() == 1)
-    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?wasser&view=energie"); mp.wait_for_timeout(900)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?wasser&view=energie"); mp.wait_for_timeout(900); reiter(mp, "kosten")
     check("WG: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .wcard").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
 
@@ -4877,7 +4936,7 @@ def lueftung():
     check("LV: Hausmodus-Kopplung landet im Entwurf", pg.evaluate(f"{PP}._draft.lueftung.house_mode") is True)
     stab(pg, "alarme", "warnungen")
     check("LV: Regel steht nicht doppelt unter Warnungen", pg.locator(f'{P} [data-set="alerts.builtin.lueftung"]').count() == 0)
-    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?lueftung&view=klima"); mp.wait_for_timeout(900)
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?lueftung&view=klima"); mp.wait_for_timeout(900); reiter(mp, "luft")
     check("LV: Handy 390 px – Karte ohne seitliches Scrollen", mp.locator(f"{P} .lv").count() == 1 and not mp.evaluate(WIDE))
     mp.close()
 
@@ -5856,7 +5915,7 @@ with sync_playwright() as p:
     pg.goto(f"{ORIGIN}/mock-hass.js")
     for _, abschnitt in gewaehlt:
         abschnitt()
-    check("Keine JS-Fehler", not errs)
+    check("Keine JS-Fehler" + (f": {errs[:3]}" if errs else ""), not errs)
     b.close()
 srv.shutdown()
 print(f"OK: {len(ok)}  Fehler: {len(fail)}")

@@ -33,7 +33,7 @@ jobs:
     needs: vergleich
     if: ${{ !cancelled() && needs.vergleich.outputs.noetig != 'nein' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -60,3 +60,9 @@ jobs:
 
       - name: Bedienprüfungen im Browser
         run: python tests/interact.py
+
+      # So steckt das Frontend im Release-ZIP (scripts/buendeln.py)
+      - name: Zusammengefasstes Frontend prüfen
+        run: |
+          python scripts/buendeln.py
+          HV_FRONTEND=dist/frontend python tests/interact.py basis karten grundriss displays navigation handy einstellungen
