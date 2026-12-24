@@ -116,7 +116,8 @@ function updateRaumSchild(el, p) {
   el.setAttribute("aria-label", `${a.name}${t === null ? "" : `, ${NF1.format(t)} Grad`}${a.lights.length ? `, Licht ${an ? "an" : "aus"}` : ""}${auf ? ", Fenster oder Tür offen" : ""}`);
 }
 
-/** Bühne; o: { schilder (Raumschilder zeigen), ohneTemp, dazu (weiteres HTML über dem Bild) } */
+/** Bühne; o: { schilder (Räume und Autos), ohneTemp, raum(Bereich, Lage) für eigene Raumschilder ("" = keins),
+ *  unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
 function buehneHTML(p, key, o = {}) {
   useCss(STIL);
   const L = p._layout, a = ansicht(L, key);
@@ -128,14 +129,14 @@ function buehneHTML(p, key, o = {}) {
   const schild = (r) => {
     const b = bereich(r);
     if (b && gezeigt.has(b.id)) return "";
-    if (b) { gezeigt.add(b.id); return raumSchild(p, b, { stil: lage(r, a), ohneTemp: o.ohneTemp }); }
-    return key.startsWith("etage:") ? `<span class="dzr ohne" style="${lage(r, a)}">${esc(r.name)}</span>` : "";
+    if (b) { gezeigt.add(b.id); return o.raum ? o.raum(b, lage(r, a)) : raumSchild(p, b, { stil: lage(r, a), ohneTemp: o.ohneTemp }); }
+    return key.startsWith("etage:") && !o.raum ? `<span class="dzr ohne" style="${lage(r, a)}">${esc(r.name)}</span>` : "";
   };
   const autos = a.autos || [];
   return `<div class="dzst" data-u="dzst" data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
     ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
-    ${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="${lage(x, a)}" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
+    ${o.unter || ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="${lage(x, a)}" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
 
 /** Bild einsetzen, sobald es geladen ist; ein inzwischen überholtes Bild wird übergangen. */
@@ -178,4 +179,4 @@ function buehneVorschau(p, areaId, pct) {
   p.shadowRoot.querySelectorAll(`.dzst .licht[data-bereich="${areaId}"]`).forEach((img) => { if (img.src) img.style.opacity = staerke(pct, img.parentNode.dataset.zeit); });
 }
 
-export { ansicht, buehneHTML, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };
+export { ansicht, autoStand, autoWatch, buehneHTML, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };

@@ -63,6 +63,7 @@ GRUPPEN_FUER = {
     "modules/regler.js": {"design"},  # Drehregler, Lichtsäule, Ring
     "modules/buehne.js": {"design", "designseiten"},  # Bild mit Licht, Autos, Schildern
     "modules/design-seiten.js": {"designseiten"},  # Übersicht und Licht im neuen Design
+    "modules/design-fachseiten.js": {"designseiten"},  # Klima, Energie und Sicherheit im neuen Design
     "modules/hauspaket.js": {"design", "designseiten"},  # Hauspaket: hochladen, zuordnen, Vorschau
     "schrift/geist-latin.woff2": {"design"},
     "schrift/LIZENZ-geist.txt": set(),

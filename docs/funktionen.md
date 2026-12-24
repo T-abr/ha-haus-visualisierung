@@ -451,14 +451,24 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Design je Gerät** (Einstellungen → Darstellung → Design): bisheriges Design (Standard), „3D-Haus“ oder „Dunkel“; die
   Wahl gilt sofort und nur für dieses Gerät, der Admin stellt andere Geräte unter „Verbundene Geräte“ um. Beide neuen
   Designs bringen Farben, Schrift, Karten, Regler und Navigation mit. „3D-Haus“ braucht ein Hauspaket, ohne Paket erscheint „Dunkel“.
-  **Übersicht** und **Licht** sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter beim Scrollen alle bisherigen
-  Karten bzw. alle einzelnen Lampen. Die übrigen Seiten haben noch den bisherigen Aufbau.
+  **Übersicht**, **Licht**, **Klima**, **Energie** und **Sicherheit** sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter
+  beim Scrollen die bisherige Seite mit allen Karten. Die übrigen Seiten haben noch den bisherigen Aufbau.
   - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Abend oder Nacht (Sonnenstand), beleuchtete Fenster je Raum so hell wie die
     Lampen, Autos nur, wenn sie da sind. Raumschild antippen schaltet das Licht, lange tippen öffnet den Raum; ein Punkt zeigt ein
     offenes Fenster. Dazu Akku und Verbrauch, PV, Warnung, Wetter, „Alles aus“, „Rollos runter“ und „Gute Nacht“.
   - *Übersicht, Dunkel*: Energie heute mit Verlauf, Lichtsäulen je Raum (ziehen dimmt, tippen schaltet), Drehregler für die
     Solltemperatur eines wählbaren Raums, Alarmanlage, Auto, Gute Nacht und Musik.
   - *Licht*: 3D-Haus zeigt die gewählte Etage mit dem Licht der Räume, daneben Lichtsäulen und Szenen; Dunkel alle Räume als Lichtsäulen.
+  - *Klima*: 3D-Haus färbt die Räume der gewählten Etage nach der Abweichung vom Soll (Farben wie im Grundriss), mit Temperatur und
+    Abweichung am Raum. Antippen stellt den Drehregler auf diesen Raum (ohne Thermostat öffnet sich der Raum), lange tippen öffnet den
+    Raum. Daneben Feuchte, Lüftung, Vorlauf, CO₂ und der Verlauf der letzten 24 Stunden mit der Außentemperatur. Dunkel: Balken je Raum
+    mit einem Strich für die Solltemperatur und der Warmwasserspeicher.
+  - *Energie*: 3D-Haus zeigt PV, Akku, Haus, Wallbox und Speicher an ihrer Stelle am Haus, laufende Punkte zeigen, wohin der Strom fließt.
+    Daneben Heute (erzeugt, verbraucht, Kosten, Kurve) und der Strompreis mit dem günstigsten Zeitfenster. Dunkel: Energiefluss,
+    Heute je PV-Anlage mit Kosten, Ersparnis und Grundlast.
+  - *Sicherheit*: 3D-Haus markiert Fenster, Türen und Garagentor am Haus (grün zu, orange offen) und die Kameras mit ihrem Blickfeld;
+    daneben Alarmanlage zum Umschalten (ohne Alarmanlage der Hausmodus), die letzten Ereignisse und zwei Kamerabilder. Dunkel: Fenster und
+    Türen als Kacheln, offene zuerst, und bis zu drei Kameras.
 - **Hauspaket** (Einstellungen → Haus → Hauspaket): gerenderte Bilder des eigenen Hauses mit Positionen als ZIP
   hochladen, Räume den Bereichen und Autos ihren Entitäten (Ladestand, zuhause) zuordnen, je Etage ansehen. Liegt nur in Home Assistant
   (`/config/haus_visualisierung/hauspaket/`), abrufbar nur für angemeldete Benutzer. Aufbau: [Hauspaket](hauspaket.md).

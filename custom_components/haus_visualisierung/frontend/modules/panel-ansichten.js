@@ -242,13 +242,13 @@ const AnsichtenMixin = (Base) => class extends Base {
     return cards.length ? `<div class="ctwrap">${cards.join("")}</div>` : "";
   }
 
-  _vClimate() {
+  _vClimate(titel = "Klima") {
     const m = this._model, h = this._hass;
     const rooms = m.visibleAreas.filter((a) => a.tempId || a.climates.length), vent = wrapIf("kpaar", airCardHTML(m, this._layout) + ventCardHTML(m.lueftung, h));
-    if (!rooms.length && vent) return `<div class="ptitle"><h1>Klima</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
+    if (!rooms.length && vent) return `<div class="ptitle"><h1>${titel}</h1><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}</div>${vent}`;
     if (!rooms.length) return pageEmpty("Klima", "mdi:thermometer-off", "Keine Temperatur-Sensoren oder Thermostate in den Bereichen gefunden.");
     const tr = this._layout.show_trends !== false, k = this._climKindSel();
-    let out = `<div class="ptitle"><h1>Klima</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climRaeume() ? this._climKindTog() : ""}</div>`;
+    let out = `<div class="ptitle"><h1>${titel}</h1><span class="psub" data-u="chip" data-k="temp"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>${jumpBtnsHTML(h, this._layout, CLIM_JUMPS)}${this._climRaeume() ? this._climKindTog() : ""}</div>`;
     // Thermostate stehen in der Raumkachel (Soll − / +), nicht mehr als eigene Blöcke darunter
     let raeume = "";
     for (const f of m.floors) {
@@ -271,14 +271,14 @@ const AnsichtenMixin = (Base) => class extends Base {
   }
 
   /* ---------- Energie ---------- */
-  _vEnergy() {
+  _vEnergy(titel = "Energie") {
     const c = this._model.energy, wc = waterCardHTML(this._model.water);
-    if (!c && wc) return `<div class="ptitle"><h1>Energie</h1></div>${wc}`;
+    if (!c && wc) return `<div class="ptitle"><h1>${titel}</h1></div>${wc}`;
     if (!c) return pageEmpty("Energie", "mdi:lightning-bolt-outline", "Keine Energiedaten gefunden. Unter Einstellungen → Energie PV-Leistung, Netz, Hausverbrauch oder Speicher eintragen.");
     const L = this._layout, T = this._model.tech || {};
     const solar = activeLinks(this._hass, L).find((l) => l.path && /(solar|pv|energ)/i.test(`${l.path} ${l.title}`));
     const tr = L.show_trends !== false;
-    const head = `<div class="ptitle"><h1>Energie</h1><span class="psub ensub"><span class="ct"></span></span><span class="sp"></span>
+    const head = `<div class="ptitle"><h1>${titel}</h1><span class="psub ensub"><span class="ct"></span></span><span class="sp"></span>
       ${svJumpsHTML(this._hass) || (solar ? `<button class="pbtn" data-act="link" data-path="${esc(solar.path)}">${icon(solar.icon || "mdi:solar-power-variant")}${esc(solar.title)}</button>` : "")}</div>`;
     const flow = `<div class="engrid">${energyFlowHTML(c)}${enDayHTML(tr)}</div>`, price = enPriceCard(c, this._model.price), base = ewCardHTML(), back = tr ? rbCard(this) : "";
     const trend = tr ? `<div class="voll">${enTrendHTML(c)}</div>` : "";
@@ -293,7 +293,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <div class="pcards">${price}${trend}${base}${wrapIf("pstapel", (wc || "") + wb)}${back}</div>`);
   }
 
-  _vSecurity() {
+  _vSecurity(titel = "Sicherheit") {
     const m = this._model, h = this._hass;
     const contacts = (a) => a.contacts;
     const locks = m.visibleAreas.flatMap((a) => (a.groups.lock || []).map((e) => [a, e]));
@@ -308,7 +308,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <div class="tiles">${pairs.map(([a, e]) => tileHTML(h, e, a, { sub: a.name })).join("")}</div></div>` : "";
     // Mit der Protect Visualisierung trägt die Karte „Kameras“ die Sprünge, sonst der Knopf oben
     const camLink = findLink(this._hass, this._layout, /protect|kamera|camera/i);
-    return `<div class="ptitle"><h1>Sicherheit</h1><span class="psub" data-u="chip" data-k="contacts"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
+    return `<div class="ptitle"><h1>${titel}</h1><span class="psub" data-u="chip" data-k="contacts"><span class="ic" hidden>${icon("mdi:circle")}</span><span class="ct"></span></span><span class="sp"></span>
         ${camLink ? `<button class="pbtn" data-act="link" data-path="${esc(camLink.path)}">${icon(camLink.icon || "mdi:cctv")}${esc(camLink.title)}</button>` : ""}</div>
       ${p2HTML([
     { html: anCard + this._byFloor("contact", contacts, null, false) + wrapIf("sgrid", flat("Melder & Alarm", "mdi:smoke-detector-variant", safety) + flat("Schlösser", "mdi:lock", locks) + flat("Bewegung & Präsenz", "mdi:motion-sensor", pres)) },

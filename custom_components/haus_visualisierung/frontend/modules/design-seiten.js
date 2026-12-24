@@ -1,4 +1,5 @@
-/* Haus Visualisierung – Seiten der neuen Designs („3D-Haus“, „Dunkel“): Übersicht und Licht.
+/* Haus Visualisierung – Seiten der neuen Designs („3D-Haus“, „Dunkel“): Übersicht und Licht; Klima, Energie und
+ * Sicherheit stehen in design-fachseiten.js.
  * Jede Seite beginnt mit einer Bühne, die den Bildschirm füllt; darunter folgt beim Scrollen die bisherige Seite mit allen
  * weiteren Karten (panel-ansichten.js, panel-kompakt.js), es geht also nichts verloren. Ohne neues Design liefern
  * uebersichtSeite und lichtSeite nur die bisherige Seite.
@@ -120,6 +121,9 @@ const STIL = defCss("design-seiten", `
 .narrow .dzet .rechts{display:contents}.app.narrow .dzet .glass.dzk{order:2}.narrow .dzet .dzszk{order:3}
 `);
 
+/** Stile dieser Datei auch für die Seiten in design-fachseiten.js */
+const grundStil = () => useCss(STIL);
+
 /* ---------- Bausteine ---------- */
 const mitLicht = (p) => p._model.visibleAreas.filter((a) => a.lights.length);
 /** Räume mit Lampen, beleuchtete zuerst (Reihenfolge steht bis zum nächsten Aufbau der Seite) */
@@ -235,19 +239,23 @@ function uebersichtSeite(p, bisher) {
 }
 
 /* ---------- Licht ---------- */
-function etageVon(p, haus) {
+/** Gewählte Etage; ohne Wahl nach Licht (licht = false: das Erdgeschoss) */
+function etageVon(p, haus, licht = true) {
   const Z = (p._layout.hauspaket || {}).raeume || {}, an = (e) => e.raeume.filter((r) => { const a = p._model.areas.get(Z[r.id]); return a && raumLicht(p._hass, a).an; }).length;
   const gewaehlt = haus.etagen.find((e) => e.id === p._dzEtage);
   if (gewaehlt) return gewaehlt;
   // Ohne Wahl die Etage mit den meisten beleuchteten Räumen, sonst das Erdgeschoss; bleibt dann stehen
-  const e = haus.etagen.reduce((b, x) => (an(x) > an(b) ? x : b), haus.etagen.find((x) => x.id === "eg") || haus.etagen[0]);
+  const eg = haus.etagen.find((x) => x.id === "eg") || haus.etagen[0];
+  if (!licht) return eg;
+  const e = haus.etagen.reduce((b, x) => (an(x) > an(b) ? x : b), eg);
   p._dzEtage = e.id;
   return e;
 }
+const etagenHTML = (haus, e) => (haus.etagen.length > 1 ? `<div class="dzetagen" role="group" aria-label="Etage">${haus.etagen.map((x) => `<button class="${x.id === e.id ? "an" : ""}" data-act="dz-etage" data-v="${esc(x.id)}" aria-pressed="${x.id === e.id}">${esc(x.name)}</button>`).join("")}</div>` : "");
 function licht3d(p, haus) {
   const e = etageVon(p, haus), Z = (p._layout.hauspaket || {}).raeume || {};
   const areas = [...new Set(e.raeume.map((r) => p._model.areas.get(Z[r.id])).filter(Boolean))], hell = areas.filter((a) => a.lights.length);
-  const tabs = haus.etagen.length > 1 ? `<div class="dzetagen" role="group" aria-label="Etage">${haus.etagen.map((x) => `<button class="${x.id === e.id ? "an" : ""}" data-act="dz-etage" data-v="${esc(x.id)}" aria-pressed="${x.id === e.id}">${esc(x.name)}</button>`).join("")}</div>` : "";
+  const tabs = etagenHTML(haus, e);
   return `<section class="dzh d3 licht"><header class="dzkopf">${menuKnopf()}<h1>Licht</h1><div class="dzunter">${p._isNarrow ? "" : '<div class="clock"></div>'}<div data-u="dzsum"></div></div><span class="sp"></span>${p._isNarrow ? "" : tabs}</header>
     <div class="dzet"><div class="platz">${buehneHTML(p, `etage:${e.id}`, { schilder: true, ohneTemp: true })}</div>${p._isNarrow ? tabs : ""}
       <div class="rechts">${hell.length ? `<section class="glass dzk dzlicht"><h2>Helligkeit</h2>${saeulenHTML(p, hell)}</section>` : ""}<section class="glass dzk dzszk"><h2>Szenen</h2>${szenenHTML(p, areas)}</section></div></div>${mehrHTML(p)}</section>`;
@@ -331,17 +339,19 @@ function updatePvSchild(el, p) {
   setText(el, "b", F.pv === null ? "PV" : an ? `PV ${kwTxt(F.pv)}` : "PV ruht");
   setText(el, "small", an && F.exp > STILL_W ? `${kwTxt(F.exp)} ins Netz` : an && F.bat > STILL_W ? `${kwTxt(F.bat)} in den Akku` : "");
 }
+/** Kurven von Mitternacht bis Mitternacht: Solar gefüllt, Verbrauch als Linie; leer, solange der Verlauf lädt */
+function tagKurve(T) {
+  if (!T) return "";
+  const max = Math.max(500, ...T.pv.concat(T.use).map((x) => x[1]).filter(Number.isFinite)), x = (t) => ((t - T.mid) / 86400000) * 1000, y = (v) => 97 - (Math.max(0, v) / max) * 94;
+  return `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="1000" y1="97" y2="97"/><path class="fl" d="${areaPath(T.pv, x, y, 97)}"/><path class="pv" d="${trendPath(T.pv, x, y)}"/><path class="use" d="${trendPath(T.use, x, y)}"/></svg><div class="achse"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`;
+}
 /** Karte „Energie heute“: drei Werte und die Kurven von Mitternacht bis Mitternacht */
 function updateTag(el, p) {
   const h = p._hass, c = p._model.energy;
   if (!c) return;
   const E = energieLage(h, c), T = energyToday(el, p), teile = (s) => { const [z, ...e] = s.split(" "); return `${z}<i>${esc(e.join(" "))}</i>`; };
   const w = (f, t, v, cls = "") => `<div class="w ${cls}" style="--f:${f}"><small>${t}</small><b>${v}</b></div>`;
-  let kurve = "";
-  if (T) {
-    const max = Math.max(500, ...T.pv.concat(T.use).map((x) => x[1]).filter(Number.isFinite)), x = (t) => ((t - T.mid) / 86400000) * 1000, y = (v) => 97 - (Math.max(0, v) / max) * 94;
-    kurve = `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="1000" y1="97" y2="97"/><path class="fl" d="${areaPath(T.pv, x, y, 97)}"/><path class="pv" d="${trendPath(T.pv, x, y)}"/><path class="use" d="${trendPath(T.use, x, y)}"/></svg><div class="achse"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`;
-  }
+  const kurve = tagKurve(T);
   setHtml(el, `<h2>Energie heute</h2><div class="innen"><div class="werte">${c.pvs.length ? w("var(--hv-warm)", "Solar", teile(T ? kwhTxt(T.day.pv) : "–")) : ""}${w("#7DB7FF", "Haus jetzt", teile(kwTxt(E.F.home)))}${E.soc !== null ? w("var(--hv-ok)", "Akku", `${NF0.format(E.soc)}<i>%${E.sub && E.F.bat < -STILL_W ? `, ${esc(E.sub)}` : ""}</i>`, "akku") : ""}</div><div class="kurve">${kurve}</div></div>`);
 }
 
@@ -395,4 +405,4 @@ const DZ_UPD = {
   dzauto: { watch: (el, p) => wbIds(p), run: updateAutoFeld },
 };
 
-export { DZ_UPD, lichtSeite, uebersichtSeite, updateModusFeld, updateWarnPille };
+export { DZ_UPD, energieLage, etagenHTML, etageVon, grundStil, leer, lichtSeite, mehrHTML, menuKnopf, SOLL_KEY, sollHTML, sollRaeume, sollRaum, STILL_W, tagKurve, uebersichtSeite, updateModusFeld, updateWarnPille, wartet, warnHTML };

@@ -246,4 +246,4 @@ function updateVentSide(el, ctx) {
   setText(el, ".sides", fault ? "Störung" : "");
 }
 
-export { curOption, FILTER_BALD, isCw300, LV_FIELDS, lvPanel, LV_MODES, MODES, modeMap, modeOptions, optAttrs, optName, updateVent, updateVentSide, ventCardHTML, ventCfg, ventEntities, ventMode, ventSideHTML, ventWatch };
+export { curOption, FILTER_BALD, isCw300, LV_FIELDS, lvPanel, LV_MODES, MODES, modeMap, modeOptions, optAttrs, optName, updateVent, updateVentSide, ventCardHTML, ventCfg, ventEntities, ventMode, ventPct, ventSideHTML, ventWatch };

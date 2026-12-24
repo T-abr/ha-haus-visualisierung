@@ -293,4 +293,4 @@ function updateWbPrice(el, ctx) {
   setHtml(el, parts.join(""));
 }
 
-export { costToday, enPriceHTML, priceCfg, priceInfo, priceSlots, priceWatch, unitFactor, updateEnPrice, updateWbPrice, wbPriceHTML };
+export { costToday, ctTxt, drawBars, enPriceHTML, eurTxt, priceCfg, priceInfo, priceSlots, priceWatch, unitFactor, updateEnPrice, updateWbPrice, wbPriceHTML, windowTxt };
