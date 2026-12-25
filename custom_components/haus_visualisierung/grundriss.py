@@ -14,7 +14,8 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 
 Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_stil (ROOF_STYLES), dach_dreh, dachboden (Bereich, der in der 3D-Ansicht als Dachboden im Dach liegt, leer = keiner), nord (NORTH), pv_seite (PV_SIDES je String), pv_kwp (String 1 bzw. ganze Anlage ohne Solar-Visualisierung),
 pv_strings ([{e, kwp}] je String ohne Solar-Visualisierung: Leistungssensor, kWp; String 1 nutzt pv_kwp), floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
-items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1], smap?: {e, cx, cy, s, r, o}}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
+items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1], smap?: {e, cx, cy, s, r, o},
+scale?: {a: [x, y], b: [x, y], m}, rh?, windows?: [{x, y, k, b, h, u, e?}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox und Saugroboter); nicht platzierte erscheinen als
 Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen bzw. mit ``k: "treppe"`` Treppen
 (Weg der Bewegungsspur). ``walls`` ist das Rechteck der Außenmauern (im Editor gesetzt); fehlt es, nimmt das Panel das
@@ -22,6 +23,10 @@ umschließende Rechteck der Innenräume. Daran richtet es alle Etagen auf densel
 Außenbereiche (Bereiche einer Außen-Etage) stehen wie Räume in ``rooms``. ``smap`` legt die Karte eines Saugroboters
 (``image.*``-Entität, z. B. von Roborock, mit Wänden, Weg und Roboter) als Ebene auf die Etage: Mitte ``cx``/``cy``,
 Breite ``s`` (in Planpunkten), Drehung ``r`` (Grad), Deckkraft ``o`` (0,1…1).
+Maße des Hauses (Grundlage für den Hausbaukasten, alle in Metern): ``scale`` ist eine Linie im Plan mit bekannter Länge ``m``
+(fehlt sie, gilt über die Außenmauern der Maßstab einer anderen Etage), ``rh`` die Raumhöhe (fehlt = 2,5), ``windows`` Fenster
+und Außentüren mit der Mitte auf der Außenwand, Art ``k`` (WIN_KINDS), Breite ``b``, Höhe ``h``, Brüstung ``u`` und optional
+dem Fensterkontakt ``e``.
 """
 
 from __future__ import annotations
@@ -29,6 +34,7 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
+import math
 import re
 import time
 from http import HTTPStatus
@@ -54,7 +60,9 @@ LOOKS = ("orig", "dim", "invert", "walls")
 ENTITY_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]{1,200}$")
 IMAGE_RE = re.compile(r"image\.[a-z0-9_]{1,200}")  # Karte des Saugroboters (smap)
 MAX_FLOORS, MAX_ROOMS, MAX_PTS, MAX_ITEMS = 20, 80, 64, 300
-MAX_DOORS = 100
+MAX_DOORS = MAX_WINDOWS = 100
+WIN_KINDS = ("fenster", "bodentief", "haustuer", "tor")  # Arten von Fenstern und Außentüren, erste = Standard
+CONTACT_RE = re.compile(r"binary_sensor\.[a-z0-9_]{1,200}")
 SIZE_MIN, SIZE_MAX, SIZE_DEFAULT = 100, 20000, (1000, 700)
 CTYPE = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}
 SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
@@ -78,6 +86,41 @@ ROOF_STYLES = ("glas", "plan")  # Darstellung des Dachs: Glasdach oder Bauplan, 
 NORTH = (0, 90, 180, 270)  # Richtung Norden im Plan (Grad im Uhrzeigersinn, 0 = oben)
 PV_SIDES = ("auto", "s", "w", "n", "o")  # Dachfläche je PV-String: automatisch oder Himmelsrichtung
 PV_STRINGS = 4  # Strings auf dem Dach (Solar-Visualisierung: 2, ohne sie bis zu 4 eigene)
+
+
+def _point(v: Any, w: float, h: float) -> list[float] | None:
+    """Punkt [x, y] im Plan oder None."""
+    if not isinstance(v, (list, tuple)) or len(v) != 2:
+        return None
+    return [round(_num(v[0], 0, w, 0), 1), round(_num(v[1], 0, h, 0), 1)]
+
+
+def _measures(f: dict, w: float, h: float) -> dict:
+    """Maße einer Etage prüfen: Maßstab, Raumhöhe, Fenster und Außentüren; nur, was gesetzt ist."""
+    out: dict = {}
+    sc = f.get("scale")
+    if isinstance(sc, dict):
+        a, b, m = _point(sc.get("a"), w, h), _point(sc.get("b"), w, h), round(_num(sc.get("m"), 0, 100, 0), 2)
+        if a and b and m >= 0.5 and math.dist(a, b) >= max(w, h) / 100:
+            out["scale"] = {"a": a, "b": b, "m": m}
+    if (rh := round(_num(f.get("rh"), 0, 6, 0), 2)) >= 1.8:
+        out["rh"] = rh
+    wins, used = [], set()
+    raw = f.get("windows")
+    for q in (raw if isinstance(raw, list) else [])[:MAX_WINDOWS]:
+        if not isinstance(q, dict):
+            continue
+        win = {"x": round(_num(q.get("x"), 0, w, 0), 1), "y": round(_num(q.get("y"), 0, h, 0), 1),
+               "k": q.get("k") if q.get("k") in WIN_KINDS else WIN_KINDS[0], "b": round(_num(q.get("b"), 0.3, 10, 1.2), 2),
+               "h": round(_num(q.get("h"), 0.3, 6, 1.4), 2), "u": round(_num(q.get("u"), 0, 4, 0), 2)}
+        e = q.get("e")
+        if isinstance(e, str) and CONTACT_RE.fullmatch(e) and e not in used:
+            used.add(e)
+            win["e"] = e
+        wins.append(win)
+    if wins:
+        out["windows"] = wins
+    return out
 
 
 def default_grundriss() -> dict:
@@ -156,7 +199,7 @@ def sanitize_grundriss(raw: Any) -> dict:
                     door["k"] = "treppe"
                 doors.append(door)
         out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim",
-                              "rooms": rooms, "items": items, "doors": doors}
+                              "rooms": rooms, "items": items, "doors": doors, **_measures(f, w, h)}
         wl = f.get("walls")
         if isinstance(wl, (list, tuple)) and len(wl) == 4:
             x0, x1 = sorted(round(_num(v, 0, w, 0), 1) for v in (wl[0], wl[2]))

@@ -13,6 +13,25 @@ from custom_components.haus_visualisierung.store import sanitize
 SVG = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><rect width="800" height="500"/></svg>'
 
 
+def test_measures() -> None:
+    """Maßstab, Raumhöhe und Fenster: begrenzt, Unbrauchbares entfällt, ohne Angaben kein Schlüssel."""
+    room = [{"area": "flur", "pts": [[0, 0], [900, 0], [900, 600]]}]
+    f = sanitize_grundriss({"floors": {
+        "eg": {"rooms": room, "scale": {"a": [0, 0], "b": [1200, 0], "m": 10.804}, "rh": 2.456,
+               "windows": [{"x": 100.04, "y": -3, "k": "tor", "b": 99, "h": 2.104, "u": 0, "e": "binary_sensor.tor"},
+                           {"x": 5, "y": 5, "k": "luke", "e": "light.x"}, {"x": 6, "y": 6, "e": "binary_sensor.tor"}, "x"]},
+        "og": {"rooms": room, "scale": {"a": [0, 0], "b": [1, 0], "m": 5}, "rh": 0.5, "windows": {"x": 1}},   # Linie zu kurz
+        "kg": {"rooms": room, "scale": {"a": [0, 0], "b": "x", "m": 5}, "rh": True},
+        "dg": {"rooms": room, "scale": {"a": [0, 0], "b": [500, 0], "m": 0}},
+    }})["floors"]
+    assert f["eg"]["scale"] == {"a": [0, 0], "b": [1000, 0], "m": 10.8} and f["eg"]["rh"] == 2.46
+    assert f["eg"]["windows"] == [{"x": 100, "y": 0, "k": "tor", "b": 10, "h": 2.1, "u": 0, "e": "binary_sensor.tor"},
+                                  {"x": 5, "y": 5, "k": "fenster", "b": 1.2, "h": 1.4, "u": 0},
+                                  {"x": 6, "y": 6, "k": "fenster", "b": 1.2, "h": 1.4, "u": 0}]
+    for k in ("og", "kg", "dg"):
+        assert not {"scale", "rh", "windows"} & set(f[k])
+
+
 def _png(w: int, h: int) -> bytes:
     from PIL import Image
 
