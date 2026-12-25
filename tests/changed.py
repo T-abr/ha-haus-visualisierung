@@ -61,13 +61,13 @@ GRUPPEN_FUER = {
     "modules/verbunden.js": {"verbunden", "design", "wandpanel", "standard", "barrierearm"},  # Verbundene Geräte (clients.py)
     "modules/design.js": {"design", "verbunden"},  # Design je Gerät: Schalter, Farben, Navigation
     "modules/regler.js": {"design"},  # Drehregler, Lichtsäule, Ring
-    "modules/buehne.js": {"design", "designseiten"},  # Bild mit Licht, Autos, Schildern
+    "modules/buehne.js": {"design", "designseiten", "grundriss"},  # Bild mit Licht, Autos, Schildern
     "modules/design-seiten.js": {"designseiten"},  # Übersicht und Licht im neuen Design
     "modules/design-fachseiten.js": {"designseiten"},  # Klima, Energie und Sicherheit im neuen Design
     "modules/design-rollos.js": {"designseiten"},  # Beschattung im neuen Design
     "modules/rollos.js": {"designseiten"},  # Rollos am Hausbild, Stand und Fahren
     "modules/design-weitere.js": {"design", "designseiten"},  # übrige Seiten, Schoner und Klingel im neuen Design (nur CSS)
-    "modules/hauspaket.js": {"design", "designseiten"},  # Hauspaket: hochladen, zuordnen, Vorschau
+    "modules/hauspaket.js": {"design", "designseiten", "grundriss"},  # Hauspaket: hochladen, zuordnen, Vorschau
     "schrift/geist-latin.woff2": {"design"},
     "schrift/LIZENZ-geist.txt": set(),
     "modules/system.js": {"system"},
@@ -84,6 +84,7 @@ GRUPPEN_FUER = {
     "modules/navigation.js": {"navigation", "handy", "alarme"},  # Leiste links/unten, Handy: feste Seiten + „Mehr“
     "modules/heizung.js": {"uebersicht_technik", "lueftung"},  # Karten Heizung/Lüftung rechts in der Übersicht (Cockpit)
     "modules/grundriss.js": {"grundriss"},  # Grundriss je Etage: Seite, Übersicht-Variante, Editor
+    "modules/grundriss-haus.js": {"grundriss"},  # Etagen aus dem Hauspaket im Design „3D-Haus“
     "modules/grundriss-3d.js": {"grundriss"},  # 3D-Ansicht mit Dach und PV (bei Bedarf geladen)
     "modules/grundriss-editor.js": {"grundriss"},  # Editor in Einstellungen → Haus (bei Bedarf geladen)
     "modules/grundriss-masse.js": {"grundriss"},  # Maßstab, Raumhöhe und Fenster im Editor

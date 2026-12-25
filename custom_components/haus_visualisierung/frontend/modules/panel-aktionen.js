@@ -126,7 +126,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "ls-clear": lsClear(this, t); return;
       case "ms-fav": case "ms-mute": case "ms-power": case "ms-join": case "ms-reload": case "ms-stage": case "ms-target": case "ms-tab":
       case "ms-pause-all": case "ms-all": case "ms-unjoin": case "ms-shuffle": case "ms-repeat": msAction(this, act, t); return;
-      case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": case "gp-span": case "gp-3d": case "gp-roof": case "gp-front": case "gp-menu": case "gp-zoom":
+      case "gp-floor": case "gp-light": case "gp-dev": case "gp-time": case "gp-play": case "gp-span": case "gp-3d": case "gp-alle": case "gp-roof": case "gp-front": case "gp-menu": case "gp-zoom":
         gpAction(this, act, t, this._pressAt); return;
       case "auto-set": autoSet(this, t); return;
       case "auto-form": autoForm(this, t.dataset.open === "1"); return;

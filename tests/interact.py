@@ -5763,6 +5763,61 @@ def grundriss():
 
 
 @gruppe("grundriss")
+def grundriss_haus():
+    # ---------- Grundriss im Design „3D-Haus“: Etagen aus dem Hauspaket mit allen Angaben des Plans ----------
+    pg.set_viewport_size({"width": 1440, "height": 900})
+    def auf(d="haus3d", raeume="{ wohnen: 'wohnzimmer', kueche: 'kuche', wc: 'gaste_wc', bad: 'bad', schlafen: 'schlafzimmer' }"):
+        # Plan = Etage des Beispielhauses, doppelt so groß und um (100, 50) verschoben; Leuchte bei (120, 100) im Bild, Fenster knapp außerhalb der Küche
+        pg.goto(dense + "?wandpanel=0&echo=0&view=grundriss"); pg.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); pg.wait_for_timeout(200)
+        pg.evaluate("""([d, raeume]) => { const q = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => [a * 2 + 100, b * 2 + 50]);
+            localStorage.removeItem('hv-gp-floor'); window.__api.hpId = '0123456789ab';
+            window.__api.hist = { 'light.kuche_arbeitsplatte': [[1430, 'off'], [60, 'on']] };
+            window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: { id: '0123456789ab', autos: {}, raeume }, grundriss: { floors: { eg: { img: '', w: 1800, h: 1100, look: 'dim',
+              rooms: [{ area: 'wohnzimmer', pts: q(40, 40, 400, 240) }, { area: 'kuche', pts: q(460, 40, 300, 240) }, { area: 'gaste_wc', pts: q(40, 300, 200, 160) }],
+              items: [{ e: 'light.wohnzimmer_decke', x: 340, y: 250 }, { e: 'binary_sensor.kuche_fenster', x: 1640, y: 330 }] } } } } });
+            window.__api.set('sun.sun', 'below_horizon', { elevation: -3 });
+            window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: d } } }); }""", [d, pg.evaluate(f"({raeume})")])
+        pg.wait_for_timeout(700)
+    boxen = lambda: pg.evaluate(f"[...{R}.querySelectorAll('.gpbox')].map(b => b.dataset.floor + (b.classList.contains('haus') ? ':haus' : '')).join()")
+    lage = lambda e: pg.evaluate(f"""(() => {{ const s = {R}.querySelector('.gpd[data-eid="{e}"]').style; return [parseFloat(s.left), parseFloat(s.top)]; }})()""")
+    deck = lambda raum: float(pg.evaluate(f"{R}.querySelector('.gpbox .licht[data-id={raum}]').style.opacity || 0"))
+    auf()
+    check("GH: zeigt das Erdgeschoss aus dem Hauspaket mit Bild", boxen() == "eg:haus" and pg.evaluate(f"!!{R}.querySelector('.gpbox .grund').src")
+          and pg.locator(f"{P} .gptabs .an").inner_text() == "Erdgeschoss")
+    check("GH: Temperatur und Farbe je Raum", "21,8°" in pg.locator(f"{P} .gpl[data-area=kuche]").inner_text() and "tc" in pg.locator(f"{P} .gpr[data-area=kuche]").get_attribute("class"))
+    check("GH: platzierte Leuchte sitzt an derselben Stelle im Bild", all(abs(a - b) < 0.3 for a, b in zip(lage("light.wohnzimmer_decke"), (15, 20))))
+    check("GH: Gerät neben der Fläche rückt an die Wand seines Raums", all(abs(a - b) < 0.3 for a, b in zip(lage("binary_sensor.kuche_fenster"), (95, 28))))
+    vor = deck("kueche")
+    pg.evaluate("window.__api.set('light.kuche_arbeitsplatte', 'off')"); pg.wait_for_timeout(300)
+    check("GH: Licht im Bild folgt der Lampe", vor > 0.9 and deck("kueche") == 0)
+    pg.evaluate("window.__api.set('light.kuche_arbeitsplatte', 'on')"); pg.wait_for_timeout(300)
+    pg.locator(f"{P} [data-act=gp-time]").first.click(); pg.wait_for_timeout(500); jetzt = deck("kueche")
+    pg.evaluate(f"(() => {{ const r = {R}.querySelector('.gptime input'); r.value = 100; r.dispatchEvent(new Event('input')); }})()"); pg.wait_for_timeout(300)
+    check("GH: Zeitreise zeigt das Licht von damals", jetzt > 0 and deck("kueche") == 0)
+    pg.locator(f"{P} .gptime [data-act=gp-time]").click(); pg.wait_for_timeout(300)
+    pg.locator(f"{P} [data-act=gp-alle]").click(); pg.wait_for_timeout(300)
+    check("GH: „Alle“ zeigt beide Etagen nebeneinander", boxen() == "eg:haus,og:haus" and pg.locator(f"{P} .gptabs .an").inner_text() == "Alle")
+    pg.locator(f"{P} .gpfl[data-floor=og]").click(); pg.wait_for_timeout(300)
+    check("GH: Tipp auf den Namen zeigt nur diese Etage, auch ohne gezeichneten Plan", boxen() == "og:haus" and pg.locator(f"{P} .gpl[data-area=bad]").count() == 1)
+    pg.locator(f"{P} [data-act=gp-3d]").click(); pg.wait_for_timeout(300)
+    check("GH: „Plan“ zeigt den gezeichneten Plan", boxen() == "eg" and pg.locator(f"{P} .ptitle h1").inner_text() == "Grundriss")
+    pg.locator(f"{P} [data-act=gp-3d]").click(); pg.wait_for_timeout(300)
+    check("GH: „3D“ führt zurück", boxen() == "og:haus")
+    b = pg.locator(f"{P} .gphit[data-area=bad]").bounding_box()
+    pg.mouse.click(b["x"] + 12, b["y"] + 12); pg.wait_for_timeout(300)
+    check("GH: Tipp auf den Boden öffnet den Raum", pg.evaluate(f"[{PP}._view, {PP}._arg]") == ["raum", "bad"])
+    auf(raeume="{ wohnen: 'wohnzimmer', kueche: 'kuche' }")
+    check("GH: zu wenige gemeinsame Räume: Geräte in der Symbolreihe", pg.locator(f"{P} .gpd").count() == 0 and "light.wohnzimmer_decke" in (pg.locator(f"{P} .gpl[data-area=wohnzimmer]").get_attribute("data-l") or ""))
+    auf("dunkel")
+    check("GH: „Dunkel“ behält den gezeichneten Plan", boxen() == "eg")
+    pg.set_viewport_size({"width": 390, "height": 844}); auf()
+    check("GH: Handy: eine Etage ohne „Alle“, nichts ragt heraus", boxen() == "eg:haus" and pg.locator(f"{P} [data-act=gp-alle]").count() == 0
+          and pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'); return m.scrollWidth <= m.clientWidth; }})()"))
+    pg.evaluate("localStorage.removeItem('hv-gp-floor'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
+@gruppe("grundriss")
 def grundriss_ausgeblendet():
     # ---------- Grundriss-Editor: auch ausgeblendete Bereiche zum Zeichnen ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})

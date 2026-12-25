@@ -35,12 +35,12 @@ const STIL = defCss("buehne", `
 `);
 
 /* ---------- Tageszeit ---------- */
-/** „tag“, „abend“ (Dämmerung) oder „nacht“ nach der Höhe der Sonne; ohne Standort nach der Uhr. */
-function tageszeit(h) {
-  const s = h.states["sun.sun"], loc = homeLoc(h);
+/** „tag“, „abend“ (Dämmerung) oder „nacht“ nach der Höhe der Sonne; ohne Standort nach der Uhr. wann = früherer Zeitpunkt (Zeitreise). */
+function tageszeit(h, wann = null) {
+  const s = wann ? null : h.states["sun.sun"], loc = homeLoc(h);
   let hoehe = s ? Number(s.attributes.elevation) : NaN;
-  if (!Number.isFinite(hoehe) && loc) hoehe = sunPos(new Date(), loc.lat, loc.lon).el;
-  if (!Number.isFinite(hoehe)) { const st = new Date().getHours(); return st >= 8 && st < 17 ? "tag" : st >= 6 && st < 21 ? "abend" : "nacht"; }
+  if (!Number.isFinite(hoehe) && loc) hoehe = sunPos(wann || new Date(), loc.lat, loc.lon).el;
+  if (!Number.isFinite(hoehe)) { const st = (wann || new Date()).getHours(); return st >= 8 && st < 17 ? "tag" : st >= 6 && st < 21 ? "abend" : "nacht"; }
   return hoehe > 4 ? "tag" : hoehe > -8 ? "abend" : "nacht";
 }
 
@@ -118,7 +118,7 @@ function updateRaumSchild(el, p) {
 }
 
 /** Bühne; o: { schilder (Räume und Autos), rolloTipp (Fenster führen zur Beschattung), ohneTemp, raum(Bereich, Lage) für eigene Raumschilder ("" = keins),
- *  unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
+ *  ohneBindung (nicht selbst aktualisieren, das macht grundriss.js), unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
 function buehneHTML(p, key, o = {}) {
   useCss(STIL);
   const L = p._layout, a = ansicht(L, key);
@@ -134,7 +134,7 @@ function buehneHTML(p, key, o = {}) {
     return key.startsWith("etage:") && !o.raum ? `<span class="dzr ohne" style="${lage(r, a)}">${esc(r.name)}</span>` : "";
   };
   const autos = a.autos || [];
-  return `<div class="dzst" data-u="dzst" data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
+  return `<div class="dzst"${o.ohneBindung ? "" : ' data-u="dzst"'} data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
     ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
     ${rolloEbenen(p, a)}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
@@ -154,10 +154,11 @@ function buehneWatch(el, p) {
   const ids = [...el.querySelectorAll("[data-bereich]")].flatMap((i) => (p._model.areas.get(i.dataset.bereich) || { lights: [] }).lights);
   return ["sun.sun", ...new Set([...ids, ...rolloWatch(p, ansicht(p._layout, el.dataset.ansicht))]), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
 }
-function updateBuehne(el, p) {
-  const h = p._hass, a = ansicht(p._layout, el.dataset.ansicht);
+/** h und wann: Zustände und Zeitpunkt der Zeitreise am Grundriss */
+function updateBuehne(el, p, h = p._hass, wann = null) {
+  const a = ansicht(p._layout, el.dataset.ansicht);
   if (!a) return;
-  const zeit = tageszeit(h);
+  const zeit = tageszeit(h, wann);
   el.dataset.zeit = zeit;
   setzeBild(p, el.querySelector(".grund"), bildZu(a.bilder, zeit));
   el.querySelectorAll(".licht").forEach((img) => {
