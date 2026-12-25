@@ -2113,6 +2113,20 @@ def design_uebersicht_licht():
     check("DS: Tippen auf eine leere Säule schaltet ohne feste Helligkeit ein", calls()[-1][1] == "turn_on" and "brightness_pct" not in calls()[-1][2])
     pg.locator(f"{P} .dzetagen button:not(.an)").click(); pg.wait_for_timeout(400)
     check("DS: Etage wechseln", pg.locator(f"{P} .dzst .dzr[data-area=bad]").count() == 1 and pg.locator(f"{P} .dzst .dzr[data-area=kuche]").count() == 0)
+    # Ein Bereich auf mehreren Etagen (Treppenhaus): Licht und Schild auf beiden, geschaltet wird gemeinsam
+    pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: { id: '0123456789ab', autos: {}, raeume: { wohnen: 'wohnzimmer', lager: 'bad', bad: 'bad' } } } })")
+    pg.evaluate(f"{PP}._model.areas.get('bad').lights.forEach(e => window.__api.set(e, 'on', {{ brightness: 255 }}))"); pg.wait_for_timeout(500)
+    oben = deck("bad")
+    pg.locator(f"{P} .dzetagen button:not(.an)").click(); pg.wait_for_timeout(400); unten = deck("lager")
+    pg.locator(f"{P} .dzst .dzr[data-area=bad]").click(); pg.wait_for_timeout(400); aus = deck("lager")
+    pg.locator(f"{P} .dzetagen button:not(.an)").click(); pg.wait_for_timeout(400)
+    check("DS: ein Bereich auf zwei Etagen: Licht auf beiden an und aus", oben > 0.9 and unten > 0.9 and aus == 0 and deck("bad") == 0)
+    zu = pg.evaluate("""async () => { const { ordneZu } = await import('/modules/hauspaket.js');
+        const r = (id, name) => ({ id, name }), h = { etagen: [{ raeume: [r('treppe_og', 'Treppenhaus'), r('bad', 'Bad')] }, { raeume: [r('treppe_eg', 'Treppenhaus'), r('wc', 'WC')] }] };
+        const a = [{ id: 'th', name: 'Treppenhaus' }, { id: 'b', name: 'Badezimmer' }];
+        return [ordneZu(h, a), ordneZu(h, a, { bad: 'b', wc: 'b' })]; }""")
+    check("DS: gleichnamige Räume bekommen denselben Bereich, doppelte Zuordnung bleibt beim neuen Hochladen",
+          zu == [{"treppe_og": "th", "bad": "b", "treppe_eg": "th"}, {"bad": "b", "wc": "b", "treppe_og": "th", "treppe_eg": "th"}])
     # Dunkel
     design("dunkel")
     check("DS: Dunkel: Energie, Licht und Drehregler, kein Hausbild", pg.locator(f"{P} .dztag").count() == 1 and pg.locator(f"{P} .dzs .rgs").count() == 6 and pg.locator(f"{P} .dzst").count() == 0
@@ -5860,6 +5874,9 @@ def grundriss_haus():
     check("GH: Tipp auf den Boden öffnet den Raum", pg.evaluate(f"[{PP}._view, {PP}._arg]") == ["raum", "bad"])
     auf(raeume="{ wohnen: 'wohnzimmer', kueche: 'kuche' }")
     check("GH: zu wenige gemeinsame Räume: Geräte in der Symbolreihe", pg.locator(f"{P} .gpd").count() == 0 and "light.wohnzimmer_decke" in (pg.locator(f"{P} .gpl[data-area=wohnzimmer]").get_attribute("data-l") or ""))
+    # Vom Erdgeschoss ist nur das Treppenhaus zugeordnet, das in Home Assistant zum Obergeschoss gehört: diese Etage bleibt beim Obergeschoss
+    auf(raeume="{ wc: 'bad', bad: 'bad', schlafen: 'schlafzimmer' }"); pg.locator(f"{P} [data-act=gp-alle]").click(); pg.wait_for_timeout(300)
+    check("GH: ein Bereich auf zwei Etagen steht auf beiden", boxen() == "paket_eg:haus,og:haus" and pg.locator(f"{P} .gpl[data-area=bad]").count() == 2)
     auf("dunkel")
     check("GH: „Dunkel“ behält den gezeichneten Plan", boxen() == "eg")
     pg.set_viewport_size({"width": 390, "height": 844}); auf()

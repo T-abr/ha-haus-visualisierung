@@ -63,6 +63,7 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `etagen` | mindestens eine; `bilder` ist das Grundbild ohne eingeschaltetes Licht |
 | `bilder` | ein Bild je Tageszeit `tag`, `abend`, `nacht`; mindestens eins, fehlende ersetzt der Abend bzw. ein vorhandenes. Gewählt wird nach der Höhe der Sonne: Tag über 4°, Nacht unter −8°, dazwischen Abend |
 | `etagen[].boden` | freiwillig: Bild so groß wie das Grundbild, das nur dort deckend ist, wo der Boden zu sehen ist (nicht hinter Wänden und Möbeln). Raumfarben, Bewegungsspur und Energiefluss erscheinen dann nur dort. In Blender: Boden einfärben, alles andere als Aussparung (Holdout) rendern. Fehlt es, liegt die Farbe weich und etwas kleiner in der Raumfläche |
+| `raeume[].name` | Räume mit demselben Namen auf mehreren Etagen, z. B. das Treppenhaus, bekommen beim Hochladen denselben Bereich; ihr Licht geht überall gemeinsam an und aus. Jeder braucht eine eigene `id` (`treppe_eg`, `treppe_og`) und sein eigenes `licht`, im Grundbild bleibt die Lampe aus |
 | `raeume[].x`, `y` | Mitte des Raumschilds |
 | `raeume[].flaechen` | Bodenfläche als Vielecke (zum Antippen und Einfärben), auch mehrere je Raum |
 | `raeume[].licht` | Bild mit dem Licht dieses Raums; wird aufhellend über das Grundbild gelegt (Schwarz bleibt unsichtbar) |
