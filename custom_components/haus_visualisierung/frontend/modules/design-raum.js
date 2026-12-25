@@ -36,7 +36,7 @@ function raumBild(p, haus, area) {
   const id = raeumeVon(p._layout, area).find((r) => ansicht(p._layout, `nah:${r}`));
   if (!id) return raumAusschnitt(p, haus, area);
   const a = ansicht(p._layout, `nah:${id}`), r = a.raeume.find((x) => x.id === id) || { x: a.w * 0.4, y: a.h / 2 };
-  return { key: `nah:${id}`, a, fok: { x: r.x / a.w, y: r.y / a.h, zh: 2 } };
+  return { key: `nah:${id}`, a, fok: { x: r.x / a.w, y: r.y / a.h, zh: 1.6 } };
 }
 
 const KONTAKT = { fenster: { ic: ["mdi:window-closed-variant", "mdi:window-open-variant"], dc: ["window", "opening"], t: "Fenster" },

@@ -48,7 +48,7 @@ const STIL = defCss("design-rahmen", `
 .app.narrow .dnh .dzbild .dzst,.app.narrow .dnh .dzbild.fok .dzst{--W:calc(100cqw*var(--zh,2.1));--sl:clamp(100cqw - var(--W),50cqw - var(--fx,.5)*var(--W),0px);--st:clamp(var(--dnbh,320px) - var(--W)/(var(--ar)),calc(var(--dnbh,320px)*.54) - var(--fy,.5)*var(--W)/(var(--ar)),0px)}
 .app.narrow .dnh>*:not(.dzbild){position:relative;z-index:1}.app.narrow .dnh .dnl,.app.narrow .dnh .dnr{position:relative;inset:auto;width:auto;overflow:visible;gap:10px}
 .app.narrow .dnh>.dzkopf{z-index:3;flex-wrap:nowrap}.narrow .dnh .dzkopf h1{font-size:32px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}.narrow .dnraum .dzkopf h1,.narrow .dnauto .dzkopf h1{font-size:27px}.narrow .dnh .dzkopf .dzunter{margin-left:auto;text-align:right;flex:none;max-width:46%}
-.narrow .dnpl{left:clamp(calc(78px - var(--sl)),var(--x),calc(100cqw - 78px - var(--sl)));top:max(calc(66px - var(--st)),calc(var(--y) - 60px));min-height:36px;max-width:170px;padding:5px 12px 5px 9px;gap:7px;border-radius:14px}.narrow .dnpl b{font-size:14px}.narrow .dnpl small{font-size:12px}.narrow .dnpl ha-icon{--mdc-icon-size:19px}
+.narrow .dnpl{left:clamp(calc(93px - var(--sl)),var(--x),calc(100cqw - 93px - var(--sl)));top:max(calc(66px - var(--st)),calc(var(--y) - 60px));min-height:36px;max-width:170px;padding:5px 12px 5px 9px;gap:7px;border-radius:14px}.narrow .dnpl b{font-size:14px}.narrow .dnpl small{font-size:12px}.narrow .dnpl ha-icon{--mdc-icon-size:19px}
 .narrow .dnseg{align-self:stretch}.narrow .dnseg button{flex:1 0 auto;justify-content:center;height:40px;padding:0 12px;font-size:14px}.narrow .dnb{min-height:48px;font-size:15px;padding:0 16px 0 12px}.narrow .dnb.rund{width:48px;padding:0}
 `);
 
