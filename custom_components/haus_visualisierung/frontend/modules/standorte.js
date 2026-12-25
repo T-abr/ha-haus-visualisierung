@@ -84,4 +84,4 @@ function ortAction(p, act, t) {
   return true;
 }
 
-export { ortAction, ortBadge, ortSettingsHTML, updateOrt };
+export { ortAction, ortBadge, ortSettingsHTML, ortText, updateOrt };
