@@ -16,10 +16,12 @@ import { defCss, useCss } from "./stile.js";
 const STIL = defCss("grundriss-haus", `
 .gpbox.haus{background:none;border:0;overflow:visible}.gpbox.haus.zoomed{overflow:hidden;border-radius:24px}
 .gpbox.haus .gpzm>.dzst{position:absolute;inset:0;aspect-ratio:auto}
-/* Farbe liegt weich auf dem Boden, etwas kleiner als der Raum, damit die vorderen Wände frei bleiben; angetippt wird .gphit */
-.gpbox.haus .gprs{filter:blur(calc(100cqw/150));mix-blend-mode:color}
-.gphit{fill:transparent;cursor:pointer}.gpbox.haus .gpr{fill:transparent;stroke:none;pointer-events:none;transform-box:fill-box;transform-origin:50% 50%;transform:translateY(-10%) scale(.76)}.gpbox.haus .gpr.tc{fill:color-mix(in srgb,var(--gpc) 75%,transparent)}
-.gpbox.haus:has(.gpr.alarm,.gpr.warn,.gpr.pulse) .gprs{mix-blend-mode:normal}
+/* Farbe liegt auf dem sichtbaren Boden (.dzboden, buehne.js); angetippt wird .gphit */
+.gpbox.haus .gpfarbe{mix-blend-mode:color}
+/* Paket ohne Maske: weich und etwas kleiner als der Raum, damit die vorderen Wände frei bleiben */
+.gpbox.haus:not(.boden) .gprs{filter:blur(calc(100cqw/150))}.gpbox.haus:not(.boden) .gpr{transform-box:fill-box;transform-origin:50% 50%;transform:translateY(-10%) scale(.76)}
+.gphit{fill:transparent;cursor:pointer}.gpbox.haus .gpr{fill:transparent;stroke:none;pointer-events:none}.gpbox.haus .gpr.tc{fill:color-mix(in srgb,var(--gpc) 75%,transparent)}
+.gpbox.haus:has(.gpr.alarm,.gpr.warn,.gpr.pulse) .gpfarbe{mix-blend-mode:normal}
 .gpbox.haus:has(.gpr.alarm,.gpr.warn,.gpr.pulse) .gpr.tc:not(.alarm,.warn,.pulse){fill:color-mix(in srgb,var(--gpc) 30%,transparent)}
 .gpbox.haus .gpr.warn{fill:rgba(255,159,67,.5)}
 /* Licht zeigt das Bild selbst */
@@ -162,7 +164,7 @@ function hausPlaene(m, L, gez) {
     rooms.forEach((r) => { r.lab = freiesSchild(r, items, e.w); });
     list.push({
       f: { ...(hf || { id: `paket_${e.id}` }), name: e.name, outdoor: false },
-      c: { haus: e.id, img: "", w: e.w, h: e.h, view: [0, 0, e.w, e.h], rooms, items, doors: teile.flatMap((t) => t.doors), smap: (teile.find((t) => t.smap) || {}).smap || null },
+      c: { haus: e.id, boden: e.boden || "", img: "", w: e.w, h: e.h, view: [0, 0, e.w, e.h], rooms, items, doors: teile.flatMap((t) => t.doors), smap: (teile.find((t) => t.smap) || {}).smap || null },
     });
   }
   _merk = { haus, m, hp: L.hauspaket, gp: L.grundriss, list };

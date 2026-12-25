@@ -479,7 +479,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     dem Licht der Räume. Temperaturfarbe, Symbole, Verbrauch, Bewegungsspur, Energiefluss, Tagesspanne, langer Tipp und Zeitreise (mit Licht
     und Tageszeit von damals) gelten auch dort. Geräte, Türen, Treppen und die Saugerkarte aus dem Editor kommen an dieselbe Stelle im Bild; dafür müssen auf der
     Etage mindestens drei gezeichnete Räume denselben Bereichen zugeordnet sein wie im Paket, sonst stehen die Geräte als Symbole am Raumnamen.
-    „Alle“ zeigt am breiten Bildschirm alle Etagen nebeneinander, „Plan“ den gezeichneten Plan. Die gestapelte Ansicht mit Dach gibt es nur in den anderen Designs.
+    „Alle“ zeigt am breiten Bildschirm alle Etagen nebeneinander, „Plan“ den gezeichneten Plan. Enthält das Paket den sichtbaren Boden
+    (`boden`), verdecken Wände und Möbel Farbe, Bewegungsspur und Energiefluss, auch auf der Klimaseite. Die gestapelte Ansicht mit Dach gibt es nur in den anderen Designs.
   - *Beschattung*: 3D-Haus zeigt die Rollos am Haus in ihrer Stellung, mit Hoch und Runter je Raum (beim Fahren Stopp); Rollosäulen für alle
     Räume fahren durch Ziehen auf jede Stellung, Tippen öffnet oder schließt ganz bzw. hält an. Dunkel zeigt die Säulen ohne Bild. Darunter
     „Alle hoch“, „Stopp“, „Alle runter“. Die Rollos stehen auch auf Übersicht, Energie und Sicherheit richtig; ein geschlossenes Rollo verdeckt

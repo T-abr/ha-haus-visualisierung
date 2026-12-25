@@ -167,7 +167,11 @@ def pruefe_haus(raw: Any) -> dict:
         eid, grund = e.get("id"), _grund(e)
         if grund and isinstance(eid, str) and KEY_RE.match(eid) and eid not in seen:
             seen.add(eid)
-            etagen.append({"id": eid, "name": _text(e.get("name"), eid), **grund})
+            etage = {"id": eid, "name": _text(e.get("name"), eid), **grund}
+            # Maske des sichtbaren Bodens: Farbe, Bewegungsspur und Energiefluss lassen Wände und Möbel frei
+            if isinstance(e.get("boden"), str) and BILD_RE.match(e["boden"]):
+                etage["boden"] = e["boden"]
+            etagen.append(etage)
     if not etagen:
         raise PaketFehler("Das Paket enthält keine Etage mit Bild")
     aussen = {}
@@ -202,6 +206,8 @@ def bildnamen(haus: dict) -> set[str]:
         ebenen = [r["licht"] for r in teil["raeume"] if "licht" in r] + [x["ebene"] for x in (*teil.get("autos", []), *teil.get("rollos", [])) if "ebene" in x]
         for b in (teil, *ebenen):
             namen.update(b["bilder"].values())
+        if "boden" in teil:
+            namen.add(teil["boden"])
     return namen
 
 

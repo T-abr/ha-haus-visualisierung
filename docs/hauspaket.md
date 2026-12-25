@@ -24,6 +24,7 @@ sind PNG, JPG (Endung `.jpg`) oder WebP, die Namen bestehen aus Buchstaben, Ziff
     {
       "id": "eg", "name": "Erdgeschoss", "w": 900, "h": 675,
       "bilder": {"tag": "eg-tag.webp", "abend": "eg-abend.webp", "nacht": "eg-nacht.webp"},
+      "boden": "eg-boden.webp",
       "raeume": [
         {
           "id": "wohnen", "name": "Wohnzimmer", "x": 240, "y": 160,
@@ -61,6 +62,7 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `name`, `stand` | Anzeige in den Einstellungen |
 | `etagen` | mindestens eine; `bilder` ist das Grundbild ohne eingeschaltetes Licht |
 | `bilder` | ein Bild je Tageszeit `tag`, `abend`, `nacht`; mindestens eins, fehlende ersetzt der Abend bzw. ein vorhandenes. Gewählt wird nach der Höhe der Sonne: Tag über 4°, Nacht unter −8°, dazwischen Abend |
+| `etagen[].boden` | freiwillig: Bild so groß wie das Grundbild, das nur dort deckend ist, wo der Boden zu sehen ist (nicht hinter Wänden und Möbeln). Raumfarben, Bewegungsspur und Energiefluss erscheinen dann nur dort. In Blender: Boden einfärben, alles andere als Aussparung (Holdout) rendern. Fehlt es, liegt die Farbe weich und etwas kleiner in der Raumfläche |
 | `raeume[].x`, `y` | Mitte des Raumschilds |
 | `raeume[].flaechen` | Bodenfläche als Vielecke (zum Antippen und Einfärben), auch mehrere je Raum |
 | `raeume[].licht` | Bild mit dem Licht dieses Raums; wird aufhellend über das Grundbild gelegt (Schwarz bleibt unsichtbar) |

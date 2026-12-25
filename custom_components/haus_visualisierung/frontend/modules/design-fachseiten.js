@@ -7,7 +7,7 @@
 
 import { dc, entName, esc, HOUSE_MODES, icon, isOn, MODE_NAME, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { anInfo, anMain, anWatch } from "./alarmanlage.js";
-import { ansicht, autoStand, autoWatch, buehneHTML, ladeText } from "./buehne.js";
+import { ansicht, autoStand, autoWatch, buehneHTML, ladeText, setzeBoden } from "./buehne.js";
 import { designOf } from "./design.js";
 import { energieLage, etagenHTML, etageVon, gross, grundStil, leer, mehrHTML, menuKnopf, sollHTML, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, wartet, warnHTML } from "./design-seiten.js";
 import { energyCost, energyFlowHTML, energyNow, energyToday, energyWatch, kwhTxt, kwTxt } from "./energie.js";
@@ -32,7 +32,7 @@ const STIL = defCss("design-fachseiten", `
 .app:not(.narrow) .dzh.d3>.dzseite.links{right:auto;left:36px;bottom:112px;width:326px;justify-content:flex-start}
 .dzseite .dzk{flex:none}
 /* Klima */
-.dzwaerme{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:color;filter:blur(calc(100cqw/110))}.dzwaerme polygon{fill:transparent;transition:fill .5s;opacity:.8}
+.dzwaerme{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:color}.dzwaerme:not(.boden){filter:blur(calc(100cqw/110))}.dzwaerme:not(.boden) polygon{transform-box:fill-box;transform-origin:50% 50%;transform:translateY(-10%) scale(.76)}.dzwaerme polygon{fill:transparent;transition:fill .5s;opacity:.8}
 .dzst .dzkt{flex-direction:column;align-items:flex-start;gap:0;height:auto;padding:8px 15px 9px;border-radius:20px;line-height:1.2}.dzkt span{font-size:14px;color:var(--hv-dim)}.dzkt b{font-size:21px;letter-spacing:-.5px}.dzkt b i{font-style:normal;font-size:14px;font-weight:500;letter-spacing:0;margin-left:7px;color:var(--f)}
 .dzkt.wahl{box-shadow:inset 0 0 0 2px #fff,0 8px 24px rgba(5,6,18,.35)}.dzkt .auf{position:absolute;right:11px;top:11px}
 .app.narrow .dzst .dzkt{height:auto;padding:4px 9px 5px;border-radius:13px;gap:0}.narrow .dzkt span{font-size:11px}.narrow .dzkt b{font-size:15px}.narrow .dzkt b i{display:none}
@@ -123,11 +123,6 @@ const legende = () => `<div class="dzleg"><span style="--f:#63c7ff">kühler als 
 const kurveKarte = () => '<section class="glass dzk dzklk"><h2><span class="fa in" style="--f:var(--hv-heat)"></span><span class="fa au" style="--f:var(--hv-cool)" hidden>Außen</span><small>24 h</small></h2><div class="dzklv" data-u="dzklv"></div></section>';
 const luftKarte = (p) => (luftZeilen(p).length ? '<section class="glass dzk"><div class="dzzl" style="margin:0" data-u="dzluft"></div></section>' : "");
 
-/** Fläche verkleinern und etwas nach hinten rücken: weich gezeichnet bleibt die Farbe auf dem Boden, die vorderen Wände bleiben frei */
-function kleiner(f) {
-  const [mx, my] = [0, 1].map((i) => f.reduce((s, x) => s + x[i], 0) / f.length), ys = f.map((x) => x[1]), hoch = (Math.max(...ys) - Math.min(...ys)) * 0.1;
-  return f.map(([x, y]) => [mx + (x - mx) * 0.76, my - hoch + (y - my) * 0.76]);
-}
 /** Karte „Räume“: Balken je Raum mit Strich fürs Soll; ab 8 Räumen zweispaltig, wenn der Platz reicht (breit) */
 function raeumeKarte(p, breit) {
   const l = klimaRaeume(p);
@@ -137,9 +132,9 @@ function raeumeKarte(p, breit) {
 const speicherKarte = (p) => (p._model.heizung && p._model.heizung.tank.length ? '<section class="glass dzk dzsp" data-u="dzsp"></section>' : "");
 function klima3d(p, haus) {
   const G = gross(p), e = etageVon(p, haus, false), key = `etage:${e.id}`, tabs = etagenHTML(haus, e), da = new Set(klimaRaeume(p).map((a) => a.id));
-  const flaechen = e.raeume.flatMap((r) => { const b = raumBereich(p._layout, r.id); return da.has(b) ? r.flaechen.map((f) => `<polygon data-area="${esc(b)}" points="${kleiner(f).map((x) => x.map((v) => v.toFixed(1)).join(",")).join(" ")}"/>`) : []; }).join("");
+  const flaechen = e.raeume.flatMap((r) => { const b = raumBereich(p._layout, r.id); return da.has(b) ? r.flaechen.map((f) => `<polygon data-area="${esc(b)}" points="${f.map((x) => x.map((v) => v.toFixed(1)).join(",")).join(" ")}"/>`) : []; }).join("");
   const schild = (a, stil) => (da.has(a.id) ? `<div class="dzr dzkt${istWahl(p, a) ? " wahl" : ""}" data-u="dzkt" data-area="${esc(a.id)}" data-long="raum" role="button" tabindex="0" ${raumTipp(p, a)} style="${stil}"><span>${esc(a.name)}</span><b></b><i class="auf" hidden title="Fenster oder Tür offen"></i></div>` : "");
-  const bild = buehneHTML(p, key, { schilder: true, raum: schild, unter: `<svg class="dzwaerme" data-u="dzwaerme" viewBox="0 0 ${e.w} ${e.h}" preserveAspectRatio="none" aria-hidden="true">${flaechen}</svg>` });
+  const bild = buehneHTML(p, key, { schilder: true, raum: schild, unter: `<svg class="dzwaerme dzboden${e.boden ? " boden" : ""}" data-u="dzwaerme" viewBox="0 0 ${e.w} ${e.h}" preserveAspectRatio="none" aria-hidden="true">${flaechen}</svg>` });
   return `<section class="dzh d3 klima">${kopf(p, "Klima", klimaUnter, tabs)}${warnEng(p)}
     <div class="dzet"><div class="platz">${bild}${legende()}</div>${p._isNarrow ? tabs : ""}${spalten(p, sollHTML(p) + luftKarte(p) + (G ? speicherKarte(p) : ""), (G ? raeumeKarte(p, false) : "") + kurveKarte(), "rechts")}</div>${mehrHTML(p)}</section>`;
 }
@@ -170,6 +165,7 @@ function updateKlimaSchild(el, p) {
   el.setAttribute("aria-label", `${a.name}, ${grad(t)}${soll === null ? "" : `, Soll ${grad(soll)}`}${auf ? ", Fenster oder Tür offen" : ""}`);
 }
 function updateWaerme(el, p) {
+  setzeBoden(p, el, el.closest(".dzst").dataset.ansicht);
   el.querySelectorAll("polygon").forEach((x) => { const a = p._model.areas.get(x.dataset.area), d = a && raumLage(p, a).dev; x.style.fill = d ? d.col : "transparent"; });
 }
 const LO = 15, HI = 26, skala = (v) => Math.min(100, Math.max(2, ((v - LO) / (HI - LO)) * 100));
