@@ -2142,6 +2142,33 @@ def design_uebersicht_licht():
         for v in ("", "licht"):
             design(d, v)
             check(f"DS: Handy {d} {v or 'Übersicht'}: nichts ragt heraus", pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'); return m.scrollWidth <= m.clientWidth && [...{R}.querySelectorAll('.dzh button, .dzh .glass')].every(e => {{ const b = e.getBoundingClientRect(); return !b.width || e.closest('.dzst') || (b.left >= 0 && b.right <= 390); }}); }})()"))
+    # Personen und Hausmodus: Kopfzeile, am Handy zwei Felder; Antippen öffnet das Blatt
+    ws = lambda k: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == k]
+    design("haus3d")
+    f = pg.locator(f"{P} .dpfelder > button")
+    a, b = f.nth(0).bounding_box(), f.nth(1).bounding_box()
+    check("DS: Handy: Personen und Hausmodus nebeneinander unter dem Haus", a["y"] == b["y"] and a["height"] == b["height"] and "Zuhause" in f.nth(1).inner_text())
+    f.nth(1).click(); pg.wait_for_timeout(200)
+    k = pg.locator(f"{P} .dpblatt").bounding_box()
+    check("DS: Handy: Blatt „Wer ist da?“ passt auf den Bildschirm", k["x"] >= 0 and k["x"] + k["width"] <= 390 and k["y"] + k["height"] <= 844)
+    pg.keyboard.press("Escape")
+    check("DS: Esc schließt das Blatt", pg.locator(f"{P} .dpblatt").count() == 0)
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    for d in ("haus3d", "dunkel"):
+        design(d)
+        pg.evaluate("window.__api.add('alarm_control_panel.alarmo', 'disarmed', { friendly_name: 'Alarmanlage', supported_features: 7 }, null, { platform: 'alarmo' }); window.__panel._dirty = true; window.__panel._flush();")
+        pg.evaluate("window.__api.set('person.zweite_person', 'not_home')"); pg.wait_for_timeout(300)
+        pille = pg.locator(f"{P} .dzkopf .dzpille")
+        check(f"DS: {d}: Personen und Hausmodus in der Kopfzeile, auch mit Alarmanlage", pille.locator(".person").count() == 2 and pille.locator(".person.home").count() == 1 and pille.locator(".hmode").inner_text().strip() == "Zuhause")
+    pille.locator(".dpwer").click(); pg.wait_for_timeout(200)
+    t = pg.locator(f"{P} .dpblatt").inner_text()
+    check("DS: Blatt zeigt Stand je Person und vier Modi", "zuhause seit" in t and "unterwegs seit" in t and pg.locator(f"{P} .dpmodi button").count() == 4 and pg.locator(f"{P} .dpmodi .an").inner_text().strip() == "Zuhause")
+    pg.evaluate("window.__api.set('person.zweite_person', 'home')"); pg.wait_for_timeout(200)
+    check("DS: offenes Blatt folgt dem Zustand", "unterwegs" not in pg.locator(f"{P} .dpblatt").inner_text())
+    pg.locator(f"{P} .dpmodi [data-mode=urlaub]").click(); pg.wait_for_timeout(400)
+    if pg.locator(f"{P} [data-act=confirm-ok]").count(): pg.locator(f"{P} [data-act=confirm-ok]").click(); pg.wait_for_timeout(300)
+    check("DS: Modus im Blatt schaltet um und schließt das Blatt", ws("set_mode")[-1]["mode"] == "urlaub" and pg.locator(f"{P} .dpblatt").count() == 0 and pille.locator(".hmode").inner_text().strip() == "Urlaub")
+    pg.evaluate("sessionStorage.removeItem('hv-alarms')")  # Modus nicht an spätere Abschnitte vererben
     pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
     pg.set_viewport_size({"width": 1280, "height": 800})
 
