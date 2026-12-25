@@ -16,6 +16,8 @@ const STIL = defCss("buehne", `
 .dzst>img{position:absolute;display:block;height:auto;pointer-events:none;user-select:none;-webkit-user-select:none}
 .dzst>.grund{left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .5s}.dzst>.grund.da{opacity:1}
 .dzst>.licht{mix-blend-mode:screen;opacity:0;transition:opacity .35s}
+/* Nur auf dem sichtbaren Boden (setzeBoden); solange die Maske lädt, nichts */
+.dzboden{pointer-events:none}.boden .dzboden,.boden.dzboden{-webkit-mask:var(--boden,linear-gradient(transparent,transparent)) 0 0/100% 100% no-repeat;mask:var(--boden,linear-gradient(transparent,transparent)) 0 0/100% 100% no-repeat}
 .dzst>.auto{transition:opacity .5s}
 .dzst>.auto.weg{opacity:0}
 .dzsch{position:absolute;z-index:1;inset:0;pointer-events:none}.dzsch>*{pointer-events:auto}
@@ -147,6 +149,15 @@ function setzeBild(p, img, name) {
   paketBild(p._hass, p._layout, name).then((u) => { if (img._name === name) { img.src = u; img.classList.add("da"); } })
     .catch((err) => { if (img._name === name) img._name = ""; console.warn("Haus Visualisierung:", err); });
 }
+/** Sichtbarer Boden der Etage (Paket: `boden`) als Maske: el bekommt --boden und, sobald das Bild da ist, wirkt sie auf alle
+ *  .dzboden darin; bis dahin bleiben sie leer. Ohne Bild im Paket oder bei einem Fehler entfällt die Klasse „boden“. */
+function setzeBoden(p, el, key) {
+  const name = (ansicht(p._layout, key) || {}).boden;
+  if (!name || el._boden === name) return;
+  el._boden = name;
+  paketBild(p._hass, p._layout, name).then((u) => { el.style.setProperty("--boden", `url("${u}")`); el.classList.add("boden"); })
+    .catch((err) => { el._boden = ""; el.classList.remove("boden"); console.warn("Haus Visualisierung:", err); });
+}
 /** Deckkraft einer Lichtebene: schon schwaches Licht ist zu sehen, am Tag fällt es weniger auf. */
 const staerke = (pct, zeit) => (pct <= 0 ? 0 : (0.4 + (0.6 * pct) / 100) * (zeit === "tag" ? 0.7 : 1));
 
@@ -182,4 +193,4 @@ function buehneVorschau(p, areaId, pct) {
   p.shadowRoot.querySelectorAll(`.dzst .licht[data-bereich="${areaId}"]`).forEach((img) => { if (img.src) img.style.opacity = staerke(pct, img.parentNode.dataset.zeit); });
 }
 
-export { ansicht, autoStand, autoWatch, buehneHTML, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };
+export { ansicht, autoStand, autoWatch, buehneHTML, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBoden, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };

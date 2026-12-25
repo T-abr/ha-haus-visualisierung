@@ -22,7 +22,7 @@ import { svPanel, SV_PANEL } from "./solar.js";
 import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
 import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
-import { buehneHTML, updateBuehne } from "./buehne.js";
+import { buehneHTML, setzeBoden, updateBuehne } from "./buehne.js";
 import { hausAn, hausPlaene, hausSeite, hausStil, hausWartet } from "./grundriss-haus.js";
 import { sgAreas, sgCanAreas, sgEnts, sgStatus, sgWatch } from "./saugroboter.js";
 
@@ -340,7 +340,7 @@ function planHTML(p, f, c, zm = false) {
   // langer Tipp auf Fläche oder Beschriftung: Szenen des Raums (basis.js ruft gp-menu)
   const long = feat(L, "langtipp") ? ' data-long="gp"' : "";
   const polys = rooms.map((r) => `<polygon class="gpr${out.has(r.area) ? " out" : ""}" data-area="${esc(r.area)}" data-act="go" data-to="raum/${esc(r.area)}"${long}${out.has(r.area) ? ` style="fill:url(#${gid}-ha)"` : ""} points="${ptsAttr(r.pts)}"/>`).join("");
-  const hits = c.haus ? `<g>${rooms.map((r) => `<polygon class="gphit" data-area="${esc(r.area)}" data-act="go" data-to="raum/${esc(r.area)}"${long} points="${ptsAttr(r.pts)}"/>`).join("")}</g>` : "";
+  const hits = `<g>${rooms.map((r) => `<polygon class="gphit" data-area="${esc(r.area)}" data-act="go" data-to="raum/${esc(r.area)}"${long} points="${ptsAttr(r.pts)}"/>`).join("")}</g>`;
   // Lichtschein: über die ganze Fläche (Lichter der Symbolreihe) bzw. um eine platzierte Leuchte, auf den Raum beschnitten
   const clips = rooms.map((r, i) => `<clipPath id="${gid}-c${i}"><polygon points="${ptsAttr(r.pts)}"/></clipPath>`).join("");
   const glowR = rooms.map((r) => `<polygon class="gpglr" data-area="${esc(r.area)}" points="${ptsAttr(r.pts)}" fill="url(#${gid}-rg)"/>`).join("");
@@ -389,8 +389,11 @@ function planHTML(p, f, c, zm = false) {
   const Z = zm && p._gpZoom && p._gpZoom.f === f.id && p._gpZoom.z > 1 ? p._gpZoom : null;
   const zst = Z ? ` style="${zoomCss(Z)}"` : "";
   const zb = zm ? `<div class="gpzb"><button class="gpb" data-act="gp-zoom" data-z="in" title="Vergrößern" aria-label="Vergrößern">${icon("mdi:plus")}</button><button class="gpb" data-act="gp-zoom" data-z="out" title="Verkleinern" aria-label="Verkleinern"${Z ? "" : " disabled"}>${icon("mdi:minus")}</button><button class="gpb" data-act="gp-zoom" data-z="0" title="Ganze Etage" aria-label="Ganze Etage"${Z ? "" : " hidden"}>${icon("mdi:fit-to-screen-outline")}</button></div>` : "";
-  return `<div class="gpwrap"><div class="gpbox${c.haus ? " haus" : ""}${zm ? " zm" : ""}${Z ? " zoomed" : ""}" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]};--z:${Z ? Z.z : 1}">
-      <div class="gpzm"${zst}>${c.haus ? buehneHTML(p, `etage:${c.haus}`, { ohneBindung: true }) : c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g class="gprs">${polys}</g>${hits}<g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>${smap}
+  // Etage aus dem Hauspaket: Farbe, Energiefluss und Spur in eigenen Ebenen, damit die Maske des Bodens (setzeBoden) Wände und Möbel frei lässt
+  const farbe = `<g class="gprs">${polys}</g>`, wege = `<g class="gpflow"></g><g class="gptrail"></g>`;
+  const ebene = (cls, inhalt) => `<svg class="dzboden ${cls}" viewBox="${vb}" preserveAspectRatio="none">${inhalt}</svg>`;
+  return `<div class="gpwrap"><div class="gpbox${c.haus ? " haus" : ""}${c.boden ? " boden" : ""}${zm ? " zm" : ""}${Z ? " zoomed" : ""}" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]};--z:${Z ? Z.z : 1}">
+      <div class="gpzm"${zst}>${c.haus ? buehneHTML(p, `etage:${c.haus}`, { ohneBindung: true }) : c.img ? bgHTML(c, W, H, gid, vb) : ""}${c.haus ? ebene("gpfarbe", farbe) + ebene("gpwege", wege) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}${c.haus ? hits : farbe}<g class="gpfx">${glowR}${fx}${c.haus ? '<g class="gptrail gptxt"></g>' : wege}</g></svg>${smap}
       <div class="gpls">${lbls}${devs}</div></div>${off}${zb}</div></div>`;
 }
 
@@ -922,6 +925,9 @@ function drawTrail(el, p, f, rooms, W, H, placed, doors) {
     svg += `<circle cx="${r1(px)}" cy="${r1(py)}" r="${r1(k === list.length - 1 ? R * 1.6 : R)}" style="opacity:${op(x.t)}"${k === list.length - 1 ? ' class="last"' : ""}><title>${esc(hhmm(x.t))}</title></circle>`;
   });
   g.innerHTML = svg;
+  // Etage aus dem Hauspaket: Beschriftung über der Maske, sonst schnitten Wände sie an
+  const txt = el.querySelector(".gptxt");
+  if (txt) txt.replaceChildren(...g.querySelectorAll("text"));
   const d3 = el.closest(".gp3d");
   if (d3 && _3d) _3d.link3d(d3);
 }
@@ -1169,6 +1175,7 @@ function updatePlan(el, c) {
   }
   // Etage aus dem Hauspaket: Bild und Licht; in der Zeitreise mit den Lampen und dem Sonnenstand von damals
   const bu = el.querySelector(".dzst"), T = c._gpTime;
+  if (bu) setzeBoden(c, el, bu.dataset.ansicht);
   if (bu) updateBuehne(bu, c, h, past && T.i < TIME_STEPS ? new Date(T.start + T.i * TIME_STEP) : null);
   gpSwipe(c, el);
   if (el.classList.contains("zm")) gpZoomBind(c, el);
@@ -1301,7 +1308,7 @@ function updatePlan(el, c) {
   if (feat(L, "fluss") && !past) drawFlow(el, c, live, rooms, placedDevs(live, m, fc, L), watts, W, H);
   else { const g = el.querySelector(".gpflow"); if (g && g._k !== "") { g._k = ""; g.innerHTML = ""; } }
   if (spur && !past) drawTrail(el, c, f, rooms, W, H, placedDevs(live, m, fc, L), fc.doors);
-  else { const g = el.querySelector(".gptrail"); if (g && g._k !== "") { g._k = ""; g.innerHTML = ""; } }
+  else { const g = el.querySelector(".gptrail"); if (g && g._k !== "") { g._k = ""; el.querySelectorAll(".gptrail").forEach((x) => x.replaceChildren()); } }
 }
 
 /** PV, Speicher, Wallbox: Leistung (Speicher mit Ladestand), aktiv bei mehr als 50 W */

@@ -9,7 +9,7 @@ const rollo = (id, name, x, y, bild) => ({ id, name, raum: id, ecken: [[x, y], [
 export const beispielhaus = {
   format: 1, name: "Beispielhaus", stand: "2026-12-24",
   etagen: [
-    { id: "eg", name: "Erdgeschoss", w: 800, h: 500, bilder: { abend: "etage.png" },
+    { id: "eg", name: "Erdgeschoss", w: 800, h: 500, bilder: { abend: "etage.png" }, boden: "boden-eg.png",
       raeume: [raum("wohnen", "Wohnzimmer", 40, 40, 400, 240), raum("kueche", "Küche", 460, 40, 300, 240), raum("wc", "Gäste WC", 40, 300, 200, 160), raum("lager", "Abstellraum", 260, 300, 500, 160)] },
     { id: "og", name: "Obergeschoss", w: 800, h: 500, bilder: { tag: "etage-tag.png" },
       raeume: [raum("bad", "Badezimmer", 40, 40, 300, 420), raum("schlafen", "Schlafzimmer", 360, 40, 400, 420)] },
@@ -31,6 +31,8 @@ const svg = (w, h, inhalt) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 export function beispielbild(name) {
   const r = beispielhaus.etagen.flatMap((e) => e.raeume).find((x) => name === `licht-${x.id}.png`);
   if (r) return svg(r.licht.w, r.licht.h, '<rect width="100%" height="100%" fill="#a06a20"/>');
+  // sichtbarer Boden: die Räume ohne ein Möbelstück im Wohnzimmer
+  if (name === "boden-eg.png") return svg(800, 500, '<path fill="#fff" fill-rule="evenodd" d="M40 40H440V280H40ZM100 120H200V200H100ZM460 40H760V280H460ZM40 300H240V460H40ZM260 300H760V460H260Z"/>');
   if (name.startsWith("licht-aussen")) return svg(120, 80, '<rect width="120" height="80" fill="#c08a30"/>');
   if (name.startsWith("rollo-")) return svg(60, 90, '<path d="M5 5L55 7V85L5 83Z" fill="#9aa1a8"/>');
   if (name.startsWith("auto-")) return svg(220, 100, '<rect x="5" y="30" width="210" height="50" rx="20" fill="#c9ccd6"/><rect x="50" y="5" width="110" height="40" rx="16" fill="#8f95a8"/>');
