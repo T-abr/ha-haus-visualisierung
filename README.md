@@ -1,4 +1,4 @@
-# Haus Visualisierung 5.5.0
+# Haus Visualisierung 6.0.0-beta.9
 
 **Das ganze Haus auf einen Blick – als eigenes Panel für Home Assistant.**
 Räume, Licht, Rollos, Klima, Energie, Sicherheit und Alarme in einem eigenen Design, mit Alarmmanager, Hausmodus und
