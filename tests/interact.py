@@ -1960,10 +1960,10 @@ def design_je_geraet():
     pg.evaluate("localStorage.removeItem('hv-design')")
     pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/design"); pg.wait_for_timeout(800)
     check("DZ: bisheriges Design: nichts vom neuen geladen", design() == "" and pg.locator(f"{P} style[data-css=design]").count() == 0
-          and not pg.evaluate("[...document.fonts].some(f => f.family === 'Geist')") and pg.locator(f"{P} .dzk.on").get_attribute("data-v") == "bisher")
+          and not pg.evaluate("[...document.fonts].some(f => f.family === 'Geist')") and pg.locator(f"{P} .dzwk.on").get_attribute("data-v") == "bisher")
     cid = pg.evaluate("localStorage.getItem('hv-client-id')")
     pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { start: 'klima' } } })"); pg.wait_for_timeout(200)
-    pg.locator(f"{P} .dzk[data-v=dunkel]").click(); pg.wait_for_timeout(400)
+    pg.locator(f"{P} .dzwk[data-v=dunkel]").click(); pg.wait_for_timeout(400)
     check("DZ: Dunkel gilt sofort, übrige Vorgaben des Geräts bleiben, kein Speichern nötig", ws("client_set")[-1]["client"] == cid
           and ws("client_set")[-1]["cfg"] == {"start": "klima", "design": "dunkel"} and design() == "dunkel"
           and css(".bg", "backgroundColor") == "rgb(11, 12, 16)" and not pg.evaluate(f"{PP}._dirtySettings"))
@@ -1989,8 +1989,8 @@ def design_je_geraet():
     pg.mouse.move(b["x"] + 20, b["y"] + 20); pg.mouse.down(); pg.mouse.move(b["x"] + 20, b["y"] + b["height"] / 2, steps=5); pg.mouse.up()
     check("RG: Ziehen dimmt", val("demo-licht") == 50)
     # 3D-Haus ohne Paket → Dunkel, mit Hinweis
-    pg.locator(f"{P} .dzk[data-v=haus3d]").click(); pg.wait_for_timeout(400)
-    check("DZ: 3D-Haus ohne Hauspaket zeigt Dunkel und führt zum Hochladen", design() == "dunkel" and pg.locator(f"{P} .dzk.on").get_attribute("data-v") == "haus3d")
+    pg.locator(f"{P} .dzwk[data-v=haus3d]").click(); pg.wait_for_timeout(400)
+    check("DZ: 3D-Haus ohne Hauspaket zeigt Dunkel und führt zum Hochladen", design() == "dunkel" and pg.locator(f"{P} .dzwk.on").get_attribute("data-v") == "haus3d")
     pg.locator(f"{P} [data-act=go][data-to='einstellungen/hauspaket']").click(); pg.wait_for_timeout(500)
     datei = lambda inhalt: pg.locator(f"{P} [data-hp=datei]").set_input_files({"name": "haus.zip", "mimeType": "application/zip", "buffer": inhalt})
     datei(b"kaputt"); pg.wait_for_timeout(300)
@@ -2046,12 +2046,12 @@ def design_je_geraet():
     merker = lambda: pg.evaluate("localStorage.getItem('hv-design')")
     pg.evaluate("localStorage.removeItem('hv-design')")
     pg.goto(dense + "?neu&wandpanel=0&echo=0&view=einstellungen/design"); pg.wait_for_timeout(800)
-    check("DZ: ohne Wahl und ohne Hauspaket gilt Dunkel", design() == "dunkel" and merker() == "dunkel" and pg.locator(f"{P} .dzk.on").get_attribute("data-v") == "dunkel"
+    check("DZ: ohne Wahl und ohne Hauspaket gilt Dunkel", design() == "dunkel" and merker() == "dunkel" and pg.locator(f"{P} .dzwk.on").get_attribute("data-v") == "dunkel"
           and pg.locator(f"{P} [data-act=s-cl-design][data-v='']").count() == 0)
     paket = "window.__api.hpId = '0123456789ab'; window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: { id: '0123456789ab', autos: {}, raeume: { wohnen: 'wohnzimmer' } } } })"
     pg.evaluate(paket); pg.wait_for_timeout(500)
-    check("DZ: ohne Wahl gilt mit Hauspaket 3D-Haus", design() == "haus3d" and merker() == "haus3d" and pg.locator(f"{P} .dzk.on").get_attribute("data-v") == "haus3d")
-    pg.locator(f"{P} .dzk[data-v=bisher]").click(); pg.wait_for_timeout(400)
+    check("DZ: ohne Wahl gilt mit Hauspaket 3D-Haus", design() == "haus3d" and merker() == "haus3d" and pg.locator(f"{P} .dzwk.on").get_attribute("data-v") == "haus3d")
+    pg.locator(f"{P} .dzwk[data-v=bisher]").click(); pg.wait_for_timeout(400)
     check("DZ: bisheriges Design bleibt wählbar und gemerkt", ws("client_set")[-1]["cfg"] == {"design": "bisher"} and design() == "" and merker() == "bisher"
           and pg.locator(f"{P} style[data-css=design]").count() == 0)
     pg.locator(f"{P} [data-act=s-cl-design][data-v='']").click(); pg.wait_for_timeout(400)
@@ -2172,6 +2172,15 @@ def design_fachseiten():
     fachseite("dunkel", "klima")
     z = pg.locator(f"{P} .dzkbz[data-area=wohnzimmer]")
     check("DF: Klima Dunkel: Balken je Raum mit Strich fürs Soll", "22,4°" in z.inner_text() and z.locator("u").is_visible() and pg.locator(f"{P} .dzst").count() == 0 and pg.locator(f"{P} .dzsoll").count() == 1)
+    # Karte „Räume“ nach einem Besuch der Einstellungen: deren Stile bleiben in der Seite und dürfen die Balken nicht verändern
+    for d, b, ho in (("dunkel", 1280, 800), ("dunkel", 390, 844), ("haus3d", 1920, 1080)):
+        pg.set_viewport_size({"width": b, "height": ho})
+        fachseite(d, "einstellungen/design"); pg.evaluate(f"{PP}._go('klima')"); pg.wait_for_timeout(600)
+        mass = pg.evaluate(f"""[...{R}.querySelectorAll('.dzkbz')].map(z => {{ const [n, s] = z.children, r = (e) => e.getBoundingClientRect(), i = r(s.firstChild);
+            return {{ name: n.textContent, bahn: r(s).height, balken: i.height, breite: r(s).width, punkte: getComputedStyle(n).display === 'block', passt: n.scrollWidth <= n.clientWidth }}; }})""")
+        check(f"DF: {d} {b} px: Balken bleiben in ihrer Bahn, Raumnamen sauber gekürzt", len(mass) >= 7 and all(abs(m["balken"] - m["bahn"]) < 1 and m["punkte"] and m["breite"] > 70 for m in mass)
+              and next(m["passt"] for m in mass if m["name"] == "Schlafzimmer"))
+    pg.set_viewport_size({"width": 1280, "height": 800})
     fachseite("dunkel", "energie")
     plan = lambda p: (pg.evaluate(f"(() => {{ const t = Date.now() / 1000; window.__api.alarmSnap.wallbox = {{ ready: true, kind: 'soc', connected: true, plan: {p}, start: t + 3600, end: t + 7200 }}; window.__api.alarmPush(); }})()"), pg.wait_for_timeout(250))
     plan("{ at: t + 9000, soc: 80, kwh: 20, src: 'woche' }"); da = pg.locator(f"{P} .dzpreis .enpplan").count()
