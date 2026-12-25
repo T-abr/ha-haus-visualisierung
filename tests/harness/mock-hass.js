@@ -515,7 +515,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         }
         return { automations: Object.values(hass.states).filter((st) => st.entity_id.startsWith("automation."))
           .map((st) => ({ entity_id: st.entity_id, name: st.attributes.friendly_name || st.entity_id, state: st.state, id: st.attributes.id ?? null,
-            last_triggered: st.attributes.last_triggered || null, mode: st.attributes.mode || "single", area: (api.autoMeta[st.entity_id] || {}).area || "", description: (api.autoMeta[st.entity_id] || {}).description || "" }))
+            last_triggered: st.attributes.last_triggered || null, mode: st.attributes.mode || "single", area: "", area_id: "", description: "", times: [], ...api.autoMeta[st.entity_id] }))
           .sort((a, b) => a.name.localeCompare(b.name, "de")) };
       }
       if (msg.type.endsWith("/maintenance_done")) {
@@ -689,7 +689,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       api.set(eid, String(now.filter((i) => i.status !== "completed").length));
       (api.todoCbs[eid] || []).forEach((cb) => cb({ items: structuredClone(now) }));
     },
-    autoMeta: {}, // Automationen: Bereich und Beschreibung je Entität (Tests setzen sie)
+    autoMeta: {}, // Automationen: Bereich, Beschreibung und feste Zeiten je Entität (Tests setzen sie)
     fcSet(rows) {
       const d0 = new Date(); d0.setHours(12, 0, 0, 0);
       api.forecast = rows.map(([hi, lo, cond, rain], i) => ({ datetime: new Date(d0.getTime() + i * 86400000).toISOString(), temperature: hi, templow: lo, condition: cond, precipitation: rain || 0 }));

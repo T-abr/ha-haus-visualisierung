@@ -2436,6 +2436,93 @@ def design_fachseiten_schmal():
     pg.set_viewport_size({"width": 1280, "height": 800})
 
 
+@gruppe("designseiten")
+def design_alltagsseiten():
+    # ---------- 3D-Haus: Raum, Musik, Kalender, Listen, Pflege, Alarme, Automationen, Einstellungen mit Bild aus dem Hauspaket ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    da = lambda sel: pg.locator(f"{P} {sel}").count()
+    tx = lambda sel: pg.locator(f"{P} {sel}").first.inner_text()
+    ansicht = lambda: pg.locator(f"{P} .dnh .dzst").first.get_attribute("data-ansicht")
+    log = lambda: pg.evaluate("window.__api.log")
+    neu = "window.__panel._dirty = true; window.__panel._flush();"
+    # Abfuhr morgen, Vorabend ab 0 Uhr: unabhängig davon, wann die Prüfung läuft
+    kal = """(() => { const a = window.__api, L = window.__panel._layout, d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+      a.set('calendar.abfall', 'off', { friendly_name: 'Abfall' }); a.set('calendar.familie', 'off', { friendly_name: 'Familie', supported_features: 1 });
+      a.calEvents = { 'calendar.abfall': [{ summary: 'Gelbe Tonne', start: { date: d(1) }, end: { date: d(2) } }],
+        'calendar.familie': [{ summary: 'Zahnarzt', start: { dateTime: d(0) + 'T23:30:00' }, end: { dateTime: d(0) + 'T23:59:59' } }] };
+      a.layoutCb({ layout: { ...L, termine: { ...L.termine, evening: 0, cals: { 'calendar.abfall': 'waste', 'calendar.familie': 'event' } } } }); })()"""
+    listen = "window.__api.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch', 'Brot']); window.__api.todoSet('todo.pinnwand', 'Pinnwand', ['Paket']);" + neu
+    # Liste holt die Seite beim Öffnen: Automationen anlegen, solange eine andere Seite offen ist
+    autos = """(() => { const a = window.__api;
+      [['wecker', { times: [{ at: 400 }] }], ['licht', { times: [{ at: 1200 }] }], ['klingel', {}]].forEach(([k, m]) => { a.set('automation.' + k, 'on', { friendly_name: k }); a.autoMeta['automation.' + k] = m; });
+      window.__panel._go('automationen'); })()"""
+
+    fachseite("haus3d", "raum/wohnzimmer")
+    check("DN: Raum: Nahansicht aus dem Paket, darunter die bisherige Seite", ansicht() == "nah:wohnen" and da(".dzrest .section") >= 3)
+    check("DN: Raum: Heizung, je Lampe und Rollo eine Säule, Verlauf", da(".dnr .dzsoll") == 1 and da(".dnr .saeule") == 5 and da(".dnverl path") == 1)
+    licht = lambda: float(pg.evaluate(f"getComputedStyle({R}.querySelector('.dnh .licht[data-bereich=wohnzimmer]')).opacity"))
+    vorher = licht(); pg.locator(f"{P} .dzkopf [data-act=area-lights]").click(); pg.wait_for_timeout(900)
+    check("DN: Raum: Licht aus schaltet das Licht im Bild", vorher > 0.3 and licht() < 0.05)
+    fachseite("haus3d", "raum/bad")
+    check("DN: Raum ohne Nahansicht: Ausschnitt der Etage", ansicht() == "etage:og")
+    fachseite("haus3d", "raum/flur")
+    check("DN: Raum ohne Zuordnung bleibt wie bisher", da(".dnh") == 0 and da(".hero") == 1)
+
+    fachseite("haus3d", "musik", "window.__api.set('media_player.wohnzimmer_sonos', 'playing', { supported_features: 981567, volume_level: 0.4, media_title: 'Blue in Green' });")
+    check("DN: Musik: Bild, Player und Schallringe", ansicht() == "musik" and "Blue in Green" in tx(".dnl") and da(".dnringe:not(.aus)") == 1)
+
+    fachseite("haus3d", "kalender", kal)
+    check("DN: Kalender: Termine und Monat", "Zahnarzt" in tx(".dnr") and da(".dnmon button.heute") == 1)
+    check("DN: Kalender: am Vorabend steht nur die gelbe Tonne vor dem Haus", pg.locator(f"{P} .dnh img.tonne:not(.weg)").evaluate_all("l => l.map((e) => e.dataset.id)") == ["gelb"])
+
+    fachseite("haus3d", "listen", listen)
+    pg.locator(f"{P} .dnh .lsadd input").first.fill("Tomaten"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+    check("DN: Listen: Eintrag landet auf der Einkaufsliste", any(x[1] == "add_item" and x[2].get("item") == "Tomaten" for x in log()) and "Paket" in tx(".dnzet"))
+
+    fachseite("haus3d", "pflege", listen)
+    check("DN: Pflege: Technikraum mit Schild am Hausakku, Etagen mit Anzahl", ansicht() == "pflege" and da(".dnh .dnpl:has-text('Hausakku')") == 1 and da(".dnseg button") == 2)
+    pg.locator(f"{P} [data-act=dn-batt]").click(); pg.wait_for_timeout(300)
+    check("DN: Pflege: schwache Batterien auf die Einkaufsliste", any(x[1] == "add_item" and x[2]["item"].startswith("Batterien: ") for x in log()))
+    pg.locator(f"{P} [data-act=dn-pflege]").nth(1).click(); pg.wait_for_timeout(300)
+    check("DN: Pflege: andere Etage zeigt den Raum mit der schwachen Batterie", ansicht() == "etage:og" and "Schlafzimmer" in tx(".dnh .dnpl"))
+
+    fachseite("haus3d", "alarme")
+    st = pg.locator(f"{P} .dnh .dzst").first
+    check("DN: Alarme: Haus bei Nacht, offenes Fenster markiert", st.get_attribute("data-zeit") == "nacht" and da(".dnrand polygon") == 1 and "Schlafzimmer" in tx(".dnpp.warnt"))
+    pg.locator(f"{P} .dnalk [data-act=al-ack]").first.click(); pg.wait_for_timeout(400)
+    check("DN: Alarme: Quittieren beruhigt das Leuchten", da(".dnglut.ruhig") == 1 and da(".dnalk [data-act=al-ack]") == 0)
+    pg.locator(f"{P} [data-act=dn-alarm][data-tab=protokoll]").click(); pg.wait_for_timeout(800)
+    check("DN: Alarme: Protokoll öffnet sich darunter", pg.evaluate("window.__panel._alTab") == "protokoll")
+    pg.evaluate("sessionStorage.removeItem('hv-alarms')")
+
+    fachseite("haus3d", "listen", autos)
+    check("DN: Automationen: Zeitleiste, Liste nach Uhrzeit, Rest darunter", da(".dnzl button") == 2 and [t.split("\n")[0] for t in pg.locator(f"{P} .dnauz").all_inner_texts()] == ["wecker", "licht", "klingel"] and "jetzt" in tx(".dnzl .jetzt"))
+    check("DN: Automationen: Abend und Nacht über dem Tagesbild", pg.locator(f"{P} .dnzeit.da").count() == 2)
+    pg.locator(f"{P} .dnauz label").first.click(); pg.wait_for_timeout(300)
+    check("DN: Automationen: Schalter wirkt", pg.evaluate("window.__api.hass.states['automation.wecker'].state") == "off" and da(".dnauz.aus") == 1)
+
+    fachseite("haus3d", "einstellungen/etagen-bereiche")
+    check("DN: Einstellungen: Etagen gestapelt, Räume der gewählten", da(".dnsf") == 2 and "Wohnzimmer" in tx(".dnst .dzk") and "Abstellraum" in tx(".dnst .dzk"))
+    pg.locator(f"{P} .dnstb > .dnb", has_text="Obergeschoss").click(); pg.wait_for_timeout(300)
+    check("DN: Einstellungen: Etage wechseln", "Schlafzimmer" in tx(".dnst .dzk"))
+    pg.locator(f"{P} .dnsu input").fill("kamer"); pg.wait_for_timeout(200)
+    pg.locator(f"{P} .dnsu [data-act=s-go]").first.click(); pg.wait_for_timeout(400)
+    check("DN: Einstellungen: Suche springt zum Abschnitt", "amera" in tx(".snav.on") and da(".dnst") == 0)
+    pg.evaluate("localStorage.removeItem('hv-dz-etage')")
+
+    fachseite("dunkel", "pflege")
+    check("DN: „Dunkel“ behält den bisherigen Aufbau", da(".dnh") == 0)
+    # Handy und Tablet hochkant: nichts ragt heraus
+    for w, hoch in ((390, 844), (800, 1280)):
+        pg.set_viewport_size({"width": w, "height": hoch})
+        for v, extra in (("raum/wohnzimmer", ""), ("musik", ""), ("kalender", kal), ("listen", listen), ("pflege", listen), ("alarme", ""), ("listen", autos)):
+            fachseite("haus3d", v, extra)
+            raus = pg.evaluate("""w => [...window.__panel.shadowRoot.querySelectorAll('.dnh button, .dnh .glass')].filter(e => { const b = e.getBoundingClientRect(); return b.width && !e.closest('.dzst, .msfavs, .dnseg') && (b.left < 0 || b.right > w); }).map(e => e.className)""", w)
+            check(f"DN: {w} breit, {v}: nichts ragt heraus {raus or ''}".strip(), da(".dnh") == 1 and not raus)
+    pg.evaluate("sessionStorage.removeItem('hv-alarms'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
 @gruppe("verbunden")
 def akku_schonladen():
     # ---------- Akku-Schonladen je Gerät: Akku-Sensor (Vorschlag aus dem Namen), Steckdose, Schwellen ----------

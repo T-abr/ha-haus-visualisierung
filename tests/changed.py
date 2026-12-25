@@ -65,6 +65,7 @@ GRUPPEN_FUER = {
     "modules/design-personen.js": {"designseiten"},  # Personen und Hausmodus auf der Übersicht
     "modules/design-seiten.js": {"designseiten"},  # Übersicht und Licht im neuen Design
     "modules/design-fachseiten.js": {"designseiten"},  # Klima, Energie und Sicherheit im neuen Design
+    **{f"modules/design-{m}.js": {"designseiten"} for m in ("rahmen", "raum", "alltag", "haus")},  # Alltagsseiten im 3D-Haus
     "modules/design-rollos.js": {"designseiten"},  # Beschattung im neuen Design
     "modules/rollos.js": {"designseiten"},  # Rollos am Hausbild, Stand und Fahren
     "modules/design-weitere.js": {"design", "designseiten"},  # übrige Seiten, Schoner und Klingel im neuen Design (nur CSS)

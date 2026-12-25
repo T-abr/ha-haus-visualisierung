@@ -472,4 +472,7 @@ const DF_UPD = {
   dzft: { watch: sicherWatch, run: updateFenster },
 };
 
-export { DF_UPD, energieSeite, klimaSeite, sicherSeite };
+/** Stile dieser Datei für Seiten, die Teile davon zeigen (Karte „Zuletzt“) */
+const fachStil = () => useCss(STIL);
+
+export { DF_UPD, energieSeite, fachStil, istOffen, klimaSeite, kontakte, punktEntitaeten, sicherSeite, zeile };

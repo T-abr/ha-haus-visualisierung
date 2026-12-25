@@ -36,6 +36,9 @@ import { camWatch, updateKam } from "./kameras.js";
 import { updateRegler } from "./design.js";
 import { buehneWatch, updateBuehne, updateRaumSchild } from "./buehne.js";
 import { DF_UPD } from "./design-fachseiten.js";
+import { DN_ALLTAG_UPD } from "./design-alltag.js";
+import { DN_HAUS_UPD } from "./design-haus.js";
+import { DN_RAUM_UPD } from "./design-raum.js";
 import { DR_UPD } from "./design-rollos.js";
 import { DP_UPD } from "./design-personen.js";
 import { DZ_UPD, updateModusFeld, updateWarnPille } from "./design-seiten.js";
@@ -49,6 +52,9 @@ Object.assign(UPD, {
   ...DP_UPD,
   ...DF_UPD,
   ...DR_UPD,
+  ...DN_RAUM_UPD,
+  ...DN_ALLTAG_UPD,
+  ...DN_HAUS_UPD,
   dzst: { watch: buehneWatch, run: updateBuehne },
   dzraum: { watch: (el, c) => { const a = c._model.areas.get(el.dataset.area); return a ? [...a.lights, ...a.contacts, a.tempId].filter(Boolean) : []; }, run: updateRaumSchild },
   dzwarn: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateWarnPille },

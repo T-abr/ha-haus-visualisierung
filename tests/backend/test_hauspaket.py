@@ -83,6 +83,18 @@ def test_beschreibung() -> None:
             pruefe_haus(kaputt)
 
 
+def test_nahansichten_tonnen_effekt() -> None:
+    """Räume aus der Nähe („nah“), Tonnen als Ebenen und der Musik-Effekt; Unbekanntes fällt weg."""
+    ebene = {"bilder": {"abend": "x.webp"}, "x": 1, "y": 2, "w": 30, "h": 40}
+    sicht = {"w": 640, "h": 400, "bilder": {"tag": "nah.webp"}, "raeume": [], "punkte": [{"art": "lautsprecher", "name": "Regal", "x": 10, "y": 20}, {"art": "ufo", "x": 1, "y": 1}]}
+    haus = pruefe_haus({**HAUS, "nah": {"wohn": sicht, "A B": sicht}, "aussen": {
+        "kalender": {**sicht, "tonnen": [{"art": "gelb", "ebene": ebene}, {"art": "gelb", "ebene": ebene}, {"art": "lila", "ebene": ebene}]},
+        "musik": {**sicht, "effekt": {**ebene, "bilder": {"abend": "ringe.webp"}}}}})
+    assert list(haus["nah"]) == ["wohn"] and [p["art"] for p in haus["nah"]["wohn"]["punkte"]] == ["lautsprecher"]
+    assert [t["art"] for t in haus["aussen"]["kalender"]["tonnen"]] == ["gelb"] and haus["aussen"]["musik"]["effekt"]["w"] == 30
+    assert {"nah.webp", "x.webp", "ringe.webp"} <= bildnamen(haus)
+
+
 def test_layout() -> None:
     assert sanitize({})["hauspaket"] == DEFAULT_LAYOUT["hauspaket"] == {"id": "", "raeume": {}, "autos": {}, "rollos": {}}
     assert sanitize({"hauspaket": {"id": "0123456789ab", "raeume": {"wohn": "wohnzimmer", "x y": "a", "bad": "", "c": 3},

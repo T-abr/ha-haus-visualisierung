@@ -456,9 +456,9 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Design je Gerät** (Einstellungen → Darstellung → Design): „3D-Haus“, „Dunkel“ oder das bisherige Design. Ohne eigene
   Wahl gilt „3D-Haus“, auf dem Echo Show „Dunkel“. Die Wahl gilt sofort und nur für dieses Gerät, der Admin stellt andere Geräte unter „Verbundene Geräte“ um. Beide neuen
   Designs bringen Farben, Schrift, Karten, Regler und Navigation mit. „3D-Haus“ braucht ein Hauspaket, ohne Paket erscheint „Dunkel“.
-  **Übersicht**, **Licht**, **Klima**, **Energie** und **Sicherheit** sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter
-  beim Scrollen die bisherige Seite mit allen Karten. Alle übrigen Seiten (Raum, Beschattung, Musik, Kalender, Listen, Pflege, Alarme,
-  Automationen, Einstellungen), Bildschirmschoner und Klingel behalten ihren Aufbau und bekommen das neue Aussehen.
+  Die Seiten sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter beim Scrollen die bisherige Seite mit allen Karten. In „Dunkel“
+  gilt das für Übersicht, Licht, Klima, Energie, Sicherheit und Beschattung; dort behalten die übrigen Seiten (Raum, Musik, Kalender, Listen,
+  Pflege, Alarme, Automationen, Einstellungen), wie überall Bildschirmschoner und Klingel, ihren Aufbau und bekommen das neue Aussehen.
   - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Abend oder Nacht (Sonnenstand), beleuchtete Fenster je Raum so hell wie die
     Lampen, Autos nur, wenn sie da sind. Raumschild antippen schaltet das Licht, lange tippen öffnet den Raum; ein Punkt zeigt ein
     offenes Fenster. Dazu Akku und Verbrauch, PV, Warnung, Wetter, „Alles aus“, „Rollos runter“ und „Gute Nacht“.
@@ -488,6 +488,18 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     Räume fahren durch Ziehen auf jede Stellung, Tippen öffnet oder schließt ganz bzw. hält an. Dunkel zeigt die Säulen ohne Bild. Darunter
     „Alle hoch“, „Stopp“, „Alle runter“. Die Rollos stehen auch auf Übersicht, Energie und Sicherheit richtig; ein geschlossenes Rollo verdeckt
     das Licht des Raums, Tippen auf ein Fenster der Übersicht öffnet die Beschattung.
+  - *Raum*, 3D-Haus: der Raum aus der Nähe (ohne Nahansicht im Paket der Ausschnitt der Etage), sein Licht wird im Bild mit den Lampen heller und
+    dunkler. Schilder an Fenstern, Türen, Rauchmelder und Lautsprecher, daneben Heizung, Säulen für Lampen und Rollos und der Verlauf.
+  - *Musik*, 3D-Haus: der Raum, in dem es spielt, mit Schallringen am Lautsprecher; daneben Player, Mitspieler und Favoriten.
+  - *Kalender*, 3D-Haus: Monat, Woche oder Liste neben dem Haus. Vor der Abfuhr stehen die passenden Mülltonnen an der Straße. Termine lassen sich
+    direkt eintragen, wenn der Kalender das erlaubt.
+  - *Listen*, 3D-Haus: Einkaufsliste und To-do-Listen in der Küche, Notizen der Pinnwand als Zettel.
+  - *Pflege*, 3D-Haus: Technikraum mit Schildern an Heizung, Speicher, Lüftung und Hausakku, auf den anderen Etagen die Räume mit schwachen
+    Batterien. Daneben die nächsten Aufgaben zum Abhaken und die Batterien; ein Knopf setzt die schwachen auf die Einkaufsliste.
+  - *Alarme*, 3D-Haus: das Haus bei Nacht, das betroffene Fenster leuchtet. Daneben Quittieren, 1 Stunde stumm, Hausmodus und die letzten Ereignisse.
+  - *Automationen*, 3D-Haus: das Haus von Tag bis Nacht mit einer Zeitleiste der Automationen, die zu einer Uhrzeit oder zum Sonnenauf- und
+    -untergang laufen; daneben alle zum Ein- und Ausschalten. Dafür liest die Integration die Auslöser der Automationen.
+  - *Einstellungen*, 3D-Haus: oben eine Suche über alle Abschnitte, bei „Etagen & Bereiche“ die Etagen gestapelt mit den Räumen der gewählten.
   - *Große Monitore* (Inhalt ab etwa 1500 px breit): 3D-Haus zeigt rechts zwei Spalten: bei Licht zusätzlich die Räume der anderen
     Etagen, bei Klima Balken für alle Räume und den Warmwasserspeicher, bei Energie Kosten, Ersparnis und Grundlast. Auf der Übersicht
     kommen Drehregler, Alarmanlage, Auto und Musik neben das Haus, wenn dort Platz ist (Vollbild ab etwa 1900 px), bei Sicherheit bis zu vier Kameras. Dunkel zeigt auf der Übersicht

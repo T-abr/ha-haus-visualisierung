@@ -53,8 +53,10 @@ PAKET_RE = re.compile(r"^[0-9a-f]{12}$")
 BILD_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.(png|jpg|webp)$")
 KEY_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 ZEITEN = ("tag", "abend", "nacht")
-ANSICHTEN = ("wand", "handy", "energie", "sicherheit")
-PUNKTE = ("fenster", "tuer", "tor", "kamera", "pv", "akku", "wallbox", "speicher", "haus", "licht")
+ANSICHTEN = ("wand", "handy", "energie", "sicherheit", "kalender", "musik", "listen", "pflege")
+PUNKTE = ("fenster", "tuer", "tor", "kamera", "pv", "akku", "wallbox", "speicher", "haus", "licht",
+          "lautsprecher", "melder", "heizung", "lueftung", "korb")
+TONNEN = ("rest", "bio", "gelb", "blau")
 
 
 class PaketFehler(ValueError):
@@ -155,6 +157,37 @@ def _grund(v: Any) -> dict | None:
     return {"w": w, "h": h, "bilder": bilder, "raeume": _raeume(v.get("raeume"), w, h)}
 
 
+def _ansicht(v: Any) -> dict | None:
+    """Ansicht mit Autos, Rollos, Punkten, Mülltonnen und Zusatzbild (außen oder ein Raum aus der Nähe)."""
+    if not (grund := _grund(v)):
+        return None
+    w, h = grund["w"], grund["h"]
+    autos = []
+    for a in _liste(v.get("autos"), MAX_AUTOS):
+        if isinstance(a.get("id"), str) and KEY_RE.match(a["id"]) and (ort := _ort(a, w, h)):
+            auto = {"id": a["id"], "name": _text(a.get("name"), a["id"]), **ort}
+            if ebene := _ebene(a.get("ebene"), w, h):
+                auto["ebene"] = ebene
+            autos.append(auto)
+    punkte = []
+    for p in _liste(v.get("punkte"), MAX_PUNKTE):
+        if p.get("art") in PUNKTE and (ort := _ort(p, w, h)):
+            raum = p.get("raum")
+            blick = _flaechen([p.get("blick")], w, h) if p["art"] == "kamera" else []
+            punkte.append({"art": p["art"], "name": _text(p.get("name")), **ort,
+                           **({"raum": raum} if isinstance(raum, str) and KEY_RE.match(raum) else {}),
+                           **({"blick": blick[0]} if blick else {})})
+    out = {**grund, "autos": autos, "rollos": _rollos(v.get("rollos"), w, h), "punkte": punkte}
+    # Mülltonnen, die am Vorabend der Abfuhr vor dem Haus stehen; je Art höchstens ein Bild
+    tonnen = {t["art"]: {"art": t["art"], "ebene": e} for t in _liste(v.get("tonnen"), 2 * len(TONNEN)) if t.get("art") in TONNEN and (e := _ebene(t.get("ebene"), w, h))}
+    if tonnen:
+        out["tonnen"] = list(tonnen.values())
+    # aufhellendes Bild, das nur zeitweise zu sehen ist (leuchtender Bildschirm, solange Musik läuft)
+    if effekt := _ebene(v.get("effekt"), w, h):
+        out["effekt"] = effekt
+    return out
+
+
 def pruefe_haus(raw: Any) -> dict:
     """Beschreibung prüfen und auf Bekanntes beschränken; PaketFehler, wenn damit nichts anzuzeigen wäre."""
     if not isinstance(raw, dict):
@@ -174,36 +207,19 @@ def pruefe_haus(raw: Any) -> dict:
             etagen.append(etage)
     if not etagen:
         raise PaketFehler("Das Paket enthält keine Etage mit Bild")
-    aussen = {}
     roh = raw.get("aussen") if isinstance(raw.get("aussen"), dict) else {}
-    for key in ANSICHTEN:
-        if not (grund := _grund(roh.get(key))):
-            continue
-        w, h = grund["w"], grund["h"]
-        autos = []
-        for a in _liste(roh[key].get("autos"), MAX_AUTOS):
-            if isinstance(a.get("id"), str) and KEY_RE.match(a["id"]) and (ort := _ort(a, w, h)):
-                auto = {"id": a["id"], "name": _text(a.get("name"), a["id"]), **ort}
-                if ebene := _ebene(a.get("ebene"), w, h):
-                    auto["ebene"] = ebene
-                autos.append(auto)
-        punkte = []
-        for p in _liste(roh[key].get("punkte"), MAX_PUNKTE):
-            if p.get("art") in PUNKTE and (ort := _ort(p, w, h)):
-                raum = p.get("raum")
-                blick = _flaechen([p.get("blick")], w, h) if p["art"] == "kamera" else []
-                punkte.append({"art": p["art"], "name": _text(p.get("name")), **ort,
-                               **({"raum": raum} if isinstance(raum, str) and KEY_RE.match(raum) else {}),
-                               **({"blick": blick[0]} if blick else {})})
-        aussen[key] = {**grund, "autos": autos, "rollos": _rollos(roh[key].get("rollos"), w, h), "punkte": punkte}
-    return {"format": FORMAT, "name": _text(raw.get("name"), "Haus"), "stand": _text(raw.get("stand")), "etagen": etagen, "aussen": aussen}
+    aussen = {key: a for key in ANSICHTEN if (a := _ansicht(roh.get(key)))}
+    roh = raw.get("nah") if isinstance(raw.get("nah"), dict) else {}
+    nah = {key: a for key, v in list(roh.items())[:MAX_ETAGEN * MAX_RAEUME] if isinstance(key, str) and KEY_RE.match(key) and (a := _ansicht(v))}
+    return {"format": FORMAT, "name": _text(raw.get("name"), "Haus"), "stand": _text(raw.get("stand")), "etagen": etagen, "aussen": aussen, "nah": nah}
 
 
 def bildnamen(haus: dict) -> set[str]:
     """Alle Bilder, die die geprüfte Beschreibung nennt."""
     namen: set[str] = set()
-    for teil in (*haus["etagen"], *haus["aussen"].values()):
-        ebenen = [r["licht"] for r in teil["raeume"] if "licht" in r] + [x["ebene"] for x in (*teil.get("autos", []), *teil.get("rollos", [])) if "ebene" in x]
+    for teil in (*haus["etagen"], *haus["aussen"].values(), *haus["nah"].values()):
+        ebenen = [r["licht"] for r in teil["raeume"] if "licht" in r] + [x["ebene"] for x in (*teil.get("autos", []), *teil.get("rollos", []), *teil.get("tonnen", [])) if "ebene" in x]
+        ebenen += [teil["effekt"]] if "effekt" in teil else []
         for b in (teil, *ebenen):
             namen.update(b["bilder"].values())
         if "boden" in teil:

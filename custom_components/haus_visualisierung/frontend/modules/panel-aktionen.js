@@ -1,6 +1,7 @@
 /* Haus Visualisierung – Aktionen des Panels (Klicks auf data-act), vor allem in den Einstellungen, und Navigation.
  * Wird in panel.js mit den anderen Teilen zur Klasse des Panels zusammengesetzt. */
 
+import { dnAction } from "./design-haus.js";
 import { DOMAIN } from "./version.js";
 import { BUILTIN_MODES, HOUSE_MODES, MODE_NAME, UPD, withDefaults } from "./grundlagen.js";
 import { rangeSet } from "./verlauf.js";
@@ -53,6 +54,7 @@ const AktionenMixin = (Base) => class extends Base {
   async _actionExtra(act, t) {
     const D = this._draft;
     if (act.startsWith("an-") && await anAction(this, act, t)) return;
+    if (act.startsWith("dn-")) { dnAction(this, act, t); return; }
     switch (act) {
       case "go": navSheet(this.shadowRoot, false); this._go(t.dataset.to); return;
       case "range": {

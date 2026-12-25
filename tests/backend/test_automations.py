@@ -5,6 +5,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from test_push import _setup
 
+from custom_components.haus_visualisierung.automations import _zeiten
 from custom_components.haus_visualisierung.const import DOMAIN
 
 AUTOS = {"automation": [
@@ -12,6 +13,14 @@ AUTOS = {"automation": [
      "trigger": {"platform": "event", "event_type": "test_flur"}, "action": []},
     {"alias": "Alte Regel", "trigger": {"platform": "event", "event_type": "test_alt"}, "action": []},
 ]}
+
+
+def test_zeiten() -> None:
+    """Feste Zeiten für die Zeitleiste: Uhrzeit, Sonne mit Versatz, Helfer; alte und neue Schreibweise."""
+    assert _zeiten({"triggers": [{"trigger": "time", "at": ["06:30", "input_datetime.wecker", "kaputt"]}, {"trigger": "sun", "event": "sunset", "offset": "-00:30:00"},
+                                 {"trigger": "time", "at": "22:00:00", "enabled": False}, {"trigger": "state", "entity_id": "light.x"}]}) == [
+        {"at": 390}, {"entity": "input_datetime.wecker"}, {"sun": "sunset", "offset": -30}]
+    assert _zeiten({"trigger": {"platform": "time", "at": 79200}}) == [{"at": 1320}] and _zeiten({}) == []
 
 
 async def _autos(hass: HomeAssistant) -> None:
@@ -33,6 +42,7 @@ async def test_liste_und_schalten(hass: HomeAssistant, hass_ws_client) -> None:
     fl = items[1]
     assert fl["entity_id"] == "automation.flurlicht_abends" and fl["state"] == "on" and fl["id"] == "1001"
     assert fl["area"] == "Flur" and fl["description"] == "Licht bei Sonnenuntergang"
+    assert fl["area_id"] == area.id and fl["times"] == []
     assert items[0]["id"] is None  # YAML ohne id: nicht im Editor bearbeitbar
 
     await client.send_json({"id": 2, "type": f"{DOMAIN}/automation_set", "entity_id": "automation.flurlicht_abends", "enabled": False})
