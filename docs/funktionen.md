@@ -470,6 +470,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Sicherheit*: 3D-Haus markiert Fenster, Türen und Garagentor am Haus (grün zu, orange offen) und die Kameras mit ihrem Blickfeld;
     daneben Alarmanlage zum Umschalten (ohne Alarmanlage der Hausmodus), die letzten Ereignisse und zwei Kamerabilder. Dunkel: Fenster und
     Türen als Kacheln, offene zuerst, und bis zu drei Kameras.
+  - *Grundriss*: 3D-Haus zeigt die Etagen aus dem Hauspaket statt des gezeichneten Plans, bildschirmfüllend mit Tag, Abend oder Nacht und
+    dem Licht der Räume. Temperaturfarbe, Symbole, Verbrauch, Bewegungsspur, Energiefluss, Tagesspanne, langer Tipp und Zeitreise (mit Licht
+    und Tageszeit von damals) gelten auch dort. Geräte, Türen, Treppen und die Saugerkarte aus dem Editor kommen an dieselbe Stelle im Bild; dafür müssen auf der
+    Etage mindestens drei gezeichnete Räume denselben Bereichen zugeordnet sein wie im Paket, sonst stehen die Geräte als Symbole am Raumnamen.
+    „Alle“ zeigt am breiten Bildschirm alle Etagen nebeneinander, „Plan“ den gezeichneten Plan. Die gestapelte Ansicht mit Dach gibt es nur in den anderen Designs.
   - *Beschattung*: 3D-Haus zeigt die Rollos am Haus in ihrer Stellung, mit Hoch und Runter je Raum (beim Fahren Stopp); Rollosäulen für alle
     Räume fahren durch Ziehen auf jede Stellung, Tippen öffnet oder schließt ganz bzw. hält an. Dunkel zeigt die Säulen ohne Bild. Darunter
     „Alle hoch“, „Stopp“, „Alle runter“. Die Rollos stehen auch auf Übersicht, Energie und Sicherheit richtig; ein geschlossenes Rollo verdeckt
