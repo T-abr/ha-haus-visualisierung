@@ -12,6 +12,7 @@
  * dem Plan, PV/Speicher/Wallbox als Symbole), Verbrauch je Raum, Energiefluss von PV/Speicher zu den Räumen, Tagesspanne
  * (Max − Min der letzten 24 h), langer Tipp (Szenen des Raums), „Alles aus“ je Etage, Bewegungsspur, gestapelte 3D-Ansicht mit skizziertem Dach.
  * Bilder liefert grundriss.py (nur angemeldet, daher per fetchWithAuth als Blob). Layout `grundriss`, siehe grundriss.py.
+ * Design „3D-Haus“: Etagen aus dem Hauspaket statt des gezeichneten Plans (grundriss-haus.js, plaene()).
  * 3D-Ansicht (grundriss-3d.js) und Editor (grundriss-editor.js) lädt das Panel erst bei Bedarf (load3d, mountEditor). */
 
 import { DOMAIN } from "./version.js";
@@ -21,6 +22,8 @@ import { svPanel, SV_PANEL } from "./solar.js";
 import { alertsByArea, ALARMS, evalAlerts } from "./warnungen.js";
 import { isPower, sameDevice } from "./erkennung.js";
 import { COMFORT, roomTarget, tempDev } from "./klima.js";
+import { buehneHTML, updateBuehne } from "./buehne.js";
+import { hausAn, hausPlaene, hausSeite, hausStil, hausWartet } from "./grundriss-haus.js";
 import { sgAreas, sgCanAreas, sgEnts, sgStatus, sgWatch } from "./saugroboter.js";
 
 const IMG_URL = `/api/${DOMAIN}/grundriss`;
@@ -40,6 +43,13 @@ const gpFloorCfg = (L, fid) => (gpCfg(L).floors || {})[fid] || null;
 const planOn = (L) => Object.values(gpCfg(L).floors || {}).some((f) => f && f.rooms && f.rooms.length);
 /** Etagen mit Plan in der Reihenfolge des Hausmodells: [{ f, c }] */
 const planFloors = (m, L) => (m ? m.floors : []).map((f) => ({ f, c: gpFloorCfg(L, f.id) })).filter((x) => x.c && x.c.rooms && x.c.rooms.length);
+
+/** Pläne, die dieses Gerät zeigt: die Etagen aus dem Hauspaket (Design „3D-Haus“), nach „Plan“ (p._gpArt = "flach") und sonst die gezeichneten */
+function plaene(p) {
+  const gez = planFloors(p._model, p._layout);
+  const haus = p._gpArt !== "flach" && hausAn(p) ? hausPlaene(p._model, p._layout, gez) : [];
+  return haus.length ? haus : gez;
+}
 
 const tempColor = (t, soll = null) => { const r = tempDev(t, soll); return r ? r.col : null; };
 
@@ -132,7 +142,7 @@ function atticArea(m, L) {
   return a && !outdoorIds(m).has(id) ? a : null;
 }
 /** Plan einer Etage aus dem Layout bzw. der Dachboden */
-const floorPlan = (c, fid) => (fid === ATTIC ? c._gpAttic || null : gpFloorCfg(c._layout, fid));
+const floorPlan = (c, fid) => (fid === ATTIC ? c._gpAttic || null : (plaene(c).find((x) => x.f.id === fid) || {}).c || gpFloorCfg(c._layout, fid));
 
 /** Energie-Symbole (frei platzierbar, gehören zu keinem Raum): PV, Speicher, Wallbox */
 function energyDevs(m) {
@@ -160,7 +170,7 @@ function smapURL(h, eid) {
   return `${u}${u.includes("?") ? "&" : "?"}v=${encodeURIComponent(st.state)}`;
 }
 /** Lage der Karte als CSS (Prozent des Ausschnitts V = [x, y, w, h]) */
-const smapCss = (sm, V) => `left:${r1(((sm.cx - V[0]) / V[2]) * 100)}%;top:${r1(((sm.cy - V[1]) / V[3]) * 100)}%;width:${r1((sm.s / V[2]) * 100)}%;transform:translate(-50%,-50%) rotate(${sm.r || 0}deg);opacity:${sm.o ?? 0.8}`;
+const smapCss = (sm, V) => `left:${r1(((sm.cx - V[0]) / V[2]) * 100)}%;top:${r1(((sm.cy - V[1]) / V[3]) * 100)}%;width:${r1((sm.s / V[2]) * 100)}%;transform:translate(-50%,-50%) ${sm.m ? `matrix(${sm.m.map((v) => v.toFixed(5)).join(",")},0,0) ` : ""}rotate(${sm.r || 0}deg);opacity:${sm.o ?? 0.8}`;
 const kwTxt = (w) => (Math.abs(w) >= 1000 ? `${NF1.format(w / 1000)} kW` : `${NF0.format(Math.round(w))} W`);
 /** Leistung eines Energie-Symbols in W; Speicher: positiv = lädt, negativ = entlädt (wie die Energieseite) */
 function enPower(h, m, e, kind) {
@@ -243,6 +253,8 @@ function labelPoint(pts) {
   }
   return best;
 }
+/** Platz der Beschriftung eines Raums: vorgegeben (Hauspaket) oder gerechnet */
+const labelOf = (r) => r.lab || labelPoint(r.pts);
 const r1 = (v) => Math.round(v * 10) / 10;
 
 /* ------------------------------------------------------------------------ */
@@ -299,7 +311,7 @@ function placedDevs(h, m, c, L) {
 function floorSel(p, list) {
   let id = p._gpFloor;
   if (!id) try { id = localStorage.getItem("hv-gp-floor"); } catch (err) { /* egal */ }
-  return list.some((x) => x.f.id === id) ? id : list[0].f.id;
+  return (list.find((x) => x.f.id === id) || list.find((x) => x.c.haus === "eg") || list[0]).f.id;
 }
 
 /** Kantenstück eines offenen Fensters: Stück der nächsten Wand des Raums um die Stelle des Symbols */
@@ -328,6 +340,7 @@ function planHTML(p, f, c, zm = false) {
   // langer Tipp auf Fläche oder Beschriftung: Szenen des Raums (basis.js ruft gp-menu)
   const long = feat(L, "langtipp") ? ' data-long="gp"' : "";
   const polys = rooms.map((r) => `<polygon class="gpr${out.has(r.area) ? " out" : ""}" data-area="${esc(r.area)}" data-act="go" data-to="raum/${esc(r.area)}"${long}${out.has(r.area) ? ` style="fill:url(#${gid}-ha)"` : ""} points="${ptsAttr(r.pts)}"/>`).join("");
+  const hits = c.haus ? `<g>${rooms.map((r) => `<polygon class="gphit" data-area="${esc(r.area)}" data-act="go" data-to="raum/${esc(r.area)}"${long} points="${ptsAttr(r.pts)}"/>`).join("")}</g>` : "";
   // Lichtschein: über die ganze Fläche (Lichter der Symbolreihe) bzw. um eine platzierte Leuchte, auf den Raum beschnitten
   const clips = rooms.map((r, i) => `<clipPath id="${gid}-c${i}"><polygon points="${ptsAttr(r.pts)}"/></clipPath>`).join("");
   const glowR = rooms.map((r) => `<polygon class="gpglr" data-area="${esc(r.area)}" points="${ptsAttr(r.pts)}" fill="url(#${gid}-rg)"/>`).join("");
@@ -346,7 +359,7 @@ function planHTML(p, f, c, zm = false) {
     <radialGradient id="${gid}-rg" r=".75"><stop offset="0" stop-color="#ffc457" stop-opacity=".42"/><stop offset="1" stop-color="#ffb347" stop-opacity=".1"/></radialGradient>
     <pattern id="${gid}-ha" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${r1(Math.max(W, H) / 1000)})"><rect width="14" height="14" fill="rgba(110,200,120,.07)"/><line x1="0" y1="0" x2="0" y2="14" stroke="rgba(130,210,140,.28)" stroke-width="3"/></pattern></defs>`;
   const lbls = rooms.map((r) => {
-    const a = m.areas.get(r.area), [x, y] = labelPoint(r.pts), cams = free(a.groups.camera), lights = free(a.lights);
+    const a = m.areas.get(r.area), [x, y] = labelOf(r), cams = free(a.groups.camera), lights = free(a.lights);
     // Paketkamera und unsichere Streams nur, wenn es keine andere gibt
     const ce = cams.find((e) => !/package|paket|insecure/i.test(e)) || cams[0];
     const cam = ce ? camAct(p, ce) : "";
@@ -368,7 +381,7 @@ function planHTML(p, f, c, zm = false) {
   // Karte des Saugroboters (Wände, Weg, Roboter, live von der Integration gezeichnet); Bild setzt updatePlan
   const sm = feat(L, "sauger_karte") && c.smap && h.states[c.smap.e] ? c.smap : null;
   const smap = sm ? `<img class="gpsm" data-eid="${esc(sm.e)}" alt="" hidden style="${smapCss(sm, V)}">` : "";
-  const grid = c.img ? "" : `<rect class="gpgrid" x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}"/>`;
+  const grid = c.img || c.haus ? "" : `<rect class="gpgrid" x="${V[0]}" y="${V[1]}" width="${V[2]}" height="${V[3]}"/>`;
   // „Alles aus“: alle Lichter der Etage (Rückfrage wie im Schnellzugriff, basis.js)
   const lights = feat(L, "alles_aus") ? [...new Set(rooms.flatMap((r) => m.areas.get(r.area).lights))] : [];
   const off = lights.length ? `<button class="gpb gpoff" data-act="lights-off" data-confirm="1" data-eids="${esc(lights.join(","))}" title="Alle Lichter der Etage ausschalten">${icon("mdi:lightbulb-group-off-outline")}<span>Alles aus</span></button>` : "";
@@ -376,8 +389,8 @@ function planHTML(p, f, c, zm = false) {
   const Z = zm && p._gpZoom && p._gpZoom.f === f.id && p._gpZoom.z > 1 ? p._gpZoom : null;
   const zst = Z ? ` style="${zoomCss(Z)}"` : "";
   const zb = zm ? `<div class="gpzb"><button class="gpb" data-act="gp-zoom" data-z="in" title="Vergrößern" aria-label="Vergrößern">${icon("mdi:plus")}</button><button class="gpb" data-act="gp-zoom" data-z="out" title="Verkleinern" aria-label="Verkleinern"${Z ? "" : " disabled"}>${icon("mdi:minus")}</button><button class="gpb" data-act="gp-zoom" data-z="0" title="Ganze Etage" aria-label="Ganze Etage"${Z ? "" : " hidden"}>${icon("mdi:fit-to-screen-outline")}</button></div>` : "";
-  return `<div class="gpwrap"><div class="gpbox${zm ? " zm" : ""}${Z ? " zoomed" : ""}" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]};--z:${Z ? Z.z : 1}">
-      <div class="gpzm"${zst}>${c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g>${polys}</g><g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>${smap}
+  return `<div class="gpwrap"><div class="gpbox${c.haus ? " haus" : ""}${zm ? " zm" : ""}${Z ? " zoomed" : ""}" data-u="gplan" data-floor="${esc(f.id)}" style="aspect-ratio:${V[2]}/${V[3]};--gpar:${V[2] / V[3]};--z:${Z ? Z.z : 1}">
+      <div class="gpzm"${zst}>${c.haus ? buehneHTML(p, `etage:${c.haus}`, { ohneBindung: true }) : c.img ? bgHTML(c, W, H, gid, vb) : ""}<svg viewBox="${vb}" preserveAspectRatio="none">${defs}${grid}<g class="gprs">${polys}</g>${hits}<g class="gpfx">${glowR}${fx}<g class="gpflow"></g><g class="gptrail"></g></g></svg>${smap}
       <div class="gpls">${lbls}${devs}</div></div>${off}${zb}</div></div>`;
 }
 
@@ -464,37 +477,49 @@ function roofShown(p) {
   return p._gpRoof;
 }
 
+/** Alle Etagen des Hauspakets nebeneinander: nur auf breiten Bildschirmen */
+const alleGeht = (p, list) => list.length > 1 && !p._isNarrow && weit();
+
 function planPageHTML(p, ov = false) {
-  const list = planFloors(p._model, p._layout);
+  const wart = ov ? "" : hausWartet(p);
+  if (wart) return wart;
+  const list = plaene(p), haus = list.length > 0 && !!list[0].c.haus;
   if (!list.length) {
     return `${ov ? "" : '<div class="ptitle"><h1>Grundriss</h1></div>'}<div class="glass empty">${icon("mdi:floor-plan")}Noch kein Grundriss angelegt.<br>
       <small>Einstellungen → Haus → Grundriss: Bild je Etage hochladen und die Räume markieren.</small></div>${GP_CSS_TAG}`;
   }
   const sel = floorSel(p, list), i = list.findIndex((x) => x.f.id === sel), L = p._layout;
   // 3D: alle Etagen schräg übereinander, nur auf breiten Bildschirmen und nicht am Wandpanel; dort Standard beim Öffnen
-  const can3d = !ov && list.length > 1 && feat(L, "drei_d") && !p._isNarrow && weit() && !(p._wallIsOn && p._wallIsOn());
+  const paket = hausAn(p), can3d = !paket && !ov && list.length > 1 && feat(L, "drei_d") && !p._isNarrow && weit() && !(p._wallIsOn && p._wallIsOn());
   const D3 = can3d && p._gp3d !== false;
   const RF = D3 && feat(L, "dach") && roofShown(p);
   // Breiter Bildschirm ohne 3D: die gewählte und die nächste Etage nebeneinander; mit 3D zeigt der Tipp nur die gewählte
-  const two = !can3d && list.length > 1 && !p._isNarrow && weit();
-  const shown = two ? [list[i], list[(i + 1) % list.length]] : [list[i]];
+  const alle = haus && !ov && p._gpArt === "alle" && alleGeht(p, list);
+  const two = !haus && !can3d && list.length > 1 && !p._isNarrow && weit();
+  const shown = alle ? list : two ? [list[i], list[(i + 1) % list.length]] : [list[i]];
   const on = new Set(shown.map((x) => x.f.id));
   const tabs = list.length > 1 ? `<div class="ftabs gptabs">${list.map((x) => `<button class="ftab${on.has(x.f.id) ? " active" : ""}" data-act="gp-floor" data-floor="${esc(x.f.id)}">${esc(x.f.name)}</button>`).join("")}</div>` : "";
   let plans;
   if (D3) {
     // 3D-Ansicht aus grundriss-3d.js, erst beim ersten Bedarf geladen; bis dahin ein leerer Rahmen gleicher Höhe
     plans = _3d ? _3d.stackHTML(p, list, RF) : (load3d(p), '<div class="gp3wait"></div>');
-  } else plans = shown.map((x) => `<div class="gpcol">${two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c, !ov)}</div>`).join("");
+  } else plans = shown.map((x) => `<div class="gpcol">${alle ? `<button class="gpfl" data-act="gp-floor" data-floor="${esc(x.f.id)}">${esc(x.f.name)}</button>` : two ? `<div class="gpfl">${esc(x.f.name)}</div>` : ""}${planHTML(p, x.f, x.c, !ov && !alle)}</div>`).join("");
   // Zeitreise, Tagesspanne und 3D nur auf der eigenen Seite (nicht in der Übersicht-Variante)
   const T = !ov && p._gpTime && p._gpTime.on ? p._gpTime : null;
   const SP = !ov && feat(L, "spanne") && p._gpSpan && p._gpSpan.on;
   const sbtn = ov || !feat(L, "spanne") ? "" : `<button class="pbtn sm gpsbtn${SP ? " primary" : ""}" data-act="gp-span" aria-pressed="${!!SP}" title="${SP ? "Zurück zur Abweichung vom Soll" : "Tagesspanne: Max − Min der letzten 24 Stunden je Raum"}">${icon("mdi:arrow-expand-vertical")}<span>${SP ? "Spanne" : "Abweichung"}</span></button>`;
-  const dbtn = can3d ? `<button class="pbtn sm${D3 ? " primary" : ""}" data-act="gp-3d" aria-pressed="${!!D3}" title="Alle Etagen übereinander">${icon("mdi:layers-triple-outline")}<span>3D</span></button>` : "";
+  const hbtn = !ov && paket ? `<button class="pbtn sm" data-act="gp-3d" title="${haus ? "Gezeichneter Plan" : "Etagen aus dem Hauspaket"}">${icon(haus ? "mdi:floor-plan" : "mdi:cube-outline")}<span>${haus ? "Plan" : "3D"}</span></button>` : "";
+  const dbtn = hbtn && (!haus || planOn(L)) ? hbtn : can3d ? `<button class="pbtn sm${D3 ? " primary" : ""}" data-act="gp-3d" aria-pressed="${!!D3}" title="Alle Etagen übereinander">${icon("mdi:layers-triple-outline")}<span>3D</span></button>` : "";
   const rbtn = D3 && feat(L, "dach") ? `<button class="pbtn sm${RF ? " primary" : ""}" data-act="gp-roof" aria-pressed="${!!RF}" title="Dach ein- oder ausblenden">${icon("mdi:home-roof")}<span>Dach</span></button>` : "";
   const tbtn = ov ? "" : `<span class="gptbtn">${sbtn}${dbtn}${rbtn}<button class="pbtn sm${T ? " primary" : ""}" data-act="gp-time" aria-pressed="${!!T}" title="Die letzten 24 Stunden im Plan ablaufen lassen">${icon("mdi:history")}<span>Zeitreise</span></button></span>`;
   const bar = T ? `<div class="glass gptime" data-u="gptime"><button class="pbtn sm gptplay" data-act="gp-play" aria-label="Abspielen">${icon("mdi:play")}</button>
       <div class="gptr"><div class="gptm"></div><input type="range" min="0" max="${TIME_STEPS}" step="1" value="${T.i}" aria-label="Zeitpunkt"></div>
       <span class="gptl"></span><button class="pbtn sm" data-act="gp-time">${icon("mdi:clock-outline")}<span>Jetzt</span></button></div>` : "";
+  if (haus) {
+    hausStil();
+    if (!ov) return hausSeite(p, { reiter: list.map((x) => ({ id: x.f.id, name: x.f.name, an: !alle && on.has(x.f.id) })), alle: alleGeht(p, list) ? alle : null, knoepfe: tbtn, unter: `<div class="gpalarm" data-u="gpalarm" hidden></div>${bar}`,
+      plaene: plans, cls: `${alle ? "alle" : ""}${T ? " past" : ""}${p._wallIsOn && p._wallIsOn() ? " still" : ""}`, n: shown.length, ar: shown[0].c.w / shown[0].c.h }) + GP_CSS_TAG;
+  }
   return `${ov ? tabs : `<div class="ptitle"><h1>Grundriss</h1>${tabs}${tbtn}</div>`}<div class="gpalarm" data-u="gpalarm" hidden></div>${bar}<div class="gpage${two ? " two" : ""}${ov ? " ov" : ""}${T ? " past" : ""}${D3 ? " d3" : ""}${p._wallIsOn && p._wallIsOn() ? " still" : ""}"${D3 ? "" : ' data-swipe="gp"'}>${plans}</div>${GP_CSS_TAG}`;
 }
 
@@ -510,6 +535,8 @@ function gpAction(p, act, t, ev) {
     return;
   }
   if (act === "gp-zoom") { zoomStep(p, t); return; }
+  if (act === "gp-alle") { p._gpArt = "alle"; p._dirty = true; p._flush(); return; }
+  if (act === "gp-3d" && hausAn(p)) { p._gpArt = p._gpArt === "flach" ? undefined : "flach"; p._gpZoom = null; p._dirty = true; p._flush(); return; }
   if (act === "gp-3d" || act === "gp-front") {
     if (act === "gp-front") {
       p._gpFloor = t.dataset.floor;
@@ -523,6 +550,7 @@ function gpAction(p, act, t, ev) {
   if (act === "gp-floor") {
     // Reiter aus der 3D-Ansicht: diese Etage allein zeigen
     p._gp3d = false;
+    if (p._gpArt === "alle") p._gpArt = undefined;
     p._gpFloor = t.dataset.floor;
     try { localStorage.setItem("hv-gp-floor", p._gpFloor); } catch (err) { /* egal */ }
     p._dirty = true; p._flush();
@@ -659,7 +687,7 @@ function gpSwipe(p, el) {
     // gezoomt verschiebt das Wischen den Ausschnitt, zwei Finger zoomen
     if (e.target.closest && e.target.closest(".gpbox.zoomed") || p._gpPinch) return;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    const list = planFloors(p._model, p._layout);
+    const list = plaene(p);
     if (list.length < 2) return;
     const i = list.findIndex((x) => x.f.id === floorSel(p, list));
     const n = list[(i + (dx < 0 ? 1 : list.length - 1)) % list.length];
@@ -716,7 +744,7 @@ const SPAN_COL = ["#4cd38a", "#f5d547", "#ff9f43", "#ff5c5c"];   // < 1°, 1–2
 const spanLvl = (d) => (d < 1 ? 0 : d < 2 ? 1 : d < 3 ? 2 : 3);
 function planTemps(p) {
   const m = p._model, out = new Set();
-  for (const { c } of planFloors(m, p._layout)) for (const r of c.rooms) { const a = m.areas.get(r.area); if (a && a.tempId) out.add(a.tempId); }
+  for (const { c } of plaene(p)) for (const r of c.rooms) { const a = m.areas.get(r.area); if (a && a.tempId) out.add(a.tempId); }
   return [...out];
 }
 async function spanLoad(p) {
@@ -755,7 +783,7 @@ const trailState = (p) => (p._gpTrail = p._gpTrail || { ev: [], st: new Map(), l
 async function trailSeed(p) {
   const TS = trailState(p), m = p._model, end = Date.now(), byE = new Map();
   TS.loaded = true;
-  for (const { c } of planFloors(m, p._layout)) for (const r of c.rooms) { const a = m.areas.get(r.area); if (a) a.presence.forEach((e) => byE.set(e, a.id)); }
+  for (const { c } of plaene(p)) for (const r of c.rooms) { const a = m.areas.get(r.area); if (a) a.presence.forEach((e) => byE.set(e, a.id)); }
   if (!byE.size) return;
   const hist = await p._hass.callWS({ type: "history/history_during_period", start_time: new Date(end - TRAIL_AGE).toISOString(), end_time: new Date(end).toISOString(), entity_ids: [...byE.keys()], minimal_response: true, no_attributes: true, significant_changes_only: false }).catch(() => null);
   if (!hist) return;
@@ -836,7 +864,7 @@ const stairNodes = (rooms, doors, tol) => (doors || []).filter((d) => d.k === "t
 /** Etage je Raum, über alle Pläne (für Etagenwechsel der Spur) */
 function areaFloors(p) {
   const out = new Map();
-  for (const { f, c } of planFloors(p._model, p._layout)) for (const r of c.rooms) if (!out.has(r.area)) out.set(r.area, f);
+  for (const { f, c } of plaene(p)) for (const r of c.rooms) if (!out.has(r.area)) out.set(r.area, f);
   return out;
 }
 const pathLen = (pts) => pts.reduce((s0, q, i) => (i ? s0 + Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), 0);
@@ -846,7 +874,7 @@ const pathLen = (pts) => pts.reduce((s0, q, i) => (i ? s0 + Math.hypot(q[0] - pt
 function drawTrail(el, p, f, rooms, W, H, placed, doors) {
   const g = el.querySelector(".gptrail");
   if (!g) return;
-  const TS = trailState(p), now = Date.now(), mid = new Map(rooms.map((r) => [r.area, labelPoint(r.pts)])), fl = areaFloors(p);
+  const TS = trailState(p), now = Date.now(), mid = new Map(rooms.map((r) => [r.area, labelOf(r)])), fl = areaFloors(p);
   const steps = [];
   for (const x of TS.ev) {
     if (now - x.t > TRAIL_AGE || !fl.has(x.a)) continue;
@@ -918,7 +946,7 @@ function drawFlow(el, p, h, rooms, placed, watts, W, H) {
   let svg = "";
   for (const s0 of src) {
     for (const { r, w } of dst) {
-      const [tx, ty] = labelPoint(r.pts), dx = tx - s0.x, dy = ty - s0.y, len = Math.hypot(dx, dy);
+      const [tx, ty] = labelOf(r), dx = tx - s0.x, dy = ty - s0.y, len = Math.hypot(dx, dy);
       if (len < 1) continue;
       // leicht gebogen, damit sich mehrere Linien nicht decken
       const cx = r1((s0.x + tx) / 2 - dy * 0.15), cy = r1((s0.y + ty) / 2 + dx * 0.15);
@@ -938,7 +966,7 @@ const TIME_TICK = 100;                            // Abspielen: 24 h in knapp 30
 /** Entitäten aller Pläne, deren Verlauf die Zeitreise braucht */
 function timeEids(p) {
   const h = p._hass, m = p._model, out = new Set();
-  for (const { c } of planFloors(m, p._layout)) {
+  for (const { c } of plaene(p)) {
     for (const r of c.rooms) {
       const a = m.areas.get(r.area);
       if (!a) continue;
@@ -1071,7 +1099,8 @@ function gpAlarmJump(p, snap) {
   const old = new Set(newAlarms(ALARMS).map((a) => a.key));
   const fresh = newAlarms(snap).filter((a) => !old.has(a.key));
   if (!fresh.length) return false;
-  const floors = planFloors(m, L);
+  if (p._gpArt === "alle") p._gpArt = undefined;
+  const floors = plaene(p);
   const hit = fresh.map((a) => alarmArea(m, a)).filter(Boolean).map((a) => floors.find((x) => x.c.rooms.some((r) => r.area === a.id))).find(Boolean);
   if (hit) p._gpFloor = hit.f.id;   // nur diese Sitzung, nicht als gemerkte Etage
   if (p._gpTime) { timeStop(p); p._gpTime = null; }
@@ -1106,6 +1135,7 @@ const gpWatch = (el, c) => {
     a.watch.forEach((e) => out.add(e));
     devList(a, h).forEach((d) => { out.add(d.e); if (d.kind === "outlet") { const pw = outletPower(h, d.e); if (pw) out.add(pw); } });
   }
+  if (cfg.haus) out.add("sun.sun");
   const L = c._layout;
   if (feat(L, "verbrauch") || feat(L, "fluss")) { const pm = areaPower(h, c._model); for (const r of cfg.rooms) (pm.get(r.area) || []).forEach((e) => out.add(e)); }
   // Bewegungsspur: Melder aller Pläne, damit Etagenwechsel auch auf dieser Etage ankommen
@@ -1137,6 +1167,9 @@ function updatePlan(el, c) {
     const im = el.querySelector(".gpimg");
     if (im && !im.getAttribute("href")) imgURL(live, fc.img).then((u) => im.setAttribute("href", u)).catch(() => el.classList.add("gperr"));
   }
+  // Etage aus dem Hauspaket: Bild und Licht; in der Zeitreise mit den Lampen und dem Sonnenstand von damals
+  const bu = el.querySelector(".dzst"), T = c._gpTime;
+  if (bu) updateBuehne(bu, c, h, past && T.i < TIME_STEPS ? new Date(T.start + T.i * TIME_STEP) : null);
   gpSwipe(c, el);
   if (el.classList.contains("zm")) gpZoomBind(c, el);
   const smi = el.querySelector(".gpsm");
@@ -1263,7 +1296,7 @@ function updatePlan(el, c) {
     if (g._o !== o) { g._o = o; g.style.opacity = String(o); }
   }
   // Energiefluss und Bewegungsspur nur live
-  const f = m.floors.find((x) => x.id === el.dataset.floor) || { outdoor: false };
+  const f = (plaene(c).find((x) => x.f.id === el.dataset.floor) || {}).f || m.floors.find((x) => x.id === el.dataset.floor) || { outdoor: false };
   const rooms = feat(L, "fluss") || spur ? shownRooms(m, L, f, fc) : [];
   if (feat(L, "fluss") && !past) drawFlow(el, c, live, rooms, placedDevs(live, m, fc, L), watts, W, H);
   else { const g = el.querySelector(".gpflow"); if (g && g._k !== "") { g._k = ""; g.innerHTML = ""; } }
