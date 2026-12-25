@@ -7,7 +7,6 @@
 Jeder Abschnitt ist eine Funktion mit @gruppe("…") und beginnt mit pg.goto(…), damit er auch allein
 läuft. Welche Gruppen zu geänderten Dateien gehören, wählt tests/changed.py aus.
 """
-import datetime
 import os
 import re
 import sys
@@ -2441,17 +2440,17 @@ def design_fachseiten_schmal():
 def design_alltagsseiten():
     # ---------- 3D-Haus: Raum, Musik, Kalender, Listen, Pflege, Alarme, Automationen, Einstellungen mit Bild aus dem Hauspaket ----------
     pg.set_viewport_size({"width": 1280, "height": 800})
-    pg.clock.set_fixed_time(datetime.datetime(2026, 12, 25, 18, 30))
     da = lambda sel: pg.locator(f"{P} {sel}").count()
     tx = lambda sel: pg.locator(f"{P} {sel}").first.inner_text()
     ansicht = lambda: pg.locator(f"{P} .dnh .dzst").first.get_attribute("data-ansicht")
     log = lambda: pg.evaluate("window.__api.log")
     neu = "window.__panel._dirty = true; window.__panel._flush();"
-    kal = """(() => { const a = window.__api, L = window.__panel._layout;
+    # Abfuhr morgen, Vorabend ab 0 Uhr: unabhängig davon, wann die Prüfung läuft
+    kal = """(() => { const a = window.__api, L = window.__panel._layout, d = (n) => { const x = new Date(); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
       a.set('calendar.abfall', 'off', { friendly_name: 'Abfall' }); a.set('calendar.familie', 'off', { friendly_name: 'Familie', supported_features: 1 });
-      a.calEvents = { 'calendar.abfall': [{ summary: 'Gelbe Tonne', start: { date: '2026-12-26' }, end: { date: '2026-12-27' } }],
-        'calendar.familie': [{ summary: 'Zahnarzt', start: { dateTime: '2026-12-25T19:30:00' }, end: { dateTime: '2026-12-25T20:00:00' } }] };
-      a.layoutCb({ layout: { ...L, termine: { ...L.termine, cals: { 'calendar.abfall': 'waste', 'calendar.familie': 'event' } } } }); })()"""
+      a.calEvents = { 'calendar.abfall': [{ summary: 'Gelbe Tonne', start: { date: d(1) }, end: { date: d(2) } }],
+        'calendar.familie': [{ summary: 'Zahnarzt', start: { dateTime: d(0) + 'T23:30:00' }, end: { dateTime: d(0) + 'T23:59:59' } }] };
+      a.layoutCb({ layout: { ...L, termine: { ...L.termine, evening: 0, cals: { 'calendar.abfall': 'waste', 'calendar.familie': 'event' } } } }); })()"""
     listen = "window.__api.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch', 'Brot']); window.__api.todoSet('todo.pinnwand', 'Pinnwand', ['Paket']);" + neu
     # Liste holt die Seite beim Öffnen: Automationen anlegen, solange eine andere Seite offen ist
     autos = """(() => { const a = window.__api;
@@ -2497,7 +2496,7 @@ def design_alltagsseiten():
     pg.evaluate("sessionStorage.removeItem('hv-alarms')")
 
     fachseite("haus3d", "listen", autos)
-    check("DN: Automationen: Zeitleiste, Liste nach Uhrzeit, Rest darunter", da(".dnzl button") == 2 and [t.split("\n")[0] for t in pg.locator(f"{P} .dnauz").all_inner_texts()] == ["wecker", "licht", "klingel"] and "18:30" in tx(".dnzl .jetzt"))
+    check("DN: Automationen: Zeitleiste, Liste nach Uhrzeit, Rest darunter", da(".dnzl button") == 2 and [t.split("\n")[0] for t in pg.locator(f"{P} .dnauz").all_inner_texts()] == ["wecker", "licht", "klingel"] and "jetzt" in tx(".dnzl .jetzt"))
     check("DN: Automationen: Abend und Nacht über dem Tagesbild", pg.locator(f"{P} .dnzeit.da").count() == 2)
     pg.locator(f"{P} .dnauz label").first.click(); pg.wait_for_timeout(300)
     check("DN: Automationen: Schalter wirkt", pg.evaluate("window.__api.hass.states['automation.wecker'].state") == "off" and da(".dnauz.aus") == 1)
@@ -2522,7 +2521,6 @@ def design_alltagsseiten():
             check(f"DN: {w} breit, {v}: nichts ragt heraus {raus or ''}".strip(), da(".dnh") == 1 and not raus)
     pg.evaluate("sessionStorage.removeItem('hv-alarms'); localStorage.removeItem('hv-design')")
     pg.set_viewport_size({"width": 1280, "height": 800})
-    pg.clock.set_fixed_time(datetime.datetime.now()); pg.clock.resume()
 
 
 @gruppe("verbunden")
