@@ -2231,6 +2231,43 @@ def design_fachseiten():
 
 
 @gruppe("designseiten")
+def regler_touch():
+    # ---------- Regler mit dem Finger: Browser darf das Ziehen nicht als Scrollen übernehmen (Wert spränge zurück) ----------
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    mp = ctx.new_page(); cdp = ctx.new_cdp_session(mp)
+    calls = lambda: [x for x in mp.evaluate("window.__api.log") if x[0] in ("light", "cover")]
+    def wisch(loc, *punkte):
+        """Finger auf den ersten Punkt (Anteile von Breite/Höhe) setzen und über die übrigen ziehen"""
+        loc.evaluate("e => e.scrollIntoView({ block: 'center' })"); mp.wait_for_timeout(150)
+        r = loc.bounding_box(); xy = [(r["x"] + r["width"] * x, r["y"] + r["height"] * y) for x, y in punkte]
+        ev = lambda t, *p: cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [{"x": x, "y": y} for x, y in p]})
+        ev("touchStart", xy[0])
+        for (x0, y0), (x1, y1) in zip(xy, xy[1:]):
+            for i in range(1, 9): ev("touchMove", (x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8)); mp.wait_for_timeout(16)
+        ev("touchEnd"); mp.wait_for_timeout(250)
+        return r["y"] - loc.bounding_box()["y"]
+    auf_seite = lambda v, q="": (mp.goto(f"{ORIGIN}/index.html?{q}wandpanel=0&echo=0&view={v}"), mp.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"), mp.wait_for_timeout(200),
+                                 mp.evaluate("d => window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: d } } })", "bisher" if q else "dunkel"), mp.wait_for_timeout(700))
+    # Der Finger bewegt sich zuerst zur Seite, dann nach unten: früher brach der Browser hier ab
+    auf_seite("licht")
+    wisch(mp.locator(f"{P} .dzs [data-id=wohnzimmer] .saeule"), (.2, .3), (.8, .32), (.8, .7)); c = calls()
+    check("RT: Lichtsäule folgt dem Finger und behält den Wert", len(c) == 1 and c[0][1] == "turn_on" and c[0][2].get("brightness_pct") == 30)
+    mp.locator(f"{P} .dzs [data-id=wohnzimmer] .saeule").tap(); mp.wait_for_timeout(200)
+    check("RT: Tippen schaltet genau einmal", len(calls()) == 2 and calls()[-1][1] == "turn_off")
+    auf_seite("beschattung")
+    wisch(mp.locator(f"{P} [data-u=dzrol] .saeule").first, (.2, .3), (.8, .32), (.8, .7)); c = calls()
+    check("RT: Rollosäule folgt dem Finger und behält den Wert", len(c) == 1 and c[0][1] == "set_cover_position" and c[0][2]["position"] == 30)
+    # Schieber der Lichtkachel (bisheriges Design, komfortable Ansicht)
+    auf_seite("raum/wohnzimmer", "komfort&")
+    s = mp.locator(f"{P} .tile .slider:visible").first
+    weg = wisch(s, (.1, .5), (.5, .5)); c = calls()
+    check("RT: Schieber der Lichtkachel folgt dem Finger", s.input_value() in ("50", "51") and len(c) == 1 and c[0][1] == "turn_on" and c[0][2]["brightness_pct"] in (50, 51) and weg == 0)
+    n = len(c); weg = wisch(s, (.5, .5), (.5, -6))
+    check("RT: senkrechtes Wischen auf dem Schieber scrollt, ohne zu dimmen", weg > 50 and len(calls()) == n)
+    ctx.close()
+
+
+@gruppe("designseiten")
 def design_rollos():
     # ---------- Neues Design: Beschattung mit Rollos am Haus (3D-Haus, Dunkel) ----------
     pg.set_viewport_size({"width": 1280, "height": 800})

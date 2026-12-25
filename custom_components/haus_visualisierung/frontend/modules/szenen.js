@@ -7,6 +7,7 @@
 
 import { DOMAIN } from "./version.js";
 import { dom, entName, esc, icon, isOn, UNAV, withDefaults } from "./grundlagen.js";
+import { schieberTouch } from "./regler.js";
 import { sgRoomChip } from "./saugroboter.js";
 
 const SZ_DOMAINS = ["light", "cover", "switch", "fan", "input_boolean"];
@@ -219,6 +220,7 @@ const SzenenMixin = (Base) => class extends Base {
         <button class="pbtn" data-act="sz-test"${n ? "" : " disabled"} title="Jetzt schalten, ohne zu speichern">${icon("mdi:play")}Ausprobieren</button>
         <button class="pbtn primary" data-act="sz-save"${n && S.name.trim() ? "" : " disabled"}>Speichern</button>
       </div>`;
+    box.querySelectorAll("input[type=range]").forEach(schieberTouch);
   }
 
   _szRowHTML(e, r, a) {

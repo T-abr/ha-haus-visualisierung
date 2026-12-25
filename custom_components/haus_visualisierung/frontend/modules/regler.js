@@ -21,7 +21,7 @@ const STIL = defCss("regler", `
 .rgb{pointer-events:auto;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--hv-text)}
 .rgb ha-icon{--mdc-icon-size:24px}.rgb:active{transform:scale(.95)}
 .rgs{min-width:0;text-align:center}
-.rgs .saeule{position:relative;height:200px;border-radius:26px;background:var(--hv-surface-2);overflow:hidden;cursor:pointer;touch-action:pan-x;user-select:none;-webkit-user-select:none}
+.rgs .saeule{position:relative;height:200px;border-radius:26px;background:var(--hv-surface-2);overflow:hidden;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 .rgs .stand{position:absolute;left:0;right:0;bottom:0;height:var(--v);background:var(--hv-warm);transition:height .3s}
 .rgs.zieht .stand{transition:none}
 .rgs .sic{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;color:var(--hv-text);transition:color .3s}.rgs .sic ha-icon{--mdc-icon-size:28px}
@@ -126,6 +126,9 @@ function reglerAn(wurzel, fn) {
   // Ziel beim Tippen: Licht aus bzw. letzte Helligkeit, Rollo ganz zu bzw. ganz auf
   const tippZiel = (el, v) => (el.dataset.rg === "rollo" ? (v >= 50 ? 0 : 100) : v ? 0 : +el.dataset.zuletzt);
   const schritt = (el, n) => setze(el, raste(+el.dataset.v + n * +el.dataset.step, +el.dataset.lo, +el.dataset.hi, +el.dataset.step), true);
+  // Finger auf dem Regler: Browser und HA-App sollen weder scrollen noch „Ziehen zum Aktualisieren“ starten, sonst kommt
+  // mitten im Ziehen pointercancel und der Wert springt zurück. touch-action allein genügt nicht (iOS, Pfade im SVG).
+  wurzel.addEventListener("touchstart", (e) => { if (e.cancelable && e.target.closest(".fang,.saeule")) e.preventDefault(); }, { passive: false });
   wurzel.addEventListener("pointerdown", (e) => {
     const griff = e.target.closest(".fang,.saeule"), el = griff && griff.closest("[data-rg]");
     if (!el || e.button) return;
@@ -146,7 +149,7 @@ function reglerAn(wurzel, fn) {
     const { el, zieht, alt } = Z;
     Z.el = null;
     el.classList.remove("zieht");
-    // Abgebrochen (z. B. weil die Seite gescrollt wird): zurück auf den Wert davor
+    // Abgebrochen (z. B. Systemgeste): zurück auf den Wert davor
     if (e.type === "pointercancel") { if (zieht) setze(el, alt, true); }
     else if (zieht) setze(el, +el.dataset.v, true);
     else setze(el, tippZiel(el, alt), true, true);
@@ -170,7 +173,40 @@ function reglerAn(wurzel, fn) {
   });
 }
 
+/** Waagerechter Schieber (input type=range) am Touchgerät: Der ganze Balken folgt dem Finger (iOS nimmt sonst nur den
+ *  Knopf an), senkrechtes Wischen scrollt weiter die Seite. Löst wie der Browser input und am Ende change aus. */
+function schieberTouch(s) {
+  if (s._st) return;
+  s._st = true;
+  let T = null, still = 0;  // bis dahin stammen echte Ereignisse vom eingebauten Verhalten des Browsers, sie kämen doppelt
+  const ende = () => { T = null; s._zieht = false; still = Date.now() + 400; };
+  for (const t of ["input", "change"]) s.addEventListener(t, (e) => { if (e.isTrusted && Date.now() < still) e.stopImmediatePropagation(); }, true);
+  const setze = (x) => {
+    const b = s.getBoundingClientRect(), lo = +s.min, hi = +s.max, knopf = 16;  // Knopfbreite: Enden sind erreichbar
+    const v = String(raste(lo + anteil(x, b.left + knopf / 2, b.right - knopf / 2) * (hi - lo), lo, hi, +s.step || 1));
+    if (v !== s.value) { s.value = v; s.dispatchEvent(new Event("input", { bubbles: true })); }
+  };
+  s.addEventListener("touchstart", (e) => { const t = e.touches[0]; still = Infinity; T = e.touches.length === 1 && !s.disabled ? { x: t.clientX, y: t.clientY, zieht: false } : null; }, { passive: true });
+  s.addEventListener("touchmove", (e) => {
+    if (!T) return;
+    const t = e.touches[0], dx = Math.abs(t.clientX - T.x), dy = Math.abs(t.clientY - T.y);
+    if (!T.zieht && Math.max(dx, dy) < 3) return;  // Richtung noch unklar
+    if (!T.zieht && dy > dx) { T = null; return; }
+    if (e.cancelable) e.preventDefault();
+    T.zieht = s._zieht = true;  // _zieht: neue Werte aus Home Assistant warten (aktualisierer.js)
+    setze(t.clientX);
+  }, { passive: false });
+  s.addEventListener("touchend", (e) => {
+    if (!T) { ende(); return; }
+    if (e.cancelable) e.preventDefault();
+    if (!T.zieht) setze(T.x);
+    ende();
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  s.addEventListener("touchcancel", ende);
+}
+
 /** Ausprobieren ohne Wirkung (Einstellungen → Design). */
 const reglerDemo = (el) => reglerAn(el, () => {});
 
-export { dialHTML, reglerAn, reglerDemo, reglerSetzen, ringHTML, rolloHTML, saeuleHTML };
+export { dialHTML, reglerAn, reglerDemo, reglerSetzen, ringHTML, rolloHTML, saeuleHTML, schieberTouch };
