@@ -23,7 +23,7 @@ import { doneFrage, maintList, statusTxt as faelligTxt } from "./wartung.js";
 const STIL = defCss("design-haus", `
 /* Pflege */
 .dnz>.dnro{position:relative;width:50px;height:50px;flex:none;display:grid;place-items:center;color:var(--f)}.dnro svg{position:absolute;inset:0}.dnro circle{fill:none;stroke-width:5}.dnro circle:first-child{stroke:var(--hv-surface-2)}.dnro circle+circle{stroke:var(--f);stroke-linecap:round}.dnro ha-icon{--mdc-icon-size:22px}
-.dnpflege .dnz{min-height:62px}.dnpflege .dnz small{white-space:nowrap}
+.dnpflege .dnz{min-height:62px}.dnpflege .dnz small{white-space:nowrap}.narrow .dnpflege .dnseg button{padding:0 9px;gap:5px}
 .dnbt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;text-align:left}.dnbt span{flex:1;min-width:0;line-height:1.25}.dnbt b,.dnbt small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dnbt b{font-size:16px;font-weight:600}.dnbt small{font-size:14px;color:var(--hv-dim)}.dnbt u{width:74px;height:8px;flex:none;border-radius:9px;background:var(--hv-surface-2);overflow:hidden}.dnbt u i{display:block;height:100%;border-radius:9px;background:var(--f)}.dnbt em{width:48px;flex:none;text-align:right;font-style:normal;font-size:16px;font-weight:600}
 /* Alarme */
 .dnglut{position:absolute;left:var(--x);top:var(--y);width:var(--gr,19%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;mix-blend-mode:screen;pointer-events:none;background:radial-gradient(circle,rgba(255,110,70,.85),rgba(255,110,70,.28) 38%,rgba(255,110,70,0) 70%);animation:dnpuls 2.4s ease-in-out infinite}.dnglut.ruhig{animation:none;opacity:.25}.dnglut.weg{display:none}@keyframes dnpuls{50%{opacity:.35}}
