@@ -42,6 +42,7 @@ import { hausbauHTML } from "./hausbau.js";
 import { hauspaketHTML } from "./hauspaket.js";
 import { designHTML } from "./design.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
+import { stapelHTML, sucheHTML } from "./design-haus.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -225,13 +226,13 @@ const EinstellungenMixin = (Base) => class extends Base {
     const side = sideHTML(SET_TABS, tab, secs, cur && cur.k, (k) => this._tabDirty(k), badge, this);
     // Am Handy: erst die Liste, ein Tipp öffnet den Abschnitt, „Zurück“ führt zur Liste
     const list = this._setList !== false;
-    return `<div class="ptitle"><h1>Einstellungen</h1><span class="psub">Version ${VERSION} · gilt für alle Geräte</span><span class="sp"></span>
+    return `<div class="ptitle"><h1>Einstellungen</h1><span class="psub">Version ${VERSION} · gilt für alle Geräte</span><span class="sp"></span>${sucheHTML(this)}
         <button class="pbtn" data-act="go" data-to="einrichtung" title="Einrichtungsassistent: Erkanntes prüfen und Lücken ergänzen">${icon("mdi:auto-fix")}Assistent</button></div>
       <div class="sgrid${list ? " slist" : " sdetail"}">
-        <nav class="sside" aria-label="Einstellungen">${side}</nav>
+        ${list && this._isNarrow ? stapelHTML(this) : ""}<nav class="sside" aria-label="Einstellungen">${side}</nav>
         <div class="smain">
           <button class="pbtn sm sback" data-act="s-back">${icon("mdi:chevron-left")}Alle Einstellungen</button>
-          ${pre}${cur ? cur.html : ""}
+          ${cur && cur.k === "etagen-bereiche" ? stapelHTML(this) : ""}${pre}${cur ? cur.html : ""}
         </div>
       </div>
       <div class="savebar glass${this._dirtySettings ? " dirty" : ""}"><span class="msg">Ungespeicherte Änderungen</span>${this._dirtySettings ? this._dirtyWhere() : ""}
@@ -1039,6 +1040,9 @@ const EinstellungenMixin = (Base) => class extends Base {
     }
     return this._setTabSel;
   }
+
+  /** Bereiche der Einstellungen für die Suche (design-haus.js) */
+  _setTabs() { return SET_TABS; }
 
   /** Bereich und Abschnitt wählen (Seitenleiste, Einrichtungs-Check); ohne Abschnitt der erste des Bereichs, ausgeklappt ist nur dieser Bereich. */
   _setGo(tab, sk) {

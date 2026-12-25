@@ -290,7 +290,7 @@ async function lsAction(p, act, t) {
     lsRefresh(h, eid);
   };
   if (act === "ls-add") {
-    const inp = p.shadowRoot.querySelector(`[data-ls-in="${CSS.escape(eid)}"]`);
+    const inp = (t.closest(".lsadd") || p.shadowRoot).querySelector(`[data-ls-in="${CSS.escape(eid)}"]`);
     const text = String((inp && inp.value) || "").trim().slice(0, 255);
     if (!text) { if (inp) inp.focus(); return; }
     const items = lsItems(h, eid) || [], k = text.toLowerCase();
@@ -323,4 +323,4 @@ async function lsClear(p, t) {
 
 const lsWatch = (el) => [el.dataset.eid];
 
-export { KINDS, listKind, lsAction, lsCardHTML, lsClear, lsHeadHTML, lsItems, lsListen, lsLists, lsOn, lsPageHTML, lsStop, lsUnlisten, lsWatch, saverListHTML, shopList, updateCard, updateHead, updateList };
+export { addHTML, doneOf, dueText, KINDS, listKind, lsAction, lsCardHTML, lsClear, lsHeadHTML, lsItems, lsListen, lsLists, lsOn, lsPageHTML, lsStop, lsUnlisten, lsWatch, NOTE, openOf, saverListHTML, shopList, updateCard, updateHead, updateList };

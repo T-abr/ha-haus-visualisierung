@@ -267,4 +267,7 @@ function kalAction(p, act, t) {
   p._flush();
 }
 
-export { kalAction, kalCals, kalOn, kalPageHTML, kalRange, PALETTE };
+/** Zwischengespeicherte Termine verwerfen (nach dem Anlegen eines Termins) */
+const kalLeeren = () => CACHE.clear();
+
+export { addDays, colorOf, hm, kalAction, kalCals, kalLeeren, kalOn, kalPageHTML, kalRange, kalState, lastDay, monday, onDay, PALETTE, rangeEvents, wholeDay, ymd };

@@ -227,9 +227,13 @@ function sollRaum(p) {
 function sollHTML(p) {
   const l = sollRaeume(p), x = sollRaum(p);
   if (!x) return "";
+  return sollKarte(p, x, l.length > 1
+    ? `<select aria-label="Raum für die Solltemperatur">${l.map((r) => `<option value="${esc(r.a.id)}"${r === x || r.a.id === x.a.id ? " selected" : ""}>${esc(r.a.name)}</option>`).join("")}</select>` : esc(x.a.name));
+}
+/** Drehregler für ein Thermostat x = {a, eid} mit eigener Überschrift */
+function sollKarte(p, x, titel) {
   const t = p._hass.states[x.eid].attributes;
-  return `<section class="glass dzk dzsoll" data-u="dzsoll" data-area="${esc(x.a.id)}" data-eid="${esc(x.eid)}"><h2>${l.length > 1
-    ? `<select aria-label="Raum für die Solltemperatur">${l.map((r) => `<option value="${esc(r.a.id)}"${r === x || r.a.id === x.a.id ? " selected" : ""}>${esc(r.a.name)}</option>`).join("")}</select>` : esc(x.a.name)}</h2>
+  return `<section class="glass dzk dzsoll" data-u="dzsoll" data-area="${esc(x.a.id)}" data-eid="${esc(x.eid)}"><h2>${titel}</h2>
     ${dialHTML({ id: x.eid, v: t.temperature, lo: Math.max(5, t.min_temp ?? 5), hi: Math.min(35, t.max_temp ?? 30), step: t.target_temp_step || 0.5, name: `Solltemperatur ${x.a.name}`, sub: " " })}</section>`;
 }
 
@@ -446,4 +450,4 @@ const DZ_UPD = {
   dzauto: { watch: (el, p) => wbIds(p), run: updateAutoFeld },
 };
 
-export { DZ_UPD, dzVeraltet, energieLage, etagenHTML, etageVon, gross, grundStil, leer, lichtSeite, mehrHTML, menuKnopf, SOLL_KEY, sollHTML, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, uebersichtSeite, updateModusFeld, updateWarnPille, W2_AB, wartet, warnHTML };
+export { DZ_UPD, dzVeraltet, energieLage, etagenHTML, etageVon, gross, grundStil, leer, lichtSeite, mehrHTML, menuKnopf, SOLL_KEY, sollHTML, sollKarte, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, uebersichtSeite, updateModusFeld, updateWarnPille, W2_AB, wartet, warnHTML };

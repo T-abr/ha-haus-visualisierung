@@ -239,4 +239,7 @@ function autoSearch(root, value) {
   if (e) e.hidden = any;
 }
 
-export { autoCreate, autoForm, autoInput, autoLoad, autoPageHTML, autoSet, autoWatch, formConfig, updateAuto, updateAutoSum };
+/** Automationen vom Backend, null solange sie laden */
+const autoItems = () => AUTO.items;
+
+export { autoCreate, autoForm, autoInput, autoItems, autoLoad, autoPageHTML, autoSet, autoWatch, formConfig, updateAuto, updateAutoSum };

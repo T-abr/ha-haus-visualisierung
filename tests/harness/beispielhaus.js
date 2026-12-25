@@ -6,6 +6,9 @@ const auto = (id, name, x, y) => ({ id, name, x, y: y + 60, ebene: { bilder: { a
 // Rollo mit eigenem Bild bzw. ohne (dann zeichnet die Bühne Lamellen)
 const rollo = (id, name, x, y, bild) => ({ id, name, raum: id, ecken: [[x, y], [x + 50, y + 2], [x + 50, y + 80], [x, y + 78]],
   ...(bild ? { ebene: { bilder: { abend: `rollo-${id}.png` }, x: x - 5, y: y - 5, w: 60, h: 90 } } : {}) });
+// Nahansicht eines Raums: Bild, Licht als Ebene, Geräte als Punkte
+const nah = (id, name, punkte) => ({ w: 1280, h: 800, bilder: { tag: "nah-tag.png", abend: "nah.png" }, autos: [], punkte,
+  raeume: [{ id, name, x: 560, y: 420, flaechen: [[[200, 160], [920, 160], [920, 700], [200, 700]]], licht: { bilder: { abend: "licht-nah.png" }, x: 200, y: 160, w: 720, h: 540 } }] });
 export const beispielhaus = {
   format: 1, name: "Beispielhaus", stand: "2026-12-24",
   etagen: [
@@ -25,7 +28,12 @@ export const beispielhaus = {
       punkte: [{ art: "fenster", name: "Schlafzimmer", raum: "schlafen", x: 640, y: 270 }, { art: "tuer", name: "Terrasse", raum: "wohnen", x: 520, y: 420 }, { art: "tuer", name: "Haustür", x: 760, y: 460 },
         { art: "tor", name: "Garagentor", x: 880, y: 480 }, { art: "fenster", name: "Nirgendwo", x: 900, y: 300 }, { art: "kamera", name: "Einfahrt", x: 960, y: 260, blick: [[960, 260], [760, 700], [1100, 700]] }] },
     handy: { w: 390, h: 520, bilder: { abend: "haus-handy.png" }, raeume: [], autos: [], rollos: [rollo("wohnen", "Wohnzimmer", 150, 280, true)], punkte: [] },
+    kalender: { w: 1280, h: 800, bilder: { tag: "haus-tag.png", abend: "haus.png", nacht: "haus-nacht.png" }, raeume: [], autos: [], tonnen: ["rest", "bio", "gelb", "blau"].map((art, i) => ({ art, ebene: { bilder: { abend: `tonne-${art}.png` }, x: 460 + i * 70, y: 600, w: 50, h: 80 } })), punkte: [] },
+    musik: { ...nah("wohnen", "Wohnzimmer", [{ art: "lautsprecher", name: "Regal", x: 640, y: 420 }]), effekt: { bilder: { abend: "effekt.png" }, x: 440, y: 320, w: 400, h: 200 } },
+    listen: nah("kueche", "Küche", [{ art: "korb", name: "Einkauf", x: 560, y: 480 }]),
+    pflege: nah("lager", "Abstellraum", [{ art: "heizung", name: "Heizung", x: 420, y: 380 }, { art: "speicher", name: "Speicher", x: 600, y: 340 }, { art: "lueftung", name: "Lüftung", x: 760, y: 300 }, { art: "akku", name: "Hausakku", x: 520, y: 560 }]),
   },
+  nah: { wohnen: nah("wohnen", "Wohnzimmer", [{ art: "lautsprecher", name: "Regal", x: 640, y: 420 }]) },
 };
 const svg = (w, h, inhalt) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${inhalt}</svg>`;
 export function beispielbild(name) {
@@ -35,6 +43,10 @@ export function beispielbild(name) {
   if (name === "boden-eg.png") return svg(800, 500, '<path fill="#fff" fill-rule="evenodd" d="M40 40H440V280H40ZM100 120H200V200H100ZM460 40H760V280H460ZM40 300H240V460H40ZM260 300H760V460H260Z"/>');
   if (name.startsWith("licht-aussen")) return svg(120, 80, '<rect width="120" height="80" fill="#c08a30"/>');
   if (name.startsWith("rollo-")) return svg(60, 90, '<path d="M5 5L55 7V85L5 83Z" fill="#9aa1a8"/>');
+  if (name === "licht-nah.png") return svg(720, 540, '<rect width="720" height="540" fill="#8a5a1c"/>');
+  if (name === "effekt.png") return svg(400, 200, '<ellipse cx="200" cy="100" rx="180" ry="80" fill="none" stroke="#c9a8ff" stroke-width="8"/>');
+  if (name.startsWith("nah")) return svg(1280, 800, `<rect x="200" y="160" width="720" height="540" rx="20" fill="${name.includes("tag") ? "#efe6cf" : "#8d8676"}"/><rect x="300" y="420" width="260" height="120" rx="20" fill="#5b6a86"/>`);
+  if (name.startsWith("tonne-")) return svg(50, 80, '<rect x="5" y="10" width="40" height="66" rx="6" fill="#6b7280"/>');
   if (name.startsWith("auto-")) return svg(220, 100, '<rect x="5" y="30" width="210" height="50" rx="20" fill="#c9ccd6"/><rect x="50" y="5" width="110" height="40" rx="16" fill="#8f95a8"/>');
   if (name.startsWith("haus")) {
     const handy = name.includes("handy"), [w, h] = handy ? [390, 520] : [1280, 800], [himmel, wand] = name.includes("tag") ? ["#8fb4e0", "#efe6cf"] : name.includes("nacht") ? ["#0b0d1c", "#3a3a4c"] : ["#3c4270", "#8d8676"];

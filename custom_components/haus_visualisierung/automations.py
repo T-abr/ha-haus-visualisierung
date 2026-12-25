@@ -1,12 +1,13 @@
 """Seite „Automationen“: alle Automationen von Home Assistant auflisten und ein- bzw. ausschalten (nur Administratoren).
 
-Die Liste kommt aus den Zuständen (`automation.*`), ergänzt um Bereich (Entitäts- bzw. Geräteregister) und
-Beschreibung (aus der Konfiguration der Automation, soweit Home Assistant sie bereitstellt). Neue Automationen
+Die Liste kommt aus den Zuständen (`automation.*`), ergänzt um Bereich (Entitäts- bzw. Geräteregister), Beschreibung und
+feste Zeiten für den Tageslauf (aus der Konfiguration der Automation, soweit Home Assistant sie bereitstellt). Neue Automationen
 legt der Editor von Home Assistant an; das Panel springt nur dorthin.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -21,16 +22,58 @@ from .const import DOMAIN
 AUTOMATION = "automation"
 
 
-def _description(hass: HomeAssistant, entity_id: str) -> str:
-    """Beschreibung aus der Konfiguration; fehlt sie oder ändert Home Assistant das Innenleben, bleibt sie leer."""
+def _raw_config(hass: HomeAssistant, entity_id: str) -> dict:
+    """Konfiguration der Automation, {} wenn Home Assistant sie nicht (mehr) so bereitstellt."""
     try:
         comp = hass.data.get(AUTOMATION)
         ent = comp.get_entity(entity_id) if comp is not None else None
-        raw = getattr(ent, "raw_config", None) or {}
-        desc = raw.get("description") if isinstance(raw, dict) else None
-        return str(desc).strip()[:300] if desc else ""
+        raw = getattr(ent, "raw_config", None)
+        return raw if isinstance(raw, dict) else {}
     except Exception:  # noqa: BLE001 – nur Zusatzinfo
-        return ""
+        return {}
+
+
+def _description(raw: dict) -> str:
+    desc = raw.get("description")
+    return str(desc).strip()[:300] if desc else ""
+
+
+def _minuten(v: Any) -> int | None:
+    """Minuten seit Mitternacht aus „7:00“, „07:00:00“ oder Sekunden (YAML liest 7:00:00 als Zahl)."""
+    if isinstance(v, int) and not isinstance(v, bool):
+        return v // 60 if 0 <= v < 86400 else None
+    m = re.match(r"^(\d{1,2}):(\d{2})(:\d{2})?$", str(v).strip())
+    return int(m[1]) * 60 + int(m[2]) if m and int(m[1]) < 24 and int(m[2]) < 60 else None
+
+
+def _versatz(v: Any) -> int:
+    """Versatz zu Sonnenauf- oder -untergang in Minuten („-00:30:00“, Sekunden oder {hours, minutes, seconds})."""
+    if isinstance(v, dict):
+        return round(sum(float(v.get(k) or 0) * f for k, f in (("hours", 60), ("minutes", 1), ("seconds", 1 / 60)) if isinstance(v.get(k) or 0, (int, float))))
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return round(v / 60)
+    text = str(v or "").strip()
+    m = _minuten(text.lstrip("+-"))
+    return 0 if m is None else -m if text.startswith("-") else m
+
+
+def _zeiten(raw: dict) -> list[dict[str, Any]]:
+    """Feste Zeiten im Tageslauf: [{at: Minuten} | {sun: sunrise|sunset, offset: Minuten} | {entity: input_datetime…}]; andere Auslöser zählen nicht."""
+    ausloeser = raw.get("triggers", raw.get("trigger"))
+    out: list[dict[str, Any]] = []
+    for t in ausloeser if isinstance(ausloeser, list) else [ausloeser]:
+        if not isinstance(t, dict) or t.get("enabled") is False:
+            continue
+        art = t.get("trigger", t.get("platform"))
+        if art == "time":
+            for at in t["at"] if isinstance(t.get("at"), list) else [t.get("at")]:
+                if isinstance(at, str) and re.match(r"^input_datetime\.[a-z0-9_]+$", at):
+                    out.append({"entity": at})
+                elif (m := _minuten(at)) is not None:
+                    out.append({"at": m})
+        elif art == "sun" and t.get("event") in ("sunrise", "sunset"):
+            out.append({"sun": t["event"], "offset": _versatz(t.get("offset"))})
+    return out[:6]
 
 
 def list_automations(hass: HomeAssistant) -> list[dict[str, Any]]:
@@ -43,7 +86,7 @@ def list_automations(hass: HomeAssistant) -> list[dict[str, Any]]:
         if entry and not area_id and entry.device_id and (dev := dev_reg.async_get(entry.device_id)):
             area_id = dev.area_id
         area = area_reg.async_get_area(area_id) if area_id else None
-        attrs = st.attributes
+        attrs, raw = st.attributes, _raw_config(hass, st.entity_id)
         out.append({
             "entity_id": st.entity_id,
             "name": attrs.get("friendly_name") or st.object_id,
@@ -52,7 +95,9 @@ def list_automations(hass: HomeAssistant) -> list[dict[str, Any]]:
             "last_triggered": attrs.get("last_triggered"),
             "mode": attrs.get("mode"),
             "area": area.name if area else "",
-            "description": _description(hass, st.entity_id),
+            "area_id": area.id if area else "",
+            "description": _description(raw),
+            "times": _zeiten(raw),
         })
     return sorted(out, key=lambda a: str(a["name"]).casefold())
 

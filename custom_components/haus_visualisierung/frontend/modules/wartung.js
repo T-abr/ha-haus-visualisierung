@@ -161,6 +161,8 @@ const maintList = (L, h) => allTasks(L, h).map((t) => taskInfo(t, L, h))
 const maintDueCount = (L, h) => maintList(L, h).filter((i) => i.status === "due").length;
 
 /* ---------- Seite „Wartung“ ---------- */
+/** Rückfrage am Knopf „Erledigt“, wenn er auch am Gerät etwas zurücksetzt */
+const doneFrage = (t) => (t.cw ? ` data-confirm="always" data-ctitle="Lüftungsfilter gewechselt?" data-ctext="Setzt auch die Filterlaufzeit an der Lüftung auf 0 zurück." data-cok="Erledigt" data-cicon="mdi:air-filter"` : t.vs && t.vs.reset ? ` data-confirm="always" data-ctitle="${esc(t.title)} erledigt?" data-ctext="Setzt auch die Restlaufzeit am Saugroboter zurück." data-cok="Erledigt" data-cicon="mdi:robot-vacuum"` : "");
 function rowHTML(i) {
   useCss(STIL);
   const t = i.t, last = i.last.date ? `zuletzt ${fmtDay(i.last.date)}${i.last.by ? ` · ${esc(i.last.by)}` : ""}` : "";
@@ -170,7 +172,7 @@ function rowHTML(i) {
       <small>${esc(intervalTxt(t))}${last ? ` · ${last}` : ""}</small>${t.note ? `<small class="wnote">${esc(t.note)}</small>` : ""}
       <span class="wbar"><i style="width:${Math.round(i.frac * 100)}%"></i></span></span>
     <span class="wbtns">${i.undo ? `<button class="pbtn sm" data-act="wt-undo" data-task="${esc(t.id)}" title="Letztes „Erledigt“ zurücknehmen">${icon("mdi:undo")}<span>Rückgängig</span></button>` : ""}
-      <button class="pbtn wdone" data-act="wt-done" data-task="${esc(t.id)}"${t.cw ? ` data-confirm="always" data-ctitle="Lüftungsfilter gewechselt?" data-ctext="Setzt auch die Filterlaufzeit an der Lüftung auf 0 zurück." data-cok="Erledigt" data-cicon="mdi:air-filter"` : t.vs && t.vs.reset ? ` data-confirm="always" data-ctitle="${esc(t.title)} erledigt?" data-ctext="Setzt auch die Restlaufzeit am Saugroboter zurück." data-cok="Erledigt" data-cicon="mdi:robot-vacuum"` : ""}>${icon("mdi:check")}<span>Erledigt</span></button></span></div>`;
+      <button class="pbtn wdone" data-act="wt-done" data-task="${esc(t.id)}"${doneFrage(t)}>${icon("mdi:check")}<span>Erledigt</span></button></span></div>`;
 }
 /* ---------- Batteriewechsel (Batterieseite → Wartung) ---------- */
 const battOf = (eid) => { const s = MAINT[BATT + eid]; return s && parseDay(s.last) ? s : null; };
@@ -314,4 +316,4 @@ function maintSettingsHTML(D, ruleRow = "", h = null) {
       ${TEMPLATES.map(([k, title, ic]) => `<button class="pbtn sm" data-act="s-wt-tpl" data-tpl="${k}">${icon(ic)}${esc(title)}</button>`).join("")}</div></div>`;
 }
 
-export { addInterval, allTasks, battCall, battOpts, MAINT, maintCall, maintDueCount, maintOn, maintPartHTML, maintSettingsHTML, maintVisible, newTask, setMaint, statusTxt, taskInfo, updateWt, wtWatch };
+export { addInterval, allTasks, battCall, doneFrage, battOpts, MAINT, maintCall, maintDueCount, maintList, maintOn, maintPartHTML, maintSettingsHTML, maintVisible, newTask, setMaint, statusTxt, taskInfo, updateWt, wtWatch };

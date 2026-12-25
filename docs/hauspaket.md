@@ -46,6 +46,15 @@ sind PNG, JPG (Endung `.jpg`) oder WebP, die Namen bestehen aus Buchstaben, Ziff
       "punkte": [{"art": "fenster", "name": "Fenster vorn", "raum": "wohnen", "x": 520, "y": 480},
                  {"art": "kamera", "name": "Einfahrt", "x": 700, "y": 300, "blick": [[700, 300], [500, 700], [900, 700]]}]
     }
+  },
+  "nah": {
+    "wohnen": {
+      "w": 1680, "h": 1050,
+      "bilder": {"tag": "nah-wohnen-tag.webp", "abend": "nah-wohnen-abend.webp", "nacht": "nah-wohnen-nacht.webp"},
+      "raeume": [{"id": "wohnen", "name": "Wohnzimmer", "x": 640, "y": 500, "flaechen": [[[200, 200], [1000, 200], [1000, 800], [200, 800]]],
+                  "licht": {"bilder": {"abend": "nah-wohnen-licht.webp"}, "x": 100, "y": 100, "w": 1000, "h": 800}}],
+      "punkte": [{"art": "fenster", "name": "Fenster", "x": 300, "y": 260}, {"art": "lautsprecher", "name": "Regal", "x": 700, "y": 320}]
+    }
   }
 }
 ```
@@ -68,10 +77,14 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `raeume[].flaechen` | Bodenfläche als Vielecke (zum Antippen und Einfärben), auch mehrere je Raum |
 | `raeume[].licht` | Bild mit dem Licht dieses Raums; wird aufhellend über das Grundbild gelegt (Schwarz bleibt unsichtbar) |
 | `aussen` | Außenansichten: `wand` (Übersicht), `handy` (am Handy für Übersicht, Energie und Sicherheit), `energie`, `sicherheit`; alle freiwillig. Fehlt `energie`, nimmt die Seite `wand`; fehlt `sicherheit`, erscheint sie im Aufbau von „Dunkel“ |
+| `aussen` für Alltagsseiten | `kalender` (Haus mit Platz für die Mülltonnen), `musik` (Raum mit Lautsprechern), `listen` (z. B. Küche), `pflege` (Technikraum); alle freiwillig. Fehlt `kalender`, nimmt die Seite `wand`; fehlen `musik` oder `listen`, die Nahansicht des Raums; fehlt `pflege`, die Etagen. Alarme und Automationen nutzen immer `wand` mit Tag, Abend und Nacht |
+| `nah` | freiwillig: Räume aus der Nähe für die Raumseite, Schlüssel ist die `id` des Raums, Aufbau wie eine Außenansicht. In `raeume` steht der Raum selbst mit seinem `licht`. Fehlt ein Raum, zeigt die Raumseite den Ausschnitt des Etagenbilds. Karten liegen rechts, den Raum deshalb etwas links der Mitte zeigen |
+| `aussen.kalender.tonnen` | Mülltonnen als eigene, durchsichtige Ebenen: `{"art": "gelb", "ebene": {…}}` mit `art` `rest`, `bio`, `gelb` oder `blau`; zu sehen sind sie nur vor der Abfuhr |
+| `aussen.musik.effekt` | freiwillig: Ebene (Bild, `x`, `y`, `w`, `h`), die aufhellend erscheint, solange Musik läuft, z. B. leuchtende Lautsprecher |
 | `aussen.*.raeume` | wie bei den Etagen, z. B. Fenster eines Raums mit seinem Licht |
 | `aussen.*.autos` | Autos als eigene, durchsichtige Ebene (`ebene`), damit sie nur zu sehen sind, wenn sie da sind |
 | `aussen.*.rollos` | Fenster mit Rollo, freiwillig: `ecken` der Fensteröffnung in der Reihenfolge oben links, oben rechts, unten rechts, unten links; `raum` ist ein Raum des Pakets. `ebene` ist das Bild mit ganz geschlossenem Rollo (deckend), gezeigt wird davon von oben so viel, wie das Rollo unten ist. Ohne `ebene` zeichnet die Visualisierung Lamellen. Im Grundbild sollten die Rollos ganz offen sein |
-| `aussen.*.punkte` | Stellen am Haus: `art` ist `fenster`, `tuer`, `tor`, `kamera`, `pv`, `akku`, `wallbox`, `speicher`, `haus` oder `licht`; `raum` freiwillig |
+| `aussen.*.punkte` | Stellen am Haus: `art` ist `fenster`, `tuer`, `tor`, `kamera`, `pv`, `akku`, `wallbox`, `speicher`, `haus`, `licht`, `lautsprecher`, `melder`, `heizung`, `lueftung` oder `korb`; `raum` freiwillig |
 | `aussen.*.punkte[].blick` | nur bei `kamera`, freiwillig: Blickfeld als Vieleck |
 
 ### Was an den Punkten erscheint
@@ -81,6 +94,10 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 - **Sicherheit:** `fenster`, `tuer` und `tor` finden ihre Sensoren über `raum` (Bereich aus der Zuordnung und passende Geräteklasse), ohne
   Raum über den `name`, z. B. „Haustür“ (Kontakt, sonst Schloss). Ohne passende Entität bleibt der Punkt unsichtbar. `kamera` gehört zur
   Kamera, deren Name den Namen des Punkts enthält, sonst bei gleicher Anzahl der Reihe nach.
+- **Raumseite** (`nah`): `fenster`, `tuer` und `tor` zeigen der Reihe nach die Kontakte des Raums, `melder` den Rauchmelder, `lautsprecher`
+  die laufende Musik. Was es im Raum nicht gibt, bleibt unsichtbar.
+- **Pflege:** `heizung`, `speicher`, `lueftung` und `akku` zeigen die passende Wartungsaufgabe (nach ihrem Titel) oder den Stand des Geräts.
+- **Musik** und **Listen:** Schallringe am `lautsprecher`, die offenen Einträge am `korb`.
 
 `x`, `y`, `w`, `h` einer Ebene (`licht`, `ebene`) sagen, wo das Bild auf dem Grundbild liegt; so müssen die Bilder nur den
 nötigen Ausschnitt enthalten. Unbekannte Angaben werden übergangen.

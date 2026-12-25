@@ -95,11 +95,12 @@ function ladeText(p) {
 /* ---------- Aufbau ---------- */
 const pz = (v, g) => `${((v / g) * 100).toFixed(2)}%`;
 const lage = (o, a) => `left:${pz(o.x, a.w)};top:${pz(o.y, a.h)}`;
-/** Ansicht im Paket: „wand“, „handy“ … oder „etage:<id>“; null, wenn es sie nicht gibt */
+/** Ansicht im Paket: „wand“, „handy“ …, „etage:<id>“ oder „nah:<raum>“ (Raum aus der Nähe); null, wenn es sie nicht gibt */
 function ansicht(L, key) {
   const haus = paketHaus(L);
   if (!haus) return null;
-  return key.startsWith("etage:") ? haus.etagen.find((e) => e.id === key.slice(6)) || null : (haus.aussen || {})[key] || null;
+  if (key.startsWith("etage:")) return haus.etagen.find((e) => e.id === key.slice(6)) || null;
+  return (key.startsWith("nah:") ? (haus.nah || {})[key.slice(4)] : (haus.aussen || {})[key]) || null;
 }
 
 /** Raumschild: tippen schaltet das Licht, lange tippen öffnet den Raum. Ohne Lampen führt es gleich zum Raum. */
@@ -120,7 +121,7 @@ function updateRaumSchild(el, p) {
 }
 
 /** Bühne; o: { schilder (Räume und Autos), rolloTipp (Fenster führen zur Beschattung), ohneTemp, raum(Bereich, Lage) für eigene Raumschilder ("" = keins),
- *  ohneBindung (nicht selbst aktualisieren, das macht grundriss.js), unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
+ *  zeit (feste Tageszeit statt Sonnenstand), ohneBindung (nicht selbst aktualisieren, das macht grundriss.js), unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
 function buehneHTML(p, key, o = {}) {
   useCss(STIL);
   const L = p._layout, a = ansicht(L, key);
@@ -136,8 +137,10 @@ function buehneHTML(p, key, o = {}) {
     return key.startsWith("etage:") && !o.raum ? `<span class="dzr ohne" style="${lage(r, a)}">${esc(r.name)}</span>` : "";
   };
   const autos = a.autos || [];
-  return `<div class="dzst"${o.ohneBindung ? "" : ' data-u="dzst"'} data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
+  return `<div class="dzst"${o.ohneBindung ? "" : ' data-u="dzst"'} data-ansicht="${esc(key)}"${o.zeit ? ` data-fest="${o.zeit}"` : ""} style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
     ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
+    ${(a.tonnen || []).map((x) => ebene("auto tonne weg", x.ebene, x.art)).join("")}
+    ${a.effekt ? ebene("licht effekt", a.effekt, "effekt") : ""}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
     ${rolloEbenen(p, a)}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
@@ -158,6 +161,14 @@ function setzeBoden(p, el, key) {
   paketBild(p._hass, p._layout, name).then((u) => { el.style.setProperty("--boden", `url("${u}")`); el.classList.add("boden"); })
     .catch((err) => { el._boden = ""; el.classList.remove("boden"); console.warn("Haus Visualisierung:", err); });
 }
+/** Zusatzbild einer Bühne (Mülltonne, leuchtender Bildschirm) zeigen oder ausblenden; wann, weiß die Seite. */
+function setzeEbene(p, el, art, an) {
+  const a = ansicht(p._layout, el.dataset.ansicht), effekt = art === "effekt", x = a && (effekt ? a.effekt : ((a.tonnen || []).find((t) => t.art === art) || {}).ebene);
+  const img = x && el.querySelector(effekt ? ".effekt" : `.tonne[data-id="${art}"]`);
+  if (!img) return;
+  if (an) setzeBild(p, img, bildZu(x.bilder, el.dataset.fest || tageszeit(p._hass)));
+  if (effekt) img.style.opacity = an ? 1 : 0; else img.classList.toggle("weg", !an);
+}
 /** Deckkraft einer Lichtebene: schon schwaches Licht ist zu sehen, am Tag fällt es weniger auf. */
 const staerke = (pct, zeit) => (pct <= 0 ? 0 : (0.4 + (0.6 * pct) / 100) * (zeit === "tag" ? 0.7 : 1));
 
@@ -169,10 +180,10 @@ function buehneWatch(el, p) {
 function updateBuehne(el, p, h = p._hass, wann = null) {
   const a = ansicht(p._layout, el.dataset.ansicht);
   if (!a) return;
-  const zeit = tageszeit(h, wann);
+  const zeit = el.dataset.fest || tageszeit(h, wann);
   el.dataset.zeit = zeit;
   setzeBild(p, el.querySelector(".grund"), bildZu(a.bilder, zeit));
-  el.querySelectorAll(".licht").forEach((img) => {
+  el.querySelectorAll(".licht[data-bereich]").forEach((img) => {
     const area = p._model.areas.get(img.dataset.bereich), r = a.raeume.find((x) => x.id === img.dataset.id);
     const s = area && r ? staerke(raumLicht(h, area).pct, zeit) * lichtRest(p, a, r.id) : 0;
     if (s) setzeBild(p, img, bildZu(r.licht.bilder, zeit));
@@ -193,4 +204,4 @@ function buehneVorschau(p, areaId, pct) {
   p.shadowRoot.querySelectorAll(`.dzst .licht[data-bereich="${areaId}"]`).forEach((img) => { if (img.src) img.style.opacity = staerke(pct, img.parentNode.dataset.zeit); });
 }
 
-export { ansicht, autoStand, autoWatch, buehneHTML, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBoden, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };
+export { ansicht, autoStand, autoWatch, buehneHTML, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBild, setzeBoden, setzeEbene, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };

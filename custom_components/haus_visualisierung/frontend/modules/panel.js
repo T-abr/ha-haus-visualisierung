@@ -9,6 +9,9 @@ import { heatHover } from "./technik.js";
 import { climHover, sparkHover } from "./klima.js";
 import { enHover } from "./energie.js";
 import { fcListen, fcUnlisten } from "./wetter.js";
+import { kalenderSeite, listenSeite, musikSeite } from "./design-alltag.js";
+import { alarmSeite, automationenSeite, pflegeSeite } from "./design-haus.js";
+import { raumSeite } from "./design-raum.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
@@ -105,7 +108,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     this._clockT = setInterval(() => { if (!document.hidden) this._tickClock(); }, 15000);
     this._alertT = setInterval(() => {
       if (document.hidden || !this._model) return;
-      this.shadowRoot.querySelectorAll('[data-u="alerts"], [data-k="alerts"], [data-u="alarmpage"], [data-u="navbadge"], [data-u="shade"], [data-u="fcast"], [data-u="termin"], [data-u="appl"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+      this.shadowRoot.querySelectorAll('[data-u="alerts"], [data-k="alerts"], [data-u="alarmpage"], [data-u="navbadge"], [data-u="shade"], [data-u="fcast"], [data-u="termin"], [data-u="appl"], [data-neu~="takt"]').forEach((el) => UPD[el.dataset.u].run(el, this));
     }, 30000);
     // Wettervorhersage: neue Daten frischen Kopfzeile, Karten „Sonne & Wetter“ und „Vorhersage“ sowie Bildschirmschoner auf
     this._onForecast = this._onForecast || (() => {
@@ -117,14 +120,14 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     // Termine aus den Kalendern: Kopfzeile und Bildschirmschoner auffrischen, sobald sie da sind
     this._onTermine = this._onTermine || (() => {
       if (!this._model) return;
-      this.shadowRoot.querySelectorAll('[data-u="termin"]').forEach((el) => UPD.termin.run(el, this));
+      this.shadowRoot.querySelectorAll('[data-u="termin"], [data-neu~="termine"]').forEach((el) => UPD[el.dataset.u].run(el, this));
       this._saverDirty = true;
     });
     termListen(this._onTermine);
     // Einkaufsliste und Pinnwand: Einträge kommen per Abo, nicht über Zustände – Listen, Karte, Kopfzeile und Schoner auffrischen
     this._onListen = this._onListen || (() => {
       if (!this._model) return;
-      this.shadowRoot.querySelectorAll('[data-u="lslist"], [data-u="lscard"], [data-u="lshead"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+      this.shadowRoot.querySelectorAll('[data-u="lslist"], [data-u="lscard"], [data-u="lshead"], [data-neu~="listen"]').forEach((el) => UPD[el.dataset.u].run(el, this));
       this._saverDirty = true;
     });
     lsListen(this._onListen);
@@ -134,7 +137,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       const key = msPlayers(this._hass, this._layout, false).map((r) => `${r.eid}:${r.kind}`).join(",");
       if (this._view === "musik" && this._msKey !== undefined && key !== this._msKey) { this._dirty = true; this._flush(); }
       this._msKey = key;
-      this.shadowRoot.querySelectorAll('[data-u="msfavs"], [data-u="msplayer"], [data-u="mshead"], [data-u="mscard"], [data-u="msstage"], [data-u="msfloor"], [data-u="mscount"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+      this.shadowRoot.querySelectorAll('[data-u="msfavs"], [data-u="msplayer"], [data-u="mshead"], [data-u="mscard"], [data-u="msstage"], [data-u="msfloor"], [data-u="mscount"], [data-neu~="musik"]').forEach((el) => UPD[el.dataset.u].run(el, this));
       this._saverDirty = true;
     });
     msListen(this._onMusik);
@@ -512,19 +515,19 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
   _renderView(view) {
     const d = isDense(this._layout);
     switch (view) {
-      case "raum": return d ? this._vRoomDense(this._arg) : this._vRoom(this._arg);
+      case "raum": return raumSeite(this, this._arg, () => (d ? this._vRoomDense(this._arg) : this._vRoom(this._arg)));
       case "licht": return lichtSeite(this, (titel) => (d ? this._vLightsDense(titel) : this._vLights(titel)));
       case "beschattung": return rolloSeite(this, (titel) => (d ? this._vCoversDense(titel) : this._vCovers(titel)));
       case "klima": return klimaSeite(this, (titel) => (d ? this._vClimateDense(titel) : this._vClimate(titel)));
       case "energie": return energieSeite(this, (titel) => this._vEnergy(titel));
       case "sicherheit": return sicherSeite(this, (titel) => (d ? this._vSecurityDense(titel) : this._vSecurity(titel)));
-      case "alarme": return this._vAlarme();
-      case "pflege": return this._vPflege();
-      case "kalender": return kalPageHTML(this);
-      case "listen": return lsPageHTML(this);
-      case "musik": return msPageHTML(this);
+      case "alarme": return alarmSeite(this, () => this._vAlarme());
+      case "pflege": return pflegeSeite(this, () => this._vPflege());
+      case "kalender": return kalenderSeite(this, () => kalPageHTML(this));
+      case "listen": return listenSeite(this, () => lsPageHTML(this));
+      case "musik": return musikSeite(this, () => msPageHTML(this));
       case "grundriss": return planPageHTML(this);
-      case "automationen": return this._hass.user && this._hass.user.is_admin ? autoPageHTML(this) : uebersichtSeite(this, () => this._vOverview());
+      case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, () => this._vOverview());
       case "einstellungen": return this._vSettings();
       case "einrichtung": return asPageHTML(this);
       case "extern": return `<div class="extwrap"><div class="extload">${icon("mdi:loading", "spin")}Lade …</div></div>`;
