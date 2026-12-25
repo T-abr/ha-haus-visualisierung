@@ -38,6 +38,7 @@ import { stEntities } from "./heizung.js";
 import { airSettingsHTML } from "./luft.js";
 import { autoSwitch, oneCamPerDevice, protectCams, pvPanel } from "./kameras.js";
 import { planSettingsHTML } from "./grundriss.js";
+import { hausbauHTML } from "./hausbau.js";
 import { hauspaketHTML } from "./hauspaket.js";
 import { designHTML } from "./design.js";
 import { detectedSensors, SENS_RULES, sensorBtnHTML, sensorListHTML, setSensor } from "./alarmsensoren.js";
@@ -137,7 +138,7 @@ const RULE_PATHS = (k) => [`builtin.${k}`, `modes.${k}`];
 const FLOW_PATHS = ["flow_from", "flow_to", "flow_min"];
 const WACHT_PATHS = ["base_pct", "base_w", "pv_pct", "pv_kwh"];
 const SET_TAB_KEYS = {
-  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss", "hauspaket"],
+  raeume: ["area_order", "hidden_areas", "floor_order", "outdoor_floors", "pins", "favorites", "links", "hide_labels", "grundriss", "hausbau", "hauspaket"],
   alarme: ["house_mode", "standort", "pin", "presence_sim", "kameras", "camera_interval", "doorbell", { k: "alerts", ohne: [...RULE_ELSEWHERE.flatMap(RULE_PATHS), ...RULE_ENERGY.flatMap(RULE_PATHS), ...FLOW_PATHS, ...WACHT_PATHS] }, "battery_critical", "battery_low"],
   meldungen: ["push", "escalation", "alarm_actions"],
   energie: ["header", "energy", "forecast", "price", "wallbox",
@@ -309,6 +310,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         <datalist id="dl-pages">${haPages(this._hass, this._panel && this._panel.url_path).map((pg) => `<option value="${esc(pg.path)}">${esc(pg.title)}</option>`).join("")}</datalist>
         <div class="sortl" data-sort="links">${links}</div><div class="srow"><button class="pbtn" data-act="s-link-add">${icon("mdi:plus")}Verknüpfung hinzufügen</button></div></div>
       ${planSettingsHTML(this, D)}
+      ${hausbauHTML()}
       ${hauspaketHTML(this, D)}`;
     else if (tab === "alarme") body = `${dlAll}
       ${this._setMode(D)}

@@ -778,4 +778,4 @@ const ED_CSS = `
 .gpe-dv.act{pointer-events:auto;cursor:move;opacity:1}.gpe-dv.sel{box-shadow:0 0 0 2px #ffc457;color:#ffc457}
 `;
 
-export { mountEditor };
+export { edFloors, mountEditor };

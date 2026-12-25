@@ -160,4 +160,4 @@ const MASSE_CSS = `
 .gpe-sizes{font-size:13px;color:var(--hv-dim);margin-top:6px}.gpe-sizes b{font-weight:500;color:var(--hv-text)}
 `;
 
-export { floorScale, innerRooms, LIMITS, MASSE_CSS, MAX_WINS, meter, newWin, planMax, scaleBar, scaleSVG, sizesHTML, snapWin, wallLine, winBar, winFields, winsSVG, winSuggest };
+export { floorScale, innerRooms, LIMITS, MASSE_CSS, MAX_WINS, meter, newWin, outerWall, planMax, ROOM_H, scaleBar, scaleSVG, sizesHTML, snapWin, wallLine, winBar, winFields, winsSVG, WIN_KINDS, winSuggest, wallDepth };

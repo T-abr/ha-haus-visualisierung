@@ -39,6 +39,7 @@ from .backup import BackupBook
 from .clients import ClientBook
 from .fotos import FotoView, PhotoAlbum
 from .grundriss import GrundrissUploadView, GrundrissView, cleanup as grundriss_cleanup, img_dir as grundriss_dir
+from .hausbau import HausfotoUploadView, HausfotoView, cleanup as hausfoto_cleanup, foto_dir
 from .hauspaket import (
     HauspaketBildView,
     HauspaketUploadView,
@@ -120,6 +121,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(HauspaketUploadView())
     hass.http.register_view(HauspaketView())
     hass.http.register_view(HauspaketBildView())
+    # Hausbaukasten: Fotos als Vorlage hochladen und ausliefern (nur Admins)
+    hass.http.register_view(HausfotoUploadView())
+    hass.http.register_view(HausfotoView())
     # Cover der Musik-Player verkleinert fürs Wanddisplay (Zugang mit dem Schlüssel der Entität)
     hass.http.register_view(CoverView())
 
@@ -202,6 +206,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Grundriss und Hauspaket: nicht mehr genutzte Bilder beim Start aufräumen
     hass.async_add_executor_job(grundriss_cleanup, grundriss_dir(hass), hass.data[DOMAIN]["store"].data)
     hass.async_add_executor_job(hauspaket_cleanup, paket_dir(hass), hass.data[DOMAIN]["store"].data)
+    hass.async_add_executor_job(hausfoto_cleanup, foto_dir(hass), hass.data[DOMAIN]["store"].data)
     # Hausmodus (select.hausmodus) und Anzahl aktiver Meldungen (sensor.haus_alarme_aktiv)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

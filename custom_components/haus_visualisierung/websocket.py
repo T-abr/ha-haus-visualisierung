@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from . import automations, clients, display_setup
+from . import automations, clients, display_setup, hausbau
 from .backup import export_doc, parse_doc
 from .pin import PIN_RE, Throttle, make_hash, verify
 from .alarmanlage import ACTIONS
@@ -66,6 +66,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_wallbox)
     display_setup.async_register(hass)
     automations.async_register(hass)
+    websocket_api.async_register_command(hass, hausbau.ws_hausbau_ki)
     clients.async_register(hass)
 
 

@@ -38,6 +38,7 @@ import { buehneWatch, updateBuehne, updateRaumSchild } from "./buehne.js";
 import { DF_UPD } from "./design-fachseiten.js";
 import { DR_UPD } from "./design-rollos.js";
 import { DZ_UPD, updateModusFeld, updateWarnPille } from "./design-seiten.js";
+import { mountHausbau } from "./hausbau.js";
 import { mountHauspaket } from "./hauspaket.js";
 import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updatePvRoof, updateTime } from "./grundriss.js";
 
@@ -121,6 +122,7 @@ Object.assign(UPD, {
   // Einstellungen: Hauspaket (hochladen, zuordnen, Vorschau) und Regler zum Ausprobieren im Abschnitt „Design“
   hauspaket: { watch: () => [], run: mountHauspaket },
   regler: { watch: () => [], run: updateRegler },
+  hausbau: { watch: () => [], run: mountHausbau },
   gpedit: { watch: () => [], run: mountEditor },
   // Grundriss: Alarm-Banner (über Meldungen aktualisiert) und Leiste der Zeitreise (eigener Takt)
   gpalarm: { watch: (el, c) => alertWatch(c._model, c._layout), run: updateAlarmBanner },

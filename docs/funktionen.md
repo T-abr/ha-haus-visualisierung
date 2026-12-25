@@ -70,7 +70,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Etage (sonst 2,50 m). Andere Etagen übernehmen den Maßstab über die Außenmauern; zur Kontrolle stehen die Maße jeder Etage
   darunter. Werkzeug „Fenster“: Fenster, Terrassentüren, Haustür und Garagentor mit Breite, Höhe und Brüstung auf die
   Außenwände setzen, Vorschläge kommen aus den platzierten Fensterkontakten. Die Angaben sind die Grundlage für den
-  geplanten Hausbaukasten (eigenes 3D-Haus) und ändern an den Ansichten noch nichts.
+  Hausbaukasten (eigenes 3D-Haus) und ändern an den Ansichten noch nichts.
   Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
   Erweiterungen, jede dort einzeln abschaltbar: Außenbereiche (Bereiche der Außen-Etage schraffiert auf dem Plan, PV,
   Speicher und Wallbox als Symbole mit Leistung), Verbrauch je Raum und Energiefluss von PV/Speicher zu Räumen über 100 W,
@@ -488,6 +488,18 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     Etagen, bei Klima Balken für alle Räume und den Warmwasserspeicher, bei Energie Kosten, Ersparnis und Grundlast. Auf der Übersicht
     kommen Drehregler, Alarmanlage, Auto und Musik neben das Haus, wenn dort Platz ist (Vollbild ab etwa 1900 px), bei Sicherheit bis zu vier Kameras. Dunkel zeigt auf der Übersicht
     rechts zwei Spalten mit Szenen und auf den übrigen Seiten breitere Karten.
+- **Hausbaukasten** (Einstellungen → Haus → Hausbaukasten): baut das eigene Haus von außen als drehbares 3D-Modell. Umriss, Etagen,
+  Fenster und Türen kommen aus dem Grundriss (Werkzeuge „Maße“ und „Fenster“), dazu Dachform, Neigung, Traufe, Überstand, Fassade
+  (Putz, Klinker, Holz), Eindeckung und Farben, Dachfenster, Gauben, Kamin, PV-Felder, Garage, Carport, Anbau, Terrassendach, Garten,
+  Straße und Autos. Teile antippen und ziehen, Fenster verschieben sich dabei auch im Grundriss. Kelleretagen bleiben weg. Das
+  Modell ist die Grundlage fürs eigene Hauspaket; die Bilder daraus rechnet eine spätere Version. Braucht WebGL 2.
+  - *Foto als Vorlage*: bis zu vier Fotos liegen unter dem Modell. Nach mindestens vier gesetzten Punkten (Hausecken, Traufe,
+    First) passt sich der Blickwinkel an, ab fünf Punkten lassen sich Traufe und Neigung aus dem Foto bestimmen. Danach Fenster, Dachfenster,
+    Module und Anbauten im Foto an ihren Platz ziehen und Farben mit der Pipette übernehmen. Der Browser verkleinert die Fotos vor dem
+    Hochladen und entfernt den Aufnahmeort; sie liegen unter `/config/haus_visualisierung/hausfotos/`, abrufbar nur für Administratoren.
+  - *Auswertung durch eine KI (freiwillig)*: Ist in Home Assistant ein Dienst mit „AI Task“ eingerichtet, der Bilder versteht, liest er
+    auf Knopfdruck Dachform, Neigung, Farben, Garage, PV und Fenster aus den Fotos. Das Ergebnis ist ein Vorschlag, übernommen wird nur
+    das Ausgewählte. Bei Cloud-Anbietern verlassen die Fotos dabei das Haus. Fenster lassen sich nur übernehmen, wenn im Foto die Punkte gesetzt sind.
 - **Hauspaket** (Einstellungen → Haus → Hauspaket): gerenderte Bilder des eigenen Hauses mit Positionen als ZIP
   hochladen, Räume den Bereichen und Autos ihren Entitäten (Ladestand, zuhause) zuordnen, je Etage ansehen. Liegt nur in Home Assistant
   (`/config/haus_visualisierung/hauspaket/`), abrufbar nur für angemeldete Benutzer. Aufbau: [Hauspaket](hauspaket.md).

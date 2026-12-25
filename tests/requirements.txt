@@ -2,3 +2,7 @@
 pytest-homeassistant-custom-component==0.13.316
 home-assistant-frontend==20260128.6
 playwright==1.65.2
+# für „AI Task“ (test_hausbau.py), Versionen wie in conversation und camera dieser Home-Assistant-Version
+hassil==3.5.0
+home-assistant-intents==2026.1.28
+PyTurboJPEG==1.8.0
