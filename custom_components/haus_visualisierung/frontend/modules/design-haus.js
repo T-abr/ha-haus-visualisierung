@@ -55,6 +55,12 @@ const STIL = defCss("design-haus", `
 const FARBE = { due: "var(--hv-alert)", soon: "var(--hv-warm)", ok: "var(--hv-ok)" };
 const ringSVG = (anteil, ic) => `<span class="dnro"><svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22"/><circle cx="25" cy="25" r="22" pathLength="100" stroke-dasharray="${(Math.max(0.02, Math.min(1, anteil)) * 100).toFixed(1)} 200" transform="rotate(-90 25 25)"/></svg>${icon(ic)}</span>`;
 
+/** Mitte der Fläche eines Raums außen (sein Fenster); x/y wäre die Stelle des Raumschilds neben dem Haus */
+function stelle(r) {
+  const f = (r.flaechen || [])[0], m = (i) => f.reduce((s, q) => s + q[i], 0) / f.length;
+  return f ? { x: m(0), y: m(1) } : r;
+}
+
 /* =============================== Pflege =============================== */
 /** Gerät im Technikraum zu einer Aufgabe, nach dem Titel */
 const GERAET = [["lueftung", /lüft|luft|cw300/i], ["speicher", /speicher|boiler|anode|warmwasser|wasser/i], ["heizung", /heiz|therme|brenner|kessel|wärmepumpe|kamin/i], ["akku", /hausakku|solarakku|akku|batteriespeicher/i], ["melder", /rauch|melder/i]];
@@ -124,7 +130,7 @@ const alarmBereich = (p, a) => (a.eid ? p._model.eidArea.get(a.eid) : a.to && a.
 function alarmOrt(p, v, a) {
   const b = a && alarmBereich(p, a), ids = b ? raeumeVon(p._layout, b.id) : [];
   const pt = a && a.eid ? (v.punkte || []).find((x) => ["fenster", "tuer", "tor"].includes(x.art) && (!x.raum || ids.includes(x.raum)) && punktEntitaeten(p, x).includes(a.eid)) : null;
-  const am = (b && ((v.punkte || []).find((x) => ids.includes(x.raum)) || v.raeume.find((r) => ids.includes(r.id)))) || null;
+  const am = (b && ((v.punkte || []).find((x) => ids.includes(x.raum)) || v.raeume.filter((r) => ids.includes(r.id)).map(stelle)[0])) || null;
   const dc = a && a.eid && p._hass.states[a.eid] ? p._hass.states[a.eid].attributes.device_class : "", R = (v.rollos || []).find((r) => ids.includes(r.raum));
   const o = pt || (R ? null : am);
   if (o) return { x: o.x, y: o.y };
@@ -212,7 +218,7 @@ function auto3d(p) {
     if (!r || seen.size >= 3) return "";
     seen.add(x.a.area_id);
     const [, ic, f] = artVon(x.a);
-    return schildHTML(r, a, { ic, f, t: x.a.name, s: `${uhr(x.min)} Uhr`, attr: `data-act="more" data-eid="${esc(x.a.entity_id)}"` });
+    return schildHTML(stelle(r), a, { ic, f, t: x.a.name, s: `${uhr(x.min)} Uhr`, attr: `data-act="more" data-eid="${esc(x.a.entity_id)}"` });
   }).join("");
   const karte = items === null ? '<section class="glass dzk"><h2>Im Tageslauf</h2><p class="dnleer">Lade Automationen …</p></section>'
     : `${T.length ? `<section class="glass dzk fuellt"><h2>Im Tageslauf</h2><div class="dnlst">${T.slice(0, eng ? 6 : 12).map((x) => autoZeile(h, x.a, wann(x.t, x.min))).join("")}</div></section>` : ""}
