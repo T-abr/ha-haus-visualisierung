@@ -59,7 +59,7 @@ function updateTile(el, ctx) {
       text = unav ? fmtState(h, st) : on ? (a.brightness != null ? `An · ${pct} %` : "An") : "Aus";
       setWidth(el.querySelector(".fill"), pct);
       const s = el.querySelector(".slider");
-      if (s) { if (s.hidden === on) s.hidden = !on; if (ctx.shadowRoot.activeElement !== s && s.value !== String(pct || 1)) s.value = String(pct || 1); }
+      if (s) { if (s.hidden === on) s.hidden = !on; if (ctx.shadowRoot.activeElement !== s && !s._zieht && s.value !== String(pct || 1)) s.value = String(pct || 1); }
       const lc = on && Array.isArray(a.rgb_color) ? `rgb(${a.rgb_color.join(",")})` : "";
       if (el._lc !== lc) { el._lc = lc; if (lc) el.style.setProperty("--lc", lc); else el.style.removeProperty("--lc"); }
       break;

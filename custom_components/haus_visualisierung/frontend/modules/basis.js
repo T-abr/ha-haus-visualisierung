@@ -5,6 +5,7 @@ import { buildModel } from "./modell.js";
 import { updateTile } from "./aktualisierer.js";
 import "./bindungen.js"; // füllt UPD
 import { pinOk } from "./pin.js";
+import { schieberTouch } from "./regler.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Rückmeldung beim Schalten und bei getrennter Verbindung (Kacheln, Knöpfe, Banner) */
@@ -166,6 +167,13 @@ class HvBase extends HTMLElement {
       u.run(el, this);
     });
     this._watchList = [...this._binds.keys()];
+    root.querySelectorAll("input[type=range]").forEach(schieberTouch);
+    // Lichtzeilen: waagerechtes Wischen dimmt, die Seite darf dabei nicht scrollen
+    root.querySelectorAll("[data-dim]").forEach((el) => {
+      if (el._dimT) return;
+      el._dimT = true;
+      el.addEventListener("touchmove", (e) => { if (this._dim && this._dim.active && e.cancelable) e.preventDefault(); }, { passive: false });
+    });
     this._observeCams(root);
     if (this._offline) this._offBar();
   }
