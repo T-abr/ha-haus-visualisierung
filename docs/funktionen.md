@@ -66,6 +66,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Etage zoomen per Mausrad, zwei Fingern, Doppeltipp oder Knöpfen +/−, gezoomt verschiebt Ziehen den Ausschnitt. Wählbar als Übersicht und als Startseite je Gerät (z. B. Wandpanel).
   Alle Etagen werden an den Außenmauern ausgerichtet: gleicher Maßstab, gleiche Lage, auch nebeneinander und in 3D, egal
   wie groß das Bild ist oder wie viel Rand es hat (Rahmen automatisch aus den Innenräumen, Werkzeug „Außenmauern“ im Editor).
+  **Maße des Hauses:** Werkzeug „Maße“: eine Wand antippen oder eine Linie ziehen und ihre Länge eintragen, dazu die Raumhöhe je
+  Etage (sonst 2,50 m). Andere Etagen übernehmen den Maßstab über die Außenmauern; zur Kontrolle stehen die Maße jeder Etage
+  darunter. Werkzeug „Fenster“: Fenster, Terrassentüren, Haustür und Garagentor mit Breite, Höhe und Brüstung auf die
+  Außenwände setzen, Vorschläge kommen aus den platzierten Fensterkontakten. Die Angaben sind die Grundlage für den
+  geplanten Hausbaukasten (eigenes 3D-Haus) und ändern an den Ansichten noch nichts.
   Editor: Einstellungen → Haus → Grundriss; die Bilder liegen unter `/config/haus_visualisierung/grundriss/`.
   Erweiterungen, jede dort einzeln abschaltbar: Außenbereiche (Bereiche der Außen-Etage schraffiert auf dem Plan, PV,
   Speicher und Wallbox als Symbole mit Leistung), Verbrauch je Raum und Energiefluss von PV/Speicher zu Räumen über 100 W,

@@ -1,5 +1,6 @@
 /* Haus Visualisierung – Grundriss-Editor (Einstellungen → Haus → Grundriss): Bild je Etage hochladen, Räume als Rechteck
- * oder Vieleck markieren (bei SVG per Klick übernehmen), Geräte frei platzieren, Türen/Treppen und Außenmauern setzen.
+ * oder Vieleck markieren (bei SVG per Klick übernehmen), Geräte frei platzieren, Türen/Treppen und Außenmauern setzen,
+ * Maßstab, Raumhöhe und Fenster (grundriss-masse.js).
  * Eigenes Modul, damit das Panel es erst lädt, wenn der Abschnitt geöffnet wird (grundriss.js: Bindung gpedit → loadEditor). */
 
 import { DOMAIN } from "./version.js";
@@ -7,6 +8,7 @@ import { DEFAULT_LAYOUT, entName, esc, icon } from "./grundlagen.js";
 import { markDirty } from "./einstellungen.js";
 import { buildModel } from "./modell.js";
 import { devIcon, devList, doorNodes, edgeDist, feat, freeDevs, GRID, IMG_URL, imgURL, inside, labelPoint, lookCls, lookFx, ptsAttr, r1, segDist, smapCss, smapEnts, smapURL, wallRect, wallsFilter } from "./grundriss.js";
+import { floorScale, innerRooms, LIMITS, MASSE_CSS, MAX_WINS, meter, newWin, planMax, scaleBar, scaleSVG, sizesHTML, snapWin, wallLine, winBar, winFields, winsSVG, winSuggest } from "./grundriss-masse.js";
 
 const UPLOAD_URL = `/api/${DOMAIN}/grundriss_upload`;
 const LOOKS = [["dim", "Gedimmt"], ["orig", "Original"], ["invert", "Invertiert"], ["walls", "Nur Mauern"]];
@@ -176,6 +178,73 @@ function setItem(p, fid, e, pt) {
   edDirty(p);
 }
 
+/* ---- Maße und Fenster (Rechnung und HTML in grundriss-masse.js) ---- */
+/** Maßstab der Etage {ppm, from} oder null */
+const edScale = (p, f, c) => floorScale(p._model, p._draft, edFloors(p), f, c);
+/** Vorschläge für Fenster aus den platzierten Fensterkontakten der Etage */
+function edWinSug(p, f, c, ppm) {
+  const S = edState(p), h = p._hass, kinds = new Set();
+  if (!ppm || S.tool !== "win") return [];
+  for (const r of c.rooms) { const a = p._model.areas.get(r.area); if (a) devList(a, h).forEach((d) => { if (d.kind === "contact") kinds.add(d.e); }); }
+  const list = (c.items || []).filter((it) => kinds.has(it.e)).map((it) => ({ ...it, dc: ((h.states[it.e] || {}).attributes || {}).device_class || "", name: entName(h, it.e) }));
+  return winSuggest(innerRooms(p._model, c), c, list, ppm, S.winNo || new Set());
+}
+/** Messlinie und Fenster als SVG */
+function masseSVG(p, f, c) {
+  const S = edState(p), s = f.outdoor ? null : edScale(p, f, c), ppm = s ? s.ppm : 0;
+  return winsSVG(innerRooms(p._model, c), c, ppm, S.tool === "win", S.win, edWinSug(p, f, c, ppm)) + (S.tool === "scale" ? scaleSVG(c, S.ms) : "");
+}
+/** Nur Linie, Fenster und Maße neu zeichnen (beim Ziehen und nach Eingaben, damit das Feld den Fokus behält) */
+function masseDraw(p, el) {
+  const S = edState(p), f = edFloors(p).find((x) => x.id === S.floor), c = edFloor(p, S.floor, false), g = el.querySelector(".gpe-ws"), z = el.querySelector(".gpe-sizes");
+  if (!f || !c) return;
+  if (g) g.innerHTML = masseSVG(p, f, c);
+  if (z) z.innerHTML = sizesHTML(p._model, p._draft, edFloors(p));
+}
+/** Fenster anlegen und wählen */
+function addWins(p, list) {
+  const S = edState(p), c = edFloor(p, S.floor, true), have = c.windows || [], add = list.slice(0, Math.max(0, MAX_WINS - have.length));
+  if (!add.length) { S.msg = `Höchstens ${MAX_WINS} Fenster und Außentüren je Etage.`; return; }
+  c.windows = [...have, ...add];
+  S.win = c.windows.length - 1; S.msg = "";
+  edDirty(p);
+}
+/** Eingabefelder der Maße übernehmen; false = nicht zuständig bzw. nichts geändert */
+function masseInput(p, t) {
+  const S = edState(p), c = edFloor(p, S.floor, false), k = t.dataset.gpe;
+  if (!c) return false;
+  if (k === "ms-m") {
+    const m = meter("m", t.value), s = S.ms || c.scale;
+    if (m === null || !s) { t.value = (s && s.m) || ""; return false; }
+    c.scale = { a: s.a, b: s.b, m }; S.ms = null; t.value = m;
+  } else if (k === "ms-rh") {
+    const v = meter("rh", t.value);
+    if (v === null) delete c.rh; else c.rh = v;
+    t.value = v ?? "";
+  } else {
+    const w = (c.windows || [])[S.win], d = k.slice(4);
+    if (!w || !LIMITS[d]) return false;
+    const v = meter(d, t.value);
+    if (v !== null) {
+      w[d] = v;
+      S.winLast = { ...S.winLast, [w.k]: { b: w.b, h: w.h, u: w.u } };
+      if (d === "b") winMove(p, c, w, w.x, w.y);
+    }
+    t.value = w[d];
+  }
+  edDirty(p);
+  return true;
+}
+/** Fenster an die nächste Außenwand bei (x, y) legen; bleibt, wo es ist, wenn dort keine ist */
+function winMove(p, c, w, x, y) {
+  const f = edFloors(p).find((q) => q.id === edState(p).floor), s = f && edScale(p, f, c);
+  const q = s && snapWin(innerRooms(p._model, c), x, y, w.b, s.ppm, planMax(c) / 8);
+  if (q) [w.x, w.y] = q;
+  return !!q;
+}
+const SCALE_MSG = "Eine Wand antippen oder eine Linie ziehen, deren Länge du kennst, am genauesten die längste, dann die Länge eintragen. Andere Etagen übernehmen den Maßstab über die Außenmauern.";
+const WIN_MSG = "Außenwand antippen setzt ein Fenster in der gewählten Art. Antippen wählt es, Ziehen verschiebt es entlang der Außenwände. Neue bekommen die zuletzt eingegebenen Maße.";
+
 function edInner(p) {
   const S = edState(p), floors = edFloors(p);
   if (!floors.length) return '<p class="hint">Keine Etagen oder Bereiche vorhanden.</p>';
@@ -192,6 +261,9 @@ function edInner(p) {
   if (S.area !== EN_AREA && (!S.area || !fAreas.some((a) => a.id === S.area))) S.area = (fAreas.find((a) => !done.has(a.id)) || fAreas[0] || {}).id || null;
   const svg = !!(c.img && c.img.endsWith(".svg"));
   if (S.tool === "pick" && !svg) S.tool = "rect";
+  // Maße und Fenster gibt es nur für Innen-Etagen
+  if (f.outdoor && (S.tool === "scale" || S.tool === "win")) S.tool = "rect";
+  const scaleMode = S.tool === "scale", winMode = S.tool === "win", ppm = winMode ? (edScale(p, f, c) || { ppm: 0 }).ppm : 0, winSug = winMode ? edWinSug(p, f, c, ppm) : [];
   const devMode = S.tool === "dev", h = p._hass, curArea = S.area && S.area !== EN_AREA ? p._model.areas.get(S.area) : null;
   const items = new Map((c.items || []).map((it) => [it.e, it]));
   const devs = S.area === EN_AREA ? ens : curArea ? devList(curArea, h) : [];
@@ -211,7 +283,7 @@ function edInner(p) {
   // Außenmauern: gesetzter Rahmen durchgezogen, Vorschlag aus den Innenräumen gestrichelt (nur im Werkzeug „Außenmauern“)
   const wr = wallMode ? wallRect(p._model, p._draft, f, c) : null;
   const wallSvg = wr ? `<rect class="gpe-wall${c.walls ? "" : " auto"}" x="${wr[0]}" y="${wr[1]}" width="${r1(wr[2] - wr[0])}" height="${r1(wr[3] - wr[1])}"/>` : "";
-  const handles = sel && S.tool !== "pick" && !devMode && !doorMode && !wallMode ? sel.pts.map(([x, y], i) => `<circle class="gpe-h" data-i="${i}" cx="${x}" cy="${y}" r="${Math.max(W, H) / 110}"/>`).join("") : "";
+  const handles = sel && S.tool !== "pick" && !devMode && !doorMode && !wallMode && !scaleMode && !winMode ? sel.pts.map(([x, y], i) => `<circle class="gpe-h" data-i="${i}" cx="${x}" cy="${y}" r="${Math.max(W, H) / 110}"/>`).join("") : "";
   const draft = S.draft.length ? `<polyline class="gpe-d" points="${ptsAttr(S.draft)}"/>${S.draft.map(([x, y], i) => `<circle class="gpe-dp${i === 0 ? " first" : ""}" cx="${x}" cy="${y}" r="${Math.max(W, H) / (i === 0 ? 90 : 140)}"/>`).join("")}` : "";
   const curName = S.area === EN_AREA ? freeName(ens) : S.area ? (p._model.areas.get(S.area) || { name: S.area }).name : "";
   // Geräte-Modus: Liste der Geräte des Raums; platzierte Geräte aller Räume als Symbole auf dem Plan
@@ -241,24 +313,26 @@ function edInner(p) {
     <div class="gpe-grid">
       <div class="gpe-rooms"><small>Räume der Etage</small>${rooms || "<small>Keine Räume.</small>"}</div>
       <div class="gpe-main">
-        <div class="gpe-tools">${tool("rect", "mdi:vector-rectangle", "Rechteck")}${tool("poly", "mdi:vector-polygon", "Vieleck")}${svg ? tool("pick", "mdi:cursor-default-click", "Aus SVG") : ""}${tool("dev", "mdi:map-marker-plus-outline", "Geräte")}${tool("door", "mdi:door", "Türen")}${tool("walls", "mdi:wall", "Außenmauern")}${smaps.length || c.smap ? tool("smap", "mdi:robot-vacuum", "Saugerkarte") : ""}
-          <label class="gpe-snap"><input type="checkbox" data-gpe="snap" ${S.snap ? "checked" : ""}>Einrasten</label>
+        <div class="gpe-tools">${tool("rect", "mdi:vector-rectangle", "Rechteck")}${tool("poly", "mdi:vector-polygon", "Vieleck")}${svg ? tool("pick", "mdi:cursor-default-click", "Aus SVG") : ""}${tool("dev", "mdi:map-marker-plus-outline", "Geräte")}${tool("door", "mdi:door", "Türen")}${tool("walls", "mdi:wall", "Außenmauern")}${smaps.length || c.smap ? tool("smap", "mdi:robot-vacuum", "Saugerkarte") : ""}${f.outdoor ? "" : tool("scale", "mdi:ruler-square", "Maße") + tool("win", "mdi:window-closed-variant", "Fenster")}</div>
+        <div class="gpe-tools gpe-acts"><label class="gpe-snap"><input type="checkbox" data-gpe="snap" ${S.snap ? "checked" : ""}>Einrasten</label>
           <span class="sp"></span>
           ${S.draft.length ? `<button class="pbtn sm primary" data-gpe="finish"${S.draft.length < 3 ? " disabled" : ""}>${icon("mdi:check")}Fertig</button><button class="pbtn sm" data-gpe="cancel">${icon("mdi:close")}Abbrechen</button>` : ""}
-          ${smapMode ? (c.smap ? `<button class="pbtn sm danger" data-gpe="smap-del">${icon("mdi:map-marker-remove-outline")}Karte entfernen</button>` : "") : wallMode ? (c.walls ? `<button class="pbtn sm" data-gpe="walls-auto">${icon("mdi:auto-fix")}Automatisch</button>` : "") : devMode ? (S.dev && items.has(S.dev) ? `<button class="pbtn sm" data-gpe="unplace">${icon("mdi:map-marker-remove-outline")}Vom Plan nehmen</button>` : "")
+          ${scaleMode || winMode ? "" : smapMode ? (c.smap ? `<button class="pbtn sm danger" data-gpe="smap-del">${icon("mdi:map-marker-remove-outline")}Karte entfernen</button>` : "") : wallMode ? (c.walls ? `<button class="pbtn sm" data-gpe="walls-auto">${icon("mdi:auto-fix")}Automatisch</button>` : "") : devMode ? (S.dev && items.has(S.dev) ? `<button class="pbtn sm" data-gpe="unplace">${icon("mdi:map-marker-remove-outline")}Vom Plan nehmen</button>` : "")
             : doorMode ? `<span class="gpe-kind"><button class="pbtn sm${S.doorKind !== "treppe" ? " primary" : ""}" data-gpe="kind" data-v="tuer" aria-pressed="${S.doorKind !== "treppe"}">${icon("mdi:door")}Tür</button><button class="pbtn sm${S.doorKind === "treppe" ? " primary" : ""}" data-gpe="kind" data-v="treppe" aria-pressed="${S.doorKind === "treppe"}">${icon("mdi:stairs")}Treppe</button></span>` + (sug.length ? `<button class="pbtn sm primary" data-gpe="door-all">${icon("mdi:check-all")}Erkannte Türen übernehmen (${sug.length})</button><button class="pbtn sm" data-gpe="door-no">${icon("mdi:close")}Verwerfen</button>` : "") : sel ? `<button class="pbtn sm danger" data-gpe="del">${icon("mdi:delete-outline")}Fläche löschen</button>` : ""}</div>
-        ${chips}${smapMode ? smapBar(p, c, smaps) : ""}
-        <div class="gpe-msg">${esc(S.msg || (smapMode ? (c.smap ? "Karte ziehen zum Verschieben, mit den Reglern Größe, Drehung und Deckkraft anpassen, bis Wände und Räume übereinander liegen. Was die Karte zeigt (Weg, Roboter, Räume, Hintergrund), stellt man in den Optionen der Saugroboter-Integration ein." : "Karte des Saugroboters wählen: Sie liegt dann über dieser Etage und lässt sich ausrichten.") : wallMode ? `${c.walls ? "Außenmauern gesetzt (durchgezogen)." : wr ? "Vorschlag aus den Innenräumen (gestrichelt)." : "Noch keine Außenmauern."} Rechteck um die Außenmauern aufziehen, auf jeder Etage um denselben Umriss: Daran werden alle Etagen gleich groß und deckungsgleich ausgerichtet.` : doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: Räume ganz ohne gesetzte Tür erreicht die Bewegungsspur über die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
+        ${chips}${smapMode ? smapBar(p, c, smaps) : ""}${scaleMode ? scaleBar(c, S.ms) : winMode && ppm ? winBar(S.winK || "fenster", winSug) : ""}
+        <div class="gpe-msg">${esc(S.msg || (scaleMode ? (c.rooms.length || c.img ? SCALE_MSG : "Zuerst Räume zeichnen oder ein Bild hochladen.") : winMode ? (ppm ? WIN_MSG : "Zuerst im Werkzeug „Maße“ den Maßstab festlegen und die Räume zeichnen.") : smapMode ? (c.smap ? "Karte ziehen zum Verschieben, mit den Reglern Größe, Drehung und Deckkraft anpassen, bis Wände und Räume übereinander liegen. Was die Karte zeigt (Weg, Roboter, Räume, Hintergrund), stellt man in den Optionen der Saugroboter-Integration ein." : "Karte des Saugroboters wählen: Sie liegt dann über dieser Etage und lässt sich ausrichten.") : wallMode ? `${c.walls ? "Außenmauern gesetzt (durchgezogen)." : wr ? "Vorschlag aus den Innenräumen (gestrichelt)." : "Noch keine Außenmauern."} Rechteck um die Außenmauern aufziehen, auf jeder Etage um denselben Umriss: Daran werden alle Etagen gleich groß und deckungsgleich ausgerichtet.` : doorMode && S.doorKind === "treppe" ? "Treppe ins Treppenhaus tippen (auf jeder Etage), gesetzte antippen entfernt sie. Die Bewegungsspur läuft beim Etagenwechsel zur Treppe; ohne Treppe steht „↑ OG“ bzw. „von EG“ am Melder." : doorMode ? `${sug.length ? `${sug.length} Türen im Plan erkannt (blau): einzeln antippen oder alle übernehmen. ` : ""}Tür auf die Wand zwischen zwei Räumen tippen, gesetzte Tür antippen entfernt sie (${setDoors.filter((d) => d.k !== "treppe").length} gesetzt). Hohle Kreise: Räume ganz ohne gesetzte Tür erreicht die Bewegungsspur über die Mitte der gemeinsamen Wand.` : devMode ? devMsg : curName ? `${sel ? "Ecken ziehen zum Anpassen oder neu zeichnen" : S.tool === "pick" ? "Fläche im SVG anklicken" : S.tool === "poly" ? "Ecken nacheinander antippen" : "Rechteck aufziehen"}: ${curName}` : ""))}</div>
+        ${scaleMode ? `<div class="gpe-sizes">${sizesHTML(p._model, p._draft, floors)}</div>` : ""}
         <div class="gpe-cv${S.tool === "pick" ? " pick" : ""}${devMode ? " dev" : ""}${doorMode ? " door" : ""}${wallMode ? " walls" : ""}${smapMode ? " smap" : ""}" style="aspect-ratio:${W}/${H}">
           <svg class="gpe-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
             ${c.look === "walls" ? `<defs>${wallsFilter("gpe-wm")}</defs>` : ""}
             ${c.img ? (svg ? `<g class="gpe-src ${lookCls(c)}"${lookFx(c, "gpe-wm")}></g>` : `<image class="gpimg ${lookCls(c)}"${lookFx(c, "gpe-wm")} width="${W}" height="${H}" preserveAspectRatio="none"/>`) : `<rect width="${W}" height="${H}" class="gpe-bg"/>`}
             ${c.img ? "" : gridLines(W, H)}
-            <g class="gpe-rs">${polys}</g>${wallSvg}<g class="gpe-drs">${doorsSvg}</g><g class="gpe-hs">${handles}</g><g class="gpe-ds">${draft}</g><rect class="gpe-box" style="display:none"/><g class="gpe-hover"></g>
+            <g class="gpe-rs">${polys}</g>${wallSvg}<g class="gpe-ws">${masseSVG(p, f, c)}</g><g class="gpe-drs">${doorsSvg}</g><g class="gpe-hs">${handles}</g><g class="gpe-ds">${draft}</g><rect class="gpe-box" style="display:none"/><g class="gpe-hover"></g>
           </svg>
           ${c.smap ? `<img class="gpe-sm${smapMode ? " act" : ""}" alt="" src="${esc(smapURL(h, c.smap.e))}" style="${smapCss(c.smap, [0, 0, W, H])}">` : ""}
           <div class="gpe-dvs">${placedIcons}</div>
         </div>
+        ${winMode && ppm ? winFields(c, S.win) : ""}
       </div>
     </div>`;
 }
@@ -419,6 +493,11 @@ async function edUpload(p, el, file) {
     const kx = res.w / c.w, ky = res.h / c.h;
     if (c.rooms.length && (kx !== 1 || ky !== 1)) c.rooms.forEach((rm) => { rm.pts = rm.pts.map(([x, y]) => [r1(x * kx), r1(y * ky)]); });
     if (kx !== 1 || ky !== 1) [...(c.items || []), ...(c.doors || [])].forEach((it) => { it.x = r1(it.x * kx); it.y = r1(it.y * ky); });
+    if (kx !== 1 || ky !== 1) {
+      (c.windows || []).forEach((w) => { w.x = r1(w.x * kx); w.y = r1(w.y * ky); });
+      if (c.scale) for (const k of ["a", "b"]) c.scale[k] = [r1(c.scale[k][0] * kx), r1(c.scale[k][1] * ky)];
+      S.ms = null;
+    }
     if (c.walls && (kx !== 1 || ky !== 1)) c.walls = c.walls.map((v, i) => r1(v * (i % 2 ? ky : kx)));
     Object.assign(c, { img: res.name, w: res.w, h: res.h });
     S.msg = c.rooms.length ? "Bild hochgeladen. Prüfe, ob die Flächen noch passen." : "Bild hochgeladen. Jetzt die Räume markieren.";
@@ -435,7 +514,7 @@ function mountEditor(el, p) {
   if (el._gp) return;
   el._gp = true;
   // Stil des Editors neben das Element (entsteht mit den Einstellungen neu, der Stil mit ihm)
-  el.insertAdjacentHTML("beforebegin", `<style>${ED_CSS}</style>`);
+  el.insertAdjacentHTML("beforebegin", `<style>${ED_CSS}${MASSE_CSS}</style>`);
   edRender(p, el);
   const S = edState(p);
   const cur = () => edFloor(p, S.floor, false) || { img: "", w: GRID[0], h: GRID[1], look: "dim", rooms: [], items: [] };
@@ -449,7 +528,7 @@ function mountEditor(el, p) {
     e.preventDefault();
     const v = b.dataset.v;
     switch (b.dataset.gpe) {
-      case "tool": S.tool = v; S.draft = []; S.msg = ""; break;
+      case "tool": S.tool = v; S.draft = []; S.msg = ""; S.ms = null; S.win = -1; break;
       case "area": S.area = v; S.dev = null; S.draft = []; S.msg = ""; if (v === EN_AREA) S.tool = "dev"; break;
       case "dev": S.dev = v; S.msg = ""; break;
       case "unplace": if (S.dev) setItem(p, S.floor, S.dev, null); break;
@@ -457,6 +536,11 @@ function mountEditor(el, p) {
       case "kind": S.doorKind = v; S.msg = ""; break;
       case "smap-del": setSmap(p, S.floor, ""); break;
       case "walls-auto": { const c = edFloor(p, S.floor, false); if (c) { delete c.walls; edDirty(p); } break; }
+      case "ms-del": { const c = edFloor(p, S.floor, false); if (S.ms) S.ms = null; else if (c && c.scale) { delete c.scale; edDirty(p); } break; }
+      case "win-new": S.winK = v; S.win = -1; S.msg = ""; break;
+      case "win-all": { const c0 = cur(), s = edScale(p, edFloors(p).find((x) => x.id === S.floor), c0); if (s) addWins(p, edWinSug(p, edFloors(p).find((x) => x.id === S.floor), c0, s.ppm)); break; }
+      case "win-no": S.winNo = new Set([...(S.winNo || []), ...(cur().items || []).map((it) => it.e)]); break;
+      case "win-del": { const c = edFloor(p, S.floor, false); if (c && (c.windows || [])[S.win]) { if (c.windows[S.win].e) S.winNo = new Set([...(S.winNo || []), c.windows[S.win].e]); c.windows = c.windows.filter((_, i) => i !== S.win); S.win = -1; edDirty(p); } break; }
       case "door-no": S.sug = []; S.msg = "Vorschläge verworfen."; break;
       case "cancel": S.draft = []; break;
       case "finish": if (S.draft.length >= 3 && S.area) setRoom(p, S.floor, S.area, S.draft); break;
@@ -469,11 +553,13 @@ function mountEditor(el, p) {
   el.addEventListener("change", (e) => {
     const t = e.target;
     switch (t.dataset.gpe) {
-      case "floor": S.floor = t.value; S.area = null; S.dev = null; S.draft = []; S.msg = ""; S.sug = []; S.sugKey = ""; break;
+      case "floor": S.floor = t.value; S.area = null; S.dev = null; S.draft = []; S.msg = ""; S.sug = []; S.sugKey = ""; S.ms = null; S.win = -1; break;
       case "look": { const c = edFloor(p, S.floor, false); if (c) { c.look = t.value; edDirty(p); } break; }
       case "snap": S.snap = t.checked; return;
       case "smap-e": setSmap(p, S.floor, t.value); break;
       case "smap-s": case "smap-r": case "smap-o": if (smapInput(p, el, t)) edDirty(p); return;
+      case "ms-m": case "ms-rh": case "win-b": case "win-h": case "win-u": if (masseInput(p, t)) masseDraw(p, el); return;
+      case "win-k": { const c = edFloor(p, S.floor, false), w = c && (c.windows || [])[S.win]; if (w) { Object.assign(w, newWin(t.value, S.winLast)); winMove(p, c, w, w.x, w.y); edDirty(p); } break; }
       case "file": edUpload(p, el, t.files && t.files[0]); return;
       default: return;
     }
@@ -496,6 +582,18 @@ function mountEditor(el, p) {
     if (svg && e.button <= 0 && S.tool === "smap") {
       const sm = (cur().smap || null);
       if (sm) { const [x, y] = svgPt(e); drag = { kind: "m", x, y, cx: sm.cx, cy: sm.cy }; svg.setPointerCapture(e.pointerId); e.preventDefault(); }
+      return;
+    }
+    if (svg && e.button <= 0 && S.tool === "scale") { const q = svgPt(e); if (cur().rooms.length || cur().img) { drag = { kind: "l", q, a: snapPt(p, cur(), ...q, null) }; svg.setPointerCapture(e.pointerId); } e.preventDefault(); return; }
+    if (svg && e.button <= 0 && S.tool === "win") {
+      const g = e.target.closest(".gpe-win"), c = cur(), f = edFloors(p).find((x) => x.id === S.floor), s = edScale(p, f, c);
+      if (!g || !s) return;
+      e.preventDefault();
+      if (g.dataset.sug) { addWins(p, edWinSug(p, f, c, s.ppm).slice(Number(g.dataset.sug)).slice(0, 1)); drag = { kind: "f" }; edRender(p, el); return; }
+      const i = Number(g.dataset.i);
+      if (S.win !== i) { S.win = i; S.msg = ""; edRender(p, el); }
+      drag = { kind: "f", w: c.windows[i], from: svgPt(e) };
+      el.querySelector(".gpe-svg").setPointerCapture(e.pointerId);
       return;
     }
     if (svg && e.button <= 0 && S.tool === "walls") { drag = { kind: "w", a: snapPt(p, cur(), ...svgPt(e), null) }; svg.setPointerCapture(e.pointerId); e.preventDefault(); return; }
@@ -524,6 +622,18 @@ function mountEditor(el, p) {
     }
     if (!svg || !e.target.closest(".gpe-svg")) return;
     const c = cur();
+    if (drag && drag.kind === "f") {
+      // erst ab einer kleinen Bewegung ziehen, damit ein Tipp nur wählt
+      const q = svgPt(e);
+      if (!drag.w || (!drag.moved && Math.hypot(q[0] - drag.from[0], q[1] - drag.from[1]) < planMax(c) / 150)) return;
+      if (winMove(p, c, drag.w, ...q)) { drag.moved = true; masseDraw(p, el); }
+      return;
+    }
+    if (drag && drag.kind === "l") {
+      const b = snapPt(p, c, ...svgPt(e), null);
+      if (Math.hypot(b[0] - drag.a[0], b[1] - drag.a[1]) >= planMax(c) / 50) { S.ms = { a: drag.a, b }; drag.moved = true; masseDraw(p, el); }
+      return;
+    }
     if (S.tool === "pick" && !drag) {
       const n = pickShape(p, svg, e), hv = svg.querySelector(".gpe-hover");
       if (hv) hv.innerHTML = n ? `<polygon class="gpe-pk" points="${ptsAttr(shapePts(n, svg, c))}"/>` : "";
@@ -556,6 +666,14 @@ function mountEditor(el, p) {
       drag = null;
       if (d.kind === "d") { if (d.pt) { setItem(p, S.floor, S.dev, d.pt); edRender(p, el); } return; }
       if (d.kind === "m") { if (d.moved) edDirty(p); return; }
+      if (d.kind === "f") { if (d.moved) edDirty(p); return; }
+      if (d.kind === "l") {
+        if (!d.moved) { const w = wallLine(c, ...d.q); if (w) S.ms = w; S.msg = w ? "" : "Dort ist keine Wand. Wand antippen oder eine Linie ziehen."; } else S.msg = "";
+        edRender(p, el);
+        const m = el.querySelector("[data-gpe=ms-m]");
+        if (m && S.ms) m.focus({ preventScroll: true });
+        return;
+      }
       if (d.kind === "r" && d.b) {
         const [x0, y0] = d.a, [x1, y1] = d.b;
         if (Math.abs(x1 - x0) > c.w / 200 && Math.abs(y1 - y0) > c.h / 200) {
@@ -574,6 +692,14 @@ function mountEditor(el, p) {
       return;
     }
     if (!e.target.closest(".gpe-svg")) return;
+    if (S.tool === "win") {
+      const s = edScale(p, edFloors(p).find((x) => x.id === S.floor), c);
+      if (!s) return;
+      const w = newWin(S.winK || "fenster", S.winLast), q = snapWin(innerRooms(p._model, c), ...svgPt(e), w.b, s.ppm, planMax(c) / 20);
+      if (q) addWins(p, [{ x: q[0], y: q[1], ...w }]); else { S.win = -1; S.msg = "Fenster und Außentüren gehören auf eine Außenwand."; }
+      edRender(p, el);
+      return;
+    }
     if (S.tool === "door") { toggleDoor(p, c, ...svgPt(e)); edRender(p, el); return; }
     if (!S.area) return;
     if (S.tool === "dev") {
@@ -615,6 +741,8 @@ const ED_CSS = `
 .gper ha-icon{--mdc-icon-size:16px;color:var(--hv-dim)}.gper.ok ha-icon{color:var(--hv-ok)}
 .gper.on{border-color:var(--hv-accent,#8fd0ff);background:var(--hv-surface-2)}
 .gpe-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.gpe-tools .sp{flex:1}
+/* eigene Zeile mit fester Höhe: Knöpfe zur Auswahl dürfen den Plan beim Ziehen nicht verschieben */
+.gpe-acts{min-height:36px;margin-top:6px}.gpe-acts .gpe-snap{margin-left:0}
 .gpe-snap{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--hv-dim);margin-left:6px}
 .gpe-msg{font-size:13px;color:var(--hv-dim);min-height:18px;margin:6px 0}
 .gpe-cv{position:relative;width:100%;max-height:70vh;border-radius:12px;overflow:hidden;border:1px solid var(--hv-line);background:var(--hv-surface);touch-action:none}

@@ -87,6 +87,7 @@ GRUPPEN_FUER = {
     "modules/grundriss-haus.js": {"grundriss"},  # Etagen aus dem Hauspaket im Design „3D-Haus“
     "modules/grundriss-3d.js": {"grundriss"},  # 3D-Ansicht mit Dach und PV (bei Bedarf geladen)
     "modules/grundriss-editor.js": {"grundriss"},  # Editor in Einstellungen → Haus (bei Bedarf geladen)
+    "modules/grundriss-masse.js": {"grundriss"},  # Maßstab, Raumhöhe und Fenster im Editor
     "modules/kameras.js": {"kameras", "zeitleiste", "klingel", "alarme"},  # UniFi Protect: Karte auf Sicherheit, Sprünge, Einstellungen
     "modules/erkennung.js": {"assistent", "energie", "technik", "wetterwarnung", "termine", "klingel", "karten"},
     "karten-loader.js": {"karten"},  # Lader der Karten (auf jeder Seite von Home Assistant)

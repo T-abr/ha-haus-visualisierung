@@ -96,7 +96,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
   Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante; bei Bedarf per `import()` nachgeladen:
   `grundriss-3d.js` 3D-Ansicht mit Dach/PV über `load3d`, `grundriss-editor.js` Editor in
-  Einstellungen → Haus; Design „3D-Haus“: `grundriss-haus.js` baut aus den Etagen des Hauspakets Pläne in Bildkoordinaten, die `planHTML`/`updatePlan`
+  Einstellungen → Haus, dazu `grundriss-masse.js` Maßstab/Raumhöhe/Fenster in Metern als Grundlage für den Hausbaukasten; Design „3D-Haus“: `grundriss-haus.js` baut aus den Etagen des Hauspakets Pläne in Bildkoordinaten, die `planHTML`/`updatePlan`
   wie gezeichnete behandeln, Pläne immer über `plaene(p)` holen; Erweiterungen in `FEATS`, langer Tipp über `data-long="gp"` → `basis.js` `_longPress`)
 - `hauspaket.py` Hausbilder fürs Design „3D-Haus“ (ZIP hochladen, prüfen, nur angemeldet ausliefern; Aufbau `docs/hauspaket.md`; Layout
   `hauspaket`); Frontend `modules/hauspaket.js` (Laden, Raum → Bereich, Einstellungen). Das Repo ist öffentlich: echte Hausbilder,

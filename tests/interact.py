@@ -5891,6 +5891,78 @@ def grundriss_mauern():
 
 
 @gruppe("grundriss")
+def grundriss_masse():
+    # ---------- Grundriss-Editor: Maßstab, Raumhöhe, Fenster und Außentüren ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen/grundriss"); pg.wait_for_timeout(600)
+    E = f"{P} .gped"
+    # EG doppelt so groß gezeichnet wie OG; zwischen Schlafzimmer und Büro 20 Punkte Wand (0,2 m)
+    pg.evaluate(f"""(() => {{ const G = {PP}._draft.grundriss || ({PP}._draft.grundriss = {{ floors: {{}} }}); G.floors = {{
+      og: {{ img: "", w: 1000, h: 700, look: "dim", doors: [], items: [{{ e: "binary_sensor.schlafzimmer_fenster", x: 200, y: 120 }}],
+        rooms: [{{ area: "schlafzimmer", pts: [[100,100],[490,100],[490,500],[100,500]] }}, {{ area: "buro", pts: [[510,100],[900,100],[900,500],[510,500]] }}] }},
+      eg: {{ img: "", w: 2000, h: 1400, look: "dim", doors: [], items: [], rooms: [{{ area: "wohnzimmer", pts: [[200,200],[1800,200],[1800,1000],[200,1000]] }}] }} }}; }})()""")
+    fl = lambda f: (pg.locator(f"{E} select[data-gpe=floor]").select_option(f), pg.wait_for_timeout(150))
+    tool = lambda t: (pg.locator(f"{E} [data-gpe=tool][data-v={t}]").click(), pg.wait_for_timeout(150))
+    F = lambda f="og": pg.evaluate(f"{PP}._draft.grundriss.floors.{f}")
+    msg = lambda: pg.locator(f"{E} .gpe-msg").inner_text()
+    def at(x, y):
+        bb = pg.locator(f"{E} .gpe-svg").bounding_box()
+        return bb["x"] + bb["width"] * x / 1000, bb["y"] + bb["height"] * y / 700
+    def tap(x, y):
+        pg.locator(f"{E} .gpe-svg").scroll_into_view_if_needed()
+        pg.mouse.click(*at(x, y)); pg.wait_for_timeout(200)
+    def zieh(x0, y0, x1, y1):
+        pg.locator(f"{E} .gpe-svg").scroll_into_view_if_needed()
+        a, b = at(x0, y0), at(x1, y1)
+        pg.mouse.move(*a); pg.mouse.down()
+        for i in range(1, 9): pg.mouse.move(a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8); pg.wait_for_timeout(16)
+        pg.mouse.up(); pg.wait_for_timeout(200)
+    def feld(k, v):
+        i = pg.locator(f"{E} input[data-gpe={k}]"); i.fill(v); i.press("Tab"); pg.wait_for_timeout(150)
+    fl("kg"); fl("og"); tool("win")
+    check("GR-Maße: Fenster erst mit Maßstab", "Maßstab" in msg() and pg.locator(f"{E} [data-gpe=win-new]").count() == 0)
+    tool("scale"); tap(300, 98)
+    check("GR-Maße: Tipp auf die Wand wählt sie, Eingabefeld bereit", pg.locator(f"{E} .gpe-ml").count() == 1 and "scale" not in F()
+          and pg.evaluate(f"{R}.activeElement && {R}.activeElement.dataset.gpe") == "ms-m")
+    zieh(100, 500, 900, 500)
+    feld("ms-m", "8"); feld("ms-rh", "2.4")
+    check("GR-Maße: gezogene Linie mit Länge gespeichert, Raumhöhe dazu", F()["scale"] == {"a": [100, 500], "b": [900, 500], "m": 8} and F()["rh"] == 2.4
+          and "dirty" in pg.locator(f"{P} .savebar").get_attribute("class"))
+    z = pg.locator(f"{E} .gpe-sizes").inner_text()
+    check("GR-Maße: Maße aller Etagen, EG übernimmt den Maßstab", "innen 8,00 × 4,00 m, Raumhöhe 2,40 m" in z and "8,00 × 4,00 m (Maßstab von" in z and "Raumhöhe 2,50 m" in z)
+    # Fenster: Vorschlag aus dem Kontakt, setzen, Innenwand abgelehnt, Maße, ziehen, entfernen
+    tool("win")
+    check("GR-Maße: Vorschlag aus dem platzierten Fensterkontakt", pg.locator(f"{E} .gpe-win.sug").count() == 1 and "windows" not in F())
+    pg.locator(f"{E} [data-gpe=win-all]").click(); pg.wait_for_timeout(200)
+    w0 = {"x": 200, "y": 100, "k": "fenster", "b": 1.2, "h": 1.4, "u": 0.9, "e": "binary_sensor.schlafzimmer_fenster"}
+    check("GR-Maße: Vorschlag übernommen, gewählt", F()["windows"] == [w0] and pg.locator(f"{E} .gpe-win.sel").count() == 1 and pg.locator(f"{E} .gpe-win.sug").count() == 0)
+    tap(490, 300)
+    check("GR-Maße: kein Fenster auf der Innenwand", len(F()["windows"]) == 1 and "Außenwand" in msg())
+    pg.locator(f"{E} [data-gpe=win-new][data-v=bodentief]").click(); pg.wait_for_timeout(150)
+    tap(890, 110)
+    w = F()["windows"][-1]
+    check("GR-Maße: Terrassentür an der Ecke passt auf die Wand", len(F()["windows"]) == 2 and w["k"] == "bodentief" and w["b"] == 2
+          and (w["x"], w["y"]) in ((800, 100), (900, 200)))
+    zieh(w["x"], w["y"], 700, 510)
+    w = F()["windows"][-1]
+    y0 = at(0, 0)[1]
+    tap(200, 100); y1 = at(0, 0)[1]
+    pg.locator(f"{E} [data-gpe=win-new][data-v=bodentief]").click(); pg.wait_for_timeout(150)
+    check("GR-Maße: Plan bleibt beim Wählen und Abwählen stehen", y0 == y1 == at(0, 0)[1])
+    tap(w["x"], w["y"])
+    check("GR-Maße: auf eine andere Außenwand gezogen", w["y"] == 500 and abs(w["x"] - 700) <= 5)
+    feld("win-b", "3"); feld("win-h", "2.3")
+    w = F()["windows"][-1]
+    check("GR-Maße: Breite und Höhe geändert", (w["b"], w["h"], w["u"]) == (3, 2.3, 0))
+    tap(900, 300)
+    check("GR-Maße: neue bekommen die zuletzt eingegebenen Maße", F()["windows"][-1] == {"x": 900, "y": 300, "k": "bodentief", "b": 3, "h": 2.3, "u": 0})
+    pg.locator(f"{E} [data-gpe=win-del]").click(); pg.wait_for_timeout(150)
+    check("GR-Maße: entfernt", len(F()["windows"]) == 2 and pg.locator(f"{E} .gpe-win.sel").count() == 0)
+    pg.evaluate(f"{PP}._draft.grundriss.floors.og.rooms.pop()"); fl("kg"); fl("og")
+    check("GR-Maße: Fenster ohne Wand rot markiert", pg.locator(f"{E} .gpe-win.lost").count() == 1)
+
+
+@gruppe("grundriss")
 def grundriss_live():
     # ---------- Grundriss: Live-Zustände, weitere Gerätearten, Zeitreise, Alarm-Ansicht ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
