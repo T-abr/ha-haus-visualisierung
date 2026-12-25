@@ -6134,10 +6134,100 @@ def hausbau():
     check("Hausbau: gespeichert", pg.evaluate(f"{PP}._layout.hausbau.fassade") == "klinker")
     # Handy: Eingaben unter der Vorschau, nichts läuft über den Rand
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500)
-    for t in ("haus", "dach", "anbau", "garten", "foto"):
+    for t in ("haus", "dach", "anbau", "garten", "innen", "foto"):
         knopf("tab", t); pg.wait_for_timeout(150)
         check(f"Hausbau: Handy, Thema {t} ohne Überlauf", pg.evaluate(f"(() => {{ const e = {R}.querySelector('.hbed'); return e.scrollWidth <= e.clientWidth + 1; }})()"))
     pg.set_viewport_size({"width": 1440, "height": 1000})
+
+
+@gruppe("hausbau")
+def hausbau_etagen():
+    # ---------- Hausbaukasten: Etagen von innen (Wände, Türen, Treppe, Möbel, Licht je Raum) ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen/hausbaukasten"); pg.wait_for_function("window.__panel && window.__panel._hb && window.__panel._hb.H", timeout=20000)
+    E = f"{P} .hbed"
+    knopf = lambda k, v="": (pg.locator(f"{E} [data-hbk={k}]" + (f"[data-v='{v}']" if v else "")).first.click(), pg.wait_for_timeout(200))
+    wahl = lambda k, v: (pg.locator(f"{E} select[data-hb='{k}']").select_option(v), pg.wait_for_timeout(200))
+    def feld(k, v):
+        i = pg.locator(f"{E} input[data-hb='{k}']"); i.fill(v); i.press("Tab"); pg.wait_for_timeout(200)
+    S = lambda k: pg.evaluate(f"(() => {{ const E = {PP}._hb.E; return {k}; }})()")
+    innen = lambda e="eg": pg.evaluate(f"{PP}._draft.hausbau.innen.etagen.{e}")
+    tueren = lambda: pg.evaluate(f"{PP}._draft.grundriss.floors.eg.doors")
+    def ort(x, y, z):
+        pg.locator(f"{E} .hbst").scroll_into_view_if_needed()
+        a = pg.evaluate("""([x, y, z]) => { const V = window.__panel._hb.V, v = V.kamera.position.clone().set(x, y, z).project(V.kamera); return [(v.x + 1) / 2, (1 - v.y) / 2]; }""", [x, y, z])
+        b = pg.locator(f"{E} .hbst").bounding_box()
+        return b["x"] + b["width"] * a[0], b["y"] + b["height"] * a[1]
+    def zieh(a, b):
+        pg.mouse.move(*a); pg.mouse.down()
+        for i in range(1, 7): pg.mouse.move(a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6); pg.wait_for_timeout(16)
+        pg.mouse.up(); pg.wait_for_timeout(250)
+    # Erfundenes Haus 9 × 8 m mit Keller; das Treppenhaus im Obergeschoss ist nicht gezeichnet
+    pg.evaluate("""() => { const p = window.__panel, R = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], sc = { a: [100, 100], b: [1000, 100], m: 9 }, f = { img: "", w: 1100, h: 1000, look: "dim" };
+      p._layout = { ...p._layout, grundriss: { floors: {
+        kg: { ...f, rooms: [{ area: "heizungsraum", pts: R(100, 100, 1000, 900) }] },
+        eg: { ...f, scale: sc, rooms: [{ area: "wohnzimmer", pts: R(100, 100, 540, 900) }, { area: "kuche", pts: R(550, 100, 1000, 450) }, { area: "flur", pts: R(550, 460, 1000, 900) }],
+          doors: [{ x: 545, y: 650 }, { x: 750, y: 455, b: 1.6, o: true }, { x: 880, y: 680, k: "treppe" }], windows: [{ x: 300, y: 900, k: "fenster", b: 1.2, h: 1.4, u: 0.9 }] },
+        og: { ...f, rooms: [{ area: "schlafzimmer", pts: R(100, 100, 540, 900) }, { area: "bad", pts: R(550, 100, 1000, 450) }] } } } };
+      p._draft = structuredClone(p._layout); p._dirty = true; p._flush(); }""")
+    pg.wait_for_function("window.__panel._hb.V && window.__panel._hb.H.etagen", timeout=30000); knopf("tab", "innen")
+    check("Etagen: Erdgeschoss zuerst, Keller gehört dazu", pg.locator(f"{E} [data-hbk=etage]").count() == 3 and pg.locator(f"{E} [data-hbk=etage][aria-pressed=true]").get_attribute("data-v") == "eg")
+    arten = dict(S("E.raeume.map((r) => [r.key, r.art])"))
+    check(f"Etagen: Raumart aus dem Namen ({arten})", arten == {"wohnzimmer": "wohnen", "kuche": "kueche", "flur": "flur"})
+    check("Etagen: Räume sind eingerichtet, Möbel stehen im Raum und nicht ineinander", pg.evaluate("""() => { const E = window.__panel._hb.E, ecken = (q) => { const c = Math.cos(q.r * Math.PI / 180), s = Math.sin(q.r * Math.PI / 180); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const x = u * q.b / 2, y = v * q.t / 2; return [q.x + x * c + y * s, q.y - x * s + y * c]; }); };
+        const kasten = (q) => { const e = ecken(q); return [Math.min(...e.map((p) => p[0])), Math.min(...e.map((p) => p[1])), Math.max(...e.map((p) => p[0])), Math.max(...e.map((p) => p[1]))]; };
+        return E.raeume.every((r) => { const X = r.pts.map((p) => p[0]), Y = r.pts.map((p) => p[1]), K = r.moebel.filter((m) => m.k !== "teppich" && m.k !== "couchtisch").map(kasten);
+          return r.moebel.length && K.every((k) => k[0] > Math.min(...X) - 0.05 && k[1] > Math.min(...Y) - 0.05 && k[2] < Math.max(...X) + 0.05 && k[3] < Math.max(...Y) + 0.05) && K.every((a, i) => K.every((b, j) => i >= j || a[2] <= b[0] + 0.02 || b[2] <= a[0] + 0.02 || a[3] <= b[1] + 0.02 || b[3] <= a[1] + 0.02)); }); }"""))
+    check("Etagen: Türbreiten, übliche 0,90 m", sorted(S("E.tueren.map((t) => t.b)")) == [0.9, 1.6] and S("E.treppen.length") == 1)
+    check("Etagen: Ansicht ist gezeichnet", pg.evaluate("""() => { const V = window.__panel._hb.V; V.zeichne(); const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.drawImage(V.canvas, 0, 0, 32, 32);
+        return new Set(Array.from(new Uint32Array(g.getImageData(0, 0, 32, 32).data.buffer))).size > 60; }"""))
+    check("Etagen: Ansehen ändert den Entwurf nicht", innen() is None and "dirty" not in (pg.locator(f"{P} .savebar").get_attribute("class") or ""))
+    # Möbel ziehen: Der Raum merkt sich seine Möbel, die übrigen bleiben automatisch
+    i = S("E.raeume.find((r) => r.key === 'wohnzimmer').moebel.findIndex((m) => m.k === 'esstisch')"); q = S(f"E.raeume.find((r) => r.key === 'wohnzimmer').moebel[{i}]")
+    zieh(ort(q["x"], 0.75, q["y"]), ort(q["x"] + 0.5, 0.75, q["y"] - 0.4))
+    n = innen()["wohnzimmer"]["moebel"][i]
+    check(f"Etagen: Möbel gezogen ({n['x'] - q['x']:.2f}, {n['y'] - q['y']:.2f})", n["k"] == "esstisch" and abs(n["x"] - q["x"] - 0.5) < 0.12 and abs(n["y"] - q["y"] + 0.4) < 0.12 and list(innen()) == ["wohnzimmer"])
+    knopf("dreh"); check("Etagen: Möbel um 90° gedreht", innen()["wohnzimmer"]["moebel"][i]["r"] == (q["r"] + 90) % 360)
+    anz = len(innen()["wohnzimmer"]["moebel"]); knopf("weg")
+    check("Etagen: Möbel entfernt, Raum bleibt gewählt", len(innen()["wohnzimmer"]["moebel"]) == anz - 1 and pg.evaluate(f"{PP}._hb.wahl.art") == "raum")
+    wahl("neu", "sessel"); feld("teil.b", "1.1")
+    check("Etagen: Möbel dazugestellt", innen()["wohnzimmer"]["moebel"][-1]["k"] == "sessel" and innen()["wohnzimmer"]["moebel"][-1]["b"] == 1.1)
+    knopf("waehle", "raum||wohnzimmer"); knopf("auto-moebel")
+    check("Etagen: wieder automatisch eingerichtet", "moebel" not in innen()["wohnzimmer"] and S("E.raeume.find((r) => r.key === 'wohnzimmer').moebel.length") == anz)
+    # Raumart und Boden
+    wahl("raum.art", "buero"); wahl("raum.boden", "teppich"); r = S("(({ art, boden, moebel }) => ({ art, boden, k: moebel.map((m) => m.k) }))(E.raeume.find((r) => r.key === 'wohnzimmer'))")
+    check("Etagen: andere Raumart stellt andere Möbel", innen()["wohnzimmer"] == {"art": "buero", "boden": "teppich"} and r["art"] == "buero" and r["boden"] == "teppich" and "schreibtisch" in r["k"] and "sofa" not in r["k"])
+    wahl("raum.art", ""); check("Etagen: Raumart wieder automatisch", innen()["wohnzimmer"] == {"boden": "teppich"})
+    # Tür antippen (Türblatt), Breite, Durchgang, neue Tür setzen
+    knopf("waehle"); x, z = pg.evaluate("(() => { const E = window.__panel._hb.E, t = E.tueren.find((t) => t.i === 0); return [t.x, t.y]; })()")
+    pg.evaluate("window.__panel._hb.V.blickInnen.el = 1.45; window.__panel._hb.V.zeichne()"); pg.mouse.click(*ort(x, 0.02, z)); pg.wait_for_timeout(250)
+    check("Etagen: Tür angetippt", pg.evaluate(f"{PP}._hb.wahl") == {"art": "tueren", "floor": "eg", "i": 0})
+    feld("teil.b", "1.2"); pg.locator(f"{E} [data-hb='teil.o']").evaluate("e => e.click()"); pg.wait_for_timeout(200)
+    check("Etagen: Türbreite und Durchgang stehen im Grundriss", tueren()[0]["b"] == 1.2 and tueren()[0]["o"] is True and S("E.tueren.find((t) => t.i === 0).b") == 1.2)
+    knopf("waehle"); knopf("setze", "tuer"); a = S("[(545 - E.cx) / E.ppm, (250 - E.cy) / E.ppm]"); pg.mouse.click(*ort(a[0], 1.25, a[1])); pg.wait_for_timeout(300)
+    t = tueren()[-1]; check(f"Etagen: Tür auf die Wand gesetzt ({t})", len(tueren()) == 4 and abs(t["x"] - 545) < 3 and abs(t["y"] - 250) < 12 and S("E.tueren.length") == 3)
+    knopf("weg"); check("Etagen: Tür entfernt", len(tueren()) == 3 and S("E.tueren.length") == 2)
+    # Treppe: Form ändern, auf der Etage darüber erscheint sie im nicht gezeichneten Treppenhaus
+    pg.evaluate("(() => { const p = window.__panel, E = p._hb.E; p._hb.wahl = { art: 'treppen', floor: 'eg', i: 2 }; })()"); knopf("zeit", "1"); wahl("teil.f", "wendel")
+    check("Etagen: Wendeltreppe", tueren()[2]["f"] == "wendel" and tueren()[2]["b"] == tueren()[2]["t"] and "r" in tueren()[2] and S("E.treppen[0].f") == "wendel")
+    knopf("etage", "og")
+    check("Etagen: Hinweis, wenn das Treppenhaus oben fehlt", "endet neben der Etage" in pg.locator(f"{E} .hbmsg").inner_text())
+    knopf("tab", "haus"); pg.locator(f"{E} [data-hb=rechteck]").evaluate("e => e.click()"); pg.wait_for_timeout(200); knopf("tab", "innen")
+    check("Etagen: Treppe von unten, Treppenhaus im Obergeschoss ergänzt", S("E.ab.length") == 1 and S("E.raeume.filter((r) => !['schlafzimmer', 'bad'].includes(r.key)).map((r) => [r.area, r.art])") == [["flur", "flur"]])
+    # Abend: Licht je Raum
+    hell = lambda x, z: pg.evaluate("""([x, z]) => { const V = window.__panel._hb.V; V.zeichne(); const v = V.kamera.position.clone().set(x, 0, z).project(V.kamera), c = document.createElement('canvas'); c.width = V.canvas.width; c.height = V.canvas.height; const g = c.getContext('2d'); g.drawImage(V.canvas, 0, 0);
+        const d = g.getImageData((v.x + 1) / 2 * c.width - 4, (1 - v.y) / 2 * c.height - 4, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4); }""", [x, z])
+    bad = S("E.raeume.find((r) => r.key === 'bad').mitte"); schlaf = S("E.raeume.find((r) => r.key === 'schlafzimmer').mitte")
+    an, daneben = hell(*bad), hell(*schlaf)
+    knopf("waehle", "raum||bad"); pg.locator(f"{E} [data-hb=raumlicht]").evaluate("e => e.click()"); pg.wait_for_timeout(300)
+    aus, danach = hell(*bad), hell(*schlaf)
+    check(f"Etagen: Licht nur in einem Raum aus ({an:.0f} → {aus:.0f}, daneben {daneben:.0f} → {danach:.0f})", aus < an * 0.7 and abs(danach - daneben) < daneben * 0.05)
+    knopf("zeit"); knopf("etage", "kg"); check("Etagen: Keller", dict(S("E.raeume.map((r) => [r.key, r.art])")) == {"heizungsraum": "technik"})
+    knopf("merken"); b = pg.evaluate(f"{PP}._draft.hausbau.innen.blick")
+    check("Etagen: Blickwinkel für alle Etagen gemerkt", b["el"] == 1.45 and pg.evaluate(f"{PP}._draft.hausbau.blick") == {})
+    knopf("tab", "haus"); check("Etagen: danach wieder das Haus von außen", pg.evaluate(f"!{PP}._hb.V.innen && {PP}._hb.V.teile.haus.visible !== false"))
+    pg.locator(f"{P} .savebar [data-act=s-save]").click(); pg.wait_for_timeout(500)
+    check("Etagen: gespeichert", pg.evaluate(f"{PP}._layout.hausbau.innen.etagen.eg.wohnzimmer") == {"boden": "teppich"} and pg.evaluate(f"{PP}._layout.grundriss.floors.eg.doors[0].b") == 1.2)
 
 
 @gruppe("grundriss")

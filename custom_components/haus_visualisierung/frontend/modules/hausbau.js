@@ -5,7 +5,7 @@ import { icon } from "./grundlagen.js";
 
 let _laden = null;
 const hausbauHTML = () => `<div class="set glass"><h2>${icon("mdi:home-edit")}Hausbaukasten</h2>
-    <p class="hint">Baut dein Haus von außen als 3D-Modell: Räume, Maße und Fenster kommen aus dem Abschnitt „Grundriss“, hier kommen Dach, Farben, Anbauten, Garten und Autos dazu. Das Modell ist die Grundlage für ein eigenes Hauspaket; die fertigen Bilder daraus zu rechnen folgt in einer späteren Version.</p>
+    <p class="hint">Baut dein Haus als 3D-Modell, von außen und jede Etage von innen: Räume, Maße, Fenster und Türen kommen aus dem Abschnitt „Grundriss“, hier kommen Dach, Farben, Anbauten, Garten, Autos und Möbel dazu. Das Modell ist die Grundlage für ein eigenes Hauspaket; die fertigen Bilder daraus zu rechnen folgt in einer späteren Version.</p>
     <div class="hbed" data-u="hausbau">Lädt …</div></div>`;
 function mountHausbau(el, p) {
   if (!_laden) {

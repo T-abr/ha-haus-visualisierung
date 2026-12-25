@@ -1,17 +1,14 @@
 /* Haus Visualisierung – Hausbaukasten, 3D-Modell: baut aus der Rechnung in hausbau-form.js die Szene (Haus, Dach, Anbauten, Garten,
  * Autos) und zeigt sie als drehbare Vorschau oder mit der Kamera eines Fotos. three.js liegt unter vendor/three und wird erst mit
  * diesem Modul geladen (ladeAnsicht). Gezeichnet wird nur bei Bedarf (zeichne), nicht laufend.
- * Wählbare Teile tragen userData.wahl = { art: "fenster"|"teile"|"pv"|"anbauten"|"autos", i, floor? }. */
+ * Statt des Hauses zeigt sie auch eine Etage von innen (baueEtage; Netze in hausbau-etage.js).
+ * Wählbare Teile tragen userData.wahl = { art: "fenster"|"teile"|"pv"|"anbauten"|"autos", i, floor? }, die einer Etage siehe dort. */
 
-import { FRONTEND } from "./version.js";
 import { achsen, DACH_D, dachBei, ecken, flaeche2, module, versetze } from "./hausbau-form.js";
+import { etageGruppe, setzeLicht } from "./hausbau-etage.js";
+import { Bau, einmal, grau, ladeDrei, muster, rgb, rnd, saeen, T, vergissMuster, zw } from "./hausbau-netz.js";
 
-const { abs, ceil, cos, hypot, max, min, PI, sin, sqrt, tan } = Math;
-let T = null;                       // three.js, nach dem Laden
-let saat = 7;
-const rnd = () => { saat = (Math.imul(saat, 1664525) + 1013904223) >>> 0; return saat / 4294967296; };
-const zw = (a, b) => a + (b - a) * rnd();
-const rgb = (c, streu = 0) => { const f = new T.Color(c); if (streu) f.multiplyScalar(1 + zw(-streu, streu)); return [f.r, f.g, f.b]; };
+const { abs, ceil, cos, hypot, max, min, PI, sin, tan } = Math;
 /** Umriss des Autos von der Seite je Typ: Länge, Breite, Höhe, Dachlinie als Anteile [von vorn, Höhe] */
 const AUTO = {
   klein: [3.8, 1.72, 1.5, [[0, 0.34], [0.02, 0.5], [0.2, 0.62], [0.36, 0.97], [0.5, 1], [0.86, 0.95], [0.98, 0.6], [1, 0.36]]],
@@ -21,79 +18,8 @@ const AUTO = {
 const autoMass = (typ) => ({ b: AUTO[typ][1], t: AUTO[typ][0] });
 
 /* ------------------------------------------------------------------------ */
-/*  Netze sammeln: je Werkstoff ein großes statt vieler kleiner              */
-/* ------------------------------------------------------------------------ */
-class Bau {
-  constructor() { this.m = new Map(); this.lage = null; }
-  add(mat, geo, mx, col = [1, 1, 1]) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    if (mx) g.applyMatrix4(mx);
-    if (this.lage) g.applyMatrix4(this.lage);
-    let t = this.m.get(mat);
-    if (!t) this.m.set(mat, t = { p: [], n: [], u: [], c: [] });
-    const P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv ? g.attributes.uv.array : null;
-    for (let i = 0; i < P.length; i++) { t.p.push(P[i]); t.n.push(N[i]); }
-    for (let i = 0; i < P.length / 3; i++) { t.u.push(U ? U[2 * i] : 0, U ? U[2 * i + 1] : 0); t.c.push(col[0], col[1], col[2]); }
-  }
-  /** Ebenes Vieleck in Dreiecken [[a, b, c], …] der Punkte, Normale aus der Reihenfolge */
-  netz(mat, pts, drei, uv, col) {
-    const p = [], u = [];
-    for (const d of drei) for (const i of d) { p.push(...pts[i]); u.push(...(uv ? uv[i] : [pts[i][0], pts[i][2]])); }
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute("uv", new T.BufferAttribute(new Float32Array(u), 2));
-    g.computeVertexNormals(); this.add(mat, g, null, col);
-  }
-  eck(mat, a, b, c, d, col, uv) { this.netz(mat, [a, b, c, d], [[0, 1, 2], [0, 2, 3]], uv, col); }
-  /** Quader: Mitte der Unterseite, Maße; UV in Metern */
-  box(mat, x, y, z, w, h, d, col, dreh = 0) {
-    const g = new T.BoxGeometry(w, h, d), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
-    for (let i = 0; i < P.count; i++) U.setXY(i, abs(N.getX(i)) > 0.5 ? P.getZ(i) : P.getX(i), abs(N.getY(i)) > 0.5 ? P.getZ(i) : P.getY(i) + h / 2);
-    this.add(mat, g, new T.Matrix4().makeRotationY(dreh).setPosition(x, y + h / 2, z), col);
-  }
-  rohr(mat, a, b, r, col, r2 = r, n = 12) {
-    const A = new T.Vector3(...a), d = new T.Vector3(...b).sub(A), l = d.length();
-    if (l < 1e-4) return;
-    this.add(mat, new T.CylinderGeometry(r2, r, l, n), new T.Matrix4().compose(A.addScaledVector(d, 0.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), new T.Vector3(1, 1, 1)), col);
-  }
-  /** Seitenprofil (Punkte [z, y]) quer zur x-Achse mit der Breite b */
-  profil(mat, pts, b, col, x = 0) {
-    const s = new T.Shape(pts.map(([z, y]) => new T.Vector2(-z, y)));
-    this.add(mat, new T.ExtrudeGeometry(s, { depth: b, bevelEnabled: false }), new T.Matrix4().makeRotationY(PI / 2).setPosition(x - b / 2, 0, 0), col);
-  }
-  laub(M, x, y, z, rx, ry, rz, n, gr, farbe) {
-    this.add(M.farbig, new T.IcosahedronGeometry(1, 1), new T.Matrix4().makeScale(rx * 0.78, ry * 0.78, rz * 0.78).setPosition(x, y, z), rgb(farbe).map((v) => v * 0.35));
-    for (let i = 0; i < n; i++) {
-      const v = zw(-0.8, 1), a = rnd() * 2 * PI, q = sqrt(1 - v * v), f = zw(0.74, 1.06);
-      this.blatt(M, [x + q * cos(a) * rx * f, y + v * ry * f, z + q * sin(a) * rz * f], gr * zw(0.7, 1.3), rgb(farbe, 0.3));
-    }
-  }
-  blatt(M, p, g, col) {
-    const a = new T.Vector3(zw(-1, 1), zw(-1, 1), zw(-1, 1)).normalize().multiplyScalar(g), b = new T.Vector3(zw(-1, 1), zw(-0.4, 1), zw(-1, 1)).cross(a).normalize().multiplyScalar(g * 0.5);
-    this.eck(M.blatt, [p[0] - a.x, p[1] - a.y, p[2] - a.z], [p[0] - b.x, p[1] - b.y, p[2] - b.z], [p[0] + a.x, p[1] + a.y, p[2] + a.z], [p[0] + b.x, p[1] + b.y, p[2] + b.z], col);
-  }
-  gruppe(wahl) {
-    const g = new T.Group();
-    for (const [mat, t] of this.m) {
-      const geo = new T.BufferGeometry();
-      for (const [k, a, s] of [["position", t.p, 3], ["normal", t.n, 3], ["uv", t.u, 2], ["color", t.c, 3]]) geo.setAttribute(k, new T.BufferAttribute(new Float32Array(a), s));
-      const m = new T.Mesh(geo, mat); m.castShadow = !mat.transparent; m.receiveShadow = true; g.add(m);
-    }
-    if (wahl) g.userData.wahl = wahl;
-    return g;
-  }
-}
-
-/* ------------------------------------------------------------------------ */
 /*  Werkstoffe                                                               */
 /* ------------------------------------------------------------------------ */
-/** Muster als Leinwand, wiederholt alle `m` Meter; dient als Farbe und als Relief */
-function muster(px, m, malen) {
-  const c = document.createElement("canvas"); c.width = px[0]; c.height = px[1];
-  malen(c.getContext("2d"), px[0], px[1]);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.repeat.set(1 / m[0], 1 / m[1]);
-  return t;
-}
-const grau = (v) => `rgb(${v | 0},${v | 0},${v | 0})`;
 const MUSTER = {
   putz: () => muster([256, 256], [1.2, 1.2], (g, w, h) => { g.fillStyle = grau(245); g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { g.fillStyle = grau(zw(228, 255)); g.fillRect(rnd() * w, rnd() * h, 2, 2); } }),
   // 2 Steine × 4 Schichten: Läuferverband, 25 × 7,7 cm mit Fuge
@@ -104,8 +30,7 @@ const MUSTER = {
   blech: () => muster([256, 64], [0.55, 1], (g, w, h) => { g.fillStyle = grau(225); g.fillRect(0, 0, w, h); g.fillStyle = grau(255); g.fillRect(0, 0, 9, h); g.fillStyle = grau(120); g.fillRect(9, 0, 7, h); }),
   pv: () => muster([192, 288], [1, 1], (g, w, h) => { g.fillStyle = "#0c1424"; g.fillRect(0, 0, w, h); for (let y = 0; y < 10; y++) for (let x = 0; x < 6; x++) { g.fillStyle = `rgb(${zw(14, 20) | 0},${zw(28, 36) | 0},${zw(62, 74) | 0})`; g.fillRect(6 + x * 30, 6 + y * 27.6, 28.5, 26); } }),
 };
-const muster0 = new Map();
-const tex = (k) => { if (!muster0.has(k)) muster0.set(k, MUSTER[k]()); return muster0.get(k); };
+const tex = (k) => einmal(k, MUSTER[k]);
 
 function werkstoffe(D) {
   const C = D.farben, s = (o) => new T.MeshStandardMaterial({ roughness: 0.8, vertexColors: true, ...o }), dach = { ziegel: 1.6, platten: 0.8, blech: 1.2 }[D.eindeckung];
@@ -296,7 +221,7 @@ function autoGruppe(q, i, M) {
 const STRASSE = { u: [0, 1], r: [1, 0], o: [0, -1], l: [-1, 0] };
 /** Rasen, Straße, Wege, Bäume, Hecke und Nachbarhäuser, je nach Auswahl; frei bleibt, wo Haus, Anbauten und Wege sind */
 function umgebungGruppe(H, D, M) {
-  saat = 11;
+  saeen(11);
   const b = new Bau(), U = D.umgebung, s = STRASSE[U.strasse], q = [-s[1], s[0]], B = H.box, belegt = [[B[0] - 0.4, B[1] - 0.4, B[2] + 0.4, B[3] + 0.4]];
   const E = [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]], ...D.anbauten.flatMap(ecken)], ab = (d) => max(...E.map((e) => e[0] * d[0] + e[1] * d[1]));
   const vorn = max(ab(s) + 3.5, max(...[[B[0], B[1]], [B[2], B[3]], [B[0], B[3]], [B[2], B[1]]].map((e) => e[0] * s[0] + e[1] * s[1])) + 6), P = (a, c, y) => [s[0] * a + q[0] * c, y, s[1] * a + q[1] * c];
@@ -359,25 +284,33 @@ class Ansicht {
     this.szene = new T.Scene(); this.kamera = new T.PerspectiveCamera(33, 1.6, 0.1, 400);
     this.himmel = new T.Color("#bcd3ea"); this.szene.fog = new T.Fog("#c6d8e8", 60, 170);
     const s = this.sonne = new T.DirectionalLight("#fff0da", 3.2); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.04; Object.assign(s.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 120 });
-    this.szene.add(s, s.target, new T.HemisphereLight("#d5e4f7", "#7c7a62", 2));
+    this.szene.add(s, s.target, this.rundum = new T.HemisphereLight("#d5e4f7", "#7c7a62", 2));
     this.teile = {}; this.gewaehlt = null; this.foto = null; this.blick = null;
+    this.innen = false; this.blickInnen = null; this.abend = false; this.nebel = this.szene.fog;
   }
-  frei(k) { const g = this.teile[k]; if (g) { this.szene.remove(g); g.traverse((o) => o.geometry && o.geometry.dispose()); delete this.teile[k]; } }
-  /** Modell neu bauen; nur, was sich gegenüber dem letzten Stand geändert hat */
-  baue(H, D) {
+  frei(k) { const g = this.teile[k]; if (g) { this.szene.remove(g); g.traverse((o) => o.geometry && o.geometry.dispose()); if (g.userData.ende) g.userData.ende(); delete this.teile[k]; } }
+  neu(k, g) { this.frei(k); this.teile[k] = g; this.szene.add(g); }
+  /** Werkstoffe des Hauses, neu nur nach geänderten Farben */
+  werk(D) {
     const mk = JSON.stringify([D.farben, D.fassade, D.eindeckung]);
     if (this.mk !== mk) { if (this.M) Object.values(this.M).forEach((m) => m.dispose()); this.M = werkstoffe(D); this.mk = mk; this.uk = ""; }
-    this.H = H; this.D = D;
-    const neu = (k, g) => { this.frei(k); this.teile[k] = g; this.szene.add(g); };
+    this.D = D;
+  }
+  /** Etage von innen bauen (Rechnung aus hausbau-innen.js) */
+  baueEtage(E, D) { this.werk(D); this.E = E; this.neu("etage", etageGruppe(E, this.M)); this.waehle(this.gewaehlt); }
+  /** Welche Räume am Abend leuchten: an(key) → ja/nein */
+  licht(an) { if (this.teile.etage) setzeLicht(this.teile.etage, (k) => this.abend && an(k)); }
+  /** Modell neu bauen; nur, was sich gegenüber dem letzten Stand geändert hat */
+  baue(H, D) {
+    this.werk(D); this.H = H;
+    const neu = (k, g) => this.neu(k, g);
     neu("haus", hausGruppe(H, D, this.M));
     const dazu = new T.Group(); D.anbauten.forEach((q, i) => dazu.add(anbauGruppe(q, i, this.M))); D.autos.forEach((q, i) => dazu.add(autoGruppe(q, i, this.M))); neu("dazu", dazu);
     const uk = JSON.stringify([D.umgebung, D.anbauten, H.box, H.etagen[0].waende.map((w) => [w.p, w.fenster.filter((f) => f.k === "haustuer" || f.k === "tor")])]);
     if (this.uk !== uk) { neu("umgebung", umgebungGruppe(H, D, this.M)); this.uk = uk; }
-    const s = STRASSE[D.umgebung.strasse], w = Math.atan2(s[0], s[1]) + 0.75;
-    this.sonne.position.set(sin(w) * 34, 42, cos(w) * 34);
     this.waehle(this.gewaehlt);
   }
-  gruppe(w) { let g = null; if (w) for (const k of ["haus", "dazu"]) (this.teile[k] || { children: [] }).children.forEach((o) => { const v = o.userData.wahl; if (v && v.art === w.art && v.i === w.i && (v.floor || "") === (w.floor || "")) g = o; }); return g; }
+  gruppe(w) { let g = null; if (w) for (const k of this.innen ? ["etage"] : ["haus", "dazu"]) (this.teile[k] || { children: [] }).children.forEach((o) => { const v = o.userData.wahl; if (v && v.art === w.art && v.i === w.i && (v.floor || "") === (w.floor || "") && (v.key || "") === (w.key || "")) g = o; }); return g; }
   /** Gewähltes Teil mit einem Rahmen hervorheben */
   waehle(w) {
     this.gewaehlt = w;
@@ -392,21 +325,36 @@ class Ansicht {
     const H = this.H, w = { u: 0, r: PI / 2, o: PI, l: -PI / 2 }[this.D.umgebung.strasse], g = hypot(H.box[2] - H.box[0], H.box[3] - H.box[1]);
     return { az: w + 0.6, el: 0.24, d: max(17, g * 1.9 + H.spitze * 0.6), x: 0, y: H.spitze * 0.42, z: 0 };
   }
+  /** Üblicher Blick auf eine Etage: schräg von oben, von der Straße aus leicht von rechts; alle Etagen gleich */
+  standardInnen() {
+    const w = { u: 0, r: PI / 2, o: PI, l: -PI / 2 }[this.D.umgebung.strasse], B = this.E.box, b = B[2] - B[0], t = B[3] - B[1], a = max(1, this.kamera.aspect || 1.6), quer = abs(cos(w + 0.62)) * b + abs(sin(w + 0.62)) * t, hoch = abs(sin(w + 0.62)) * b + abs(cos(w + 0.62)) * t;
+    return { az: w + 0.62, el: 0.93, d: (max(quer / a, hoch * 0.8 + 0.8) * 0.56) / tan((17 * PI) / 360) + hoch / 4, x: (B[0] + B[2]) / 2, y: 0.1, z: (B[1] + B[3]) / 2 };
+  }
+  /** Blick, den Ziehen und Zoomen gerade ändern */
+  akt() { return this.innen ? this.blickInnen || (this.blickInnen = this.standardInnen()) : this.blick || (this.blick = this.standardBlick()); }
+  /** Sonne und Umgebungslicht: außen Tag, innen Tag oder Abend */
+  stimmung() {
+    const s = STRASSE[this.D.umgebung.strasse], w = Math.atan2(s[0], s[1]) + (this.innen ? -0.75 : 0.75), a = this.innen && this.abend;
+    this.sonne.position.set(sin(w) * 34, this.innen ? 58 : 42, cos(w) * 34);
+    this.sonne.color.set(a ? "#a9c0ff" : "#fff0da"); this.sonne.intensity = a ? 0.35 : this.innen ? 2.4 : 3.2; this.rundum.intensity = a ? 0.4 : this.innen ? 1.7 : 2;
+    this.himmel.set(!this.innen ? "#bcd3ea" : a ? "#141a29" : "#cfd8e2"); this.szene.fog = this.innen ? null : this.nebel;
+  }
   zeichne() {
     const c = this.canvas, w = c.clientWidth, h = c.clientHeight, p = min(2, devicePixelRatio || 1);
-    if (!w || !h || !this.H) return;
+    if (!w || !h || !(this.innen ? this.E : this.H)) return;
     if (this.bw !== w || this.bh !== h || this.bp !== p) { this.bw = w; this.bh = h; this.bp = p; this.r.setPixelRatio(p); this.r.setSize(w, h, false); }
     const k = this.kamera; k.aspect = w / h;
     if (this.foto) { const f = this.foto; k.fov = (f[6] * 180) / PI; k.position.set(f[0], f[1], f[2]); k.rotation.set(f[4], f[3], f[5], "YXZ"); }
-    else { const b = this.blick || (this.blick = this.standardBlick()); k.fov = 33; k.position.set(b.x + b.d * cos(b.el) * sin(b.az), b.y + b.d * sin(b.el), b.z + b.d * cos(b.el) * cos(b.az)); k.lookAt(b.x, b.y, b.z); }
+    else { const b = this.akt(); k.fov = this.innen ? 17 : 33; k.position.set(b.x + b.d * cos(b.el) * sin(b.az), b.y + b.d * sin(b.el), b.z + b.d * cos(b.el) * cos(b.az)); k.lookAt(b.x, b.y, b.z); }
     k.updateProjectionMatrix();
-    this.szene.background = this.foto ? null : this.himmel; this.teile.umgebung.visible = !this.foto;
+    this.stimmung(); this.szene.background = this.foto ? null : this.himmel;
+    for (const [n, g] of Object.entries(this.teile)) g.visible = n === "etage" ? this.innen : !this.innen && !(n === "umgebung" && this.foto);
     this.r.setClearColor(0, 0); this.r.render(this.szene, k);
   }
   strahl(x, y) { const s = new T.Raycaster(); this.kamera.updateMatrixWorld(); s.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), this.kamera); return s; }
-  /** Was liegt an der Bildstelle (0…1)? { wahl, p: [x, y, z], dach } oder null; nur Haus, Anbauten und Autos */
+  /** Was liegt an der Bildstelle (0…1)? { wahl, p: [x, y, z], dach } oder null; nur Haus, Anbauten und Autos bzw. die Etage */
   treffer(x, y) {
-    const l = this.strahl(x, y).intersectObjects([this.teile.haus, this.teile.dazu], true)[0];
+    const l = this.strahl(x, y).intersectObjects(this.innen ? [this.teile.etage] : [this.teile.haus, this.teile.dazu], true)[0];
     if (!l) return null;
     let o = l.object, wahl = null, dach = false;
     while (o) { wahl = wahl || o.userData.wahl || null; dach = dach || !!o.userData.dach; o = o.parent; }
@@ -416,11 +364,11 @@ class Ansicht {
   aufDach(x, y) { const g = this.teile.haus.children.find((o) => o.userData.dach), l = this.strahl(x, y).intersectObject(g, true).find((q) => q.face.normal.y > 0.2); return l ? [l.point.x, l.point.z] : null; }
   aufBoden(x, y) { const s = this.strahl(x, y).ray, t = s.direction.y < -0.01 ? -s.origin.y / s.direction.y : -1; return t > 0 && t < 200 ? [s.origin.x + s.direction.x * t, s.origin.z + s.direction.z * t] : null; }
   blickstrahl(x, y) { const s = this.strahl(x, y).ray; return { o: s.origin.toArray(), d: s.direction.toArray() }; }
-  ende() { Object.keys(this.teile).forEach((k) => this.frei(k)); if (this.M) Object.values(this.M).forEach((m) => m.dispose()); this.r.dispose(); this.r.forceContextLoss(); this.canvas.remove(); muster0.forEach((t) => t.dispose()); muster0.clear(); }
+  ende() { Object.keys(this.teile).forEach((k) => this.frei(k)); if (this.M) Object.values(this.M).forEach((m) => m.dispose()); this.r.dispose(); this.r.forceContextLoss(); this.canvas.remove(); vergissMuster(); }
 }
 /** three.js nachladen und eine Ansicht anlegen; wirft, wenn der Browser kein WebGL 2 hat */
 async function ladeAnsicht() {
-  if (!T) T = await import(new URL("vendor/three/three.module.min.js", FRONTEND).href);
+  await ladeDrei();
   return new Ansicht();
 }
 
