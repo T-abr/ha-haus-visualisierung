@@ -67,6 +67,10 @@ GRUPPEN_FUER = {
     "modules/design-rollos.js": {"designseiten"},  # Beschattung im neuen Design
     "modules/rollos.js": {"designseiten"},  # Rollos am Hausbild, Stand und Fahren
     "modules/design-weitere.js": {"design", "designseiten"},  # übrige Seiten, Schoner und Klingel im neuen Design (nur CSS)
+    "modules/hausbau.js": {"hausbau"},  # Hausbaukasten: Abschnitt in Einstellungen → Haus
+    "modules/hausbau-editor.js": {"hausbau"},  # Hausbaukasten: Bedienung, Foto als Vorlage, KI (bei Bedarf geladen)
+    "modules/hausbau-form.js": {"hausbau"},  # Hausbaukasten: Rechnung (Umriss, Dach, Fenster, Kamera)
+    "modules/hausbau-3d.js": {"hausbau"},  # Hausbaukasten: 3D-Modell
     "modules/hauspaket.js": {"design", "designseiten", "grundriss"},  # Hauspaket: hochladen, zuordnen, Vorschau
     "schrift/geist-latin.woff2": {"design"},
     "schrift/LIZENZ-geist.txt": set(),

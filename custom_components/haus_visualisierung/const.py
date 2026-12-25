@@ -285,6 +285,11 @@ DEFAULT_LAYOUT: dict = {
     # Auto im Paket → {"soc": Ladestand, "da": zuhause?} – siehe hauspaket.py
     # Rollo im Paket → cover-Entität (ohne Angabe die Rollos des Raums)
     "hauspaket": {"id": "", "raeume": {}, "autos": {}, "rollos": {}},
+    # Hausbaukasten: Dach, Farben, Anbauten, Umgebung, Autos und Fotos des 3D-Modells – siehe hausbau.py
+    "hausbau": {"neigung": 0, "pult_um": False, "traufe": 0, "ueberstand": 0.5, "sockel": 0.3, "wand": 0.36, "rechteck": False,
+                "farben": {"fassade": "#e9e4d8", "dach": "#8c3f2c", "rahmen": "#f2f2ef", "tuer": "#6b4a32", "tor": "#d9dadb", "sockel": "#a9a8a3"},
+                "fassade": "putz", "eindeckung": "ziegel", "teile": [], "pv": [], "anbauten": [], "autos": [],
+                "umgebung": {"strasse": "u", "weg": True, "baeume": True, "hecke": True, "nachbarn": True}, "blick": {}, "fotos": []},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,

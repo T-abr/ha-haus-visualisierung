@@ -273,16 +273,20 @@ def save_image(folder: Path, floor: str, data: bytes) -> dict | None:
 
 def cleanup(folder: Path, layout: dict, now: float | None = None) -> None:
     """Bilder löschen, die das Layout nicht nennt und die älter als KEEP_UNUSED sind (im Executor)."""
+    aufraeumen(folder, {f.get("img") for f in ((layout.get("grundriss") or {}).get("floors") or {}).values()}, now)
+
+
+def aufraeumen(folder: Path, keep: set, now: float | None = None) -> None:
+    """Dateien löschen, die nicht in ``keep`` stehen und älter als KEEP_UNUSED sind (auch für die Fotos in hausbau.py)."""
     if not folder.is_dir():
         return
-    keep = {f.get("img") for f in ((layout.get("grundriss") or {}).get("floors") or {}).values()}
     now = now or time.time()
     for f in folder.iterdir():
         try:
             if f.is_file() and f.name not in keep and now - f.stat().st_mtime > KEEP_UNUSED:
                 f.unlink()
         except OSError as err:
-            _LOGGER.debug("Grundriss: %s nicht löschbar: %s", f.name, err)
+            _LOGGER.debug("%s nicht löschbar: %s", f.name, err)
 
 
 async def read_body(request: web.Request, limit: int) -> bytes | None:

@@ -101,6 +101,10 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `hauspaket.py` Hausbilder fürs Design „3D-Haus“ (ZIP hochladen, prüfen, nur angemeldet ausliefern; Aufbau `docs/hauspaket.md`; Layout
   `hauspaket`); Frontend `modules/hauspaket.js` (Laden, Raum → Bereich, Einstellungen). Das Repo ist öffentlich: echte Hausbilder,
   Grundrisse und Kamerastandorte nie einchecken, Tests nutzen das erfundene `tests/harness/beispielhaus.js`
+- `hausbau.py` Hausbaukasten: Beschreibung des Hauses von außen (Layout `hausbau`; Maße, Fenster und Dachform bleiben in `grundriss`), Fotos als
+  Vorlage, KI-Auswertung über „AI Task“ (Befehl `hausbau_ki`, Anhänge über `media_source.py`); Frontend `modules/hausbau.js` (Abschnitt), bei Bedarf
+  `hausbau-editor.js` (Bedienung), `hausbau-form.js` (reine Rechnung: Umriss, Dach, Fenster, Kamera aus Fotopunkten), `hausbau-3d.js` (three.js aus
+  `vendor/three`, Version 0.180 wegen des späteren Renderns nicht anheben)
 - `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
   `async_track_time_interval` anlegen
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf nachts um 3 Uhr, Ablage, signierte Auslieferung)

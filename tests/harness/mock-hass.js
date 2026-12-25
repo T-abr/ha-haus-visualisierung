@@ -270,7 +270,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       }
       const hp = String(url).match(/\/hauspaket\/([0-9a-f]{12})(?:\/([^/?]+))?$/);
       if (hp && hp[1] === api.hpId) return hp[2] ? new Response(new Blob([beispielbild(hp[2])], { type: "image/svg+xml" })) : new Response(JSON.stringify(beispielhaus));
-      const get = String(url).match(/\/grundriss\/([^/?]+)$/);
+      // Hausfotos (wie hausbau.py)
+      if (method === "POST" && String(url).endsWith("/hausfoto_upload")) {
+        const b = await createImageBitmap(opts.body), name = `foto-${String(Object.keys(api.gpFiles).length).padStart(12, "0")}.jpg`;
+        api.gpFiles[name] = opts.body;
+        return new Response(JSON.stringify({ name, w: b.width, h: b.height }), { status: 200 });
+      }
+      const get = String(url).match(/\/(?:grundriss|hausfoto)\/([^/?]+)$/);
       if (get && api.gpFiles[decodeURIComponent(get[1])]) return new Response(api.gpFiles[decodeURIComponent(get[1])], { status: 200 });
       return new Response("", { status: 404 });
     },
@@ -294,6 +300,12 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       throw new Error(`unbekannt: ${method} ${path}`);
     },
     callWS: async (msg) => {
+      // Hausbaukasten: Auswertung der Fotos, Antwort setzen die Tests in api.hausKi
+      if (msg.type === "haus_visualisierung/hausbau_ki") {
+        api.log.push(["ws", "hausbau_ki", msg]);
+        if (!api.hausKi) throw new Error("Dienst nicht erreichbar");
+        return structuredClone(api.hausKi);
+      }
       // Protect Visualisierung: Kameras und Erkennungen (nur mit installiertem Panel)
       if (msg.type === "protect_visualisierung/info") {
         api.log.push(["ws", "protect_info"]);

@@ -74,6 +74,7 @@ const SEC_DATA = {
   favoriten: (D) => D.favorites,
   grundriss: (D) => omit(D.grundriss, G3D),
   "dach-und-3d-ansicht": (D) => pick(D.grundriss, G3D),
+  hausbaukasten: (D) => D.hausbau,
   hauspaket: (D) => D.hauspaket,
   energie: (D) => [D.header, omit(D.energy, ["pvs", "bats"])],
   "pv-anlagen-und-akkus": (D) => [(D.energy || {}).pvs, (D.energy || {}).bats],

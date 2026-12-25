@@ -6005,6 +6005,124 @@ def grundriss_masse():
     check("GR-Maße: Fenster ohne Wand rot markiert", pg.locator(f"{E} .gpe-win.lost").count() == 1)
 
 
+@gruppe("hausbau")
+def hausbau():
+    # ---------- Hausbaukasten: 3D-Vorschau, Dach, Teile, Anbauten, Autos, Foto als Vorlage, KI ----------
+    import base64
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen/hausbaukasten"); pg.wait_for_function("window.__panel && window.__panel._hb && window.__panel._hb.H", timeout=20000)
+    E = f"{P} .hbed"
+    D = lambda k="": pg.evaluate(f"{PP}._draft.hausbau{k}")
+    knopf = lambda k, v="": pg.locator(f"{E} [data-hbk={k}]" + (f"[data-v='{v}']" if v else "")).first.click()
+    def feld(k, v):
+        i = pg.locator(f"{E} input[data-hb='{k}']"); i.fill(v); i.press("Tab"); pg.wait_for_timeout(200)
+    wahl = lambda k, v: (pg.locator(f"{E} select[data-hb='{k}']").select_option(v), pg.wait_for_timeout(200))
+    # Ort (x, y, z) in Metern → Bildschirm, mit derselben Rechnung wie der Editor (Foto) bzw. der Kamera der Vorschau
+    def ort(x, y, z):
+        pg.locator(f"{E} .hbst").scroll_into_view_if_needed()
+        a = pg.evaluate("""([x, y, z]) => { const V = window.__panel._hb.V, v = V.kamera.position.clone().set(x, y, z).project(V.kamera); return [(v.x + 1) / 2, (1 - v.y) / 2]; }""", [x, y, z])
+        b = pg.locator(f"{E} .hbst").bounding_box()
+        return b["x"] + b["width"] * a[0], b["y"] + b["height"] * a[1]
+    def zieh(a, b):
+        pg.mouse.move(*a); pg.mouse.down()
+        for i in range(1, 7): pg.mouse.move(a[0] + (b[0] - a[0]) * i / 6, a[1] + (b[1] - a[1]) * i / 6); pg.wait_for_timeout(16)
+        pg.mouse.up(); pg.wait_for_timeout(250)
+    check("Hausbau: ohne Grundriss mit Maßstab steht, was fehlt", pg.locator(f"{E} .hbmsg").is_visible() and not pg.locator(f"{E} .hbst").is_visible())
+    knopf("tab", "anbau"); knopf("anbau", "garage")
+    check("Hausbau: ohne Haus auch kein Anbau", D(".anbauten") == [])
+    # Erfundenes Haus 9 × 8 m, zwei Etagen
+    pg.evaluate("""() => { const p = window.__panel, R = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], sc = { a: [100, 100], b: [1000, 100], m: 9 };
+      p._layout = { ...p._layout, grundriss: { floors: {
+        og: { img: "", w: 1100, h: 1000, look: "dim", rooms: [{ area: "schlafzimmer", pts: R(100, 100, 540, 900) }, { area: "buro", pts: R(560, 100, 1000, 900) }], windows: [{ x: 300, y: 900, k: "fenster", b: 1.2, h: 1.2, u: 0.9 }] },
+        eg: { img: "", w: 1100, h: 1000, look: "dim", scale: sc, rooms: [{ area: "wohnzimmer", pts: R(100, 100, 540, 900) }, { area: "kuche", pts: R(560, 100, 1000, 900) }],
+          windows: [{ x: 300, y: 900, k: "fenster", b: 1.2, h: 1.4, u: 0.9 }, { x: 650, y: 900, k: "haustuer", b: 1.1, h: 2.1, u: 0 }] } } } };
+      p._draft = structuredClone(p._layout); p._dirty = true; p._flush(); }""")
+    pg.wait_for_function("window.__panel._hb.V && window.__panel._hb.H.etagen && window.__panel._hb.V.teile.haus", timeout=30000); pg.wait_for_timeout(400)
+    H = lambda k: pg.evaluate(f"{PP}._hb.H.{k}")
+    check("Hausbau: Haus aus dem Grundriss in der 3D-Vorschau", len(H("etagen")) == 2 and not H("warn") and pg.locator(f"{E} .hbst canvas").is_visible()
+          and [len([f for w in e["waende"] for f in w["fenster"]]) for e in H("etagen")] == [2, 1])
+    check("Hausbau: Vorschau ist gezeichnet", pg.evaluate("""() => { const V = window.__panel._hb.V; V.zeichne(); const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.drawImage(V.canvas, 0, 0, 32, 32);
+        return new Set(Array.from(new Uint32Array(g.getImageData(0, 0, 32, 32).data.buffer))).size > 60; }"""))
+    # Drehen ändert den Entwurf nicht, der Blickwinkel wird nur auf Knopfdruck gemerkt
+    az = pg.evaluate(f"{PP}._hb.V.blick.az"); b = pg.locator(f"{E} .hbst").bounding_box()
+    zieh((b["x"] + 30, b["y"] + 40), (b["x"] + 130, b["y"] + 40))
+    check("Hausbau: Ziehen dreht nur die Ansicht", pg.evaluate(f"{PP}._hb.V.blick.az") != az and "dirty" not in (pg.locator(f"{P} .savebar").get_attribute("class") or ""))
+    knopf("standard"); pg.wait_for_timeout(150)
+    # Dach
+    knopf("tab", "dach"); wahl("G.dach_form", "sattel"); feld("neigung", "40"); feld("traufe", "5.6")
+    check("Hausbau: Dachform am Grundriss, Neigung und Traufe am Hausbau", pg.evaluate(f"{PP}._draft.grundriss.dach_form") == "sattel" and D(".neigung") == 40 and D(".traufe") == 5.6
+          and H("neigung") == 40 and "dirty" in pg.locator(f"{P} .savebar").get_attribute("class"))
+    y = lambda x, z: pg.evaluate("([x, z]) => import('/modules/hausbau-form.js').then((F) => F.dachBei(window.__panel._hb.H, x, z).y)", [x, z])
+    knopf("setze", "gaube"); pg.mouse.click(*ort(-1.5, y(-1.5, 2), 2)); pg.wait_for_timeout(300)
+    t = D(".teile")
+    check("Hausbau: Gaube per Tipp aufs Dach", len(t) == 1 and t[0]["k"] == "gaube" and abs(t[0]["x"] + 1.5) < 0.1 and abs(t[0]["y"] - 2) < 0.1)
+    knopf("setze", "pv"); pg.mouse.click(*ort(2.3, y(2.3, 2), 2)); pg.wait_for_timeout(300); feld("teil.spalten", "3")
+    pv = D(".pv")
+    check("Hausbau: PV-Feld gesetzt und eingestellt", len(pv) == 1 and pv[0]["spalten"] == 3 and pg.locator(f"{E} .hbteil").count() == 1)
+    a, b = ort(2.3, y(2.3, 2), 2), ort(1.9, y(1.9, 1.7), 1.7); zieh(a, b)
+    q = D(".pv[0]")
+    check("Hausbau: PV-Feld auf dem Dach verschoben", abs(q["x"] - 1.9) < 0.12 and abs(q["y"] - 1.7) < 0.12)
+    # Fenster antippen und ziehen: Grundriss folgt
+    w = pg.evaluate("""() => { const e = window.__panel._hb.H.etagen[0], w = e.waende.find((w) => w.fenster.some((f) => f.i === 0)), f = w.fenster.find((f) => f.i === 0), u = (f.u0 + f.u1) / 2; return [w.p[0] + w.d[0] * u, (f.y0 + f.y1) / 2, w.p[1] + w.d[1] * u]; }""")
+    knopf("tab", "haus"); pg.mouse.click(*ort(*w)); pg.wait_for_timeout(250)
+    check("Hausbau: Fenster gewählt", pg.evaluate(f"{PP}._hb.wahl") == {"art": "fenster", "floor": "eg", "i": 0} and pg.locator(f"{E} input[data-hb='teil.u']").input_value() == "0.9")
+    zieh(ort(*w), ort(w[0] - 0.6, w[1], w[2]))
+    x = pg.evaluate(f"{PP}._draft.grundriss.floors.eg.windows[0]")
+    check("Hausbau: gezogenes Fenster steht im Grundriss", abs(x["x"] - 240) < 8 and x["b"] == 1.2 and abs(x["u"] - 0.9) < 0.11)
+    # Anbauten und Autos
+    knopf("tab", "anbau"); knopf("anbau", "garage"); pg.wait_for_timeout(250)
+    g = D(".anbauten[0]"); box = H("box")
+    check("Hausbau: Garage bündig neben dem Haus", g["k"] == "garage" and abs(g["x"] - g["b"] / 2 - box[2]) < 0.02)
+    feld("teil.b", "6"); check("Hausbau: Breite der Garage", D(".anbauten[0].b") == 6)
+    knopf("tab", "autos"); knopf("auto"); pg.wait_for_timeout(250); feld("teil.name", "Testauto")
+    check("Hausbau: Auto mit Name vor der Garage", D(".autos[0].name") == "Testauto" and D(".autos[0].id") == "auto1" and D(".autos[0].y") > g["y"])
+    knopf("weg"); check("Hausbau: Auto entfernt", D(".autos") == [])
+    # Foto: das Modell selbst als „Foto“, Punkte setzen, Kamera wiederfinden
+    bild = pg.evaluate("""() => { const V = window.__panel._hb.V, c = document.createElement('canvas'); V.zeichne(); c.width = V.canvas.width; c.height = V.canvas.height; const g = c.getContext('2d'); g.fillStyle = '#bcd3ea'; g.fillRect(0, 0, c.width, c.height); g.drawImage(V.canvas, 0, 0); return c.toDataURL('image/jpeg', 0.9).split(',')[1]; }""")
+    ziele = pg.evaluate("""() => import('/modules/hausbau-form.js').then((F) => { const H = window.__panel._hb.H, V = window.__panel._hb.V; V.kamera.updateMatrixWorld();
+        return Object.fromEntries(F.punkte(H).map((q) => { const v = V.kamera.position.clone().set(q.x, F.hoeheVon(q, H.traufe, H.t), q.z).project(V.kamera); return [q.k, [(v.x + 1) / 2, (1 - v.y) / 2]]; })); })""")
+    knopf("tab", "foto")
+    pg.locator(f"{E} input[type=file]").set_input_files({"name": "haus.jpg", "mimeType": "image/jpeg", "buffer": base64.b64decode(bild)}); pg.wait_for_selector(f"{E} .hbpt"); pg.wait_for_timeout(400)
+    check("Hausbau: Foto liegt unter dem Modell", D(".fotos.length") == 1 and pg.locator(f"{E} .hbbild").get_attribute("src").startswith("blob:") and pg.evaluate(f"+{R}.querySelector('.hbcv').style.opacity") == 0.65)
+    gesetzt = 0
+    for k, z in ziele.items():
+        pt = pg.locator(f"{E} [data-pt={k}]")
+        if not pt.count() or not (0.02 < z[0] < 0.98 and 0.02 < z[1] < 0.98) or gesetzt >= 7: continue
+        pg.locator(f"{E} .hbst").scroll_into_view_if_needed()
+        p0, b = pt.bounding_box(), pg.locator(f"{E} .hbst").bounding_box()
+        von = (p0["x"] + p0["width"] / 2, p0["y"] + p0["height"] / 2)
+        if not (b["x"] < von[0] < b["x"] + b["width"] and b["y"] < von[1] < b["y"] + b["height"]) or not pg.evaluate("([x, y, k]) => { const e = window.__panel.shadowRoot.elementFromPoint(x, y); return !!e && e.dataset.pt === k; }", [*von, k]): continue
+        zieh(von, (b["x"] + b["width"] * z[0], b["y"] + b["height"] * z[1])); gesetzt += 1
+    f = D(".fotos[0]"); kam = pg.evaluate(f"{PP}._hb.V.standardBlick()")
+    ab = pg.evaluate("() => { const t = window.__panel.shadowRoot.querySelector('.hbfe .srow .st'); return t ? t.textContent : ''; }")
+    check(f"Hausbau: Punkte gesetzt, Modell passt aufs Foto ({gesetzt} Punkte, {ab})", gesetzt >= 5 and len(f["pts"]) == gesetzt and len(f["cam"]) == 7 and float(ab.split()[1].replace(",", ".")) < 1)
+    pg.evaluate(f"Object.assign({PP}._draft.hausbau, {{ traufe: 4.6, neigung: 30 }})"); knopf("mass"); pg.wait_for_timeout(300)
+    check(f"Hausbau: Traufe und Neigung aus dem Foto ({D('.traufe')} m, {D('.neigung')}°)", abs(D(".traufe") - 5.6) < 0.1 and abs(D(".neigung") - 40) < 1.5)
+    pg.evaluate(f"Object.assign({PP}._draft.hausbau, {{ traufe: 5.6, neigung: 40 }})")
+    knopf("modus", "pipette"); knopf("farbe", "sockel"); b = pg.locator(f"{E} .hbst").bounding_box(); pg.mouse.click(b["x"] + b["width"] / 2, b["y"] + 4); pg.wait_for_timeout(400)
+    farbe = D(".farben.sockel"); check(f"Hausbau: Pipette übernimmt die Farbe ({farbe})", all(abs(int(farbe[i:i + 2], 16) - v) < 14 for i, v in ((1, 0xbc), (3, 0xd3), (5, 0xea))))
+    # KI: ohne Dienst nur ein Hinweis, sonst Vorschläge zum Auswählen
+    check("Hausbau: ohne KI-Dienst nur ein Hinweis", pg.locator(f"{E} [data-hbk=ki]").count() == 0 and "keiner eingerichtet" in pg.locator(f"{E} .hbki").inner_text())
+    pg.evaluate("window.__api.set('ai_task.test', 'unknown', { friendly_name: 'Test-KI', supported_features: 3 })"); pg.wait_for_timeout(200)
+    knopf("modus", "punkte"); knopf("ki"); pg.wait_for_timeout(300)
+    check("Hausbau: Fehler der KI ändert nichts", pg.locator(f"{E} .hbvor").count() == 0 and pg.locator(f"{E} [data-hbk=ki]").is_enabled())
+    pg.evaluate("window.__api.hausKi = { dachform: 'walm', neigung: 28, fassade: 'klinker', farben: { fassade: '#9a4a35' }, pv: { seite: 'vorn', reihen: 2, spalten: 4 }, anbau: { k: 'garage', seite: 'links' } }")
+    knopf("ki"); pg.wait_for_selector(f"{E} .hbvor")
+    check("Hausbau: KI bekommt nur die eigenen Fotos, Hinweis auf Cloud steht dabei", pg.evaluate("window.__api.log.filter((l) => l[1] === 'hausbau_ki').pop()[2]") == {"type": "haus_visualisierung/hausbau_ki", "fotos": [f["img"]], "entity_id": "ai_task.test"}
+          and "verlassen die Fotos" in pg.locator(f"{E} .hbki").inner_text())
+    check("Hausbau: Vorschläge erst nach Auswahl, Vorhandenes fehlt", pg.locator(f"{E} .hbvor input").count() == 4 and D(".fassade") == "putz")
+    pg.locator(f"{E} .hbvor input[data-v=neigung]").uncheck(); knopf("kiok"); pg.wait_for_timeout(300)
+    check("Hausbau: nur Ausgewähltes übernommen", D(".fassade") == "klinker" and D(".farben.fassade") == "#9a4a35" and D(".neigung") == 40 and pg.evaluate(f"{PP}._draft.grundriss.dach_form") == "walm")
+    pg.locator(f"{P} .savebar [data-act=s-save]").click(); pg.wait_for_timeout(500)
+    check("Hausbau: gespeichert", pg.evaluate(f"{PP}._layout.hausbau.fassade") == "klinker")
+    # Handy: Eingaben unter der Vorschau, nichts läuft über den Rand
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(500)
+    for t in ("haus", "dach", "anbau", "garten", "foto"):
+        knopf("tab", t); pg.wait_for_timeout(150)
+        check(f"Hausbau: Handy, Thema {t} ohne Überlauf", pg.evaluate(f"(() => {{ const e = {R}.querySelector('.hbed'); return e.scrollWidth <= e.clientWidth + 1; }})()"))
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+
+
 @gruppe("grundriss")
 def grundriss_live():
     # ---------- Grundriss: Live-Zustände, weitere Gerätearten, Zeitreise, Alarm-Ansicht ----------
