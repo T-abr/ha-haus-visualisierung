@@ -128,15 +128,15 @@ ${N} .mtile{border-radius:20px}
 /* ---------- Einstellungen: Abschnitt „Design“ (Darstellung) ---------- */
 const STIL = defCss("design-wahl", `
 .dzw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
-.dzk{display:flex;flex-direction:column;gap:9px;padding:9px 9px 11px;border-radius:18px;background:var(--hv-surface);border:2px solid transparent;font-size:14px;font-weight:600;text-align:left}
-.dzk.on{border-color:var(--hv-accent)}
-.dzk i{position:relative;display:block;height:84px;border-radius:12px;overflow:hidden}
-.dzk i::before,.dzk i::after{content:"";position:absolute}
-.dzk .d-bisher{background:linear-gradient(160deg,#1c2a47,#111a2c 50%,#0a0e17)}.dzk .d-bisher::before{left:0;top:0;bottom:0;width:12px;background:rgba(8,12,20,.8)}.dzk .d-bisher::after{left:22px;right:10px;top:14px;bottom:14px;border-radius:7px;background:rgba(255,255,255,.12)}
-.dzk .d-haus3d{background:linear-gradient(#333A66,#1B1F3A 48%,#12142A)}.dzk .d-haus3d::before{left:10px;bottom:9px;width:44%;height:12px;border-radius:9px;background:rgba(255,255,255,.3)}.dzk .d-haus3d::after{right:10px;top:12px;bottom:12px;width:32%;border-radius:10px;background:rgba(20,21,38,.65)}
-.dzk .d-dunkel{background:#0B0C10}.dzk .d-dunkel::before{left:7px;top:24px;bottom:24px;width:7px;border-radius:5px;background:#fff}.dzk .d-dunkel::after{left:22px;right:10px;top:12px;bottom:12px;border-radius:10px;background:#1F222A}
-.dzk span{display:flex;align-items:center;gap:7px;min-width:0}.dzk ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
-.narrow .dzk{font-size:13px}.narrow .dzk ha-icon{display:none}
+.dzwk{display:flex;flex-direction:column;gap:9px;padding:9px 9px 11px;border-radius:18px;background:var(--hv-surface);border:2px solid transparent;font-size:14px;font-weight:600;text-align:left}
+.dzwk.on{border-color:var(--hv-accent)}
+.dzwk i{position:relative;display:block;height:84px;border-radius:12px;overflow:hidden}
+.dzwk i::before,.dzwk i::after{content:"";position:absolute}
+.dzwk .d-bisher{background:linear-gradient(160deg,#1c2a47,#111a2c 50%,#0a0e17)}.dzwk .d-bisher::before{left:0;top:0;bottom:0;width:12px;background:rgba(8,12,20,.8)}.dzwk .d-bisher::after{left:22px;right:10px;top:14px;bottom:14px;border-radius:7px;background:rgba(255,255,255,.12)}
+.dzwk .d-haus3d{background:linear-gradient(#333A66,#1B1F3A 48%,#12142A)}.dzwk .d-haus3d::before{left:10px;bottom:9px;width:44%;height:12px;border-radius:9px;background:rgba(255,255,255,.3)}.dzwk .d-haus3d::after{right:10px;top:12px;bottom:12px;width:32%;border-radius:10px;background:rgba(20,21,38,.65)}
+.dzwk .d-dunkel{background:#0B0C10}.dzwk .d-dunkel::before{left:7px;top:24px;bottom:24px;width:7px;border-radius:5px;background:#fff}.dzwk .d-dunkel::after{left:22px;right:10px;top:12px;bottom:12px;border-radius:10px;background:#1F222A}
+.dzwk span{display:flex;align-items:center;gap:7px;min-width:0}.dzwk ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
+.narrow .dzwk{font-size:13px}.narrow .dzwk ha-icon{display:none}
 .dzv{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:center;padding:12px 0 4px}.dzv .rgs{width:84px}
 `);
 
@@ -145,7 +145,7 @@ function designHTML(p) {
   const wahl = designWahl(p), w = wahl || designOf(p) || "bisher", ohne = w === "haus3d" && !paketDa(p._layout);
   return `<div class="set glass"><h2>${icon("mdi:palette-swatch-outline")}Design ${instant("sofort, ohne Speichern")}</h2>
     <p class="hint">Gilt nur für dieses Gerät. Ohne eigene Wahl zeigt es „3D-Haus“, sobald ein Hauspaket hochgeladen ist, sonst „Dunkel“ (Echo Show immer „Dunkel“). Übersicht, Licht, Klima, Energie und Sicherheit sind neu aufgebaut, die bisherigen Karten stehen darunter. Alle übrigen Seiten behalten ihren Aufbau im neuen Aussehen. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
-    <div class="dzw" role="group" aria-label="Design auf diesem Gerät">${DESIGNS.map(([k, t, i]) => `<button class="dzk${w === k ? " on" : ""}" data-act="s-cl-design" data-v="${k}" aria-pressed="${w === k}"><i class="d-${k}"></i><span>${icon(i)}${esc(t)}</span></button>`).join("")}</div>
+    <div class="dzw" role="group" aria-label="Design auf diesem Gerät">${DESIGNS.map(([k, t, i]) => `<button class="dzwk${w === k ? " on" : ""}" data-act="s-cl-design" data-v="${k}" aria-pressed="${w === k}"><i class="d-${k}"></i><span>${icon(i)}${esc(t)}</span></button>`).join("")}</div>
     ${ohne ? `<div class="srow"><span class="lbl">Noch kein Hauspaket<small class="st">Bis dahin zeigt dieses Gerät „Dunkel“.</small></span><button class="pbtn" data-act="go" data-to="einstellungen/hauspaket">${icon("mdi:upload")}Hauspaket hochladen</button></div>` : ""}
     ${wahl ? `<div class="srow"><span class="lbl">Für dieses Gerät gewählt<small class="st">${esc(DESIGN_TXT[wahl])}</small></span><button class="pbtn" data-act="s-cl-design" data-v="">${icon("mdi:restore")}Standard verwenden</button></div>` : ""}
     <div class="fl-title">Neue Regler zum Ausprobieren (schaltet nichts)</div>
