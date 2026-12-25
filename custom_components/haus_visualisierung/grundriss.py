@@ -14,7 +14,7 @@ Haus → Grundriss) als Rechtecke oder Vielecke darauf markiert. Ohne Bild zeich
 
 Layout ``grundriss``: {temp_color, <Schalter der Erweiterungen (FEATURES)>, dach_form (ROOFS), dach_stil (ROOF_STYLES), dach_dreh, dachboden (Bereich, der in der 3D-Ansicht als Dachboden im Dach liegt, leer = keiner), nord (NORTH), pv_seite (PV_SIDES je String), pv_kwp (String 1 bzw. ganze Anlage ohne Solar-Visualisierung),
 pv_strings ([{e, kwp}] je String ohne Solar-Visualisierung: Leistungssensor, kWp; String 1 nutzt pv_kwp), floors: {<etage>: {img, w, h, look, rooms: [{area, pts: [[x, y], …]}],
-items: [{e, x, y}], doors: [{x, y, k?}], walls?: [x0, y0, x1, y1], smap?: {e, cx, cy, s, r, o},
+items: [{e, x, y}], doors: [{x, y, k?, b?, o?, s?, f?, t?, r?}], walls?: [x0, y0, x1, y1], smap?: {e, cx, cy, s, r, o},
 scale?: {a: [x, y], b: [x, y], m}, rh?, windows?: [{x, y, k, b, h, u, e?}]}}}; Koordinaten in Bildpunkten des Bildes (bzw. des Rasters 0…w × 0…h). ``items`` sind frei
 platzierte Geräte (Licht, Fenster/Tür, Bewegung, Kamera, auch PV/Speicher/Wallbox und Saugroboter); nicht platzierte erscheinen als
 Symbolreihe unter dem Raumnamen. ``doors`` sind Türen auf Wänden zwischen Räumen bzw. mit ``k: "treppe"`` Treppen
@@ -26,7 +26,8 @@ Breite ``s`` (in Planpunkten), Drehung ``r`` (Grad), Deckkraft ``o`` (0,1…1).
 Maße des Hauses (Grundlage für den Hausbaukasten, alle in Metern): ``scale`` ist eine Linie im Plan mit bekannter Länge ``m``
 (fehlt sie, gilt über die Außenmauern der Maßstab einer anderen Etage), ``rh`` die Raumhöhe (fehlt = 2,5), ``windows`` Fenster
 und Außentüren mit der Mitte auf der Außenwand, Art ``k`` (WIN_KINDS), Breite ``b``, Höhe ``h``, Brüstung ``u`` und optional
-dem Fensterkontakt ``e``.
+dem Fensterkontakt ``e``. Innentüren in ``doors`` haben optional die Breite ``b`` (fehlt = 0,9), ``o`` = Durchgang ohne Türblatt und den Anschlag
+``s`` (0…3), Treppen die Form ``f`` (STAIRS), Breite ``b``, Länge ``t`` und Drehung ``r`` in Grad; ohne ``r`` legt das Panel sie selbst in den Raum.
 """
 
 from __future__ import annotations
@@ -62,6 +63,7 @@ IMAGE_RE = re.compile(r"image\.[a-z0-9_]{1,200}")  # Karte des Saugroboters (sma
 MAX_FLOORS, MAX_ROOMS, MAX_PTS, MAX_ITEMS = 20, 80, 64, 300
 MAX_DOORS = MAX_WINDOWS = 100
 WIN_KINDS = ("fenster", "bodentief", "haustuer", "tor")  # Arten von Fenstern und Außentüren, erste = Standard
+STAIRS = ("gerade", "u", "wendel")  # Form einer Treppe: gerade, zweiläufig mit Podest, Wendeltreppe
 CONTACT_RE = re.compile(r"binary_sensor\.[a-z0-9_]{1,200}")
 SIZE_MIN, SIZE_MAX, SIZE_DEFAULT = 100, 20000, (1000, 700)
 CTYPE = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml"}
@@ -121,6 +123,28 @@ def _measures(f: dict, w: float, h: float) -> dict:
     if wins:
         out["windows"] = wins
     return out
+
+
+def _door(d: dict, w: float, h: float) -> dict:
+    """Innentür oder Treppe prüfen; Maße nur, wenn sie gesetzt sind."""
+    door: dict = {"x": round(_num(d.get("x"), 0, w, 0), 1), "y": round(_num(d.get("y"), 0, h, 0), 1)}
+    treppe = d.get("k") == "treppe"
+    if treppe:
+        door["k"] = "treppe"
+        if d.get("f") in STAIRS:
+            door["f"] = d["f"]
+        if (t := round(_num(d.get("t"), 0, 8, 0), 2)) >= 1:
+            door["t"] = t
+        if isinstance(d.get("r"), (int, float)) and not isinstance(d["r"], bool):
+            door["r"] = round(_num(d["r"], -360, 360, 0), 1) % 360
+    else:
+        if d.get("o") is True:
+            door["o"] = True
+        if d.get("s") in (0, 1, 2, 3) and not isinstance(d["s"], bool):
+            door["s"] = d["s"]
+    if (b := round(_num(d.get("b"), 0, 5 if treppe else 12, 0), 2)) >= 0.4:
+        door["b"] = b
+    return door
 
 
 def default_grundriss() -> dict:
@@ -194,10 +218,7 @@ def sanitize_grundriss(raw: Any) -> dict:
         doors = []
         for d in (f.get("doors") or [])[:MAX_DOORS]:
             if isinstance(d, dict):
-                door = {"x": round(_num(d.get("x"), 0, w, 0), 1), "y": round(_num(d.get("y"), 0, h, 0), 1)}
-                if d.get("k") == "treppe":
-                    door["k"] = "treppe"
-                doors.append(door)
+                doors.append(_door(d, w, h))
         out["floors"][fid] = {"img": img, "w": w, "h": h, "look": f.get("look") if f.get("look") in LOOKS else "dim",
                               "rooms": rooms, "items": items, "doors": doors, **_measures(f, w, h)}
         wl = f.get("walls")

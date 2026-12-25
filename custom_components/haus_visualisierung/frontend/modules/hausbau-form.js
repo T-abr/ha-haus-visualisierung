@@ -28,10 +28,10 @@ function rdp(P, tol) {
   for (let i = 1; i < P.length - 1; i++) { const d = abstand(P[i][0], P[i][1], P[0], P[P.length - 1]); if (d > w) { w = d; k = i; } }
   return w <= tol ? [P[0], P[P.length - 1]] : [...rdp(P.slice(0, k + 1), tol).slice(0, -1), ...rdp(P.slice(k), tol)];
 }
-/** Vieleck je Kante um d(Normale) nach außen verschieben; P läuft mit positiver Fläche (flaeche2) */
+/** Vieleck je Kante um d(Normale, Nummer) nach außen verschieben; P läuft mit positiver Fläche (flaeche2) */
 function versetze(P, d) {
   const L = P.map((a, i) => {
-    const b = P[(i + 1) % P.length], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l], k = typeof d === "function" ? d(n) : d;
+    const b = P[(i + 1) % P.length], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l], k = typeof d === "function" ? d(n, i) : d;
     return { n, c: n[0] * a[0] + n[1] * a[1] + k, k };
   });
   return P.map((a, i) => {
@@ -51,15 +51,17 @@ function schneide(P, a, b, c) {
 }
 
 const ZELLE = 0.05, FUGE = 0.3;     // Raster des Umrisses; Lücken bis 2 × FUGE zwischen Räumen gelten als Innenwand
-/** Umriss der Räume (Vielecke in m): Innenwände schließen, Rand ablaufen, an die gezeichneten Kanten anlegen. Mehrere bei getrennten Teilen. */
-function umrisse(raeume) {
-  const B = box(raeume.flat()), r = Math.round(FUGE / ZELLE), rand = r + 2, z = max(ZELLE, max(B[2] - B[0], B[3] - B[1]) / 1200);
+/** Umriss der Räume (Vielecke in m): Innenwände schließen, Rand ablaufen, an die gezeichneten Kanten anlegen. Mehrere bei getrennten Teilen.
+ *  Die Antwort trägt `hohl`: Flächen ab 1 m² im Haus, zu denen kein Raum gezeichnet ist. Mit `innen` (Rechteck in den Außenwänden) auch solche am Rand. */
+function umrisse(raeume, innen) {
+  const B = box([...raeume.flat(), ...(innen ? [[innen[0] - 0.2, innen[1] - 0.2], [innen[2] + 0.2, innen[3] + 0.2]] : [])]), r = Math.round(FUGE / ZELLE), rand = r + 2, z = max(ZELLE, max(B[2] - B[0], B[3] - B[1]) / 1200);
   const W = Math.ceil((B[2] - B[0]) / z) + 2 * rand, H = Math.ceil((B[3] - B[1]) / z) + 2 * rand, x0 = B[0] - rand * z, y0 = B[1] - rand * z;
   let g = new Uint8Array(W * H);
   for (const P of raeume) {
     const b = box(P), i0 = Math.floor((b[0] - x0) / z), i1 = Math.ceil((b[2] - x0) / z), j0 = Math.floor((b[1] - y0) / z), j1 = Math.ceil((b[3] - y0) / z);
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (!g[j * W + i] && inside(P, x0 + (i + 0.5) * z, y0 + (j + 0.5) * z)) g[j * W + i] = 1;
   }
+  if (innen) for (let j = rand; j < H - rand; j++) for (let i = rand; i < W - rand; i++) { const x = x0 + (i + 0.5) * z, y = y0 + (j + 0.5) * z; if (x < innen[0] || x > innen[2] || y < innen[1] || y > innen[3]) g[j * W + i] = 1; }
   // Schließen: um r Zellen ausdehnen, dann wieder zusammenziehen (je Richtung einzeln)
   const lauf = (q, wert, n, m, idx) => {
     const o = new Uint8Array(q);
@@ -79,7 +81,7 @@ function umrisse(raeume) {
     if (!an(i, j + 1)) kante([i + 1, j + 1], [i, j + 1]);
     if (!an(i - 1, j)) kante([i, j + 1], [i, j]);
   }
-  const xs = raeume.flat().map((q) => q[0]), ys = raeume.flat().map((q) => q[1]), out = [];
+  const xs = raeume.flat().map((q) => q[0]), ys = raeume.flat().map((q) => q[1]), out = [], hohl = [];
   const nah = (v, L) => { let b = v, d = z * 1.3; for (const q of L) if (abs(q - v) < d) { d = abs(q - v); b = q; } return b; };
   for (const liste of K.values()) while (liste.length) {
     const start = liste.pop(), P = [start[0]];
@@ -94,16 +96,19 @@ function umrisse(raeume) {
       e = n;
     }
     let Q = P.map(([i, j]) => [x0 + i * z, y0 + j * z]);
-    if (flaeche2(Q) < 2 * 4) continue;                           // Löcher (nicht gezeichnete Räume innen) und Reste unter 4 m²
+    const loch = flaeche2(Q) < 0;                                 // nicht gezeichneter Raum innen
+    if (abs(flaeche2(Q)) < 2 * (loch ? 1 : 4)) continue;          // Reste
+    if (loch) Q.reverse();
     // an einer sicheren Ecke beginnen: am weitesten von der Mitte, das Ende ihr gegenüber
     const m = Q.reduce((s, q) => [s[0] + q[0] / Q.length, s[1] + q[1] / Q.length], [0, 0]), fern = (p) => Q.reduce((b, q, i) => (hypot(q[0] - p[0], q[1] - p[1]) > hypot(Q[b][0] - p[0], Q[b][1] - p[1]) ? i : b), 0);
     const a = fern(m); Q = [...Q.slice(a), ...Q.slice(0, a)];
     const b = fern(Q[0]);
     Q = [...rdp(Q.slice(0, b + 1), z * 1.8).slice(0, -1), ...rdp([...Q.slice(b), Q[0]], z * 1.8).slice(0, -1)].map((q) => [nah(q[0], xs), nah(q[1], ys)]);
     Q = Q.filter((q, i) => { const v = Q[(i + Q.length - 1) % Q.length], n = Q[(i + 1) % Q.length]; return abstand(q[0], q[1], v, n) > 0.01; });
-    if (Q.length >= 3) out.push(Q);
+    if (Q.length >= 3) (loch ? hohl : out).push(Q);
   }
-  return out.sort((p, q) => flaeche2(q) - flaeche2(p));
+  const nach = (p, q) => flaeche2(q) - flaeche2(p);
+  return Object.assign(out.sort(nach), { hohl: hohl.sort(nach) });
 }
 
 /* ------------------------------------------------------------------------ */
@@ -189,6 +194,28 @@ function dachForm(L) {
   const G = gpCfg(L), form = NEIGUNG[G.dach_form] === undefined ? "sattel" : G.dach_form;
   return { form, neigung: form === "flach" ? 0 : (L.hausbau || {}).neigung || NEIGUNG[form] };
 }
+/** Grundfläche einer Etage in Metern: Umriss samt Außenwand, Abbildung M (Plan → Meter), nicht gezeichnete Flächen `hohl`; oder { fehlt: Text } */
+function grundflaeche(m, L, floors, f, c) {
+  const D = L.hausbau || {};
+  const s = floorScale(m, L, floors, f, c), R = wallRect(m, L, f, c);
+  if (!s || !R) return { fehlt: `Für „${f.name}“ fehlt der Maßstab: im Abschnitt „Grundriss“ mit dem Werkzeug „Maße“ eine bekannte Länge eintragen.` };
+  const cx = (R[0] + R[2]) / 2, cy = (R[1] + R[3]) / 2, M = ([a, b]) => [(a - cx) / s.ppm, (b - cy) / s.ppm], rooms = innerRooms(m, c);
+  const r = [M([R[0], R[1]]), M([R[2], R[3]])].flat();
+  let U, hohl;
+  if (D.rechteck) {
+    U = [[[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]];
+    const w = min(0.36, D.wand ?? 0.36);
+    hohl = umrisse(rooms.map((q) => q.pts.map(M)), [r[0] + w, r[1] + w, r[2] - w, r[3] - w]).hohl;
+  } else {
+    U = umrisse(rooms.map((q) => q.pts.map(M))); hohl = U.hohl;
+    const b = U.length ? [min(...U.map((P) => box(P)[0])), min(...U.map((P) => box(P)[1])), max(...U.map((P) => box(P)[2])), max(...U.map((P) => box(P)[3]))] : r, k = (v) => max(0, min(0.9, v));
+    // gesetzte Außenmauern sagen, wie weit die Wand vor den Räumen liegt
+    const a = c.walls ? [k(b[0] - r[0]), k(b[1] - r[1]), k(r[2] - b[2]), k(r[3] - b[3])] : null;
+    U = U.map((P) => versetze(P, a ? (n) => abs(n[0]) * a[n[0] < 0 ? 0 : 2] + abs(n[1]) * a[n[1] < 0 ? 1 : 3] : D.wand ?? 0.36));
+  }
+  if (!U.length) return { fehlt: `Der Umriss von „${f.name}“ lässt sich nicht bestimmen. Sind die Räume und der Maßstab richtig?` };
+  return { U, hohl, M, rooms, ppm: s.ppm, cx, cy };
+}
 /** Das ganze Haus; { fehlt: Text }, solange der Grundriss dafür nicht reicht */
 function baueHaus(m, L, floors) {
   const D = L.hausbau || {}, G = gpCfg(L), warn = [], roh = m ? hausEtagen(m, L, floors) : [];
@@ -196,22 +223,10 @@ function baueHaus(m, L, floors) {
   const etagen = [];
   let y = D.sockel ?? 0.3;
   for (const { f, c } of roh) {
-    const s = floorScale(m, L, floors, f, c), R = wallRect(m, L, f, c);
-    if (!s || !R) return { fehlt: `Für „${f.name}“ fehlt der Maßstab: im Abschnitt „Grundriss“ mit dem Werkzeug „Maße“ eine bekannte Länge eintragen.` };
-    const cx = (R[0] + R[2]) / 2, cy = (R[1] + R[3]) / 2, M = ([a, b]) => [(a - cx) / s.ppm, (b - cy) / s.ppm], rooms = innerRooms(m, c);
-    const r = [M([R[0], R[1]]), M([R[2], R[3]])].flat();
-    let U;
-    if (D.rechteck) U = [[[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]];
-    else {
-      U = umrisse(rooms.map((q) => q.pts.map(M)));
-      const b = U.length ? [min(...U.map((P) => box(P)[0])), min(...U.map((P) => box(P)[1])), max(...U.map((P) => box(P)[2])), max(...U.map((P) => box(P)[3]))] : r, k = (v) => max(0, min(0.9, v));
-      // gesetzte Außenmauern sagen, wie weit die Wand vor den Räumen liegt
-      const a = c.walls ? [k(b[0] - r[0]), k(b[1] - r[1]), k(r[2] - b[2]), k(r[3] - b[3])] : null;
-      U = U.map((P) => versetze(P, a ? (n) => abs(n[0]) * a[n[0] < 0 ? 0 : 2] + abs(n[1]) * a[n[1] < 0 ? 1 : 3] : D.wand ?? 0.36));
-    }
-    if (!U.length) return { fehlt: `Der Umriss von „${f.name}“ lässt sich nicht bestimmen. Sind die Räume und der Maßstab richtig?` };
+    const q = grundflaeche(m, L, floors, f, c);
+    if (q.fehlt) return q;
     const h = c.rh || ROOM_H;
-    etagen.push({ id: f.id, name: f.name, c, rooms, ppm: s.ppm, cx, cy, y0: y, h, umrisse: U, waende: [] });
+    etagen.push({ id: f.id, name: f.name, c, rooms: q.rooms, ppm: q.ppm, cx: q.cx, cy: q.cy, y0: y, h, umrisse: q.U, waende: [] });
     y += h + DECKE;
   }
   const oben = etagen[etagen.length - 1], { form, neigung } = dachForm(L), t = tan((neigung * PI) / 180);
@@ -434,4 +449,4 @@ function fensterAusFoto(H, fotos, liste) {
   return out.map(({ floor, name, win }) => ({ floor, name, win }));
 }
 
-export { abbilden, achsen, ANBAUTEN, baueHaus, DACH_D, dachBei, dachForm, ecken, fensterAusFoto, fensterOrt, flaeche2, hoeheVon, loeseKamera, module, obenBei, punkte, raste, startKamera, strahl, TEILE, umrisse, versetze, wandTreffer, aufWand, zerlege };
+export { abbilden, abstand, achsen, ANBAUTEN, baueHaus, box, DECKE, DACH_D, dachBei, dachForm, ecken, fensterAusFoto, fensterOrt, flaeche2, grundflaeche, hoeheVon, loeseKamera, module, obenBei, punkte, raste, startKamera, strahl, TEILE, umrisse, versetze, wandTreffer, aufWand, zerlege };

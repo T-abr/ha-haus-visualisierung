@@ -101,9 +101,10 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `hauspaket.py` Hausbilder fürs Design „3D-Haus“ (ZIP hochladen, prüfen, nur angemeldet ausliefern; Aufbau `docs/hauspaket.md`; Layout
   `hauspaket`); Frontend `modules/hauspaket.js` (Laden, Raum → Bereich, Einstellungen). Das Repo ist öffentlich: echte Hausbilder,
   Grundrisse und Kamerastandorte nie einchecken, Tests nutzen das erfundene `tests/harness/beispielhaus.js`
-- `hausbau.py` Hausbaukasten: Beschreibung des Hauses von außen (Layout `hausbau`; Maße, Fenster und Dachform bleiben in `grundriss`), Fotos als
+- `hausbau.py` Hausbaukasten: Beschreibung des Hauses (Layout `hausbau`, Etagen unter `innen`; Maße, Fenster, Türen und Dachform bleiben in `grundriss`), Fotos als
   Vorlage, KI-Auswertung über „AI Task“ (Befehl `hausbau_ki`, Anhänge über `media_source.py`); Frontend `modules/hausbau.js` (Abschnitt), bei Bedarf
-  `hausbau-editor.js` (Bedienung), `hausbau-form.js` (reine Rechnung: Umriss, Dach, Fenster, Kamera aus Fotopunkten), `hausbau-3d.js` (three.js aus
+  `hausbau-editor.js` (Bedienung), `hausbau-form.js` (reine Rechnung: Umriss, Dach, Fenster, Kamera aus Fotopunkten), Etagen von innen `hausbau-innen.js` (reine Rechnung: Wände, Türen,
+  Treppen, Einrichten; Listen `ARTEN`/`BOEDEN`/`MOEBEL` wie in `hausbau.py`), `hausbau-etage.js` (3D-Etage, Licht je Raum), `hausbau-moebel.js`, gemeinsam `hausbau-netz.js`; `hausbau-3d.js` (Ansicht, three.js aus
   `vendor/three`, Version 0.180 wegen des späteren Renderns nicht anheben)
 - `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
   `async_track_time_interval` anlegen

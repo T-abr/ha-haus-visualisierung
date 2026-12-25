@@ -71,6 +71,10 @@ GRUPPEN_FUER = {
     "modules/hausbau-editor.js": {"hausbau"},  # Hausbaukasten: Bedienung, Foto als Vorlage, KI (bei Bedarf geladen)
     "modules/hausbau-form.js": {"hausbau"},  # Hausbaukasten: Rechnung (Umriss, Dach, Fenster, Kamera)
     "modules/hausbau-3d.js": {"hausbau"},  # Hausbaukasten: 3D-Modell
+    "modules/hausbau-netz.js": {"hausbau"},  # Hausbaukasten: Netze und Muster für beide Modelle
+    "modules/hausbau-innen.js": {"hausbau"},  # Hausbaukasten: Rechnung der Etagen (Wände, Türen, Treppen, Möbel)
+    "modules/hausbau-moebel.js": {"hausbau"},  # Hausbaukasten: Möbel
+    "modules/hausbau-etage.js": {"hausbau"},  # Hausbaukasten: 3D-Modell einer Etage
     "modules/hauspaket.js": {"design", "designseiten", "grundriss"},  # Hauspaket: hochladen, zuordnen, Vorschau
     "schrift/geist-latin.woff2": {"design"},
     "schrift/LIZENZ-geist.txt": set(),

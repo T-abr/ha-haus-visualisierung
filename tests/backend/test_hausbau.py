@@ -5,7 +5,9 @@ Das Haus ist erfunden: Echte Hausfotos und Maße gehören nicht ins öffentliche
 import copy
 import io
 import os
+import re
 import time
+from pathlib import Path
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -13,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 from test_push import _setup
 
+from custom_components.haus_visualisierung import hausbau
 from custom_components.haus_visualisierung.const import DEFAULT_LAYOUT, DOMAIN
 from custom_components.haus_visualisierung.hausbau import cleanup, default_hausbau, foto_dir, ki_ergebnis, ki_struktur, sanitize_hausbau
 from custom_components.haus_visualisierung.store import sanitize
@@ -66,6 +69,35 @@ def test_pruefen() -> None:
                           {"img": FOTO, "w": 1600, "h": 1200, "pts": {}}]
     # Was gespeichert wurde, kommt unverändert wieder heraus
     assert sanitize_hausbau(copy.deepcopy(h)) == h
+
+
+def test_innen() -> None:
+    """Etagen von innen: nur Bekanntes, leere Einträge fallen weg."""
+    h = sanitize_hausbau({"innen": {
+        "blick": {"az": 0.61234, "el": 0.9, "d": 20},
+        "etagen": {
+            "eg": {
+                "wohnzimmer": {"art": "wohnen", "boden": "lava", "moebel": [{"k": "sofa", "x": 1.234, "y": -2, "r": -90}, {"k": "ufo"}, {"k": ["sofa"]}, "x"]},
+                "kuche": {"art": ["x"], "boden": "stein", "fremd": 1}, "flur": {"art": "unsinn"}, "frei0": {"moebel": []}, "../x": {"art": "bad"}},
+            "og": {"bad": {}}, "../y": {"bad": {"art": "bad"}}, "kg": 3}}})
+    assert h["innen"] == {"blick": {"az": 0.612, "el": 0.9}, "etagen": {"eg": {
+        "wohnzimmer": {"art": "wohnen", "moebel": [{"k": "sofa", "x": 1.23, "y": -2, "b": 2.2, "t": 0.95, "r": 270}]},
+        "kuche": {"boden": "stein"}, "frei0": {"moebel": []}}}}
+    assert sanitize_hausbau(copy.deepcopy(h)) == h
+    for unsinn in (None, [], {"etagen": []}, {"blick": 3, "etagen": {"eg": []}}, {"blick": {"el": "x"}}):
+        assert sanitize_hausbau({"innen": unsinn})["innen"] == default_hausbau()["innen"]
+
+
+def test_innen_wie_im_panel() -> None:
+    """Raumarten, Böden und Möbel heißen im Panel und hier gleich, sonst ginge beim Speichern etwas verloren."""
+    js = (Path(hausbau.__file__).parent / "frontend" / "modules" / "hausbau-innen.js").read_text(encoding="utf-8")
+
+    def block(name: str) -> str:
+        return re.search(rf"^const {name} = (?:\[|\{{)\n?(.*?)(?:\]|\}});$", js, re.M | re.S).group(1)
+
+    assert set(re.findall(r'\["(\w+)", "', block("ARTEN"))) == set(hausbau.RAUMARTEN)
+    assert set(re.findall(r'\["(\w+)", "', block("BOEDEN"))) == set(hausbau.BOEDEN)
+    assert set(re.findall(r'(\w+): \["', block("MOEBEL"))) == set(hausbau.MOEBEL)
 
 
 def test_aufraeumen(tmp_path) -> None:

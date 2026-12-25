@@ -492,8 +492,15 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Hausbaukasten** (Einstellungen → Haus → Hausbaukasten): baut das eigene Haus von außen als drehbares 3D-Modell. Umriss, Etagen,
   Fenster und Türen kommen aus dem Grundriss (Werkzeuge „Maße“ und „Fenster“), dazu Dachform, Neigung, Traufe, Überstand, Fassade
   (Putz, Klinker, Holz), Eindeckung und Farben, Dachfenster, Gauben, Kamin, PV-Felder, Garage, Carport, Anbau, Terrassendach, Garten,
-  Straße und Autos. Teile antippen und ziehen, Fenster verschieben sich dabei auch im Grundriss. Kelleretagen bleiben weg. Das
+  Straße und Autos. Teile antippen und ziehen, Fenster verschieben sich dabei auch im Grundriss. Kelleretagen bleiben von außen weg. Das
   Modell ist die Grundlage fürs eigene Hauspaket; die Bilder daraus rechnet eine spätere Version. Braucht WebGL 2.
+  - *Etagen*: jede Etage von innen, auch der Keller, auf 1,25 m Höhe aufgeschnitten. Innenwände entstehen zwischen den gezeichneten Räumen,
+    Türen und Treppen kommen aus dem Grundriss (Werkzeug „Türen“) oder über „Tür setzen“. Die Raumart liest der Baukasten aus dem Namen des
+    Bereichs; danach wählt er Boden (Eiche, Nussbaum, Fliesen, Stein, Teppich, Beton) und Möbel. Raum antippen: Raumart, Boden, Möbel dazustellen.
+    Möbel ziehen (rasten an der Wand ein), drehen, in der Größe ändern oder entfernen; „Automatisch einrichten“ stellt den
+    Vorschlag wieder her. Tür antippen: Breite (üblich 0,90 m), offener Durchgang, Anschlag. Treppe antippen: gerade, zweiläufig oder
+    Wendeltreppe, Maße und Drehung; auf der Etage darüber erscheint sie von selbst, und ein dort nicht gezeichnetes Treppenhaus gehört
+    zum selben Bereich. „Abend“ zeigt das Licht je Raum, einzeln schaltbar. Das ist nur die Vorschau und schaltet keine Lampen.
   - *Foto als Vorlage*: bis zu vier Fotos liegen unter dem Modell. Nach mindestens vier gesetzten Punkten (Hausecken, Traufe,
     First) passt sich der Blickwinkel an, ab fünf Punkten lassen sich Traufe und Neigung aus dem Foto bestimmen. Danach Fenster, Dachfenster,
     Module und Anbauten im Foto an ihren Platz ziehen und Farben mit der Pipette übernehmen. Der Browser verkleinert die Fotos vor dem

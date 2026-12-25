@@ -32,6 +32,17 @@ def test_measures() -> None:
         assert not {"scale", "rh", "windows"} & set(f[k])
 
 
+def test_doors() -> None:
+    """Innentüren und Treppen: Maße nur, wenn gesetzt; Unbrauchbares entfällt."""
+    f = sanitize_grundriss({"floors": {"eg": {"rooms": [{"area": "flur", "pts": [[0, 0], [900, 0], [900, 600]]}], "doors": [
+        {"x": 10, "y": 20}, {"x": 10, "y": 20, "b": 1.604, "o": True, "s": 2, "f": "u", "r": 90}, {"x": 1, "y": 2, "b": 0.1, "o": "ja", "s": 9},
+        {"x": 5, "y": 5, "k": "treppe"}, {"x": 5, "y": 5, "k": "treppe", "f": "wendel", "b": 1.8, "t": 1.8, "r": -90, "o": True},
+        {"x": 5, "y": 5, "k": "treppe", "f": "leiter", "t": 0.2, "r": True}]}}})["floors"]["eg"]["doors"]
+    assert f == [{"x": 10, "y": 20}, {"x": 10, "y": 20, "b": 1.6, "o": True, "s": 2}, {"x": 1, "y": 2},
+                 {"x": 5, "y": 5, "k": "treppe"}, {"x": 5, "y": 5, "k": "treppe", "f": "wendel", "b": 1.8, "t": 1.8, "r": 270},
+                 {"x": 5, "y": 5, "k": "treppe"}]
+
+
 def _png(w: int, h: int) -> bytes:
     from PIL import Image
 

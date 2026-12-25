@@ -15,7 +15,10 @@ Layout ``hausbau`` (Längen in Metern; Orte x/y von der Mitte der Außenmauern a
 Außenwand, wenn keine Außenmauern gesetzt sind), rechteck (Umriss = Rechteck statt Räume), farben {FARBEN}, fassade, eindeckung,
 teile [{k: TEILE, x, y, b, h}], pv [{x, y, reihen, spalten, quer}], anbauten [{k: ANBAUTEN, x, y, b, t, h, r, dach}],
 autos [{id, name, typ, farbe, x, y, r}], umgebung {strasse (Seite im Plan), weg, baeume, hecke, nachbarn},
-blick {az, el, d, x, y, z} (Blickwinkel des Hausbilds), fotos [{img, w, h, pts {<Punkt>: [x, y]}, cam [7 Werte]}]}.
+blick {az, el, d, x, y, z} (Blickwinkel des Hausbilds), fotos [{img, w, h, pts {<Punkt>: [x, y]}, cam [7 Werte]}],
+innen {blick {az, el} (für alle Etagenbilder), etagen {<Etage>: {<Raum>: {art, boden, moebel [{k: MOEBEL, x, y, b, t, r}]}}}}}. Unter ``innen`` steht nur,
+was von der Automatik im Panel abweicht; ohne ``moebel`` richtet es den Raum nach seiner Art ein. <Raum> ist der Bereich oder ``frei<n>`` für
+eine nicht gezeichnete Fläche. Türbreiten und Treppen stehen im Grundriss (``doors``).
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.http import KEY_HASS
 
 from .const import DOMAIN
-from .grundriss import CTYPE, MAX_BYTES, NAME_RE, aufraeumen, detect, read_body, save_image
+from .grundriss import CTYPE, ID_RE as GP_ID_RE, MAX_BYTES, MAX_FLOORS, MAX_ROOMS, NAME_RE, aufraeumen, detect, read_body, save_image
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +57,14 @@ TEILE = {"fenster": (0.78, 1.18), "gaube": (2.0, 1.5), "kamin": (0.6, 0.6)}     
 ANBAUTEN = {"garage": (3.2, 6.0, 2.7), "carport": (3.2, 5.5, 2.5), "anbau": (4.0, 3.0, 2.8), "terrasse": (4.0, 3.0, 2.6)}
 ANBAU_DAECHER = ("flach", "sattel", "pult")
 AUTOS = ("klein", "kombi", "suv")
+RAUMARTEN = ("garage", "wc", "bad", "kueche", "essen", "kind", "schlafen", "gast", "buero", "technik", "hwr", "lager", "flur", "wohnen", "leer")
+BOEDEN = ("eiche", "nuss", "fliese", "stein", "teppich", "beton")
+MOEBEL = {  # übliche Breite und Tiefe
+    "sofa": (2.2, 0.95), "sessel": (0.85, 0.85), "couchtisch": (1.0, 0.6), "tv": (1.7, 0.42), "esstisch": (1.8, 2.1), "kueche": (3.0, 0.62),
+    "insel": (1.6, 0.95), "doppelbett": (2.6, 2.1), "einzelbett": (1.0, 2.05), "schrank": (2.0, 0.6), "kommode": (1.1, 0.45),
+    "schreibtisch": (1.5, 1.35), "regal": (1.2, 0.35), "garderobe": (1.2, 0.38), "wc": (0.4, 0.65), "waschtisch": (0.9, 0.48), "dusche": (0.9, 0.9),
+    "wanne": (1.75, 0.78), "waschmaschine": (0.62, 0.62), "kessel": (0.7, 0.7), "werkbank": (1.8, 0.65), "teppich": (2.4, 1.7), "pflanze": (0.5, 0.5)}
+MAX_MOEBEL = 40                               # je Raum
 SEITEN = ("u", "o", "l", "r")                 # Straßenseite im Plan: unten, oben, links, rechts
 SCHALTER = ("weg", "baeume", "hecke", "nachbarn")
 
@@ -67,7 +78,8 @@ def foto_dir(hass: HomeAssistant) -> Path:
 def default_hausbau() -> dict:
     return {"neigung": 0, "pult_um": False, "traufe": 0, "ueberstand": 0.5, "sockel": 0.3, "wand": 0.36, "rechteck": False,
             "farben": dict(FARBEN), "fassade": FASSADEN[0], "eindeckung": EINDECKUNGEN[0], "teile": [], "pv": [], "anbauten": [], "autos": [],
-            "umgebung": {"strasse": SEITEN[0], **{k: True for k in SCHALTER}}, "blick": {}, "fotos": []}
+            "umgebung": {"strasse": SEITEN[0], **{k: True for k in SCHALTER}}, "blick": {}, "fotos": [],
+            "innen": {"blick": {}, "etagen": {}}}
 
 
 def _zahl(v: Any, lo: float, hi: float, default: float, stellen: int = 2) -> float:
@@ -146,6 +158,36 @@ def sanitize_hausbau(raw: Any) -> dict:
         if isinstance(cam, list) and len(cam) == 7 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in cam):
             foto["cam"] = [round(min(max(float(v), -500), 500), 5) for v in cam]
         out["fotos"].append(foto)
+    out["innen"] = _innen(raw.get("innen"))
+    return out
+
+
+def _innen(raw: Any) -> dict:
+    """Etagen von innen: Blickwinkel, Raumart, Boden und eigene Möbel je Raum; leere Einträge fallen weg."""
+    out: dict = {"blick": {}, "etagen": {}}
+    if not isinstance(raw, dict):
+        return out
+    bl = raw.get("blick")
+    if isinstance(bl, dict) and _zahl(bl.get("el"), 0, 1.5, 0) >= 0.5:
+        out["blick"] = {"az": _zahl(bl.get("az"), -7, 7, 0, 3), "el": _zahl(bl.get("el"), 0.5, 1.5, 0.93, 3)}
+    etagen = raw.get("etagen") if isinstance(raw.get("etagen"), dict) else {}
+    for fid, raeume in list(etagen.items())[:MAX_FLOORS]:
+        if not isinstance(fid, str) or not GP_ID_RE.match(fid) or not isinstance(raeume, dict):
+            continue
+        etage: dict = {}
+        for key, q in list(raeume.items())[:MAX_ROOMS]:
+            if not isinstance(key, str) or not GP_ID_RE.match(key) or not isinstance(q, dict):
+                continue
+            raum: dict = {k: q[k] for k, erlaubt in (("art", RAUMARTEN), ("boden", BOEDEN)) if isinstance(q.get(k), str) and q[k] in erlaubt}
+            if isinstance(q.get("moebel"), list):
+                raum["moebel"] = [
+                    {"k": m["k"], **_ort(m), "b": _zahl(m.get("b"), 0.3, 6, MOEBEL[m["k"]][0]), "t": _zahl(m.get("t"), 0.3, 6, MOEBEL[m["k"]][1]),
+                     "r": _zahl(m.get("r"), -360, 360, 0, 1) % 360}
+                    for m in _liste(q["moebel"], MAX_MOEBEL) if isinstance(m.get("k"), str) and m["k"] in MOEBEL]
+            if raum:
+                etage[key] = raum
+        if etage:
+            out["etagen"][fid] = etage
     return out
 
 
