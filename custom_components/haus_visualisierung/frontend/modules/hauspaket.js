@@ -58,19 +58,24 @@ const raumBereich = (L, raum) => (((L && L.hauspaket) || {}).raeume || {})[raum]
 
 /* ---------- Räume den Bereichen zuordnen ---------- */
 const norm = (s) => String(s || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
-/** Vorschlag nach Namen: erst gleiche Namen, dann eindeutige Teilnamen („Bad“ in „Badezimmer“). Jeder Bereich nur einmal;
- *  `alt` (bisherige Zuordnung) gewinnt, solange es Raum und Bereich noch gibt. */
+/** Vorschlag nach Namen: erst gleiche Namen, dann eindeutige Teilnamen („Bad“ in „Badezimmer“). Jeder Bereich nur einmal,
+ *  außer für gleichnamige Räume: das Treppenhaus steht auf mehreren Etagen und ist doch ein Bereich.
+ *  `alt` (bisherige Zuordnung) gewinnt, solange es Raum und Bereich noch gibt, auch mit mehreren Räumen je Bereich. */
 function ordneZu(haus, areas, alt = {}) {
-  const out = {}, frei = new Map(areas.map((a) => [a.id, norm(a.name)])), offen = [];
+  const out = {}, da = new Set(areas.map((a) => a.id)), frei = new Map(areas.map((a) => [a.id, norm(a.name)])), offen = [];
   const nimm = (raum, id) => { out[raum] = id; frei.delete(id); };
   const raeume = haus.etagen.flatMap((e) => e.raeume);
-  for (const r of raeume) if (frei.has(alt[r.id])) nimm(r.id, alt[r.id]); else offen.push(r);
+  for (const r of raeume) if (da.has(alt[r.id])) nimm(r.id, alt[r.id]); else offen.push(r);
   for (const passt of [(a, b) => a === b, (a, b) => Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a))]) {
     for (const r of offen) {
       if (out[r.id]) continue;
       const n = norm(r.name), t = [...frei].filter(([, a]) => a && n && passt(n, a));
       if (t.length === 1) nimm(r.id, t[0][0]);
     }
+  }
+  for (const r of offen) {
+    const g = !out[r.id] && norm(r.name) && raeume.find((x) => out[x.id] && norm(x.name) === norm(r.name));
+    if (g) out[r.id] = out[g.id];
   }
   return out;
 }
@@ -131,7 +136,7 @@ function hauspaketHTML(p, D) {
     const schild = (r) => `<button class="hpr${Z[r.id] ? "" : " leer"}${S.an.has(r.id) ? " an" : ""}" data-hp="licht" data-raum="${esc(r.id)}" aria-pressed="${S.an.has(r.id)}" style="left:${pz(r.x, et.w)};top:${pz(r.y, et.h)}">${esc(r.name)}<small>${esc((areas.find((a) => a.id === Z[r.id]) || {}).name || "nicht zugeordnet")}</small></button>`;
     rest = `<div class="ftabs" role="group" aria-label="Etage">${haus.etagen.map((e) => `<button class="ftab${e.id === et.id ? " active" : ""}" data-hp="etage" data-v="${esc(e.id)}" aria-pressed="${e.id === et.id}">${esc(e.name)}</button>`).join("")}</div>
       <div class="hpvor"><div class="hpb"><img alt="${esc(et.name)}" data-hpimg="${esc(bildZu(et.bilder))}" style="aspect-ratio:${et.w}/${et.h}">${et.raeume.map(licht).join("")}</div>${et.raeume.map(schild).join("")}</div>
-      <p class="hint">Tippen auf einen Raum zeigt sein Licht in der Vorschau, geschaltet wird nichts.</p>
+      <p class="hint">Tippen auf einen Raum zeigt sein Licht in der Vorschau, geschaltet wird nichts. Ein Bereich darf zu mehreren Räumen gehören, z. B. das Treppenhaus auf jeder Etage.</p>
       ${et.raeume.map(wahl).join("")}${rollosHTML(p._hass, D, haus)}${autosHTML(p._hass, D, haus)}`;
   }
   return `<div class="set glass"><h2>${icon("mdi:home-export-outline")}Hauspaket</h2>

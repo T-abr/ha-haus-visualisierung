@@ -153,13 +153,14 @@ function hausPlaene(m, L, gez) {
   const haus = paketHaus(L);
   if (!haus || !m) return [];
   if (_merk.haus === haus && _merk.m === m && _merk.hp === L.hauspaket && _merk.gp === L.grundriss) return _merk.list;
-  const frei = new Set(m.floors), list = [];
-  for (const e of haus.etagen) {
-    const rooms = raeumeVon(L, m, e);
-    if (!rooms.length) continue;
-    const zahl = (f) => rooms.filter((r) => f.areas.some((a) => a.id === r.area)).length;
-    const hf = [...frei].filter((f) => zahl(f)).sort((a, b) => zahl(b) - zahl(a))[0];
-    if (hf) frei.delete(hf);
+  const list = [], etagen = haus.etagen.map((e) => ({ e, rooms: raeumeVon(L, m, e) })).filter((x) => x.rooms.length);
+  // Beste Paare zuerst: ein Bereich auf mehreren Etagen (Treppenhaus) nimmt sonst einer anderen Etage ihren Platz weg
+  const paare = etagen.flatMap(({ e, rooms }) => m.floors.map((f) => ({ e, f, n: rooms.filter((r) => f.areas.some((a) => a.id === r.area)).length })))
+    .filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const zu = new Map(), belegt = new Set();
+  for (const { e, f } of paare) if (!zu.has(e) && !belegt.has(f)) { zu.set(e, f); belegt.add(f); }
+  for (const { e, rooms } of etagen) {
+    const hf = zu.get(e);
     const teile = gez.map((x) => uebertrage(x.c, rooms, e)).filter(Boolean), items = teile.flatMap((t) => t.items);
     rooms.forEach((r) => { r.lab = freiesSchild(r, items, e.w); });
     list.push({
