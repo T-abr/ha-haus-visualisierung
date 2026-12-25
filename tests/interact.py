@@ -2168,6 +2168,7 @@ def design_uebersicht_licht():
     pg.locator(f"{P} .dpmodi [data-mode=urlaub]").click(); pg.wait_for_timeout(400)
     if pg.locator(f"{P} [data-act=confirm-ok]").count(): pg.locator(f"{P} [data-act=confirm-ok]").click(); pg.wait_for_timeout(300)
     check("DS: Modus im Blatt schaltet um und schließt das Blatt", ws("set_mode")[-1]["mode"] == "urlaub" and pg.locator(f"{P} .dpblatt").count() == 0 and pille.locator(".hmode").inner_text().strip() == "Urlaub")
+    pg.evaluate("sessionStorage.removeItem('hv-alarms')")  # Modus nicht an spätere Abschnitte vererben
     pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
     pg.set_viewport_size({"width": 1280, "height": 800})
 
