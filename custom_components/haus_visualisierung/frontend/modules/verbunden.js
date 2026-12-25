@@ -8,7 +8,7 @@
 
 import { DOMAIN } from "./version.js";
 import { esc, icon, instant, NAV, relTime } from "./grundlagen.js";
-import { DESIGN_TXT, DESIGNS, merkeDesign } from "./design.js";
+import { DESIGN_TXT, DESIGNS } from "./design.js";
 import { deviceDefault, deviceDefaultIsMe } from "./standard.js";
 
 const ID_KEY = "hv-client-id";
@@ -62,7 +62,6 @@ function applyClient(p, conf) {
     p._echoIsOn();
     if (echo !== !!p._echoFlag) p._echoSet(echo);
   }
-  merkeDesign(cfg.design);
   if (typeof cfg.std === "boolean" && cfg.std !== deviceDefaultIsMe(p)) deviceDefault(p, cfg.std);
   if (prev !== JSON.stringify(p._client)) {
     if (p._wallIsOn() && p._wallT) { p._wallStop(); p._wallStart(); } // geänderte Zeiten sofort
@@ -118,7 +117,7 @@ const seen = (c) => (c.online ? "verbunden" : c.last ? `zuletzt ${relTime(new Da
 
 function clientRow(h, c, me) {
   const r = roleOf(c), on = CL.open === c.id;
-  const sub = [seen(c), c.user, `${ROLE_TXT[r]}${c.role ? "" : " (am Gerät gewählt)"}`, (c.cfg || {}).design && `Design ${DESIGN_TXT[c.cfg.design]}`, akkuLevel(h, c)].filter(Boolean).map(esc).join(" · ");
+  const sub = [seen(c), c.user, `${ROLE_TXT[r]}${c.role ? "" : " (am Gerät gewählt)"}`, (c.cfg || {}).design && (c.cfg.design === "bisher" ? DESIGN_TXT.bisher : `Design ${DESIGN_TXT[c.cfg.design]}`), akkuLevel(h, c)].filter(Boolean).map(esc).join(" · ");
   return `<div class="srow walldev cl${c.online ? " on" : ""}" data-cl-row="${esc(c.id)}"><span class="lbl">${icon(ROLE_ICON[r])} ${esc(c.name || "Gerät")}${c.id === me ? " <b>· dieses Gerät</b>" : ""}<small class="st">${sub}</small></span>
     <button class="pbtn${on ? " primary" : ""}" data-act="s-cl-edit" data-cl="${esc(c.id)}">${icon(on ? "mdi:chevron-up" : "mdi:pencil")}${on ? "Schließen" : "Bearbeiten"}</button></div>${on ? clientEditor(h, c) : ""}`;
 }
@@ -135,7 +134,7 @@ function clientEditor(h, c) {
     <div class="srow"><span class="lbl">Rolle<small>Vorgabe gewinnt gegen die Wahl am Gerät und <code>?wandpanel=</code> / <code>?echo=</code></small></span><select class="inp" data-clf="role">
       ${opt("", `Am Gerät gewählt (${local})`, c.role || "")}${Object.entries(ROLE_TXT).map(([k, t]) => opt(k, t, c.role || "")).join("")}</select></div>
     <div class="srow"><span class="lbl">Startseite</span><select class="inp" data-clf="start">${opt("", "Wie für alle", C.start || "")}${VIEWS.map(([k, t]) => opt(k, t, OLD_START[C.start] || C.start || "")).join("")}</select></div>
-    <div class="srow"><span class="lbl">Design<small>„3D-Haus“ braucht ein Hauspaket (Haus → Hauspaket), ohne gilt „Dunkel“</small></span><select class="inp" data-clf="design">${DESIGNS.map(([k, t]) => opt(k, t, C.design || "")).join("")}</select></div>
+    <div class="srow"><span class="lbl">Design<small>„3D-Haus“ braucht ein Hauspaket (Haus → Hauspaket), ohne gilt „Dunkel“</small></span><select class="inp" data-clf="design">${opt("", "Standard (3D-Haus, Echo Show: Dunkel)", C.design || "")}${DESIGNS.map(([k, t]) => opt(k, t, C.design || "")).join("")}</select></div>
     <div class="srow"><span class="lbl">Beim Öffnen von Home Assistant<small>Standard-Dashboard dieses Browsers; Profil und Vorgabe für alle gehen vor</small></span><select class="inp" data-clf="std">
       ${opt("", "Nicht festlegen", std)}${opt("1", "Haus Visualisierung", std)}${opt("0", "Übersicht", std)}</select></div>
     <div class="fl-title">Als Wandpanel (leer = wie für alle Wandpanels)</div>

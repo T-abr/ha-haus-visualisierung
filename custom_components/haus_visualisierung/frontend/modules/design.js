@@ -1,9 +1,10 @@
-/* Haus Visualisierung – Design je Gerät: bisheriges Design (Standard), „3D-Haus“ oder „Dunkel“.
- * Die Wahl liegt beim Gerät (cfg.design in clients.py, Einstellungen → Darstellung → Design bzw. Verbundene Geräte) und
- * wird im Browser gemerkt (localStorage „hv-design“), damit das Panel gleich im richtigen Design startet.
+/* Haus Visualisierung – Design je Gerät: „3D-Haus“, „Dunkel“ oder das bisherige Design („bisher“).
+ * Die Wahl liegt beim Gerät (cfg.design in clients.py, Einstellungen → Darstellung → Design bzw. Verbundene Geräte). Ohne
+ * Wahl gilt der Standard: „3D-Haus“, auf dem Echo Show „Dunkel“. Das geltende Design wird im Browser gemerkt
+ * (localStorage „hv-design“), damit das Panel gleich richtig startet.
  * „3D-Haus“ braucht ein Hauspaket (hauspaket.js); ohne Paket gilt „Dunkel“.
  * Umgesetzt wird es über das Attribut data-design am Panel: Hier werden die Farbvariablen aus stile.js (--hv-…) neu
- * belegt und Karten, Knöpfe, Felder und Navigation angepasst. Ohne neues Design lädt davon nichts.
+ * belegt und Karten, Knöpfe, Felder und Navigation angepasst. Im bisherigen Design lädt davon nichts.
  * Aussehen der übrigen Seiten (Raum, Musik, Kalender, Schoner …): design-weitere.js.
  * Reihenfolge: DESIGN_CSS steht im Panel hinter STYLES und den Stilen der Module. */
 
@@ -15,22 +16,23 @@ import { defCss, useCss } from "./stile.js";
 import { WEITERE_CSS } from "./design-weitere.js";
 
 const MERK = "hv-design";
-const DESIGNS = [["", "Bisheriges Design", "mdi:view-dashboard"], ["haus3d", "3D-Haus", "mdi:home-modern"], ["dunkel", "Dunkel", "mdi:weather-night"]];
+const DESIGNS = [["haus3d", "3D-Haus", "mdi:home-modern"], ["dunkel", "Dunkel", "mdi:weather-night"], ["bisher", "Bisheriges Design", "mdi:view-dashboard"]];
 const DESIGN_TXT = Object.fromEntries(DESIGNS.map(([k, t]) => [k, t]));
-const NEU = DESIGNS.map(([k]) => k).filter(Boolean);
 
 function gemerkt() {
-  try { const d = localStorage.getItem(MERK); return NEU.includes(d) ? d : ""; } catch (err) { return ""; }
+  try { const d = localStorage.getItem(MERK); return d in DESIGN_TXT ? d : ""; } catch (err) { return ""; }
 }
-/** Vorgabe für den nächsten Start merken (verbunden.js, sobald das Abo die Vorgaben liefert). */
-function merkeDesign(d) {
-  try { if (NEU.includes(d)) localStorage.setItem(MERK, d); else localStorage.removeItem(MERK); } catch (err) { /* privater Modus */ }
+function merke(d) {
+  try { if (gemerkt() !== d) localStorage.setItem(MERK, d); } catch (err) { /* privater Modus */ }
 }
-/** Gewähltes Design dieses Geräts: Vorgabe aus dem Abo, davor der gemerkte Stand. */
-const designWahl = (p) => { const d = p._client ? (p._client.cfg || {}).design : gemerkt(); return NEU.includes(d) ? d : ""; };
-/** Design, das gerade gilt. Solange die Einstellungen noch nicht da sind (_serverVersion fehlt), zählt die Wahl. */
+/** Gewähltes Design dieses Geräts (Vorgabe aus dem Abo), "" = keine Wahl. */
+const designWahl = (p) => { const d = ((p._client || {}).cfg || {}).design; return d in DESIGN_TXT ? d : ""; };
+/** Vorgaben des Geräts und Einstellungen sind da, das Design steht fest. */
+const bekannt = (p) => !!(p._client && p._serverVersion);
+/** Design, das gerade gilt, "" = bisheriges. Bis die Vorgaben da sind, zählt der gemerkte Stand. */
 function designOf(p) {
-  const d = designWahl(p);
+  const d = designWahl(p) || (bekannt(p) ? (p._echoIsOn() ? "dunkel" : "haus3d") : gemerkt() || "dunkel");
+  if (d === "bisher") return "";
   return d === "haus3d" && p._serverVersion && !paketDa(p._layout) ? "dunkel" : d;
 }
 
@@ -46,6 +48,7 @@ function ladeSchrift() {
 /** Beim Aufbau des Panels: Attribut setzen, Schrift und Paket laden; liefert den <style>-Block (leer im bisherigen Design). */
 function designAnwenden(p) {
   const d = designOf(p);
+  if (bekannt(p)) merke(d || "bisher");
   if (d) p.dataset.design = d; else delete p.dataset.design;
   // Fehlt das Paket auf dem Server, stellt sich erst beim Laden heraus: dann mit „Dunkel“ neu aufbauen
   if (d === "haus3d") paketLaden(p._hass, p._layout).then(() => { if (designOf(p) !== d) { p._dirty = true; p._schedule(); } });
@@ -95,7 +98,8 @@ ${N} .app .rail .nav>span,${N} .app .rail.many .nav.active>span{display:none}
 ${N} .app .rail .nav ha-icon{--mdc-icon-size:25px}
 ${N} .app .rail .nav:hover{background:var(--hv-surface-2)}
 ${N} .app .rail .nav.active,${N} .app:not(.narrow) .rail .nend.active{background:var(--dz-an);color:var(--dz-an-text)}${N} .app .rail .nav.active ha-icon{color:inherit}
-${N} .app:not(.narrow) .rail .nend{position:static;background:none}
+${D3} .app:not(.narrow) .rail .nend{position:static;background:none}
+${DD} .app:not(.narrow) .rail .nend:not(.active){background:var(--dz-bg)}
 /* … 3D-Haus: schwebende Leiste unten links */
 ${D3} .app:not(.narrow) .rail{position:absolute;left:28px;bottom:22px;width:auto;max-width:calc(100% - 56px);height:auto;flex-direction:row;gap:2px;padding:6px;border:0;border-radius:99px;overflow:auto hidden;
   background:rgba(20,21,38,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),0 18px 50px rgba(5,6,18,.35)}
@@ -128,7 +132,7 @@ const STIL = defCss("design-wahl", `
 .dzk.on{border-color:var(--hv-accent)}
 .dzk i{position:relative;display:block;height:84px;border-radius:12px;overflow:hidden}
 .dzk i::before,.dzk i::after{content:"";position:absolute}
-.dzk .d-{background:linear-gradient(160deg,#1c2a47,#111a2c 50%,#0a0e17)}.dzk .d-::before{left:0;top:0;bottom:0;width:12px;background:rgba(8,12,20,.8)}.dzk .d-::after{left:22px;right:10px;top:14px;bottom:14px;border-radius:7px;background:rgba(255,255,255,.12)}
+.dzk .d-bisher{background:linear-gradient(160deg,#1c2a47,#111a2c 50%,#0a0e17)}.dzk .d-bisher::before{left:0;top:0;bottom:0;width:12px;background:rgba(8,12,20,.8)}.dzk .d-bisher::after{left:22px;right:10px;top:14px;bottom:14px;border-radius:7px;background:rgba(255,255,255,.12)}
 .dzk .d-haus3d{background:linear-gradient(#333A66,#1B1F3A 48%,#12142A)}.dzk .d-haus3d::before{left:10px;bottom:9px;width:44%;height:12px;border-radius:9px;background:rgba(255,255,255,.3)}.dzk .d-haus3d::after{right:10px;top:12px;bottom:12px;width:32%;border-radius:10px;background:rgba(20,21,38,.65)}
 .dzk .d-dunkel{background:#0B0C10}.dzk .d-dunkel::before{left:7px;top:24px;bottom:24px;width:7px;border-radius:5px;background:#fff}.dzk .d-dunkel::after{left:22px;right:10px;top:12px;bottom:12px;border-radius:10px;background:#1F222A}
 .dzk span{display:flex;align-items:center;gap:7px;min-width:0}.dzk ha-icon{--mdc-icon-size:18px;color:var(--hv-dim)}
@@ -138,11 +142,12 @@ const STIL = defCss("design-wahl", `
 
 function designHTML(p) {
   useCss(STIL);
-  const w = designWahl(p), ohne = w === "haus3d" && !paketDa(p._layout);
+  const wahl = designWahl(p), w = wahl || designOf(p) || "bisher", ohne = w === "haus3d" && !paketDa(p._layout);
   return `<div class="set glass"><h2>${icon("mdi:palette-swatch-outline")}Design ${instant("sofort, ohne Speichern")}</h2>
-    <p class="hint">Gilt nur für dieses Gerät. Übersicht, Licht, Klima, Energie und Sicherheit sind neu aufgebaut, die bisherigen Karten stehen darunter. Alle übrigen Seiten behalten ihren Aufbau im neuen Aussehen. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
+    <p class="hint">Gilt nur für dieses Gerät. Ohne eigene Wahl zeigt es „3D-Haus“, sobald ein Hauspaket hochgeladen ist, sonst „Dunkel“ (Echo Show immer „Dunkel“). Übersicht, Licht, Klima, Energie und Sicherheit sind neu aufgebaut, die bisherigen Karten stehen darunter. Alle übrigen Seiten behalten ihren Aufbau im neuen Aussehen. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
     <div class="dzw" role="group" aria-label="Design auf diesem Gerät">${DESIGNS.map(([k, t, i]) => `<button class="dzk${w === k ? " on" : ""}" data-act="s-cl-design" data-v="${k}" aria-pressed="${w === k}"><i class="d-${k}"></i><span>${icon(i)}${esc(t)}</span></button>`).join("")}</div>
     ${ohne ? `<div class="srow"><span class="lbl">Noch kein Hauspaket<small class="st">Bis dahin zeigt dieses Gerät „Dunkel“.</small></span><button class="pbtn" data-act="go" data-to="einstellungen/hauspaket">${icon("mdi:upload")}Hauspaket hochladen</button></div>` : ""}
+    ${wahl ? `<div class="srow"><span class="lbl">Für dieses Gerät gewählt<small class="st">${esc(DESIGN_TXT[wahl])}</small></span><button class="pbtn" data-act="s-cl-design" data-v="">${icon("mdi:restore")}Standard verwenden</button></div>` : ""}
     <div class="fl-title">Neue Regler zum Ausprobieren (schaltet nichts)</div>
     <div class="dzv" data-u="regler">${dialHTML({ id: "demo-soll", v: 21.5, lo: 16, hi: 26, step: 0.5, name: "Solltemperatur", sub: "ist 21,3°" })}
       ${saeuleHTML({ id: "demo-licht", v: 70, name: "Wohnen", icon: "mdi:sofa" })}${saeuleHTML({ id: "demo-licht2", v: 0, name: "Küche", icon: "mdi:stove" })}
@@ -152,4 +157,4 @@ function designHTML(p) {
 /** Vorschau verdrahten: Die Regler folgen dem Finger, geschaltet wird nichts. */
 const updateRegler = (el) => reglerDemo(el);
 
-export { DESIGN_TXT, designAnwenden, designHTML, designOf, DESIGNS, merkeDesign, updateRegler };
+export { DESIGN_TXT, designAnwenden, designHTML, designOf, DESIGNS, updateRegler };

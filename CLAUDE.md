@@ -136,7 +136,8 @@ Frontend (`frontend/`):
 - Stile: `stile.js` nur Gemeinsames (Rahmen, Navigation, Kacheln, Räume, Übersicht, Warnungen, Handy). CSS einer Seite oder
   Karte steht im Modul selbst (`const STIL = defCss("<modul>", …)`) und kommt erst per `useCss(STIL)` in Funktionen, die
   HTML bauen, in die Seite (bleibt danach drin). Neue Klassen, die nur ein Modul nutzt, dorthin, nicht in `stile.js`.
-- Design je Gerät: `design.js` (`cfg.design` in `clients.py`: fehlt = bisher, `haus3d`, `dunkel`; Attribut `data-design` am Panel, CSS nur dann
+- Design je Gerät: `design.js` (`cfg.design` in `clients.py`: fehlt = Standard: `haus3d` mit Hauspaket, sonst `dunkel`, Echo Show immer `dunkel`;
+  wählbar `haus3d`, `dunkel`, `bisher`; Attribut `data-design` am Panel, CSS nur dann
   geladen, Variablen `--hv-*` überschrieben; `haus3d` ohne Paket → `dunkel`), `regler.js` (Drehregler, Lichtsäule, Ring), Schrift Geist in
   `frontend/schrift/`. Neues Aussehen dorthin, das bisherige Design bleibt unverändert.
   Seiten im neuen Aufbau: `design-seiten.js` (Übersicht, Licht: bildschirmfüllend, darunter die bisherige Seite; eigene Bindungen `DZ_UPD`) und
@@ -149,7 +150,7 @@ Frontend (`frontend/`):
   der Einstellungen nur bei Änderungen: nach jeder Änderung ohne Neuaufbau `markDirty` aufrufen.
 
 Tests: `tests/backend/` (pytest mit echter HA-Instanz), `tests/interact.py` (Playwright gegen `tests/harness/`
-mit `mock-hass.js`/`mock-alerts.js`), `tests/perf/`. CI: `.github/workflows/tests.yml` prüft immer alles,
+mit `mock-hass.js`/`mock-alerts.js`; Testaufbau zeigt das bisherige Design, `?neu` den echten Standard), `tests/perf/`. CI: `.github/workflows/tests.yml` prüft immer alles,
 auf `main` nur, wenn derselbe Code nicht schon am Pull Request grün war (`.github/lauf_noetig.sh`).
 
 ## Tests

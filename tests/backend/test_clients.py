@@ -22,7 +22,7 @@ def test_namensvorschlag_und_vorgaben() -> None:
                                        "fullscreen": False}}) == {
         "start": "klima", "std": True, "wallpanel": {"saver_min": 240, "night_dim": False, "wake_entity": "binary_sensor.flur"}}
     assert sanitize_cfg({"start": "einstellungen", "std": "ja", "wallpanel": {"wake_entity": "kein entity"}}) == {}
-    assert sanitize_cfg({"design": "dunkel"}) == {"design": "dunkel"} and sanitize_cfg({"design": "bunt"}) == {}
+    assert all(sanitize_cfg({"design": d}) == {"design": d} for d in ("haus3d", "dunkel", "bisher")) and sanitize_cfg({"design": "bunt"}) == {}
 
 
 async def test_anmelden_vorgaben_und_admin(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:

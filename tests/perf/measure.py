@@ -1,5 +1,7 @@
 """Performance-Messung der Haus Visualisierung (python3 tests/perf/measure.py).
 
+Gemessen wird das Design, das ein Gerät ohne eigene Wahl zeigt (?neu: ohne Hauspaket „Dunkel“).
+
 Messaufbau: 4 Etagen × 6 Räume, je Raum 6 Lichter, 2 Rollos, Thermostat, Temperatur,
 Feuchte, Fensterkontakt, Bewegungsmelder, Batterie (≈ 400 Entitäten) plus 300 fremde
 Sensoren. Alle 250 ms ändert sich ein Zustand – abwechselnd ein fremder Sensor und
@@ -57,7 +59,7 @@ JS_BUILD = """() => { const p = window.__panel, a = [];
 
 def page(b, origin: str, view: str):
     pg = b.new_page(viewport={"width": 1440, "height": 1000})
-    pg.goto(f"{origin}/index.html?big" + (f"&{view}" if view.startswith("ov=") else f"&view={view}" if view else ""))
+    pg.goto(f"{origin}/index.html?big&neu" + (f"&{view}" if view.startswith("ov=") else f"&view={view}" if view else ""))
     pg.wait_for_timeout(800)
     return pg
 
