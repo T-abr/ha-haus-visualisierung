@@ -40,6 +40,14 @@ def test_vorgabe() -> None:
     assert sanitize({})["hausbau"] == default_hausbau()
 
 
+def test_paket_nur_vollstaendig():
+    # Kennung und Fingerabdruck gehören zusammen; Halbes oder Falsches fällt weg
+    gut = {"id": "0123456789ab", "stand": "89abcdef"}
+    assert sanitize_hausbau({"paket": {**gut, "x": 1}})["paket"] == gut
+    for schlecht in ({"id": gut["id"]}, {**gut, "stand": "../x"}, {**gut, "id": 5}, "x", None):
+        assert sanitize_hausbau({"paket": schlecht})["paket"] == {"id": "", "stand": ""}
+
+
 def test_pruefen() -> None:
     """Bekanntes bleibt, Unbekanntes fliegt raus, Zahlen werden begrenzt."""
     roh = {

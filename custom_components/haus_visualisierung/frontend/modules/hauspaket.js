@@ -147,15 +147,29 @@ function hauspaketHTML(p, D) {
 /** Seite neu aufbauen, ohne dass es als ungespeicherte Änderung zählt (wie _rerenderSettings) */
 const neuZeichnen = (p) => { p._dirty = true; p._flush(); };
 
+/** ZIP an das Backend schicken, das sie prüft; Antwort { id, haus } */
+async function sende(p, datei) {
+  if (datei.size > MAX_MB * 1024 * 1024) throw new Error(`Paket zu groß (höchstens ${MAX_MB} MB)`);
+  const r = await p._hass.fetchWithAuth(URL_UPLOAD, { method: "POST", body: datei, headers: { "Content-Type": "application/zip" } });
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(res.message || `Fehler ${r.status}`);
+  haeuser.set(res.id, res.haus);
+  return res;
+}
+/** Paket aus dem Hausbaukasten in den Entwurf übernehmen; die Bereiche der Räume stehen schon fest. Antwort: Kennung oder "" (Einstellungen verlassen) */
+async function eigenesPaket(p, zip, raeume) {
+  const res = await sende(p, zip), alt = (p._draft || {}).hauspaket || {};
+  if (!p._draft) return "";
+  p._draft.hauspaket = { id: res.id, raeume: { ...raeume }, autos: alt.autos || {}, rollos: alt.rollos || {} };
+  S.etage = ""; S.an.clear();
+  return res.id;
+}
+
 async function hochladen(p, el, datei) {
   const st = el.querySelector(".hpst"), alt = st.textContent;
   try {
-    if (datei.size > MAX_MB * 1024 * 1024) throw new Error(`Paket zu groß (höchstens ${MAX_MB} MB)`);
     st.textContent = "Lade hoch und prüfe …";
-    const r = await p._hass.fetchWithAuth(URL_UPLOAD, { method: "POST", body: datei, headers: { "Content-Type": "application/zip" } });
-    const res = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(res.message || `Fehler ${r.status}`);
-    haeuser.set(res.id, res.haus);
+    const res = await sende(p, datei);
     // Einstellungen inzwischen verlassen: nichts übernehmen, das Paket räumt das Backend wieder ab
     if (!p._draft) return;
     p._draft.hauspaket = { id: res.id, raeume: ordneZu(res.haus, areasOf(p._hass), (p._draft.hauspaket || {}).raeume), autos: (p._draft.hauspaket || {}).autos || {}, rollos: (p._draft.hauspaket || {}).rollos || {} };
@@ -208,4 +222,4 @@ function mountHauspaket(el, p) {
   });
 }
 
-export { bildZu, hauspaketHTML, mountHauspaket, ordneZu, paketBild, paketDa, paketHaus, paketLaden, raumBereich };
+export { bildZu, eigenesPaket, hauspaketHTML, mountHauspaket, ordneZu, paketBild, paketDa, paketHaus, paketLaden, raumBereich };

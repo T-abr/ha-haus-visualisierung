@@ -1,0 +1,5 @@
+three-gpu-pathtracer 0.0.24, three-mesh-bvh 0.9.1, Pass.js aus three 0.180.0 (npm, alle MIT-Lizenz)
+Letzte Fassung mit WebGL 2; ab 0.0.25 nur noch WebGPU, das es nur über https gibt.
+Mit esbuild 0.25.12 zu einer Datei zusammengefasst, weil Browser „from "three"“ nicht auflösen. Eingang:
+  export { WebGLPathTracer } from "three-gpu-pathtracer"; export { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+Optionen: --bundle --minify --format=esm --target=esnext --charset=utf8 --legal-comments=none, „three“ extern als ../three/three.module.min.js.

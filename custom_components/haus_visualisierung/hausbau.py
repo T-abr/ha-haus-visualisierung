@@ -18,7 +18,8 @@ autos [{id, name, typ, farbe, x, y, r}], umgebung {strasse (Seite im Plan), weg,
 blick {az, el, d, x, y, z} (Blickwinkel des Hausbilds), fotos [{img, w, h, pts {<Punkt>: [x, y]}, cam [7 Werte]}],
 innen {blick {az, el} (für alle Etagenbilder), etagen {<Etage>: {<Raum>: {art, boden, moebel [{k: MOEBEL, x, y, b, t, r}]}}}}}. Unter ``innen`` steht nur,
 was von der Automatik im Panel abweicht; ohne ``moebel`` richtet es den Raum nach seiner Art ein. <Raum> ist der Bereich oder ``frei<n>`` für
-eine nicht gezeichnete Fläche. Türbreiten und Treppen stehen im Grundriss (``doors``).
+eine nicht gezeichnete Fläche. paket {id, stand}: das zuletzt aus dem Baukasten gerechnete Hauspaket (Kennung wie im Layout
+``hauspaket``) und der Fingerabdruck des Hauses dazu, damit das Panel erkennt, ob die Bilder noch passen. Türbreiten und Treppen stehen im Grundriss (``doors``).
 """
 
 from __future__ import annotations
@@ -49,6 +50,8 @@ FOTO_UPLOAD_URL = f"/api/{DOMAIN}/hausfoto_upload"
 MAX_FOTOS, MAX_TEILE, MAX_PV, MAX_ANBAUTEN, MAX_AUTOS = 4, 40, 8, 8, 6
 HEX_RE = re.compile(r"#[0-9a-fA-F]{6}")
 ID_RE = re.compile(r"[a-z0-9_]{1,40}")
+PAKET_RE = re.compile(r"[0-9a-f]{12}")
+ABDRUCK_RE = re.compile(r"[0-9a-f]{8}")
 PUNKT_RE = re.compile(r"[a-z]{1,8}[0-9]{1,2}")
 FARBEN = {"fassade": "#e9e4d8", "dach": "#8c3f2c", "rahmen": "#f2f2ef", "tuer": "#6b4a32", "tor": "#d9dadb", "sockel": "#a9a8a3"}
 FASSADEN = ("putz", "klinker", "holz")
@@ -79,7 +82,7 @@ def default_hausbau() -> dict:
     return {"neigung": 0, "pult_um": False, "traufe": 0, "ueberstand": 0.5, "sockel": 0.3, "wand": 0.36, "rechteck": False,
             "farben": dict(FARBEN), "fassade": FASSADEN[0], "eindeckung": EINDECKUNGEN[0], "teile": [], "pv": [], "anbauten": [], "autos": [],
             "umgebung": {"strasse": SEITEN[0], **{k: True for k in SCHALTER}}, "blick": {}, "fotos": [],
-            "innen": {"blick": {}, "etagen": {}}}
+            "innen": {"blick": {}, "etagen": {}}, "paket": {"id": "", "stand": ""}}
 
 
 def _zahl(v: Any, lo: float, hi: float, default: float, stellen: int = 2) -> float:
@@ -159,6 +162,9 @@ def sanitize_hausbau(raw: Any) -> dict:
             foto["cam"] = [round(min(max(float(v), -500), 500), 5) for v in cam]
         out["fotos"].append(foto)
     out["innen"] = _innen(raw.get("innen"))
+    pk = raw.get("paket") if isinstance(raw.get("paket"), dict) else {}
+    if all(isinstance(pk.get(k), str) and r.fullmatch(pk[k]) for k, r in (("id", PAKET_RE), ("stand", ABDRUCK_RE))):
+        out["paket"] = {"id": pk["id"], "stand": pk["stand"]}
     return out
 
 
