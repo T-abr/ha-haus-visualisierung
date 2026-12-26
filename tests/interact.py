@@ -2099,6 +2099,8 @@ def design_uebersicht_licht():
     check("DS: ohne passendes Bild das ähnlichste", wetter("snowy", 30) == (bedeckt[0], "ws,ws ws2") and wetter("rainy", -20) == (nacht, "wr"))
     morgen = wetter("sunny", 5, 120)
     check("DS: Morgenbild nur vormittags bei klarem Himmel", morgen[0] not in (tag, abend, nacht, "") and wetter("sunny", 5, 240) == (tag, "") and wetter("cloudy", 5, 120)[0] == bedeckt[0])
+    wetter("rainy", 30)
+    check("DS: Regen ruht hinter dem Bildschirmschoner", pg.evaluate(f"(() => {{ const a = {R}.querySelector('.app'), s = () => getComputedStyle({R}.querySelector('.dzw > .wr')).animationPlayState, v = s(); a.classList.add('still'); const n = s(); a.classList.remove('still'); return [v, n].join(); }})()") == "running,paused")
     wetter("partlycloudy", -20)
     k = pg.locator(f"{P} .dzst .dzr[data-area=kuche]")
     check("DS: Raumschild zeigt Temperatur und Licht, Fenster leuchtet", "21,8°" in k.inner_text() and "an" in k.get_attribute("class").split() and deck("kueche") > 0.9)
