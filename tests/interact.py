@@ -5020,6 +5020,15 @@ def alarmanlage():
     pg.wait_for_timeout(1300)
     t2 = bar.locator(".ancd").inner_text() if bar.count() else ""
     check("AN: Banner „Wird scharf“ zählt herunter", bar.count() == 1 and "Abwesend" in bar.inner_text() and t1 != t2 and t2.endswith(" s"))
+    # Handy: HA rückt das Panel unter die Statusleiste ein, das Banner muss mit
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.evaluate(f"(() => {{ const b = {PP}.parentElement; b.style.paddingTop = '59px'; {PP}._updateNarrow(); }})()"); pg.wait_for_timeout(200)
+    r = bar.bounding_box()
+    check("AN: Banner am Handy unter der Statusleiste und ganz im Bild", r["y"] >= 59 and r["y"] < 90 and r["x"] >= 0 and r["x"] + r["width"] <= 390)
+    teile = bar.evaluate("(e) => { const q = e.getBoundingClientRect(); return [...e.querySelectorAll('.ancd,.pbtn,.ant b')].every((c) => { const r = c.getBoundingClientRect(); return r.width && r.left >= q.left && r.right <= q.right && c.scrollWidth <= c.clientWidth + 1; }); }")
+    check("AN: Banner am Handy zeigt Text, Sekunden und Knöpfe vollständig", teile)
+    pg.evaluate(f"(() => {{ {PP}.parentElement.style.paddingTop = ''; {PP}._updateNarrow(); }})()")
+    pg.set_viewport_size({"width": 1440, "height": 1000}); pg.wait_for_timeout(200)
     bar.locator("[data-action=sofort]").click(); pg.wait_for_timeout(300)
     check("AN: Sofort scharf → Banner weg", pg.locator(f"{P} .anbar").count() == 0 and pg.evaluate(f"window.__api.hass.states['{AN}'].state") == "armed_away")
     # Wandpanel: Eingangsverzögerung als Vollbild, weckt den Schoner, PIN vor dem Unscharfschalten
