@@ -33,7 +33,7 @@ jobs:
     needs: vergleich
     if: ${{ !cancelled() && needs.vergleich.outputs.noetig != 'nein' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 

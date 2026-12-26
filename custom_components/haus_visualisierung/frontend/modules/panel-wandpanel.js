@@ -241,6 +241,8 @@ const WandpanelMixin = (Base) => class extends Base {
     clearTimeout(this._fotoTimer); this._fotoTimer = null;
     const s = this.shadowRoot.querySelector(".saver");
     if (s) s.remove();
+    const app = this.shadowRoot.querySelector(".app");
+    if (app) app.classList.remove("still");
   }
 
   /** Nach jedem Neuaufbau wieder einhängen (das Gerüst ersetzt den ganzen Inhalt). */
@@ -254,6 +256,8 @@ const WandpanelMixin = (Base) => class extends Base {
     // .svside bündelt Hinweise, Termine und Status (mit Fotos: Vollbild rechts unten, Rahmen als Chip-Zeile)
     d.innerHTML = `<div class="svph"></div><div class="svbox"><div class="svclock"></div><div class="svdate"></div><div class="svrow"></div><div class="svside"><div class="svhint"></div><div class="svcal"></div><div class="svstat"></div></div><div class="svcap"></div></div>`;
     this.shadowRoot.appendChild(d);
+    const app = this.shadowRoot.querySelector(".app");
+    if (app) app.classList.add("still");  // verdeckte Seite: Animationen ruhen (stile.js)
     this._saverMin = null;
     this._fotoCur = null;
     this._saverUpdate((Date.now() - (this._wallActive || Date.now())) / 60000, true);
