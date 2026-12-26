@@ -5,7 +5,7 @@
  * Lichtsäulen beider neuen Designs. */
 
 import { esc, icon, isOn, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
-import { bildZu, paketBild, paketHaus, raumBereich } from "./hauspaket.js";
+import { bildZu, paketBild, paketBildDa, paketHaus, paketId, raumBereich } from "./hauspaket.js";
 import { lichtRest, rolloEbenen, rolloTippHTML, rolloWatch, updateRollos } from "./rollos.js";
 import { homeLoc, sunPos } from "./wetter.js";
 import { ALARMS } from "./warnungen.js";
@@ -152,13 +152,34 @@ function setzeBild(p, img, name) {
   paketBild(p._hass, p._layout, name).then((u) => { if (img._name === name) { img.src = u; img.classList.add("da"); } })
     .catch((err) => { if (img._name === name) img._name = ""; console.warn("Haus Visualisierung:", err); });
 }
+/* Neuaufbau derselben Seite (z. B. Termine geladen): Das Panel ersetzt sein ganzes HTML. Neue Bilder wären erst leer und
+ * blendeten dann ein, das Hintergrundbild flackerte. Deshalb ziehen die vorhandenen <img> der Bühnen in den neuen Stand um. */
+/** Bilder aller Bühnen unter root: Map Platz → <img>. Platz = Paket, Ansicht, Ebene; gleiche Plätze werden durchgezählt. */
+function buehnenBilder(root, L) {
+  const m = new Map();
+  root.querySelectorAll(".dzst img").forEach((img) => {
+    const rollo = img.closest(".dzro"), art = img.className.split(" ").filter((c) => c !== "da" && c !== "weg").join(" ");
+    const platz = [paketId(L), img.closest(".dzst").dataset.ansicht, art, img.dataset.id || "", img.dataset.bereich || "", rollo ? rollo.dataset.rollo : ""].join("|");
+    let n = 0;
+    while (m.has(`${platz}|${n}`)) n++;
+    m.set(`${platz}|${n}`, img);
+  });
+  return m;
+}
+/** Vorhandene Bilder (buehnenBilder vor dem Neuaufbau) anstelle der neuen einsetzen; den Stand führen danach die Bindungen nach. */
+function bilderUebernehmen(root, L, alt) {
+  if (alt.size) for (const [k, neu] of buehnenBilder(root, L)) if (alt.has(k)) neu.replaceWith(alt.get(k));
+}
 /** Sichtbarer Boden der Etage (Paket: `boden`) als Maske: el bekommt --boden und, sobald das Bild da ist, wirkt sie auf alle
  *  .dzboden darin; bis dahin bleiben sie leer. Ohne Bild im Paket oder bei einem Fehler entfällt die Klasse „boden“. */
 function setzeBoden(p, el, key) {
   const name = (ansicht(p._layout, key) || {}).boden;
   if (!name || el._boden === name) return;
   el._boden = name;
-  paketBild(p._hass, p._layout, name).then((u) => { el.style.setProperty("--boden", `url("${u}")`); el.classList.add("boden"); })
+  const setze = (u) => { el.style.setProperty("--boden", `url("${u}")`); el.classList.add("boden"); };
+  const da = paketBildDa(p._layout, name);
+  if (da) { setze(da); return; }  // schon geladen: gleich setzen, sonst blinkt der Boden bei jedem Neuaufbau der Seite
+  paketBild(p._hass, p._layout, name).then(setze)
     .catch((err) => { el._boden = ""; el.classList.remove("boden"); console.warn("Haus Visualisierung:", err); });
 }
 /** Zusatzbild einer Bühne (Mülltonne, leuchtender Bildschirm) zeigen oder ausblenden; wann, weiß die Seite. */
@@ -204,4 +225,4 @@ function buehneVorschau(p, areaId, pct) {
   p.shadowRoot.querySelectorAll(`.dzst .licht[data-bereich="${areaId}"]`).forEach((img) => { if (img.src) img.style.opacity = staerke(pct, img.parentNode.dataset.zeit); });
 }
 
-export { ansicht, autoStand, autoWatch, buehneHTML, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBild, setzeBoden, setzeEbene, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };
+export { ansicht, autoStand, autoWatch, bilderUebernehmen, buehneHTML, buehnenBilder, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBild, setzeBoden, setzeEbene, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };
