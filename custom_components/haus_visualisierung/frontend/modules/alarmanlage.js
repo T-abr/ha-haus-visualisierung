@@ -32,18 +32,20 @@ const STIL = defCss("alarmanlage", `
 .narrow .anbtn .anl{display:none}.narrow .anbtn{padding:0 8px}
 .anbtn.float{position:absolute;top:3px;right:48px;z-index:2}.wrap.bp:has(>.anbtn.float:not([hidden]))>.ptitle{padding-right:calc(var(--anw,160px) + 64px)}
 @keyframes anpulse{50%{opacity:.55}}
-.anbar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:16px;max-width:calc(100vw - 24px);
+/* Unter Statusleiste/Kamera des Handys bleiben: HA rückt nur das Panel ein, feste Elemente nicht */
+.anbar{position:fixed;left:50%;top:calc(max(var(--hv-top,0px),var(--safe-area-inset-top,env(safe-area-inset-top,0px))) + 10px);width:max-content;box-sizing:border-box;transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:16px;max-width:calc(100vw - 24px);
   background:rgba(40,28,10,.92);border:1px solid rgba(255,160,70,.5);box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:14px}
 .anbar.pending,.anbar.triggered{background:rgba(60,14,12,.94);border-color:var(--hv-alert)}
 .anbar>ha-icon{--mdc-icon-size:22px;color:#ffa046}.anbar.pending>ha-icon,.anbar.triggered>ha-icon{color:var(--hv-alert)}
 .anbar .ant{display:flex;flex-direction:column;min-width:0}.anbar .ant b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.anbar .ant span{font-size:12px;color:var(--hv-dim)}
-.anbar .ancd{font:700 20px/1 inherit;font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+.narrow .anbar .ant b{white-space:normal}
+.anbar .ancd{white-space:nowrap;font:700 20px/1 inherit;font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
 .anfull{position:fixed;inset:0;z-index:950;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(40,6,6,.94);padding:24px}
 .anfull>ha-icon{--mdc-icon-size:64px;color:var(--hv-alert)}.anfull .aft{font-size:28px;font-weight:700}.anfull .afs{font-size:16px;color:var(--hv-dim)}
 .anfull .ancd{font:700 96px/1 inherit;font-variant-numeric:tabular-nums}
 .anfull .pbtn.big{font-size:20px;padding:16px 28px;border-radius:18px;background:var(--hv-alert);color:#fff}
-.anbg{position:fixed;inset:0;z-index:920;display:flex;align-items:center;justify-content:center;background:rgba(5,8,14,.55);padding:16px}
-.ansheet{width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:16px;border-radius:22px}
+.anbg{position:fixed;inset:0;z-index:920;display:flex;align-items:center;justify-content:center;background:rgba(5,8,14,.55);padding:calc(max(var(--hv-top,0px),var(--safe-area-inset-top,env(safe-area-inset-top,0px))) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
+.ansheet{width:min(440px,100%);max-height:100%;box-sizing:border-box;overflow:auto;padding:16px;border-radius:22px}
 .ansheet .anhd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ansheet .anhd b{font-size:17px}.ansheet .anhd .sp{flex:1}
 .anp+.anp{margin-top:14px;padding-top:12px;border-top:1px solid var(--hv-line)}
 .anst{display:flex;align-items:center;gap:10px}.anst>ha-icon{--mdc-icon-size:30px;color:var(--hv-dim)}

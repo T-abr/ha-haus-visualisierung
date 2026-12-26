@@ -19,7 +19,7 @@ const STIL = defCss("rueckmeldung", `
 .gbtn.busy,.mini.busy,.btn.busy{opacity:.55}
 @keyframes hvbusy{from{border-color:rgba(90,160,255,.15)}to{border-color:rgba(90,160,255,.6)}}
 .toast.warn{border-color:rgba(255,107,91,.55);color:#ffd2cc}
-.offbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;
+.offbar{position:fixed;top:calc(max(var(--hv-top,0px),var(--safe-area-inset-top,env(safe-area-inset-top,0px))) + 10px);left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;
   background:rgba(60,22,20,.94);border:1px solid rgba(255,107,91,.55);color:#ffd2cc;font-size:13px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap}
 .offbar ha-icon{--mdc-icon-size:18px;color:var(--hv-alert)}
 .offbar.inl{position:static;transform:none;margin:0 0 8px;justify-content:center;box-shadow:none}
