@@ -2,6 +2,137 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 6.0.0-beta.11 – 2026-12-26
+
+### Neu
+- **Beta-Versionen:** Neue Funktionen lassen sich vorab als `X.Y.Z-beta.N` veröffentlichen. HACS zeigt sie nur, wenn
+  dort Vorabversionen eingeschaltet sind (Anleitung im README).
+- Hausbaukasten (Einstellungen → Haus): baut das eigene Haus von außen als drehbares 3D-Modell aus dem Grundriss, mit Dach, Farben,
+  Dachfenstern, Gauben, PV, Garage, Carport, Anbau, Terrassendach, Garten und Autos. Teile lassen sich antippen und ziehen.
+- Hausbaukasten: Fotos als Vorlage unter dem Modell, Blickwinkel aus gesetzten Punkten, Traufe und Neigung aus dem Foto, Farben per Pipette.
+  Die Fotos bleiben in Home Assistant.
+- Hausbaukasten: freiwillige Auswertung der Fotos durch eine KI über „AI Task“ von Home Assistant; übernommen wird nur das Ausgewählte.
+- Hausbaukasten: führt in neun Schritten vom Grundriss bis zu den fertigen Bildern, mit Haken, Hinweisen auf Offenes und „Weiter“/„Zurück“.
+- Hausbaukasten: Schritt „Bilder“ rechnet aus dem 3D-Modell im Browser alle Bilder fürs Design „3D-Haus“ (außen, Handy, jede Etage, auf
+  Wunsch jeder Raum aus der Nähe; Tag, Abend, Nacht, Licht je Raum, Autos). Drei Qualitäten mit geschätzter Dauer, anhalten und
+  weiterrechnen, Ergebnis ansehen, mit einem Tipp als Hauspaket übernehmen oder als ZIP speichern. Die Räume sind dabei schon zugeordnet.
+- Hausbaukasten: zeigt, ob das eingestellte Hauspaket noch zum Haus passt oder sich seitdem etwas geändert hat.
+- Hausbaukasten: Schritt „Etagen“ zeigt jede Etage von innen als drehbares 3D-Modell, auch den Keller: Innenwände, Fenster, Türen und
+  Treppen aus dem Grundriss, Boden und Möbel nach Raumart, Licht je Raum für den Abend.
+- Hausbaukasten: Möbel ziehen, drehen, in der Größe ändern, dazustellen oder entfernen; Raumart und Boden je Raum wählbar.
+- Hausbaukasten: Türen setzen, Breite der Innentüren, offene Durchgänge und Anschlag; Treppen gerade, zweiläufig oder als Wendeltreppe.
+- Grundriss-Editor: Werkzeug „Maße“ legt den Maßstab über eine bekannte Länge und die Raumhöhe je Etage fest; andere Etagen
+  übernehmen den Maßstab über die Außenmauern.
+- Grundriss-Editor: Werkzeug „Fenster“ setzt Fenster, Terrassentüren, Haustür und Garagentor mit Breite, Höhe und Brüstung auf die
+  Außenwände, mit Vorschlägen aus den platzierten Fensterkontakten. Beides ist die Grundlage für den geplanten Hausbaukasten.
+- 3D-Haus: Die Außenansicht folgt dem Wetter aus Home Assistant (bedeckt, Regen mit nassem Boden, Schnee) und zeigt morgens die tief stehende
+  Sonne. Regen, Schneeflocken, Nebel und Blitze bewegen sich als leichte Ebenen über dem Bild. Dafür braucht das Hauspaket die neuen Bilder
+  (`morgen`, `tag_regen` …, siehe `docs/hauspaket.md`); Pakete ohne sie sehen aus wie bisher.
+- Neues Design: Raum, Musik, Kalender, Listen, Pflege, Alarme, Automationen und Einstellungen haben im „3D-Haus“ eine eigene Ansicht mit einem
+  Bild aus dem Hauspaket. Das Licht im Raum schaltet im Bild mit, vor der Abfuhr stehen die Mülltonnen vor dem Haus, bei einem Alarm leuchtet das
+  betroffene Fenster, Automationen stehen auf einer Zeitleiste. Die bisherige Seite steht jeweils darunter.
+- Einstellungen: Suche über alle Abschnitte und gestapelte Etagen bei „Etagen & Bereiche“ (3D-Haus).
+- Pflege: Knopf, der alle schwachen Batterien auf die Einkaufsliste setzt (3D-Haus).
+- Hauspaket: neue freiwillige Angaben `nah` (Räume aus der Nähe), `kalender` mit `tonnen`, `musik` mit `effekt`, `listen` und `pflege`. Ohne sie nutzen die
+  Seiten die vorhandenen Bilder. Ein Paket mit diesen Angaben erst nach dem Update und einem Neustart von Home Assistant hochladen.
+- **Design je Gerät** (Einstellungen → Darstellung → Design, für andere Geräte unter „Verbundene Geräte“ → Bearbeiten):
+  „3D-Haus“ und „Dunkel“ mit eigener Schrift, neuen Farben, Karten und einer schwebenden Navigation, dazu Drehregler und
+  Lichtsäulen (Vorschau in den Einstellungen). Standard bleibt das bisherige Design. Die Seiten behalten vorerst ihren Aufbau.
+- **Hauspaket** (Einstellungen → Haus → Hauspaket): eigene Hausbilder mit Positionen als ZIP hochladen, Räume den
+  Bereichen zuordnen (Vorschlag nach Namen), Vorschau je Etage mit Licht. Das Paket bleibt in Home Assistant und ist nur für
+  angemeldete Benutzer abrufbar; ohne Paket zeigt „3D-Haus“ das Design „Dunkel“. Aufbau der ZIP: `docs/hauspaket.md`.
+- Neues Design: Die Seite Grundriss zeigt in „3D-Haus“ die Etagen aus dem Hauspaket, mit Tageszeit, Licht je Raum, Temperaturfarbe,
+  Symbolen, Bewegungsspur, Energiefluss, Tagesspanne und Zeitreise. Im Editor platzierte Geräte und Türen erscheinen an derselben Stelle
+  im Bild. „Alle“ zeigt am breiten Bildschirm alle Etagen nebeneinander, „Plan“ den gezeichneten Plan. Ein neues Hauspaket ist nicht nötig.
+- Neues Design: Seite „Klima“. „3D-Haus“ färbt die Räume der Etage nach der Abweichung vom Soll, ein Tipp auf den Raum stellt den
+  Drehregler um. „Dunkel“ zeigt Balken je Raum mit Solltemperatur und den Warmwasserspeicher.
+- Neues Design: Seite „Energie“. „3D-Haus“ zeigt PV, Akku, Haus und Wallbox an ihrer Stelle am Haus mit laufenden Linien, dazu Heute und
+  Strompreis. „Dunkel“ zeigt den Energiefluss und Heute je PV-Anlage mit Kosten und Grundlast.
+- Neues Design: Seite „Sicherheit“. „3D-Haus“ markiert offene Fenster und Türen direkt am Haus und zeigt das Blickfeld der Kameras; dazu
+  Alarmanlage zum Umschalten, letzte Ereignisse und Kamerabilder. „Dunkel“ zeigt Fenster und Türen als Kacheln.
+- Auf allen drei Seiten folgt darunter die bisherige Seite mit allen Karten.
+- Hauspaket: Kameras können ihr Blickfeld (`blick`) angeben.
+- Neues Design: Das 3D-Haus zeigt die Rollos am Fenster in ihrer Stellung, auf Übersicht, Beschattung, Energie und Sicherheit. Geschlossene
+  Rollos verdecken das Licht des Raums. Dafür braucht es ein Hauspaket mit Rollos (`docs/hauspaket.md`).
+- Neues Design: Die Seite Beschattung beginnt mit dem Haus, Hoch und Runter je Raum und Rollosäulen zum Ziehen; „Dunkel“ zeigt die Säulen
+  ohne Bild. Darunter stehen wie bisher alle Rollos.
+- Hauspaket: Bei Räumen mit mehreren Rollos lässt sich je Fenster das passende wählen.
+- Neues Design: Die Übersicht ist in „3D-Haus“ und „Dunkel“ neu aufgebaut. „3D-Haus“ zeigt das eigene Haus passend zu Tag, Abend und Nacht,
+  mit beleuchteten Fenstern je Raum, Autos und Raumschildern (tippen schaltet das Licht, lange tippen öffnet den Raum). „Dunkel“ zeigt
+  Energie heute, Lichtsäulen, Drehregler, Alarmanlage, Auto und Musik. Alle bisherigen Karten folgen beim Scrollen darunter.
+- Neues Design: Seite „Licht“ mit der Etage im 3D-Haus bzw. Lichtsäulen für alle Räume; darunter wie bisher jede einzelne Lampe.
+- Hauspaket: Autos aus dem Paket bekommen Ladestand und „zuhause“; sie sind dann nur zu sehen, wenn sie da sind.
+- Neues Design: Raumseite, Beschattung, Musik, Kalender, Listen, Pflege, Alarme, Automationen und Einstellungen haben in „3D-Haus“ und
+  „Dunkel“ das neue Aussehen, der Aufbau bleibt. Ebenso Bildschirmschoner, Klingel und der Alarm am Grundriss.
+- Neues Design: Große Monitore nutzen den Platz. „3D-Haus“ zeigt bei Licht, Klima und Energie rechts zwei Spalten mit Karten, auf der
+  Übersicht Drehregler, Alarmanlage, Auto und Musik neben dem Haus und bei Sicherheit bis zu vier Kameras. „Dunkel“ zeigt auf der
+  Übersicht rechts zwei Spalten.
+- Neues Design: Die Übersicht zeigt Personen und Hausmodus in der Kopfzeile, am Handy als zwei Felder unter dem Haus. Antippen öffnet
+  „Wer ist da?“ mit dem Stand je Person und den vier Modi zum Umschalten.
+
+### Behoben
+- 3D-Haus: Das Hintergrundbild blendet nicht mehr neu ein, wenn Daten nachgeladen werden, z. B. die Termine auf der Kalenderseite.
+  Gilt für alle Seiten mit Bild aus dem Hauspaket, auch für Licht, Rollos, Autos und die Bodenfarben.
+- Neues Design: Die Balken der Karte „Räume“ auf der Klimaseite liefen ineinander, sobald in derselben Sitzung die Einstellungen offen
+  waren (3D-Haus und Dunkel). Zu lange Raumnamen enden jetzt mit „…“ statt hart abgeschnitten, und die Namensspalte ist breiter.
+- Grundriss: Hochgeladene Bilder ab etwa 128 KB konnten abgeschnitten gespeichert werden, jetzt wird immer der ganze Inhalt gelesen.
+- Neues Design „Dunkel“: „Einstellungen“ bleibt bei niedrigem Fenster unten in der Leiste erreichbar.
+- Neues Design, Energie: Die Ladezeit der Wallbox im Strompreis erscheint und verschwindet sofort mit dem Ladeplan.
+- Neues Design am Wandpanel mit großer Schrift: Die Hauptseiten passen wieder genau auf den Bildschirm.
+- Handy und iPad: Lichtsäulen, Rollosäulen und Drehregler springen beim Ziehen nicht mehr auf den alten Wert zurück. Der Browser
+  deutete das Ziehen als Scrollen und brach es ab.
+- Handy und iPad: Die waagerechten Schieber (Lichtkachel, Szenen, Zeitreise im Grundriss) folgen dem Finger auf dem ganzen Balken.
+- Grundriss im 3D-Haus: Ein Bereich auf mehreren Etagen nimmt keiner anderen Etage mehr ihre Zuordnung zu Home Assistant weg.
+- Neues Design: Mit Alarmanlage fehlte der Hausmodus auf der Übersicht.
+- Blatt „Wer ist da?“: Namen von Zonen mit Sonderzeichen wie „&“ werden richtig angezeigt.
+
+### Geändert
+- Hauspaket: bis zu 1000 statt 400 Bilder.
+- **Das neue Design ist Standard.** Jedes Gerät ohne eigene Wahl zeigt „3D-Haus“, wenn ein Hauspaket hochgeladen ist, sonst „Dunkel“;
+  der Echo Show startet immer mit „Dunkel“. Das bisherige Design bleibt je Gerät wählbar (Einstellungen → Darstellung → Design oder
+  „Verbundene Geräte“ → Bearbeiten). Dafür muss Home Assistant nach dem Update einmal neu gestartet werden.
+
+### Verbessert
+- Neues Design: Im 3D-Haus liegen Raumfarben, Bewegungsspur und Energiefluss auf den Seiten Grundriss und Klima nur noch auf dem
+  sichtbaren Boden; stehende Wände und Möbel bleiben frei. Dafür braucht das Hauspaket je Etage das Bild `boden` (Neustart von
+  Home Assistant nach dem Update, danach das neue Paket hochladen). Ohne dieses Bild bleibt die Farbe wie bisher.
+- Neues Design: Ein Bereich lässt sich im Hauspaket mehreren Räumen zuordnen, z. B. das Treppenhaus auf jeder Etage. Sein Licht
+  geht dann auf allen Etagen gemeinsam an und aus. Gleichnamige Räume bekommen beim Hochladen automatisch denselben Bereich, und
+  eine doppelte Zuordnung bleibt beim Hochladen eines neuen Pakets erhalten.
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` gegen 5.5.0 (großes Haus, neues Design „Dunkel“): Übersicht 18–19 statt 14 ms, Licht 27 statt
+  22 ms, Klima 29 statt 24 ms, Energie 17 statt 13 ms; Raumseite und Alarme gleich. Die 3–5 ms sind der neue Seitenkopf, der auf den
+  Hauptseiten über die bisherigen Karten hinzukommt.
+- Im bisherigen Design ist der Aufbau im Rahmen der Messschwankung so schnell wie in 5.5.0. Weiterhin keine Neuaufbauten im Betrieb.
+- Animationen laufen nur noch, solange man sie sieht. In den neuen Designs zeichneten Energiefluss, Bewegungspunkte und Flammen der
+  bisherigen Seite unterhalb des Bildschirms ununterbrochen weiter, ebenso die ganze Seite hinter dem Bildschirmschoner. Das
+  entlastet vor allem Wandpanel, Handy und Echo Show, auch beim Akku.
+
+### Tests
+- Zählung der Beta-Versionen nach den vorhandenen Tags.
+- Bedienprüfung: Neuaufbau einer Seite behält die Bilder aus dem Hauspaket (Gruppe „designseiten“).
+- Bedienprüfung „hausbau“, Prüfungen für Beschreibung, Fotos und KI-Auswertung im Backend (mit dem echten „AI Task“).
+- Bedienprüfungen für die Schritte und die Bilder (Gruppe „hausbau“), Backend-Test für den Fingerabdruck des Pakets.
+- Bedienprüfungen für die Etagen im Hausbaukasten, Backend-Tests für Räume, Möbel, Türen und Treppen.
+- Bedienprüfung für Maßstab und Fenster im Editor (Gruppe „grundriss“), Prüfung der Maße im Backend.
+- Prüfungen für Bildwahl nach Wetter und Morgen sowie für die neuen Schlüssel im Hauspaket.
+- Bedienprüfung für Balkenhöhe und Raumnamen nach einem Besuch der Einstellungen (Gruppe „designseiten“).
+- Bedienprüfungen für alle acht Seiten (Gruppe „designseiten“), Backend-Tests für das Hauspaket und die Zeiten der Automationen.
+- Hauspaket (Prüfung der Beschreibung, Upload, Auslieferung, Aufräumen), Design je Gerät und Regler, großer Grundriss-Upload;
+  im Testaufbau mit einem erfundenen Beispielhaus.
+- Bedienprüfungen für den Grundriss aus dem Hauspaket (Gruppe „grundriss“).
+- Bedienprüfungen für Klima, Energie und Sicherheit im neuen Design (Gruppe „designseiten“), Blickfeld im Hauspaket.
+- Bedienprüfungen für Rollos am Haus und die Seite Beschattung im neuen Design (Gruppe „designseiten“), Hauspaket mit Rollos im Backend.
+- Bedienprüfungen und Backend-Test für das Bodenbild im Hauspaket.
+- Standard-Design je Gerät (mit und ohne Hauspaket, Echo Show, zurück zum bisherigen Design).
+- Bedienprüfungen für Übersicht und Licht im neuen Design (Gruppe „designseiten“).
+- Bedienprüfungen für die übrigen Seiten und große Monitore im neuen Design (Gruppe „designseiten“).
+- Bedienprüfungen für die Regler mit dem Finger (Gruppe „designseiten“).
+- Bedienprüfungen für einen Bereich auf zwei Etagen (Licht, Grundriss, Zuordnung).
+- Bedienprüfungen für Personen, Hausmodus und das Blatt (Gruppe „designseiten“).
+- Bedienprüfung für ruhende Animationen (Gruppe „designseiten“).
+
 ## 5.5.0 – 2026-12-24
 
 ### Behoben
