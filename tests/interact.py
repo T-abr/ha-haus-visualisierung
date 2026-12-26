@@ -2100,6 +2100,13 @@ def design_uebersicht_licht():
     b = pg.locator(f"{P} .dzst .dzr[data-area=wohnzimmer]").bounding_box()
     pg.mouse.move(b["x"] + 20, b["y"] + 20); pg.mouse.down(); pg.wait_for_timeout(700); pg.mouse.up(); pg.wait_for_timeout(400)
     check("DS: langes Tippen öffnet den Raum", pg.evaluate(f"[{PP}._view, {PP}._arg]") == ["raum", "wohnzimmer"])
+    # Bisherige Seite unterhalb des Bildschirms und verdeckt vom Bildschirmschoner: Animationen ruhen (sonst dauernd Neuzeichnen)
+    laeuft = lambda: pg.evaluate(f"(() => {{ const e = {R}.querySelector('.dzrest .efd'); return e && getComputedStyle(e).animationPlayState; }})()")
+    design("haus3d", "energie"); unten = laeuft()
+    pg.evaluate(f"{R}.querySelector('.dzrest').scrollIntoView()"); pg.wait_for_timeout(300); sicht = laeuft()
+    pg.evaluate(f"{PP}._saverShow()"); schoner = laeuft()
+    pg.evaluate(f"{PP}._saverHide()"); pg.wait_for_timeout(100)
+    check("DS: Animationen laufen nur, wo man sie sieht", [unten, sicht, schoner, laeuft()] == ["paused", "running", "paused", "running"])
     # Licht 3D-Haus
     pg.evaluate(f"{PP}._go('licht')"); pg.wait_for_timeout(500)
     check("DS: Licht zeigt die Etage, darunter alle Lampen", pg.locator(f"{P} .dzetagen .an").inner_text() == "Erdgeschoss" and "Alle Lampen" in pg.locator(f"{P} .dzrest h1").inner_text()
