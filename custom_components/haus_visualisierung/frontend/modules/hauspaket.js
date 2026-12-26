@@ -14,6 +14,7 @@ const MAX_MB = 100;
 const haeuser = new Map();   // Kennung → Beschreibung, null = auf dem Server nicht vorhanden
 const laden = new Map();     // Kennung → laufende Abfrage
 const bilder = new Map();    // „Kennung/Bild“ → Versprechen der Blob-Adresse
+const fertig = new Map();    // „Kennung/Bild“ → Blob-Adresse, sobald geladen
 
 const paketId = (L) => ((L && L.hauspaket) || {}).id || "";
 /** Paket eingestellt und nicht als fehlend bekannt */
@@ -42,15 +43,17 @@ function paketLaden(h, L) {
 function paketBild(h, L, name) {
   const id = paketId(L), key = `${id}/${name}`;
   if (!bilder.has(key)) {
-    for (const [k, v] of bilder) if (!k.startsWith(`${id}/`)) { bilder.delete(k); v.then((u) => URL.revokeObjectURL(u)).catch(() => {}); }
+    for (const [k, v] of bilder) if (!k.startsWith(`${id}/`)) { bilder.delete(k); fertig.delete(k); v.then((u) => URL.revokeObjectURL(u)).catch(() => {}); }
     const v = h.fetchWithAuth(`${URL_PAKET}/${id}/${encodeURIComponent(name)}`)
       .then((r) => { if (!r.ok) throw new Error(`Bild ${name}: Fehler ${r.status}`); return r.blob(); })
       .then((b) => URL.createObjectURL(b));
-    v.catch(() => bilder.delete(key));
+    v.then((u) => { if (bilder.get(key) === v) fertig.set(key, u); }, () => bilder.delete(key));
     bilder.set(key, v);
   }
   return bilder.get(key);
 }
+/** Adresse eines schon geladenen Bilds, sonst "" */
+const paketBildDa = (L, name) => fertig.get(`${paketId(L)}/${name}`) || "";
 /** Bildname für eine Tageszeit („tag“, „abend“, „nacht“); fehlt sie, der Abend bzw. was da ist. */
 const bildZu = (b, zeit = "abend") => (b && (b[zeit] || b.abend || b.tag || b.nacht)) || "";
 /** Bereich zu einem Raum im Paket, "" ohne Zuordnung */
@@ -222,4 +225,4 @@ function mountHauspaket(el, p) {
   });
 }
 
-export { bildZu, eigenesPaket, hauspaketHTML, mountHauspaket, ordneZu, paketBild, paketDa, paketHaus, paketLaden, raumBereich };
+export { bildZu, eigenesPaket, hauspaketHTML, mountHauspaket, ordneZu, paketBild, paketBildDa, paketDa, paketHaus, paketId, paketLaden, raumBereich };

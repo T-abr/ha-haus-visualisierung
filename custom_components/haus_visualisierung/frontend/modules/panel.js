@@ -37,6 +37,7 @@ import { energyPrefs } from "./erkennung.js";
 import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 import { designAnwenden } from "./design.js";
+import { bilderUebernehmen, buehnenBilder } from "./buehne.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
 import { rolloSeite } from "./design-rollos.js";
 import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
@@ -387,7 +388,9 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     }
 
     const old = this.shadowRoot.querySelector(".main");
-    const keepScroll = old && this._lastView === `${view}/${this._arg}` ? old.scrollTop : 0;
+    const gleich = old && this._lastView === `${view}/${this._arg}`;
+    const keepScroll = gleich ? old.scrollTop : 0;
+    const bilder = gleich ? buehnenBilder(old, L) : null;  // Bilder des 3D-Hauses behalten, sonst flackern sie
     this._lastView = `${view}/${this._arg}`;
 
     // Glocke: auf der Übersicht in der Kopfzeile, auf Raumseiten im Raumkopf (panel-ansichten.js), sonst schwebend oben rechts
@@ -405,6 +408,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
         <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap${bell ? " bp" : ""}">${view === "extern" ? "" : verNote}${bell}${anHost}${body}</div></main>
         ${nav.sheet}
       </div>`;
+    if (bilder) bilderUebernehmen(this.shadowRoot, L, bilder);
     setCssRoot(this.shadowRoot);
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;

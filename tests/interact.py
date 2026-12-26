@@ -2523,6 +2523,35 @@ def design_alltagsseiten():
     pg.set_viewport_size({"width": 1280, "height": 800})
 
 
+@gruppe("designseiten")
+def design_bilder_bleiben():
+    # ---------- 3D-Haus: Neuaufbau derselben Seite (z. B. Termine geladen) lässt die Bilder stehen, statt sie neu einzublenden ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    # Gleich nach dem Neuaufbau, noch vor dem nächsten Bild: dieselben <img>, voll sichtbar, kein Übergang
+    neu = """() => { const p = window.__panel, S = (q) => [...p.shadowRoot.querySelectorAll(q)], sicht = () => S('.dzst img').filter((i) => i.src && getComputedStyle(i).opacity > 0);
+      const vor = sicht(), stand = vor.map((i) => getComputedStyle(i).opacity), boden = S('.boden').filter((e) => e.style.getPropertyValue('--boden')).length;
+      p._dirty = true; p._flush();
+      const nach = sicht();
+      return { n: vor.length, gleich: vor.length === nach.length && vor.every((i, k) => i === nach[k] && i.isConnected && getComputedStyle(i).opacity === stand[k]),
+        grund: S('.dzst .grund').every((i) => i.src && getComputedStyle(i).opacity === '1'), laeuft: S('.dzst img').some((i) => i.getAnimations().length),
+        boden: boden === S('.boden').filter((e) => e.style.getPropertyValue('--boden')).length }; }"""
+    for v in ("overview", "licht", "klima", "energie", "sicherheit", "beschattung", "raum/wohnzimmer", "musik", "kalender", "listen", "pflege", "alarme", "automationen", "grundriss", "einstellungen/etagen-bereiche"):
+        fachseite("haus3d", v, """(() => { const a = window.__api, L = window.__panel._layout; a.set('calendar.familie', 'off', { friendly_name: 'Familie' });
+          a.set('automation.wecker', 'on', { friendly_name: 'wecker' }); a.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch']);
+          a.set('media_player.wohnzimmer_sonos', 'playing', { supported_features: 981567, volume_level: 0.4, media_title: 'Blue in Green' });
+          a.layoutCb({ layout: { ...L, termine: { ...L.termine, cals: { 'calendar.familie': 'event' } } } }); })()""")
+        e = pg.evaluate(neu)
+        check(f"DB: {v}: Neuaufbau behält die Bilder {'' if e['gleich'] and e['n'] else e}".strip(), e["n"] > 0 and e["gleich"] and e["grund"] and not e["laeuft"] and e["boden"])
+    # Der gemeldete Fall: anderer Monat, die Termine kommen erst danach
+    fachseite("haus3d", "kalender", "window.__api.set('calendar.familie', 'off', { friendly_name: 'Familie' }); (() => { const L = window.__panel._layout; window.__api.layoutCb({ layout: { ...L, termine: { ...L.termine, cals: { 'calendar.familie': 'event' } } } }); })()")
+    e = pg.evaluate("""async () => { const p = window.__panel, g = () => p.shadowRoot.querySelector('.dnh .grund'), bild = g(), n = p._stats.renders; let min = 1;
+      p.shadowRoot.querySelector('[data-act=kal-shift][data-d="1"]').click();
+      for (let i = 0; i < 40; i++) { await new Promise(requestAnimationFrame); min = Math.min(min, +getComputedStyle(g()).opacity); }
+      return { min, gleich: bild === g(), neu: p._stats.renders - n }; }""")
+    check(f"DB: Kalender: Termine nachladen lässt das Hintergrundbild stehen ({e['neu']} Neuaufbauten)", e["neu"] >= 2 and e["gleich"] and e["min"] == 1)
+    pg.evaluate("localStorage.removeItem('hv-design')")
+
+
 @gruppe("verbunden")
 def akku_schonladen():
     # ---------- Akku-Schonladen je Gerät: Akku-Sensor (Vorschlag aus dem Namen), Steckdose, Schwellen ----------
