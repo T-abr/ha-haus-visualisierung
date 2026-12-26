@@ -83,6 +83,15 @@ def test_beschreibung() -> None:
             pruefe_haus(kaputt)
 
 
+def test_bilder_morgen_und_wetter() -> None:
+    """Neben Tag, Abend und Nacht auch Morgen und Tageszeit mit Wetter; andere Schlüssel fallen weg."""
+    wand = {**HAUS["aussen"]["wand"], "bilder": {"tag": "tag.webp", "morgen": "morgen.webp", "tag_regen": "regen.webp", "nacht_schnee": "schnee.webp",
+                                                 "tag_hagel": "hagel.webp", "morgen_regen": "x.webp", "abend_bedeckt": "../boese.webp"}}
+    haus = pruefe_haus({**HAUS, "aussen": {"wand": wand}})
+    assert haus["aussen"]["wand"]["bilder"] == {"tag": "tag.webp", "morgen": "morgen.webp", "tag_regen": "regen.webp", "nacht_schnee": "schnee.webp"}
+    assert {"morgen.webp", "regen.webp", "schnee.webp"} <= bildnamen(haus) and "hagel.webp" not in bildnamen(haus)
+
+
 def test_nahansichten_tonnen_effekt() -> None:
     """Räume aus der Nähe („nah“), Tonnen als Ebenen und der Musik-Effekt; Unbekanntes fällt weg."""
     ebene = {"bilder": {"abend": "x.webp"}, "x": 1, "y": 2, "w": 30, "h": 40}

@@ -54,8 +54,13 @@ function paketBild(h, L, name) {
 }
 /** Adresse eines schon geladenen Bilds, sonst "" */
 const paketBildDa = (L, name) => fertig.get(`${paketId(L)}/${name}`) || "";
-/** Bildname für eine Tageszeit („tag“, „abend“, „nacht“); fehlt sie, der Abend bzw. was da ist. */
-const bildZu = (b, zeit = "abend") => (b && (b[zeit] || b.abend || b.tag || b.nacht)) || "";
+/** Bildname für eine Tageszeit („tag“, „morgen“, „abend“, „nacht“), auch mit Wetter („tag_regen“). Fehlt das Bild: bei Regen und Schnee
+ *  das bedeckte, dann die Tageszeit ohne Wetter, dann der Abend bzw. was da ist. */
+function bildZu(b, lage = "abend") {
+  if (!b) return "";
+  const zeit = lage.split("_")[0];
+  return b[lage] || (lage !== zeit && b[`${zeit}_bedeckt`]) || b[zeit] || b.abend || b.tag || b.nacht || "";
+}
 /** Bereich zu einem Raum im Paket, "" ohne Zuordnung */
 const raumBereich = (L, raum) => (((L && L.hauspaket) || {}).raeume || {})[raum] || "";
 

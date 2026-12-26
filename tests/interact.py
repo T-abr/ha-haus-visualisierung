@@ -2088,6 +2088,18 @@ def design_uebersicht_licht():
     pg.evaluate("window.__api.set('sun.sun', 'above_horizon', { elevation: 30 })"); pg.wait_for_timeout(300); tag = grund()
     pg.evaluate("window.__api.set('sun.sun', 'below_horizon', { elevation: -20 })"); pg.wait_for_timeout(300); nacht = grund()
     check("DS: Bild wechselt mit dem Sonnenstand", len({abend, tag, nacht}) == 3 and "" not in (abend, tag, nacht))
+    # Wetter und Morgen: eigenes Bild, darüber Regen, Schnee, Nebel und Blitze; fehlt ein Bild, das ähnlichste
+    def wetter(art, el, az=200):
+        pg.evaluate("([w, el, az]) => { window.__api.set('weather.forecast_home', w); window.__api.set('sun.sun', el > 0 ? 'above_horizon' : 'below_horizon', { elevation: el, azimuth: az }); }", [art, el, az])
+        pg.wait_for_timeout(300)
+        return grund(), pg.evaluate(f"[...{R}.querySelectorAll('.dzst .dzw > i')].filter((i) => getComputedStyle(i).display !== 'none').map((i) => i.className).join(',')")
+    regen, bedeckt, schnee = wetter("rainy", 30), wetter("cloudy", 30), wetter("snowy", -20)
+    check("DS: Bild folgt dem Wetter", len({tag, nacht, regen[0], bedeckt[0], schnee[0]}) == 5 and (regen[1], bedeckt[1], schnee[1]) == ("wr", "", "ws,ws ws2"))
+    check("DS: Nebel und Gewitter über dem trüben bzw. nassen Bild", wetter("fog", 30) == (bedeckt[0], "wn") and wetter("lightning-rainy", 30) == (regen[0], "wr,wr wr2,wb"))
+    check("DS: ohne passendes Bild das ähnlichste", wetter("snowy", 30) == (bedeckt[0], "ws,ws ws2") and wetter("rainy", -20) == (nacht, "wr"))
+    morgen = wetter("sunny", 5, 120)
+    check("DS: Morgenbild nur vormittags bei klarem Himmel", morgen[0] not in (tag, abend, nacht, "") and wetter("sunny", 5, 240) == (tag, "") and wetter("cloudy", 5, 120)[0] == bedeckt[0])
+    wetter("partlycloudy", -20)
     k = pg.locator(f"{P} .dzst .dzr[data-area=kuche]")
     check("DS: Raumschild zeigt Temperatur und Licht, Fenster leuchtet", "21,8°" in k.inner_text() and "an" in k.get_attribute("class").split() and deck("kueche") > 0.9)
     k.click(); pg.wait_for_timeout(400)
