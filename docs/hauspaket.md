@@ -2,7 +2,9 @@
 
 Das Design „3D-Haus“ zeigt fertig gerenderte Bilder deines Hauses. Sie kommen als **Hauspaket** in die Visualisierung:
 eine ZIP-Datei mit den Bildern und einer Beschreibung `haus.json`, die sagt, wo auf den Bildern die Räume, Fenster,
-Kameras usw. liegen. Hochladen unter Einstellungen → Haus → Hauspaket, danach die Räume den Bereichen zuordnen und speichern.
+Kameras usw. liegen. Am einfachsten rechnet sie der Hausbaukasten (Einstellungen → Haus → Hausbaukasten, Schritt „Bilder“) und übernimmt sie
+gleich, mit zugeordneten Räumen. Wer selbst rendert, z. B. mit Blender, lädt die ZIP hoch unter Einstellungen → Haus → Hauspaket, ordnet die
+Räume den Bereichen zu und speichert.
 Bei Räumen mit mehreren Rollos lässt sich je Fenster das passende wählen. Bei den Autos lassen sich Ladestand und „zuhause“ (z. B. `device_tracker`) wählen; ohne Angabe steht das Auto immer da.
 
 Das Paket zeigt dein echtes Haus. Es liegt nur in deinem Home Assistant (`/config/haus_visualisierung/hauspaket/`, also

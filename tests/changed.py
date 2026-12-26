@@ -77,6 +77,12 @@ GRUPPEN_FUER = {
     "modules/hausbau-innen.js": {"hausbau"},  # Hausbaukasten: Rechnung der Etagen (Wände, Türen, Treppen, Möbel)
     "modules/hausbau-moebel.js": {"hausbau"},  # Hausbaukasten: Möbel
     "modules/hausbau-etage.js": {"hausbau"},  # Hausbaukasten: 3D-Modell einer Etage
+    "modules/hausbau-ablauf.js": {"hausbau"},  # Hausbaukasten: Schritte, Bilder starten und übernehmen
+    "modules/hausbau-bilder.js": {"hausbau"},  # Hausbaukasten: Bilder und haus.json fürs Hauspaket
+    "modules/hausbau-rechner.js": {"hausbau"},  # Hausbaukasten: Lichtberechnung
+    "vendor/pathtracer/pathtracer.min.js": {"hausbau"},
+    "vendor/pathtracer/LICENSE": set(),
+    "vendor/pathtracer/VERSION.txt": set(),
     "modules/hauspaket.js": {"design", "designseiten", "grundriss"},  # Hauspaket: hochladen, zuordnen, Vorschau
     "schrift/geist-latin.woff2": {"design"},
     "schrift/LIZENZ-geist.txt": set(),
