@@ -15,7 +15,7 @@ nicht in ein öffentliches Repository oder in einen Fehlerbericht legen.
 
 `haus.json` und alle Bilder liegen nebeneinander, entweder direkt in der ZIP oder gemeinsam in einem Ordner. Bilder
 sind PNG, JPG (Endung `.jpg`) oder WebP, die Namen bestehen aus Buchstaben, Ziffern, `-` und `_`. Grenzen: ZIP 100 MB, je Bild
-12 MB, ausgepackt 150 MB, 400 Bilder. Dateien, die `haus.json` nicht nennt, werden nicht übernommen.
+12 MB, ausgepackt 150 MB, 1000 Bilder. Dateien, die `haus.json` nicht nennt, werden nicht übernommen.
 
 ```json
 {
@@ -73,6 +73,8 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `name`, `stand` | Anzeige in den Einstellungen |
 | `etagen` | mindestens eine; `bilder` ist das Grundbild ohne eingeschaltetes Licht |
 | `bilder` | ein Bild je Tageszeit `tag`, `abend`, `nacht`; mindestens eins, fehlende ersetzt der Abend bzw. ein vorhandenes. Gewählt wird nach der Höhe der Sonne: Tag über 4°, Nacht unter −8°, dazwischen Abend |
+| `bilder.morgen` | freiwillig, nur außen sinnvoll: tief stehende Sonne von der anderen Seite. Zu sehen vormittags bei klarem Himmel, solange die Sonne zwischen −3° und 8° steht |
+| `bilder.tag_regen` … | freiwillig, nur außen sinnvoll: Tageszeit und Wetter, also `tag_`, `abend_` oder `nacht_` mit `bedeckt`, `regen` (nasser Boden) oder `schnee`. Gewählt wird nach der Wetter-Entität. Fehlt ein Bild, gilt bei Regen und Schnee das bedeckte, sonst das der Tageszeit. Hat eine Ansicht solche Bilder, legt die Visualisierung fallenden Regen und Schnee, Nebel und Blitze darüber; ins Bild gehören sie nicht. Autos und Rollos nehmen dieselben Angaben |
 | `etagen[].boden` | freiwillig: Bild so groß wie das Grundbild, das nur dort deckend ist, wo der Boden zu sehen ist (nicht hinter Wänden und Möbeln). Raumfarben, Bewegungsspur und Energiefluss erscheinen dann nur dort. In Blender: Boden einfärben, alles andere als Aussparung (Holdout) rendern. Fehlt es, liegt die Farbe weich und etwas kleiner in der Raumfläche |
 | `raeume[].name` | Räume mit demselben Namen auf mehreren Etagen, z. B. das Treppenhaus, bekommen beim Hochladen denselben Bereich; ihr Licht geht überall gemeinsam an und aus. Jeder braucht eine eigene `id` (`treppe_eg`, `treppe_og`) und sein eigenes `licht`, im Grundbild bleibt die Lampe aus |
 | `raeume[].x`, `y` | Mitte des Raumschilds |

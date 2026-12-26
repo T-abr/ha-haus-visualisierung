@@ -1,13 +1,14 @@
 /* Haus Visualisierung – Bühne im Design „3D-Haus“: fertig gerendertes Bild (Außenansicht oder Etage) aus dem Hauspaket mit
  * Ebenen darüber: Licht je Raum (aufhellend, Stärke = Helligkeit der Lampen), Rollos (rollos.js), Autos (nur, wenn sie da sind) und Schilder.
- * Das Grundbild richtet sich nach dem Sonnenstand (Tag, Abend, Nacht). Geladen wird nur, was zu sehen ist: das Licht eines
+ * Das Grundbild richtet sich nach dem Sonnenstand (Tag, Morgen, Abend, Nacht) und außen nach dem Wetter (bedeckt, Regen, Schnee), soweit
+ * das Paket solche Bilder hat; dann fallen auch Regen und Schnee, dazu Nebel und Blitze (wetterlage, .dzw). Geladen wird nur, was zu sehen ist: das Licht eines
  * Raums erst, wenn dort eine Lampe brennt. Dazu das Licht je Raum als ein Wert (raumLicht, setzeRaumLicht) für die
  * Lichtsäulen beider neuen Designs. */
 
 import { esc, icon, isOn, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { bildZu, paketBild, paketBildDa, paketHaus, paketId, raumBereich } from "./hauspaket.js";
 import { lichtRest, rolloEbenen, rolloTippHTML, rolloWatch, updateRollos } from "./rollos.js";
-import { homeLoc, sunPos } from "./wetter.js";
+import { homeLoc, sunPos, weatherIdOf } from "./wetter.js";
 import { ALARMS } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -20,6 +21,23 @@ const STIL = defCss("buehne", `
 .dzboden{pointer-events:none}.boden .dzboden,.boden.dzboden{-webkit-mask:var(--boden,linear-gradient(transparent,transparent)) 0 0/100% 100% no-repeat;mask:var(--boden,linear-gradient(transparent,transparent)) 0 0/100% 100% no-repeat}
 .dzst>.auto{transition:opacity .5s}
 .dzst>.auto.weg{opacity:0}
+/* Schnee und Nebel sind oben hell: dort abdunkeln, damit die weiße Kopfzeile lesbar bleibt */
+.dzst[data-wetter~=schnee] .dzw::after,.dzst[data-wetter~=nebel] .dzw::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,14,28,.5),transparent 26%)}
+/* Wetter über dem Bild: bewegt wird nur per transform und opacity, ohne passendes Wetter gibt es keine Ebene */
+.dzw{position:absolute;inset:0;overflow:hidden;pointer-events:none}.dzw>i{display:none;position:absolute}
+.dzw>.wr,.dzw>.ws{inset:-320px -12% -10%}.dzw>.wr2,.dzw>.ws2{opacity:.6}
+.dzw>.wr{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='300'%3E%3Cg stroke='%23dfe9f5' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M18 20v34M61 118v26M97 44v38M142 190v30M176 82v34M205 236v28M38 222v36M118 262v24' opacity='.55'/%3E%3Cpath d='M80 176v18M160 12v20M12 142v18M190 158v16M130 112v18M60 278v16' opacity='.3'/%3E%3C/g%3E%3C/svg%3E");animation:dzwr .75s linear infinite}.dzw>.wr2{background-size:154px 210px;animation:dzwr2 .85s linear infinite}
+.dzw>.ws{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='24' cy='30' r='2.4'/%3E%3Ccircle cx='92' cy='74' r='1.7'/%3E%3Ccircle cx='158' cy='22' r='2'/%3E%3Ccircle cx='226' cy='96' r='2.6'/%3E%3Ccircle cx='54' cy='142' r='2'/%3E%3Ccircle cx='134' cy='168' r='2.7'/%3E%3Ccircle cx='204' cy='204' r='1.8'/%3E%3Ccircle cx='30' cy='236' r='1.6'/%3E%3Ccircle cx='100' cy='258' r='2.3'/%3E%3Ccircle cx='178' cy='276' r='1.6'/%3E%3C/g%3E%3C/svg%3E");animation:dzws 11s linear infinite}.dzw>.ws2{background-size:156px 180px;animation:dzws2 13s linear infinite}
+.dzw>.wn{inset:0 -20%;background:radial-gradient(60% 34% at 30% 62%,rgba(222,228,236,.62),transparent),radial-gradient(56% 30% at 74% 46%,rgba(222,228,236,.58),transparent),linear-gradient(rgba(214,221,230,.62),rgba(214,221,230,.42));animation:dzwn 48s ease-in-out infinite alternate}
+.dzst[data-zeit=abend] .wn{opacity:.5}.dzst[data-zeit=nacht] .wn{opacity:.24}
+.dzw>.wb{inset:0;background:#E8EEFF;opacity:0;animation:dzwb 13s linear infinite}
+.dzst[data-wetter~=regen] .wr:not(.wr2),.dzst[data-wetter~=stark] .wr2,.dzst[data-wetter~=schnee] .ws,.dzst[data-wetter~=nebel] .wn,.dzst[data-wetter~=blitz] .wb{display:block}
+@keyframes dzwr{from{transform:rotate(7deg)}to{transform:rotate(7deg) translateY(300px)}}
+@keyframes dzwr2{from{transform:rotate(7deg)}to{transform:rotate(7deg) translateY(210px)}}
+@keyframes dzws{from{transform:none}50%{transform:translate(16px,150px)}to{transform:translateY(300px)}}
+@keyframes dzws2{from{transform:none}50%{transform:translate(-12px,90px)}to{transform:translateY(180px)}}
+@keyframes dzwn{from{transform:translateX(-8%)}to{transform:translateX(8%)}}
+@keyframes dzwb{0%,61%,63.5%,100%{opacity:0}61.6%{opacity:.4}62.4%{opacity:.08}62.8%{opacity:.28}}
 .dzsch{position:absolute;z-index:1;inset:0;pointer-events:none}.dzsch>*{pointer-events:auto}
 .dzr,.dzl{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;white-space:nowrap;color:#fff;background:rgba(18,19,36,.74);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 8px 24px rgba(5,6,18,.35)}
 .dzr{height:46px;padding:0 16px 0 12px;gap:8px;border-radius:99px;font-size:16px;font-weight:500;cursor:pointer;transition:background .3s,color .3s}
@@ -33,18 +51,29 @@ const STIL = defCss("buehne", `
 .dzl b{display:block;font-size:16px;font-weight:600}.dzl small{display:block;font-size:14px;color:var(--hv-dim)}.dzl small:empty{display:none}
 .narrow .dzst .dzr{height:36px;padding:0 12px 0 9px;gap:6px;font-size:14px}.narrow .dzst .dzr.ohne{height:26px;padding:0 9px;font-size:12px}
 @media (max-width:1100px){.app:not(.narrow) .dzst .dzr{height:40px;font-size:15px}}
-@media (prefers-reduced-motion:reduce){.dzst>img{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.dzst>img{transition:none!important}.dzw>i{animation:none}}
 `);
 
 /* ---------- Tageszeit ---------- */
-/** „tag“, „abend“ (Dämmerung) oder „nacht“ nach der Höhe der Sonne; ohne Standort nach der Uhr. wann = früherer Zeitpunkt (Zeitreise). */
-function tageszeit(h, wann = null) {
+/** „tag“, „abend“ (Dämmerung) oder „nacht“ nach der Höhe der Sonne; ohne Standort nach der Uhr. wann = früherer Zeitpunkt (Zeitreise).
+ *  morgen: Es gibt ein Morgenbild; dann „morgen“, solange die Sonne vormittags tief steht. */
+function tageszeit(h, wann = null, morgen = false) {
   const s = wann ? null : h.states["sun.sun"], loc = homeLoc(h);
-  let hoehe = s ? Number(s.attributes.elevation) : NaN;
-  if (!Number.isFinite(hoehe) && loc) hoehe = sunPos(wann || new Date(), loc.lat, loc.lon).el;
+  let hoehe = s ? Number(s.attributes.elevation) : NaN, az = s ? Number(s.attributes.azimuth) : NaN;
+  if (loc && !Number.isFinite(hoehe)) ({ el: hoehe, az } = sunPos(wann || new Date(), loc.lat, loc.lon));
   if (!Number.isFinite(hoehe)) { const st = (wann || new Date()).getHours(); return st >= 8 && st < 17 ? "tag" : st >= 6 && st < 21 ? "abend" : "nacht"; }
+  if (morgen && az < 180 && hoehe > -3 && hoehe <= 8) return "morgen";
   return hoehe > 4 ? "tag" : hoehe > -8 ? "abend" : "nacht";
 }
+
+/* ---------- Wetter ---------- */
+/** Zustand der Wetter-Entität → [Bild, Ebenen über dem Bild]; bei Sonne und leichter Bewölkung nichts */
+const WETTER = { cloudy: ["bedeckt", ""], "windy-variant": ["bedeckt", ""], fog: ["bedeckt", "nebel"], lightning: ["bedeckt", "blitz"], rainy: ["regen", "regen"],
+  pouring: ["regen", "regen stark"], hail: ["regen", "regen stark"], "lightning-rainy": ["regen", "regen stark blitz"], snowy: ["schnee", "schnee"], "snowy-rainy": ["regen", "regen schnee"] };
+/** Hat die Ansicht Wetterbilder („tag_regen“ …)? */
+const mitWetter = (a) => Object.keys(a.bilder).some((k) => k.includes("_"));
+/** [Bild, Ebenen] für eine Ansicht; ohne Wetterbilder bleibt es beim klaren Himmel, dazu passt kein Regen */
+const wetterlage = (h, L, a) => (mitWetter(a) && WETTER[(h.states[weatherIdOf(h, L)] || {}).state]) || ["", ""];
 
 /* ---------- Licht je Raum als ein Wert ---------- */
 /** { an: Lampen an, pct: mittlere Helligkeit der eingeschalteten (ohne Angabe 100), 0 = alles aus } */
@@ -142,7 +171,7 @@ function buehneHTML(p, key, o = {}) {
     ${(a.tonnen || []).map((x) => ebene("auto tonne weg", x.ebene, x.art)).join("")}
     ${a.effekt ? ebene("licht effekt", a.effekt, "effekt") : ""}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
-    ${rolloEbenen(p, a)}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
+    ${rolloEbenen(p, a)}${mitWetter(a) && !o.zeit ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
 
 /** Bild einsetzen, sobald es geladen ist; ein inzwischen überholtes Bild wird übergangen. */
@@ -194,26 +223,30 @@ function setzeEbene(p, el, art, an) {
 const staerke = (pct, zeit) => (pct <= 0 ? 0 : (0.4 + (0.6 * pct) / 100) * (zeit === "tag" ? 0.7 : 1));
 
 function buehneWatch(el, p) {
+  const a = ansicht(p._layout, el.dataset.ansicht), wetter = a && mitWetter(a) && !el.dataset.fest ? weatherIdOf(p._hass, p._layout) : "";
   const ids = [...el.querySelectorAll("[data-bereich]")].flatMap((i) => (p._model.areas.get(i.dataset.bereich) || { lights: [] }).lights);
-  return ["sun.sun", ...new Set([...ids, ...rolloWatch(p, ansicht(p._layout, el.dataset.ansicht))]), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
+  return ["sun.sun", ...(wetter ? [wetter] : []), ...new Set([...ids, ...rolloWatch(p, a)]), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
 }
 /** h und wann: Zustände und Zeitpunkt der Zeitreise am Grundriss */
 function updateBuehne(el, p, h = p._hass, wann = null) {
   const a = ansicht(p._layout, el.dataset.ansicht);
   if (!a) return;
-  const zeit = el.dataset.fest || tageszeit(h, wann);
+  const [wetter, ebenen] = el.dataset.fest ? ["", ""] : wetterlage(h, p._layout, a);
+  // Unter Wolken gibt es keine Morgensonne: dann das trübe Bild von Tag oder Abend
+  const zeit = el.dataset.fest || tageszeit(h, wann, !!a.bilder.morgen && !wetter), bild = wetter ? `${zeit}_${wetter}` : zeit;
   el.dataset.zeit = zeit;
-  setzeBild(p, el.querySelector(".grund"), bildZu(a.bilder, zeit));
+  if ((el.dataset.wetter || "") !== ebenen) el.dataset.wetter = ebenen;
+  setzeBild(p, el.querySelector(".grund"), bildZu(a.bilder, bild));
   el.querySelectorAll(".licht[data-bereich]").forEach((img) => {
     const area = p._model.areas.get(img.dataset.bereich), r = a.raeume.find((x) => x.id === img.dataset.id);
     const s = area && r ? staerke(raumLicht(h, area).pct, zeit) * lichtRest(p, a, r.id) : 0;
-    if (s) setzeBild(p, img, bildZu(r.licht.bilder, zeit));
+    if (s) setzeBild(p, img, bildZu(r.licht.bilder, bild));
     img.style.opacity = s;
   });
-  updateRollos(el, p, a, zeit, (img, name) => setzeBild(p, img, name));
+  updateRollos(el, p, a, bild, (img, name) => setzeBild(p, img, name));
   for (const x of a.autos || []) {
     const S = autoStand(p, x), img = el.querySelector(`img.auto[data-id="${x.id}"]`), sch = el.querySelector(`[data-auto="${x.id}"]`);
-    if (img) { if (S.da) setzeBild(p, img, bildZu(x.ebene.bilder, zeit)); img.classList.toggle("weg", !S.da); }
+    if (img) { if (S.da) setzeBild(p, img, bildZu(x.ebene.bilder, bild)); img.classList.toggle("weg", !S.da); }
     if (!sch) continue;
     setHidden(sch, !S.da || (S.soc === null && !S.sub));
     sch.dataset.eid = S.eid;

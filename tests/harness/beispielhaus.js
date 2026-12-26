@@ -18,7 +18,7 @@ export const beispielhaus = {
       raeume: [raum("bad", "Badezimmer", 40, 40, 300, 420), raum("schlafen", "Schlafzimmer", 360, 40, 400, 420)] },
   ],
   aussen: {
-    wand: { w: 1280, h: 800, bilder: { tag: "haus-tag.png", abend: "haus.png", nacht: "haus-nacht.png" },
+    wand: { w: 1280, h: 800, bilder: { tag: "haus-tag.png", abend: "haus.png", nacht: "haus-nacht.png", morgen: "haus-morgen.png", tag_bedeckt: "haus-tag-bedeckt.png", tag_regen: "haus-tag-regen.png", nacht_schnee: "haus-nacht-schnee.png" },
       raeume: [aussenraum("wohnen", "Wohnzimmer", 520, 420), aussenraum("kueche", "Küche", 760, 420), aussenraum("schlafen", "Schlafzimmer", 640, 270)],
       autos: [auto("auto1", "Kombi", 520, 600), auto("auto2", "Stadtauto", 820, 600)], rollos: [rollo("wohnen", "Wohnzimmer", 460, 420, true), rollo("schlafen", "Schlafzimmer", 600, 240, false), rollo("kueche", "Küche", 760, 420, true)], punkte: [{ art: "pv", name: "Dach", x: 900, y: 160 }] },
     energie: { w: 1280, h: 800, bilder: { abend: "haus-energie.png" }, raeume: [], autos: [auto("auto1", "Kombi", 520, 600)],
@@ -49,7 +49,7 @@ export function beispielbild(name) {
   if (name.startsWith("tonne-")) return svg(50, 80, '<rect x="5" y="10" width="40" height="66" rx="6" fill="#6b7280"/>');
   if (name.startsWith("auto-")) return svg(220, 100, '<rect x="5" y="30" width="210" height="50" rx="20" fill="#c9ccd6"/><rect x="50" y="5" width="110" height="40" rx="16" fill="#8f95a8"/>');
   if (name.startsWith("haus")) {
-    const handy = name.includes("handy"), [w, h] = handy ? [390, 520] : [1280, 800], [himmel, wand] = name.includes("tag") ? ["#8fb4e0", "#efe6cf"] : name.includes("nacht") ? ["#0b0d1c", "#3a3a4c"] : ["#3c4270", "#8d8676"];
+    const handy = name.includes("handy"), [w, h] = handy ? [390, 520] : [1280, 800], [himmel, wand] = name.includes("morgen") ? ["#f3c39a", "#efe0c0"] : name.includes("bedeckt") ? ["#a7afb8", "#cfc9b8"] : name.includes("regen") ? ["#828c98", "#b5b0a2"] : name.includes("schnee") ? ["#1a2138", "#4a4a5c"] : name.includes("tag") ? ["#8fb4e0", "#efe6cf"] : name.includes("nacht") ? ["#0b0d1c", "#3a3a4c"] : ["#3c4270", "#8d8676"];
     const k = handy ? 0.36 : 1, X = (v) => (v - (handy ? 100 : 0)) * k, Y = (v) => v * k + (handy ? 120 : 0);
     return svg(w, h, `<rect width="${w}" height="${h}" fill="${himmel}"/><rect y="${Y(560)}" width="${w}" height="${h}" fill="#23263c"/><rect x="${X(420)}" y="${Y(230)}" width="${560 * k}" height="${330 * k}" fill="${wand}"/><path d="M${X(380)} ${Y(230)}L${X(700)} ${Y(90)}L${X(1020)} ${Y(230)}Z" fill="#2b2d3f"/>`);
   }

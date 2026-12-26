@@ -48,11 +48,14 @@ FORMAT = 1
 BESCHREIBUNG = "haus.json"
 MB = 1024 * 1024
 MAX_ZIP, MAX_BILD, MAX_GESAMT, MAX_JSON = 100 * MB, 12 * MB, 150 * MB, 2 * MB
-MAX_BILDER, MAX_ETAGEN, MAX_RAEUME, MAX_PUNKTE, MAX_AUTOS, MAX_ROLLOS, MAX_ECKEN, MAX_FLAECHEN = 400, 10, 60, 200, 10, 60, 64, 20
+MAX_BILDER, MAX_ETAGEN, MAX_RAEUME, MAX_PUNKTE, MAX_AUTOS, MAX_ROLLOS, MAX_ECKEN, MAX_FLAECHEN = 1000, 10, 60, 200, 10, 60, 64, 20
 PAKET_RE = re.compile(r"^[0-9a-f]{12}$")
 BILD_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\.(png|jpg|webp)$")
 KEY_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 ZEITEN = ("tag", "abend", "nacht")
+WETTER = ("bedeckt", "regen", "schnee")
+# Schlüssel in „bilder“: Tageszeit, Morgen (tiefe Sonne von der anderen Seite) und Tageszeit mit Wetter, z. B. „tag_regen“
+LAGEN = (*ZEITEN, "morgen", *(f"{z}_{w}" for z in ZEITEN for w in WETTER))
 ANSICHTEN = ("wand", "handy", "energie", "sicherheit", "kalender", "musik", "listen", "pflege")
 PUNKTE = ("fenster", "tuer", "tor", "kamera", "pv", "akku", "wallbox", "speicher", "haus", "licht",
           "lautsprecher", "melder", "heizung", "lueftung", "korb")
@@ -84,9 +87,9 @@ def _liste(v: Any, n: int) -> list[dict]:
 
 
 def _bilder(v: Any) -> dict[str, str]:
-    """Bild je Tageszeit; fehlt eine, nimmt das Panel den Abend bzw. das vorhandene."""
+    """Bild je Tageszeit und Wetter; was fehlt, ersetzt das Panel durch das ähnlichste vorhandene."""
     v = v if isinstance(v, dict) else {}
-    return {z: v[z] for z in ZEITEN if isinstance(v.get(z), str) and BILD_RE.match(v[z])}
+    return {z: v[z] for z in LAGEN if isinstance(v.get(z), str) and BILD_RE.match(v[z])}
 
 
 def _ort(v: dict, w: float, h: float) -> dict | None:

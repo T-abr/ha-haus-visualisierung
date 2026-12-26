@@ -459,7 +459,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Die Seiten sind neu aufgebaut: oben eine bildschirmfüllende Seite, darunter beim Scrollen die bisherige Seite mit allen Karten. In „Dunkel“
   gilt das für Übersicht, Licht, Klima, Energie, Sicherheit und Beschattung; dort behalten die übrigen Seiten (Raum, Musik, Kalender, Listen,
   Pflege, Alarme, Automationen, Einstellungen), wie überall Bildschirmschoner und Klingel, ihren Aufbau und bekommen das neue Aussehen.
-  - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Abend oder Nacht (Sonnenstand), beleuchtete Fenster je Raum so hell wie die
+  - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Morgen, Abend oder Nacht (Sonnenstand) und zum Wetter (siehe unten), beleuchtete Fenster je Raum so hell wie die
     Lampen, Autos nur, wenn sie da sind. Raumschild antippen schaltet das Licht, lange tippen öffnet den Raum; ein Punkt zeigt ein
     offenes Fenster. Dazu Akku und Verbrauch, PV, Warnung, Wetter, „Alles aus“, „Rollos runter“ und „Gute Nacht“.
   - *Übersicht, Personen und Hausmodus* (beide Designs): oben rechts die Bilder der Personen (grüner Ring = zuhause, sonst grau; dazu Minuten
@@ -467,6 +467,9 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     mit dem Stand je Person und den vier Modi zum Umschalten. Die Alarmanlage steht daneben als Symbol.
   - *Übersicht, Dunkel*: Energie heute mit Verlauf, Lichtsäulen je Raum (ziehen dimmt, tippen schaltet), Drehregler für die
     Solltemperatur eines wählbaren Raums, Alarmanlage, Auto, Gute Nacht und Musik.
+  - *Wetter am Haus*, 3D-Haus: Übersicht, Energie, Sicherheit und Beschattung folgen der Wetter-Entität, wenn das Hauspaket Bilder dafür hat: trüber
+    Himmel, nasser Boden bei Regen, Schnee, solange es schneit. Darüber fallen Regen und Flocken, dazu Nebelschwaden und Blitze bei Gewitter. Geladen wird
+    nur das gerade gezeigte Bild. Ist im Gerät „Bewegung reduzieren“ eingestellt, bewegt sich nichts.
   - *Licht*: 3D-Haus zeigt die gewählte Etage mit dem Licht der Räume, daneben Lichtsäulen und Szenen; Dunkel alle Räume als Lichtsäulen.
   - *Klima*: 3D-Haus färbt die Räume der gewählten Etage nach der Abweichung vom Soll (Farben wie im Grundriss), mit Temperatur und
     Abweichung am Raum. Antippen stellt den Drehregler auf diesen Raum (ohne Thermostat öffnet sich der Raum), lange tippen öffnet den
