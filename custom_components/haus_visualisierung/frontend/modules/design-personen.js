@@ -79,7 +79,7 @@ function standText(h, e) {
   if (heim) return `in etwa ${heim.min} min zuhause`;
   if (["unknown", "unavailable"].includes(st.state)) return "Standort unbekannt";
   const alt = ((ALARMS && ALARMS.standort) || {})[e];
-  return `${st.state === "home" ? "zuhause" : st.state === "not_home" ? "unterwegs" : st.state}${seit(Date.parse(st.last_changed) / 1000)}${alt && (alt.stale || alt.unknown) ? `<br>${esc(ortText(e))}` : ""}`;
+  return `${st.state === "home" ? "zuhause" : st.state === "not_home" ? "unterwegs" : esc(st.state)}${seit(Date.parse(st.last_changed) / 1000)}${alt && (alt.stale || alt.unknown) ? `<br>${esc(ortText(e))}` : ""}`;
 }
 function blattHTML(p) {
   const h = p._hass, l = personenIds(h), H = p._layout.house_mode || {}, M = (ALARMS && ALARMS.mode) || {}, m = curMode();

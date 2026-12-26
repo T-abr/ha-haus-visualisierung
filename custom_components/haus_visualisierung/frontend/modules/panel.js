@@ -235,6 +235,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     }
     this._closeBell();
     if (this._ro) this._ro.disconnect();
+    if (this._restObs) this._restObs.disconnect();
     window.removeEventListener("resize", this._onWinResize);
     if (this._sub) { this._sub.then((un) => un && un()).catch(() => {}); this._sub = null; }
     if (this._alSub) { this._alSub.then((un) => un && un()).catch(() => {}); this._alSub = null; }
@@ -414,11 +415,22 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (keepScroll) main.scrollTop = keepScroll;
     this._saverMount();
     this._wire(this.shadowRoot);
+    this._restRuhe();
     this._tickClock();
     // Misst (und berechnet damit das Layout) genau einmal, nach allen Änderungen; schaltet auch „w2“ um
     this._updateNarrow();
     if (view === "extern") this._mountExt(this._arg);
     else { this._extEl = null; if (window.__hvEmbed && window.__hvEmbed.owner === this) window.__hvEmbed = null; }
+  }
+
+  /** Bisherige Seite unter der Bühne: ihre Animationen laufen nur, solange sie zu sehen ist (Klasse „still“, stile.js). */
+  _restRuhe() {
+    if (this._restObs) this._restObs.disconnect();
+    this._restObs = null;
+    const rest = this.shadowRoot.querySelector(".dzrest");
+    if (!rest) return;
+    this._restObs = new IntersectionObserver((l) => rest.classList.toggle("still", !l[l.length - 1].isIntersecting));
+    this._restObs.observe(rest);
   }
 
   /* ---------- Eingebettete Panels (Solar, Protect …) ---------- */

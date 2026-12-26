@@ -125,6 +125,9 @@ ha-icon{--mdc-icon-size:20px;display:inline-flex;align-items:center;justify-cont
 .al{display:flex;align-items:center;gap:1px;font-size:12px}.al ha-icon{--mdc-icon-size:16px}
 .al-win{color:var(--hv-alert)}.al-heat{color:var(--hv-heat)}
 .pulse{display:block;width:8px;height:8px;border-radius:50%;background:var(--hv-accent);box-shadow:0 0 0 0 rgba(90,160,255,.6);animation:pulse 2s infinite}
+/* Dauerhafte Animationen ruhen, solange sie niemand sieht (Klasse „still“: bisherige Seite unterhalb des Bildschirms, Bildschirmschoner);
+   sonst zeichnet der Browser ununterbrochen neu. Nur Zierde aufzählen: Alarme und einmalige Übergänge laufen weiter. */
+.still :is(.pulse,.efd,.wbic,.flame,.pump em,.gpmot,.gpflow path,.dzep .f,.dnring){animation-play-state:paused!important}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(90,160,255,.55)}70%{box-shadow:0 0 0 8px rgba(90,160,255,0)}100%{box-shadow:0 0 0 0 rgba(90,160,255,0)}}
 .room-clim{position:relative;margin-top:auto;display:flex;align-items:baseline;gap:10px;padding-top:10px}
 .rt{font-size:28px;font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.rh{font-size:12px;color:var(--hv-dim)}
