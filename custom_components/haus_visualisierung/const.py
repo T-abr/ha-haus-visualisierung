@@ -290,7 +290,7 @@ DEFAULT_LAYOUT: dict = {
                 "farben": {"fassade": "#e9e4d8", "dach": "#8c3f2c", "rahmen": "#f2f2ef", "tuer": "#6b4a32", "tor": "#d9dadb", "sockel": "#a9a8a3"},
                 "fassade": "putz", "eindeckung": "ziegel", "teile": [], "pv": [], "anbauten": [], "autos": [],
                 "umgebung": {"strasse": "u", "weg": True, "baeume": True, "hecke": True, "nachbarn": True}, "blick": {}, "fotos": [],
-                "innen": {"blick": {}, "etagen": {}}},
+                "innen": {"blick": {}, "etagen": {}}, "paket": {"id": "", "stand": ""}},
     "scenes": {},                  # Szenen je Raum: {id: {name, icon, area, ents: {entity_id: {...}}}} – siehe scenes.py
     "heating": {                   # Technik: Karte „Heizung“ (leere Felder = automatisch erkannt)
         "enabled": True, "area": "", "tank": [], "tank_min": 30, "tank_max": 65,

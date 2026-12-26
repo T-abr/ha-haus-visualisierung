@@ -6170,7 +6170,7 @@ def hausbau():
       p._draft = structuredClone(p._layout); p._dirty = true; p._flush(); }""")
     pg.wait_for_function("window.__panel._hb.V && window.__panel._hb.H.etagen && window.__panel._hb.V.teile.haus", timeout=30000); pg.wait_for_timeout(400)
     H = lambda k: pg.evaluate(f"{PP}._hb.H.{k}")
-    check("Hausbau: Haus aus dem Grundriss in der 3D-Vorschau", len(H("etagen")) == 2 and not H("warn") and pg.locator(f"{E} .hbst canvas").is_visible()
+    check("Hausbau: Haus aus dem Grundriss in der 3D-Vorschau", len(H("etagen")) == 2 and not H("warn") and pg.locator(f"{E} .hbst canvas.hbcv").is_visible()
           and [len([f for w in e["waende"] for f in w["fenster"]]) for e in H("etagen")] == [2, 1])
     check("Hausbau: Vorschau ist gezeichnet", pg.evaluate("""() => { const V = window.__panel._hb.V; V.zeichne(); const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.drawImage(V.canvas, 0, 0, 32, 32);
         return new Set(Array.from(new Uint32Array(g.getImageData(0, 0, 32, 32).data.buffer))).size > 60; }"""))
@@ -6342,6 +6342,64 @@ def hausbau_etagen():
     knopf("tab", "haus"); check("Etagen: danach wieder das Haus von außen", pg.evaluate(f"!{PP}._hb.V.innen && {PP}._hb.V.teile.haus.visible !== false"))
     pg.locator(f"{P} .savebar [data-act=s-save]").click(); pg.wait_for_timeout(500)
     check("Etagen: gespeichert", pg.evaluate(f"{PP}._layout.hausbau.innen.etagen.eg.wohnzimmer") == {"boden": "teppich"} and pg.evaluate(f"{PP}._layout.grundriss.floors.eg.doors[0].b") == 1.2)
+
+
+
+@gruppe("hausbau")
+def hausbau_bilder():
+    # ---------- Hausbaukasten: Schritte, Bilder rechnen (winzig), ansehen, als Hauspaket übernehmen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    pg.goto(dense + "?view=einstellungen/hausbaukasten"); pg.wait_for_function("window.__panel && window.__panel._hb && window.__panel._hb.H", timeout=20000)
+    E = f"{P} .hbed"
+    knopf = lambda k, v="": (pg.locator(f"{E} [data-hbk={k}]" + (f"[data-v='{v}']" if v else "")).first.click(), pg.wait_for_timeout(200))
+    schritt = lambda: pg.locator(f"{E} .hbtabs [aria-pressed=true]").get_attribute("data-v")
+    zeichen = lambda k: pg.locator(f"{E} .hbtabs [data-v={k}] .hbz").get_attribute("data-z")
+    B = lambda k: pg.evaluate(f"(() => {{ const B = {PP}._hb.B; return {k}; }})()")
+    check("Schritte: ohne Grundriss beginnt es dort", schritt() == "plan" and zeichen("plan") == "warn" and pg.locator(f"{E} .hbtabs button").count() == 9 and pg.locator(f"{E} [data-act=s-go][data-sk=grundriss]").count() == 1)
+    # Erfundenes Haus 9 × 8 m mit Auto
+    pg.evaluate("""() => { const p = window.__panel, R = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], f = { img: "", w: 1100, h: 1000, look: "dim" };
+      p._layout = { ...p._layout, grundriss: { ...p._layout.grundriss, floors: { eg: { ...f, scale: { a: [100, 100], b: [1000, 100], m: 9 }, rooms: [{ area: "wohnzimmer", pts: R(100, 100, 540, 900) }, { area: "flur", pts: R(550, 100, 1000, 900) }],
+          doors: [{ x: 545, y: 650 }], windows: [{ x: 300, y: 900, k: "fenster", b: 1.8, h: 1.4, u: 0.9 }, { x: 700, y: 900, k: "haustuer", b: 1.1, h: 2.1, u: 0 }] } } } };
+      p._layout.hausbau = { ...structuredClone(p._draft.hausbau), autos: [{ id: "auto1", name: "Kombi", typ: "kombi", farbe: "#30507a", x: 1, y: 7.5, r: 90 }] };
+      p._draft = structuredClone(p._layout); p._dirty = true; p._flush(); }""")
+    pg.wait_for_function("window.__panel._hb.V && window.__panel._hb.H.etagen", timeout=30000); pg.wait_for_timeout(300)
+    z = [zeichen(k) for k in ("plan", "autos", "garten", "bilder")]
+    check(f"Schritte: Grundriss vollständig, Autos schon gesetzt, Garten und Bilder noch offen ({z})", z == ["ok", "ok", "", ""] and pg.locator(f"{E} .hbck li.ok").count() == 4)
+    knopf("gehe", "haus"); knopf("gehe", "dach"); knopf("gehe", "haus")
+    check("Schritte: Weiter und Zurück, Angesehenes bekommt einen Haken", schritt() == "haus" and (zeichen("dach"), zeichen("haus")) == ("ok", "ok"))
+    # Winzige Bilder, damit es ohne Grafikkarte schnell geht
+    pg.evaluate("import('/modules/hausbau-bilder.js').then((B) => { Object.assign(B.STUFEN.schnell, { b: 128, e: 96, p: 2, l: 2 }); })")
+    knopf("tab", "bilder")
+    check("Bilder: Qualität mit Dauer, noch kein Ergebnis", pg.locator(f"{E} input[name=hbstufe]").count() == 3 and "Minute" in pg.locator(f"{E} .hbstw").inner_text() and pg.locator(f"{E} [data-hbk=nimm]").count() == 0)
+    knopf("start"); pg.wait_for_function("window.__panel._hb.B.merk.size >= 2", timeout=60000)
+    check("Bilder: beim Rechnen sind die anderen Schritte gesperrt", pg.locator(f"{E} .hbtabs button:disabled").count() == 8 and pg.locator(f"{E} progress").count() == 1 and pg.locator(f"{E} .hbrc").is_visible())
+    knopf("halt"); pg.wait_for_function("!window.__panel._hb.B.lauf", timeout=30000); pg.wait_for_timeout(300)
+    n = B("B.merk.size"); merk = pg.evaluate_handle("[...window.__panel._hb.B.merk.values()][0]")
+    check("Bilder: angehalten, Fertiges bleibt", n >= 2 and not B("B.fehler") and "Weiterrechnen" in pg.locator(f"{E} [data-hbk=start]").inner_text())
+    knopf("start"); pg.wait_for_function("!window.__panel._hb.B.lauf", timeout=110000); pg.wait_for_timeout(400)
+    check(f"Bilder: fertig ohne Fehler ({B('B.fehler')})", B("!!B.erg") and pg.evaluate("(m) => [...window.__panel._hb.B.merk.values()][0] === m", merk))
+    h = B("B.erg.haus"); namen = set(B("[...B.erg.dateien.keys()]"))
+    def genannt(x):
+        if isinstance(x, dict): return {v for k, w in x.items() for v in ((set(w.values()) if k == "bilder" else {w} if k == "boden" else genannt(w)))}
+        return {v for w in x for v in genannt(w)} if isinstance(x, list) else set()
+    check(f"Bilder: Paket vollständig ({len(namen)} Bilder)", genannt(h) == namen and [e["id"] for e in h["etagen"]] == ["eg"] and set(h["aussen"]) == {"wand", "handy", "sicherheit"}
+          and all(set(a["bilder"]) == {"tag", "abend", "nacht"} for a in [*h["etagen"], *h["aussen"].values()]) and [a["id"] for a in h["aussen"]["wand"]["autos"]] == ["auto1"])
+    check("Bilder: Räume, Licht und Rollo gehören zum Bereich", B("B.erg.raeume") == {"wohnzimmer": "wohnzimmer", "flur": "flur"} and all("licht" in r for r in h["etagen"][0]["raeume"])
+          and [r["raum"] for r in h["aussen"]["wand"]["rollos"]] == ["wohnzimmer"])
+    hell = "(() => { const c = window.__panel.shadowRoot.querySelector('.hbrc'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / d.length * 4 / 3; })()"
+    tag = pg.evaluate(hell); knopf("ezeit", "nacht"); pg.wait_for_timeout(300); nacht = pg.evaluate(hell); knopf("sicht", "e:eg"); pg.wait_for_timeout(300); innen = pg.evaluate(hell); knopf("ezeit", "abend"); pg.wait_for_timeout(300)
+    check(f"Bilder: Ergebnis ansehen, Tag heller als Nacht, abends brennt Licht ({tag:.0f}, {nacht:.0f}; {innen:.0f}, {pg.evaluate(hell):.0f})", tag > nacht * 1.5 and pg.evaluate(hell) > innen * 1.5)
+    check("Bilder: Rechnen allein ändert den Entwurf nicht", "dirty" not in (pg.locator(f"{P} .savebar").get_attribute("class") or ""))
+    knopf("nimm"); pg.wait_for_timeout(400); D = lambda k: pg.evaluate(f"{PP}._draft.{k}")
+    check("Bilder: als Hauspaket übernommen, Räume zugeordnet", D("hauspaket.id") == D("hausbau.paket.id") != "" and D("hauspaket.raeume") == {"wohnzimmer": "wohnzimmer", "flur": "flur"} and zeichen("bilder") == "ok")
+    pg.locator(f"{P} .savebar [data-act=s-save]").click(); pg.wait_for_timeout(500)
+    check("Bilder: gespeichert, Paket passt weiter zum Haus", pg.evaluate(f"{PP}._layout.hausbau.paket.stand") == B("B.erg.abdruck") and zeichen("bilder") == "ok")
+    knopf("tab", "garten"); pg.locator(f"{E} [data-hb='umgebung.hecke']").evaluate("e => e.click()"); pg.wait_for_timeout(200)
+    check("Bilder: Haus geändert, Bilder passen nicht mehr", zeichen("bilder") == "warn")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(400)
+    for t in ("plan", "bilder"):
+        knopf("tab", t); check(f"Schritte: Handy, {t} ohne Überlauf", pg.evaluate(f"(() => {{ const e = {R}.querySelector('.hbed'); return e.scrollWidth <= e.clientWidth + 1; }})()"))
+    pg.set_viewport_size({"width": 1440, "height": 1000})
 
 
 @gruppe("grundriss")

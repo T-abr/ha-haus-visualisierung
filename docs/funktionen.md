@@ -504,11 +504,12 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     Etagen, bei Klima Balken für alle Räume und den Warmwasserspeicher, bei Energie Kosten, Ersparnis und Grundlast. Auf der Übersicht
     kommen Drehregler, Alarmanlage, Auto und Musik neben das Haus, wenn dort Platz ist (Vollbild ab etwa 1900 px), bei Sicherheit bis zu vier Kameras. Dunkel zeigt auf der Übersicht
     rechts zwei Spalten mit Szenen und auf den übrigen Seiten breitere Karten.
-- **Hausbaukasten** (Einstellungen → Haus → Hausbaukasten): baut das eigene Haus von außen als drehbares 3D-Modell. Umriss, Etagen,
+- **Hausbaukasten** (Einstellungen → Haus → Hausbaukasten): baut das eigene Haus als drehbares 3D-Modell und daraus das eigene
+  Hauspaket, in neun Schritten mit Haken, „Weiter“ und „Zurück“; jeder Schritt lässt sich auch direkt öffnen. Umriss, Etagen,
   Fenster und Türen kommen aus dem Grundriss (Werkzeuge „Maße“ und „Fenster“), dazu Dachform, Neigung, Traufe, Überstand, Fassade
   (Putz, Klinker, Holz), Eindeckung und Farben, Dachfenster, Gauben, Kamin, PV-Felder, Garage, Carport, Anbau, Terrassendach, Garten,
-  Straße und Autos. Teile antippen und ziehen, Fenster verschieben sich dabei auch im Grundriss. Kelleretagen bleiben von außen weg. Das
-  Modell ist die Grundlage fürs eigene Hauspaket; die Bilder daraus rechnet eine spätere Version. Braucht WebGL 2.
+  Straße und Autos. Teile antippen und ziehen, Fenster verschieben sich dabei auch im Grundriss. Kelleretagen bleiben von außen weg. Braucht WebGL 2.
+  - *Grundriss*: zeigt je Etage, was fürs Modell noch fehlt (Räume, Maßstab, Fenster, Innentüren).
   - *Etagen*: jede Etage von innen, auch der Keller, auf 1,25 m Höhe aufgeschnitten. Innenwände entstehen zwischen den gezeichneten Räumen,
     Türen und Treppen kommen aus dem Grundriss (Werkzeug „Türen“) oder über „Tür setzen“. Die Raumart liest der Baukasten aus dem Namen des
     Bereichs; danach wählt er Boden (Eiche, Nussbaum, Fliesen, Stein, Teppich, Beton) und Möbel. Raum antippen: Raumart, Boden, Möbel dazustellen.
@@ -523,8 +524,16 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Auswertung durch eine KI (freiwillig)*: Ist in Home Assistant ein Dienst mit „AI Task“ eingerichtet, der Bilder versteht, liest er
     auf Knopfdruck Dachform, Neigung, Farben, Garage, PV und Fenster aus den Fotos. Das Ergebnis ist ein Vorschlag, übernommen wird nur
     das Ausgewählte. Bei Cloud-Anbietern verlassen die Fotos dabei das Haus. Fenster lassen sich nur übernehmen, wenn im Foto die Punkte gesetzt sind.
-- **Hauspaket** (Einstellungen → Haus → Hauspaket): gerenderte Bilder des eigenen Hauses mit Positionen als ZIP
-  hochladen, Räume den Bereichen und Autos ihren Entitäten (Ladestand, zuhause) zuordnen, je Etage ansehen. Liegt nur in Home Assistant
+  - *Bilder*: rechnet im Browser alle Bilder fürs Design „3D-Haus“: außen für große Bildschirme und fürs Handy, jede Etage, auf Wunsch jeder
+    Raum aus der Nähe, jeweils Tag, Abend und Nacht, dazu das Licht jedes Raums und jedes Auto als eigene Ebene. Qualität „Schnell“ zum
+    Ausprobieren, „Normal“ und „Fein“ mit geschätzter Dauer; sie gilt für einen Rechner mit guter Grafikkarte, sonst dauert es deutlich
+    länger. Die Seite muss dabei geöffnet bleiben. Nach dem Anhalten oder einem Fehler geht es bei den fertigen Bildern weiter, solange die
+    Visualisierung nicht neu geladen wird. Danach das Ergebnis ansehen und „Als Hauspaket übernehmen“, dann speichern; die Räume
+    sind schon ihren Bereichen zugeordnet. Rollos und Autos (Ladestand, zuhause) ordnet man im Abschnitt „Hauspaket“ zu. „ZIP speichern“ legt
+    dasselbe Paket als Datei ab. Ändert sich das Haus später, meldet der Schritt, dass die Bilder nicht mehr passen. Ein hochgeladenes
+    Hauspaket wird erst mit dem Übernehmen ersetzt. Kameras aus dem Grundriss bekommen ihren Punkt im Bild von selbst.
+- **Hauspaket** (Einstellungen → Haus → Hauspaket): gerenderte Bilder des eigenen Hauses mit Positionen, aus dem Hausbaukasten übernommen
+  oder als ZIP hochgeladen; Räume den Bereichen und Autos ihren Entitäten (Ladestand, zuhause) zuordnen, je Etage ansehen. Liegt nur in Home Assistant
   (`/config/haus_visualisierung/hauspaket/`), abrufbar nur für angemeldete Benutzer. Aufbau: [Hauspaket](hauspaket.md).
 - **Einrichtungs-Check und Sicherungen** (Bereich „System“): Einrichtungs-Check (gelöschte Entitäten, Räume ohne Fühler, Rollos ohne Ausrichtung …) und
   Sicherungen der Einstellungen, automatisch vor Updates und täglich vor dem Speichern; wiederherstellen, als Datei

@@ -105,7 +105,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Vorlage, KI-Auswertung über „AI Task“ (Befehl `hausbau_ki`, Anhänge über `media_source.py`); Frontend `modules/hausbau.js` (Abschnitt), bei Bedarf
   `hausbau-editor.js` (Bedienung), `hausbau-form.js` (reine Rechnung: Umriss, Dach, Fenster, Kamera aus Fotopunkten), Etagen von innen `hausbau-innen.js` (reine Rechnung: Wände, Türen,
   Treppen, Einrichten; Listen `ARTEN`/`BOEDEN`/`MOEBEL` wie in `hausbau.py`), `hausbau-etage.js` (3D-Etage, Licht je Raum), `hausbau-moebel.js`, gemeinsam `hausbau-netz.js`; `hausbau-3d.js` (Ansicht, three.js aus
-  `vendor/three`, Version 0.180 wegen des späteren Renderns nicht anheben)
+  `vendor/three`); Schritte und Schritt „Bilder“ `hausbau-ablauf.js`, Bilder und haus.json fürs Hauspaket `hausbau-bilder.js` (`STUFEN`, Fingerabdruck `abdruck` in `hausbau.paket`),
+  Lichtberechnung `hausbau-rechner.js` mit `vendor/pathtracer` (letzte WebGL-2-Fassung, braucht genau three 0.180: beide nicht einzeln anheben; Bau in `VERSION.txt`)
 - `takt.py` gemeinsamer 30-s-Takt (`takt(hass).anmelden(fn, alle=n)`); für Regelmäßiges keinen eigenen
   `async_track_time_interval` anlegen
 - `fotos.py` Fotos fürs Wandpanel aus geteiltem iCloud-Album (Abruf nachts um 3 Uhr, Ablage, signierte Auslieferung)

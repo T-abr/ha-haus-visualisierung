@@ -1,4 +1,5 @@
-/* Haus Visualisierung – Hausbaukasten, Bedienung (Einstellungen → Haus → Hausbaukasten): drehbare 3D-Vorschau, Eingaben je Thema, Teile
+/* Haus Visualisierung – Hausbaukasten, Bedienung (Einstellungen → Haus → Hausbaukasten): drehbare 3D-Vorschau, Eingaben je Schritt
+ * (Ablauf, Schritte „Grundriss“ und „Bilder“: hausbau-ablauf.js), Teile
  * antippen und ziehen, Foto als Vorlage unter dem Modell (Punkte setzen, Farben mit der Pipette) und auf Wunsch Auswertung durch eine KI.
  * Alles ändert nur den Entwurf der Einstellungen: `hausbau`, dazu Dachform und Fenster in `grundriss`. */
 
@@ -10,11 +11,11 @@ import { edFloors } from "./grundriss-editor.js";
 import { LIMITS, MAX_WINS, WIN_KINDS } from "./grundriss-masse.js";
 import { abbilden, ANBAUTEN, aufWand, baueHaus, dachBei, dachForm, fensterAusFoto, fensterOrt, flaeche2, hoeheVon, loeseKamera, module, punkte, raste, startKamera, TEILE, wandTreffer } from "./hausbau-form.js";
 import { anlegen, ARTEN, artOf, baueEtage, BOEDEN, innenEtagen, MOEBEL, raumBei, TREPPEN, TUER_B, tuerOrt } from "./hausbau-innen.js";
+import { ABLAUF_CSS, bilder as bilderStand, bilderFelder, eingabe, klick, leinwandZeigen, planFelder, schritteHTML, zeigeSchritte } from "./hausbau-ablauf.js";
 import { autoMass, ladeAnsicht } from "./hausbau-3d.js";
 
 const FOTO_URL = `/api/${DOMAIN}/hausfoto`, UPLOAD_URL = `/api/${DOMAIN}/hausfoto_upload`;
 const FOTO_PX = 2000, MAX_FOTOS = 4, MAX = { teile: 40, pv: 8, anbauten: 8, autos: 6 }, MAX_MOEBEL = 40, MAX_TUEREN = 100;
-const REITER = [["haus", "Haus", "mdi:home-outline"], ["dach", "Dach", "mdi:home-roof"], ["anbau", "Anbauten", "mdi:garage-variant"], ["garten", "Garten", "mdi:tree-outline"], ["autos", "Autos", "mdi:car-side"], ["innen", "Etagen", "mdi:floor-plan"], ["foto", "Foto", "mdi:image-outline"]];
 const FARBEN = [["fassade", "Fassade"], ["dach", "Dach"], ["rahmen", "Fensterrahmen"], ["tuer", "Haustür"], ["tor", "Garagentor"], ["sockel", "Sockel"]];
 const FASSADEN = [["putz", "Putz"], ["klinker", "Klinker"], ["holz", "Holz"]], EINDECKUNGEN = [["ziegel", "Dachziegel"], ["platten", "Schiefer/Platten"], ["blech", "Blech"]];
 const TYPEN = [["klein", "Kleinwagen"], ["kombi", "Kombi"], ["suv", "SUV"]], ANBAUDACH = [["flach", "Flachdach"], ["sattel", "Satteldach"], ["pult", "Pultdach"]];
@@ -93,6 +94,8 @@ const SETZEN = { fenster: "das Dachfenster", gaube: "die Gaube", kamin: "den Kam
 
 function felder(p) {
   const S = zustand(p), D = entwurf(p), G = planOf(p), { form, neigung } = dachForm(p._draft);
+  if (S.tab === "plan") return planFelder(p);
+  if (S.tab === "bilder") return bilderFelder(p, S);
   if (S.tab === "haus") {
     const q = S.wahl && S.wahl.art === "fenster" ? teilVon(p, S.wahl) : null;
     return zeile("Fassade", wahlfeld("fassade", D.fassade, FASSADEN)) + `<div class="hbfarben">${FARBEN.filter(([k]) => k !== "dach").map(([k, t]) => farbfeld(`farben.${k}`, D.farben[k], t)).join("")}</div>`
@@ -233,7 +236,7 @@ function fotoFelder(p) {
   const S = zustand(p), D = entwurf(p), f = fotoJetzt(p), n = f ? Object.keys(f.pts).length : 0, a = f && S.H && !S.H.fehlt ? abweichung(p, f) : null;
   const up = D.fotos.length < MAX_FOTOS ? `<label class="pbtn sm hbup">${icon("mdi:upload")}Foto hochladen<input type="file" class="sr" accept="image/*" multiple data-hb="datei"></label>` : "";
   const kopf = `<div class="hbkn">${D.fotos.map((_, i) => knopf("foto", i, "mdi:image-outline", `Foto ${i + 1}`, D.fotos[i] === f ? "primary" : "", D.fotos[i] === f)).join("")}${up}</div>`;
-  if (!f) return `${kopf}<p class="hbh">Ein Foto des Hauses liegt dann unter dem Modell, damit du Dach, Fenster und Farben daran ausrichten kannst. Am besten schräg von vorn, sodass zwei Hausseiten zu sehen sind. Fotos bleiben in deinem Home Assistant, der Aufnahmeort wird vor dem Hochladen entfernt.</p>`;
+  if (!f) return `${kopf}<p class="hbh">Dieser Schritt ist freiwillig. Ein Foto des Hauses liegt dann unter dem Modell, damit du Dach, Fenster und Farben daran ausrichten kannst. Am besten schräg von vorn, sodass zwei Hausseiten zu sehen sind. Fotos bleiben in deinem Home Assistant, der Aufnahmeort wird vor dem Hochladen entfernt.</p>`;
   const M = [["punkte", "mdi:vector-point", "Punkte"], ["teile", "mdi:cursor-move", "Teile ziehen"], ["pipette", "mdi:eyedropper", "Pipette"]].map(([k, ic, t]) => knopf("modus", k, ic, t, S.modus === k ? "primary" : "", S.modus === k)).join("");
   let R = "";
   if (S.modus === "punkte") R = `<p class="hbh">Die Punkte am Modell auf dieselben Stellen im Foto ziehen, mindestens vier an zwei Hausseiten. Antippen bestätigt einen Punkt, der schon passt, und löst einen gesetzten wieder.</p>
@@ -347,12 +350,13 @@ function zeigePunkte(p, el) {
   }).join("");
 }
 function zeigeFelder(p, el) {
-  const S = zustand(p), f = el.querySelector(".hbfe"), a = el.getRootNode().activeElement, k = a && f.contains(a) && a.dataset.hb;
+  const S = zustand(p), f = el.querySelector(".hbfe"), a = el.getRootNode().activeElement, k = a && f.contains(a) && a.dataset.hb, art = a && f.contains(a) && a.dataset.hbb;
   f.innerHTML = felder(p);
-  if (k) { const n = f.querySelector(`[data-hb="${k}"]`); if (n) n.focus(); }
-  el.querySelectorAll(".hbtabs button").forEach((b) => { const an = b.dataset.v === S.tab; b.classList.toggle("active", an); b.setAttribute("aria-pressed", an); });
+  if (k || art) { const n = f.querySelector(k ? `[data-hb="${k}"]` : `[data-hbb="${art}"]${art === "stufe" ? ":checked" : ""}`); if (n) n.focus(); }
+  zeigeSchritte(p, S, el, DEFAULT_LAYOUT.hausbau); leinwandZeigen(S, el);
   el.querySelector(".hbhin").textContent = S.setze === "tuer" ? "Wand zwischen zwei Räumen antippen" : S.setze ? `Stelle auf dem Dach antippen für ${SETZEN[S.setze]}` : S.tab === "foto" && fotoJetzt(p) ? "" : "Ziehen dreht, Mausrad oder zwei Finger zoomen, mit rechter Maustaste oder Umschalt verschieben";
-  el.querySelector(".hbbl").hidden = !!fotoJetzt(p);
+  const fertig = !el.querySelector(".hbrc").hidden;
+  el.querySelector(".hbbl").hidden = !!fotoJetzt(p) || fertig; el.querySelector(".hbhin").hidden = fertig;
   // Foto unter das Modell legen
   const fo = fotoJetzt(p), h = el.querySelector(".hbbild");
   h.hidden = !fo;
@@ -369,6 +373,7 @@ function waehle(p, el, w, tab = true) {
 /** Ansicht holen (ein Grafik-Kontext je Panel) und freigeben, sobald der Abschnitt eine Weile nicht mehr zu sehen ist */
 async function ansicht(p, el) {
   const S = zustand(p);
+  if (bilderStand(S).lauf) { S.el = el; return; }   // die Lichtberechnung braucht die Grafikkarte
   if (!S.V) S.V = await (S.VL = S.VL || ladeAnsicht().finally(() => { S.VL = null; }));
   if (!el.isConnected) return aufraeumen(p, el);
   const c = S.V.canvas;
@@ -411,10 +416,15 @@ function mountEditor(el, p) {
   const S = zustand(p);
   if (S.wahl && !teilVon(p, S.wahl)) S.wahl = null;
   S.setze = "";
-  el.innerHTML = `<style>${CSS}</style><div class="ftabs hbtabs" role="group" aria-label="Thema">${REITER.map(([k, t, ic]) => `<button class="ftab" data-hbk="tab" data-v="${k}">${icon(ic)}${t}</button>`).join("")}</div>
-    <div class="hbgr"><div class="hbli"><div class="hbst"><img class="hbbild" alt="" hidden><div class="hbpk"></div><div class="hbladen">3D-Vorschau lädt …</div></div>
-      <div class="hbun"><span class="hbhin"></span><span class="hbbl">${knopf("merken", "", "mdi:camera-marker-outline", "Blickwinkel fürs Bild merken")}${knopf("standard", "", "mdi:rotate-3d-variant", "Von der Straße")}</span></div><div class="hbmsg" role="status" hidden></div></div><div class="hbfe"></div></div>`;
-  modell(p, el); zeigeFelder(p, el);
+  S.gibFrei = () => { clearTimeout(S.uhr); if (S.V) { S.V.ende(); S.V = null; } };
+  const ed = { neu: () => { if (S.el) zeigeFelder(p, S.el); }, vorschau: () => ansicht(p, S.el).catch((err) => console.warn("Hausbaukasten:", err)), geaendert: () => geaendert(p) };
+  S.gesehen = S.gesehen || new Set();
+  el.innerHTML = `<style>${CSS}${ABLAUF_CSS}</style>${schritteHTML()}
+    <div class="hbgr"><div class="hbli"><div class="hbst"><img class="hbbild" alt="" hidden><div class="hbpk"></div><div class="hbladen">3D-Vorschau lädt …</div><canvas class="hbrc" role="img" aria-label="Gerechnetes Bild" hidden></canvas></div>
+      <div class="hbun"><span class="hbhin"></span><span class="hbbl">${knopf("merken", "", "mdi:camera-marker-outline", "Blickwinkel fürs Bild merken")}${knopf("standard", "", "mdi:rotate-3d-variant", "Von der Straße")}</span></div><div class="hbmsg" role="status" hidden></div></div><div><div class="hbfe"></div><div class="hbnav"></div></div></div>`;
+  modell(p, el);
+  if (!S.gesehen.size && S.H.fehlt) S.tab = "plan";
+  zeigeFelder(p, el);
   ansicht(p, el).then(() => { const l = el.querySelector(".hbladen"); if (l) l.remove(); })
     .catch((err) => { console.warn("Hausbaukasten:", err); const l = el.querySelector(".hbladen"); if (l) l.textContent = "Dieser Browser kann die 3D-Vorschau nicht zeigen (WebGL 2 fehlt). Bitte am Rechner mit aktuellem Browser öffnen."; });
   const st = el.querySelector(".hbst");
@@ -424,10 +434,13 @@ function mountEditor(el, p) {
     const b = e.target.closest("[data-hbk]");
     if (!b || !p._draft) return;
     const v = b.dataset.v, D = entwurf(p);
+    if (klick(p, S, b.dataset.hbk, v, ed)) return;
     if (["anbau", "auto", "setze", "merken", "standard", "mass"].includes(b.dataset.hbk) && !da(S)) { p._toast("Zuerst den Grundriss mit Maßstab anlegen"); return; }
     const voll = (art) => { if (D[art].length < MAX[art]) return false; p._toast(`Höchstens ${MAX[art]}`); return true; };
     switch (b.dataset.hbk) {
-      case "tab": { const wechsel = (S.tab === "innen") !== (v === "innen"); S.tab = v; S.setze = ""; if (S.wahl && REITER_VON[S.wahl.art] !== v && v !== "foto") { S.wahl = null; if (S.V) S.V.waehle(null); } if (wechsel) alles(p, el); else { zeigeFelder(p, el); zeichne(p, el); } return; }
+      case "gehe": case "tab": { S.gesehen.add(S.tab); const wechsel = (S.tab === "innen") !== (v === "innen"); S.tab = v; S.setze = ""; if (S.wahl && REITER_VON[S.wahl.art] !== v && v !== "foto") { S.wahl = null; if (S.V) S.V.waehle(null); } if (wechsel) alles(p, el); else { zeigeFelder(p, el); zeichne(p, el); }
+        if (b.dataset.hbk === "gehe") { const t = el.querySelector(".hbtabs .active"); t.focus({ preventScroll: true }); t.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+        return; }
       case "etage": S.etage = v; S.wahl = null; S.setze = ""; alles(p, el); return;
       case "zeit": S.abend = !!v; zeigeFelder(p, el); zeichne(p, el); return;
       case "alleaus": S.aus = new Set(S.aus.size ? [] : S.E.raeume.map((r) => r.key)); zeigeFelder(p, el); zeichne(p, el); return;
@@ -462,6 +475,7 @@ function mountEditor(el, p) {
   });
   el.addEventListener("change", (e) => {
     const t = e.target, k = t.dataset.hb;
+    if (t.dataset.hbb) { eingabe(S, t, ed); return; }
     if (!k || k === "deck" || t.type === "color") return;
     if (k === "datei") { ladeHoch(p, el, t.files); return; }
     if (k === "kiE") { S.kiE = t.value; return; }
