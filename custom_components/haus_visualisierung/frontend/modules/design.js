@@ -157,4 +157,17 @@ function designHTML(p) {
 /** Vorschau verdrahten: Die Regler folgen dem Finger, geschaltet wird nichts. */
 const updateRegler = (el) => reglerDemo(el);
 
-export { DESIGN_TXT, designAnwenden, designHTML, designOf, DESIGNS, updateRegler };
+/** Form des Panels als Klassen am Gerüst, gemessen am Panel selbst (Media-Abfragen kennen die Seitenleiste von Home Assistant nicht):
+ *  f-hoch  = Tablet hochkant oder schmaler Rest neben der Seitenleiste: Bild oben, Karten darunter
+ *  f-mittel = bis 1180 px (iPad quer): engere Kopfzeile und Karten
+ *  f-breit = Handy-Aufbau auf breiter Fläche (iPad hochkant, Handy quer): Bilder im Querformat und begrenzt hoch */
+function formKlassen(p) {
+  const W = p.clientWidth || window.innerWidth, H = p.clientHeight || window.innerHeight;
+  if (p._isNarrow) return W >= 600 ? "f-breit" : "";
+  return [W <= 1000 || W <= H ? "f-hoch" : "", W <= 1180 ? "f-mittel" : ""].filter(Boolean).join(" ");
+}
+const formIst = (p, k) => (p._form ?? formKlassen(p)).split(" ").includes(k);
+/** Außenansichten in der Reihenfolge der Wahl: das Hochformat „handy“ nur am schmalen Handy */
+const aussenWahl = (p, name = "wand", ...ersatz) => (p._isNarrow && !formIst(p, "f-breit") ? ["handy", name] : [name, ...ersatz, ...(p._isNarrow ? ["handy"] : [])]);
+
+export { aussenWahl, formIst, formKlassen, DESIGN_TXT, designAnwenden, designHTML, designOf, DESIGNS, updateRegler };

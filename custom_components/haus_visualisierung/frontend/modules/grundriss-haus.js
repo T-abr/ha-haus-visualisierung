@@ -41,8 +41,9 @@ const STIL = defCss("grundriss-haus", `
 .gph .gpage.alle .gpdv,.gph .gpage.alle .gppw,.gph .gpage.alle .gpoff{display:none}
 /* Knöpfe unten rechts über der freien Ecke des Bildes */
 .app:not(.narrow) .dzh.gph .gptbtn{position:absolute;right:36px;bottom:26px}.app:not(.narrow) .dzh.gph.viele{padding-bottom:100px}.app:not(.narrow) .dzh.gph.viele .gptbtn{bottom:104px}
-@media (max-aspect-ratio:1/1){.app:not(.narrow) .dzh.gph .gpage.alle{flex-wrap:wrap;align-content:center}.app:not(.narrow) .dzh.gph .gpage.alle .gpcol{width:min(76cqw,calc((100cqh/var(--n) - 64px)*var(--gpar)))}}
+.app.f-hoch .dzh.gph .gpage.alle{flex-wrap:wrap;align-content:center}.app.f-hoch .dzh.gph .gpage.alle .gpcol{width:min(76cqw,calc((100cqh/var(--n) - 64px)*var(--gpar)))}
 .app.narrow .dzh.gph .gpage{flex:none;container-type:normal}.app.narrow .dzh.gph .gpage .gpcol{width:calc(100% + 20px);margin:0 -10px}
+.app.f-breit .dzh.gph .gpage .gpcol{width:min(100%,calc(66vh*var(--gpar)));margin:0 auto}
 .app.narrow .dzh.gph .gptbtn{justify-content:center}.narrow .gpbox.haus .gpl{font-size:10px}.narrow .gpbox.haus .gpl .gpdv,.narrow .gpbox.haus .gpl .gppw{display:none}
 .app.narrow .dzh.gph .gpzb{bottom:-6px}
 `);

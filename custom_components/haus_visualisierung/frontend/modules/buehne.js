@@ -50,7 +50,7 @@ const STIL = defCss("buehne", `
 .dzl ha-icon{--mdc-icon-size:24px;flex:none;color:var(--hv-warm)}.dzl.auto ha-icon{color:var(--hv-ok)}
 .dzl b{display:block;font-size:16px;font-weight:600}.dzl small{display:block;font-size:14px;color:var(--hv-dim)}.dzl small:empty{display:none}
 .narrow .dzst .dzr{height:36px;padding:0 12px 0 9px;gap:6px;font-size:14px}.narrow .dzst .dzr.ohne{height:26px;padding:0 9px;font-size:12px}
-@media (max-width:1100px){.app:not(.narrow) .dzst .dzr{height:40px;font-size:15px}}
+.app.f-mittel .dzst .dzr{height:40px;font-size:15px}
 @media (prefers-reduced-motion:reduce){.dzst>img{transition:none!important}.dzw>i{animation:none}}
 `);
 

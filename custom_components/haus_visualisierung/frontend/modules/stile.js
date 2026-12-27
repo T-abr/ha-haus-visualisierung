@@ -426,6 +426,7 @@ details[open]>summary.shead{padding-bottom:2px}
 @container (min-width:1200px){.lang>.rows,.lang>.wlist{grid-template-columns:repeat(3,minmax(0,1fr))}.lang>.wlist>.wrow:nth-child(3){border-top:0}}}
 .ktable{padding:2px 0}
 .ktable.withspark .khead,.ktable.withspark .krow{grid-template-columns:minmax(150px,230px) 70px 96px minmax(170px,440px) minmax(250px,1fr)}
+.app.f-hoch .ktable.withspark .khead,.app.f-hoch .ktable.withspark .krow{grid-template-columns:minmax(110px,1.2fr) 60px 78px minmax(80px,1fr) 250px}
 .kspark{position:relative;display:flex;align-items:center;gap:8px;height:44px;min-width:0;cursor:crosshair;touch-action:pan-y}
 .kspark .spw{position:relative;flex:1;min-width:60px;height:38px;display:block}
 .kspark svg{display:block;width:100%;height:100%;overflow:visible}

@@ -30,8 +30,8 @@ const STIL = defCss("design-personen", `
 .dpmodi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}.dpmodi button{display:flex;align-items:center;gap:11px;height:58px;padding:0 16px;border-radius:18px;font-size:16px;font-weight:500;background:var(--hv-surface-2)}
 .dpmodi ha-icon{--mdc-icon-size:22px}.dpmodi .an{background:var(--dz-an);color:var(--dz-an-text)}.dpinfo{margin-top:12px;font-size:15px;color:var(--hv-dim)}
 /* Schmale Bildschirme (iPad quer): Platz für die Warnung lassen */
-@media (max-width:1180px){.app:not(.narrow) .dzkopf:has(.dpm){gap:12px 14px}.app:not(.narrow) .dzkopf:has(.dpm) .clock{font-size:60px}.app:not(.narrow) .dzkopf:has(.dpm) .dzunter{flex:none;font-size:16px}.app:not(.narrow) .dzkopf:has(.dpm) .dzunter .clock{font-size:inherit}
-  .app:not(.narrow) .dzpille.dpm .pf{display:none}.app:not(.narrow) .dzpille .dpwer{gap:7px;padding:0 6px}.app:not(.narrow) .dzpille .dpwer .person{width:34px;height:34px}.app .dzpille.dpm .hmode,.app .dzpille.dpm .weather{padding:0 7px}.app:not(.narrow) .dzkopf:has(.dpm) .dzwarn{font-size:15px;padding:7px 14px 7px 12px}}
+.app.f-mittel .dzkopf:has(.dpm){gap:12px 14px}.app.f-mittel .dzkopf:has(.dpm) .clock{font-size:60px}.app.f-mittel .dzkopf:has(.dpm) .dzunter{flex:none;font-size:16px}.app.f-mittel .dzkopf:has(.dpm) .dzunter .clock{font-size:inherit}
+  .app.f-mittel .dzpille.dpm .pf{display:none}.app.f-mittel .dzpille .dpwer{gap:7px;padding:0 6px}.app.f-mittel .dzpille .dpwer .person{width:34px;height:34px}.app.f-mittel .dzpille.dpm .hmode,.app.f-mittel .dzpille.dpm .weather{padding:0 7px}.app.f-mittel .dzkopf:has(.dpm) .dzwarn{font-size:15px;padding:7px 14px 7px 12px}
 .narrow .dpbg{align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 `);
 

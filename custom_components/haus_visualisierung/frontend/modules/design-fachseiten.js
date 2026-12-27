@@ -8,7 +8,7 @@
 import { dc, entName, esc, HOUSE_MODES, icon, isOn, MODE_NAME, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { anInfo, anMain, anWatch } from "./alarmanlage.js";
 import { ansicht, autoStand, autoWatch, buehneHTML, ladeText, setzeBoden } from "./buehne.js";
-import { designOf } from "./design.js";
+import { aussenWahl, designOf } from "./design.js";
 import { energieLage, etagenHTML, etageVon, gross, grundStil, leer, mehrHTML, menuKnopf, sollHTML, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, wartet, warnHTML } from "./design-seiten.js";
 import { energyCost, energyFlowHTML, energyNow, energyToday, energyWatch, kwhTxt, kwTxt } from "./energie.js";
 import { ewData } from "./grundlast.js";
@@ -30,13 +30,14 @@ const STIL = defCss("design-fachseiten", `
 /* Seitenspalten über dem Bild */
 .app:not(.narrow) .dzh.d3>.dzseite{position:absolute;z-index:2;right:36px;top:96px;bottom:22px;width:326px;display:flex;flex-direction:column;gap:14px;justify-content:flex-end;pointer-events:none}.dzseite>*{pointer-events:auto}
 .app:not(.narrow) .dzh.d3>.dzseite.links{right:auto;left:36px;bottom:112px;width:326px;justify-content:flex-start}
+@media (max-width:1500px){.app:not(.narrow) .dzh.d3.viele>.dzseite{bottom:96px}}
 .dzseite .dzk{flex:none}
 /* Klima */
 .dzwaerme{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:color}.dzwaerme:not(.boden){filter:blur(calc(100cqw/110))}.dzwaerme:not(.boden) polygon{transform-box:fill-box;transform-origin:50% 50%;transform:translateY(-10%) scale(.76)}.dzwaerme polygon{fill:transparent;transition:fill .5s;opacity:.8}
 .dzst .dzkt{flex-direction:column;align-items:flex-start;gap:0;height:auto;padding:8px 15px 9px;border-radius:20px;line-height:1.2}.dzkt span{font-size:14px;color:var(--hv-dim)}.dzkt b{font-size:21px;letter-spacing:-.5px}.dzkt b i{font-style:normal;font-size:14px;font-weight:500;letter-spacing:0;margin-left:7px;color:var(--f)}
 .dzkt.wahl{box-shadow:inset 0 0 0 2px #fff,0 8px 24px rgba(5,6,18,.35)}.dzkt .auf{position:absolute;right:11px;top:11px}
 .app.narrow .dzst .dzkt{height:auto;padding:4px 9px 5px;border-radius:13px;gap:0}.narrow .dzkt span{font-size:11px}.narrow .dzkt b{font-size:15px}.narrow .dzkt b i{display:none}
-@media (max-width:1100px){.app:not(.narrow) .dzh.klima .dzetagen{flex:none}.app:not(.narrow) .dzh.klima .dzetagen button{padding:0 13px;font-size:15px}.app:not(.narrow) .dzh.d3 .dzunter{font-size:15px}.app:not(.narrow) .dzh.d3.viele>.dzseite{bottom:96px}.app:not(.narrow) .dzst .dzr.dzkt{height:auto}.app:not(.narrow) .dzkt b{font-size:18px}}
+.app.f-mittel .dzh.klima .dzetagen button{padding:0 13px;font-size:15px}.app.f-mittel .dzh.d3 .dzunter{font-size:15px}.app.f-mittel .dzst .dzr.dzkt{height:auto}.app.f-mittel .dzkt b{font-size:18px}
 .dzet .platz .dzleg{position:absolute;left:30px;bottom:18px;z-index:2;display:flex;gap:18px;font-size:14px;color:var(--hv-dim)}.dzleg span{display:flex;align-items:center;gap:7px}.dzleg span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--f)}
 .dzet .rechts .dzsoll{flex:none;padding-bottom:16px}.dzet .rechts .dzsoll .rgd{width:190px}
 .dzzl{display:flex;flex-direction:column;gap:3px;margin-top:8px}.dzzl .z{display:flex;align-items:center;gap:11px;min-height:34px;font-size:16px;min-width:0}.dzzl .z ha-icon{--mdc-icon-size:21px;color:var(--f,var(--hv-dim))}.dzzl .z span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dzzl .z span small{color:var(--hv-dim);font-size:14px}.dzzl .z b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -82,9 +83,9 @@ const STIL = defCss("design-fachseiten", `
 /* Niedrige Bildschirme */
 @media (max-height:700px){.app:not(.narrow) .dzh.dd.energie .dztag{display:none}.app:not(.narrow) .dzh.d3 .glass.dzklk{display:none}.app:not(.narrow) .dzet .rechts .dzsoll .rgd{width:150px}.app:not(.narrow) .dzh.d3>.dzseite .kurve{display:none}.app:not(.narrow) .dzseg button{padding:6px 2px}}
 /* Hochkant (Tablet): Karten unter dem Bild */
-@media (max-aspect-ratio:1/1){.app:not(.narrow) .dzh.klima>.dzkopf,.app:not(.narrow) .dzh.dd>.dzkopf{flex-wrap:wrap}.app:not(.narrow) .dzh.klima>.dzkopf .dzunter{order:9;flex:1 0 100%}.app:not(.narrow) .dzh.d3.energie .dzunter,.app:not(.narrow) .dzh.d3.sicher .dzunter{display:none}.app:not(.narrow) .dzkbl.zwei,.app:not(.narrow) .dzgitter .dzkams{grid-template-columns:minmax(0,1fr)}.app:not(.narrow) .dzh.d3>.dzseite,.app:not(.narrow) .dzh.d3>.dzseite.links,.app:not(.narrow) .dzh.d3>.dzkams{position:static;width:auto;right:auto}.app:not(.narrow) .dzet .platz .dzleg{left:0;bottom:0}.app:not(.narrow) .dzet .rechts .dzklk{min-height:180px}}
+.app.f-hoch .dzh>.dzkopf{flex-wrap:wrap}.app.f-hoch .dzh.klima>.dzkopf .dzunter{order:9;flex:1 0 100%}.app.f-hoch .dzh.d3.energie .dzunter,.app.f-hoch .dzh.d3.sicher .dzunter{display:none}.app.f-hoch .dzkbl.zwei,.app.f-hoch .dzgitter .dzkams{grid-template-columns:minmax(0,1fr)}.app.f-hoch .dzh.d3>.dzseite,.app.f-hoch .dzh.d3>.dzseite.links,.app.f-hoch .dzh.d3>.dzkams{position:static;width:auto;right:auto}.app.f-hoch .dzet .platz .dzleg{left:0;bottom:0}.app.f-hoch .dzet .rechts .dzklk{min-height:180px}
 /* Handy */
-.narrow .dzseite,.narrow .dzkams{display:flex;flex-direction:column;gap:10px}.narrow .dzet .platz .dzleg{position:static;font-size:13px;gap:12px}.narrow .dzgitter .dzkams{order:9}
+.narrow .dzseite,.narrow .dzkams{display:flex;flex-direction:column;gap:10px}.narrow .dzet .platz .dzleg{position:static;font-size:13px;gap:12px}.narrow .dzgitter .dzkams{order:9}.app.narrow.f-breit .dzkams{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
 .app.narrow .dzet .glass.dzsoll{order:1}.narrow .dzet .rechts .dzklk{order:3}.app.narrow .dzh .glass.dzklk{min-height:170px}
 .app.narrow .dzgitter .glass.eflow{padding:10px 8px}.app.narrow .dzgitter .eflow .efwrap{height:310px;flex:none}.app.narrow .dzgitter .eflow .efwrap.tall{height:400px}
 .narrow .dzkbl.zwei{grid-template-columns:minmax(0,1fr)}.narrow .dzkbl{overflow:visible}.app.narrow .dzgitter .dzsoll{order:1}.narrow .dzftl{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -102,7 +103,7 @@ const warnEng = (p) => (p._isNarrow ? warnHTML() : "");
 const ort = (x, a) => `left:${((x.x / a.w) * 100).toFixed(2)}%;top:${((x.y / a.h) * 100).toFixed(2)}%`;
 const viele = (p) => (p._wallIsOn() ? "" : " viele");
 /** Ansicht für dieses Gerät: am Handy zuerst „handy“, sonst die der Seite */
-const sicht = (p, name, ersatz) => (p._isNarrow ? ["handy", name] : [name, ...ersatz]).find((k) => ansicht(p._layout, k));
+const sicht = (p, name, ersatz) => aussenWahl(p, name, ...ersatz).find((k) => ansicht(p._layout, k));
 
 /** Seite zusammensetzen: neues Design oben, bisherige Seite darunter; oben() liefert die Bühne. */
 function seite(p, name, titel, bisher, da, oben) {
@@ -135,7 +136,7 @@ function klima3d(p, haus) {
   const flaechen = e.raeume.flatMap((r) => { const b = raumBereich(p._layout, r.id); return da.has(b) ? r.flaechen.map((f) => `<polygon data-area="${esc(b)}" points="${f.map((x) => x.map((v) => v.toFixed(1)).join(",")).join(" ")}"/>`) : []; }).join("");
   const schild = (a, stil) => (da.has(a.id) ? `<div class="dzr dzkt${istWahl(p, a) ? " wahl" : ""}" data-u="dzkt" data-area="${esc(a.id)}" data-long="raum" role="button" tabindex="0" ${raumTipp(p, a)} style="${stil}"><span>${esc(a.name)}</span><b></b><i class="auf" hidden title="Fenster oder Tür offen"></i></div>` : "");
   const bild = buehneHTML(p, key, { schilder: true, raum: schild, unter: `<svg class="dzwaerme dzboden${e.boden ? " boden" : ""}" data-u="dzwaerme" viewBox="0 0 ${e.w} ${e.h}" preserveAspectRatio="none" aria-hidden="true">${flaechen}</svg>` });
-  return `<section class="dzh d3 klima">${kopf(p, "Klima", klimaUnter, tabs)}${warnEng(p)}
+  return `<section class="dzh d3 klima${viele(p)}">${kopf(p, "Klima", klimaUnter, tabs)}${warnEng(p)}
     <div class="dzet"><div class="platz">${bild}${legende()}</div>${p._isNarrow ? tabs : ""}${spalten(p, sollHTML(p) + luftKarte(p) + (G ? speicherKarte(p) : ""), (G ? raeumeKarte(p, false) : "") + kurveKarte(), "rechts")}</div>${mehrHTML(p)}</section>`;
 }
 function klimaDunkel(p) {

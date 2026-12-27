@@ -149,7 +149,8 @@ Frontend (`frontend/`):
   `frontend/schrift/`. Neues Aussehen dorthin, das bisherige Design bleibt unverändert.
   Seiten im neuen Aufbau: `design-seiten.js` (Übersicht, Licht: bildschirmfüllend, darunter die bisherige Seite; eigene Bindungen `DZ_UPD`) und
   `design-fachseiten.js` (Klima, Energie, Sicherheit; Punkte des Hauspakets → Entitäten; Bindungen `DF_UPD`), `design-personen.js` (Personen und Hausmodus der Übersicht, Blatt „Wer ist da?“, Aktionen `dp-*`), `design-rollos.js` (Beschattung: Haus mit Rollos, Rollosäulen; Bindungen `DR_UPD`); große Monitore: `gross(p)`/`spalten()` in
-  `design-seiten.js`. Alltagsseiten nur im 3D-Haus: `design-rahmen.js` (Bühne `rahmenHTML`, Schilder `schildHTML`, `buehnenSeite` = Bühne + bisherige Seite),
+  `design-seiten.js`. Tablet und schmale Fenster nie per `@media` (kennt die HA-Seitenleiste nicht), sondern über die am Panel gemessenen Klassen aus `formKlassen` in `design.js`:
+  `f-hoch` (Bild oben, Karten darunter), `f-mittel` (eng), `f-breit` (Handy-Aufbau auf breiter Fläche). Was oben vollständig steht, per CSS in `.dzrest` ausblenden. Alltagsseiten nur im 3D-Haus: `design-rahmen.js` (Bühne `rahmenHTML`, Schilder `schildHTML`, `buehnenSeite` = Bühne + bisherige Seite),
   `design-raum.js` (Raum, Nahansicht `nah:<raum>`), `design-alltag.js` (Musik, Kalender, Listen), `design-haus.js` (Pflege, Alarme, Automationen, Stapel und Suche der
   Einstellungen); Bindungen `DN_*_UPD`, Aktionen `dn-*` über `dnAction`. Aussehen aller übrigen Seiten, Schoner und Klingel: `design-weitere.js` (nur CSS). Bild mit
   Ebenen `buehne.js` (Tageszeit nach Sonnenstand, Licht je Raum, Autos aus `hauspaket.autos`, Raumschilder; Rollos am Fenster `rollos.js`, 100 = offen, eigene Wahl `hauspaket.rollos`).

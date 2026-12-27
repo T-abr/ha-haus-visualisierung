@@ -18,6 +18,8 @@ const STIL = defCss("design-raum", `
 .dnraum .dnr .dzsoll{padding:16px 22px}.dnraum .dnr .dzsoll .rgd{width:186px;margin-top:2px}
 .dnraum .dzs{--sb:46px;gap:12px 9px;grid-auto-rows:auto;grid-template-columns:repeat(var(--n),minmax(0,1fr))}.dnraum .dnr .dzs .saeule{height:128px;flex:none;border-radius:20px}.dnraum .dzs .rgs b{font-size:14px;margin-top:7px}
 .dnverl svg{display:block;width:100%;height:52px;margin-top:8px;overflow:visible}.dnverl path{fill:none;stroke:var(--hv-heat);stroke-width:3;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+/* Doppelt: Zurück, Klima und Licht stehen oben, Szenen nur, wenn dort alle Platz haben */
+.dnraum~.dzrest .hero :is(.iconbtn[data-to=""],.hero-clim>:is(.ht,.hh),.pbtn.hl),.app:not(.narrow) .dnraum~.dzrest .hero .crumb,.dnraum.alleszenen~.dzrest .hero .schip[data-act=run]{display:none}
 .dnspiel{padding:10px 12px 10px 18px!important}
 .dnraum .dzkopf .dnb{max-width:190px}.dnraum .dzkopf .dnb span,.dnraumk .dnb span{overflow:hidden;text-overflow:ellipsis}
 .dnraumk{display:flex;gap:8px}.dnraumk .dnb{flex:1 1 0;min-width:0}.dnraumk .dnb.rund{flex:none}
@@ -65,7 +67,7 @@ function raum3d(p, haus, a) {
   if (!bild) return "";
   useCss(STIL);
   const h = p._hass, eng = p._isNarrow, id = esc(a.id), heiz = sollRaeume(p).find((x) => x.a.id === a.id), R = regler(a), hatPunkt = (bild.a.punkte || []).some((x) => x.art === "lautsprecher");
-  const szenen = [...a.pins, ...(a.groups.scene || [])].filter((e) => ["scene", "script"].includes(dom(e)) && h.states[e]).slice(0, eng ? 2 : 3);
+  const alleSzenen = [...a.pins, ...(a.groups.scene || [])].filter((e) => ["scene", "script"].includes(dom(e)) && h.states[e]), szenen = alleSzenen.slice(0, eng ? 2 : 3);
   const knoepfe = szenen.map((e) => `<button class="dnb" data-act="run" data-eid="${esc(e)}">${icon(h.states[e].attributes.icon || (dom(e) === "script" ? "mdi:script-text-play" : "mdi:palette"))}<span>${esc(entName(h, e, a))}</span></button>`).join("")
     + (a.lights.length ? `<button class="dnb${eng && szenen.length ? " rund" : ""}" data-u="dnlicht" data-act="area-lights" data-area="${id}" data-kurz="${eng && szenen.length ? 1 : ""}">${icon("mdi:lightbulb-group")}<span></span></button>` : "");
   const saeulen = R.length ? `<section class="glass dzk"><h2>${a.lights.length && a.covers.length ? "Licht und Rollos" : a.lights.length ? "Licht" : "Rollos"}</h2><div class="dzs" data-u="dnsaeul" data-area="${id}" style="--n:${Math.max(3, Math.min(5, R.length))}">${R.map(({ e, licht }) => {
@@ -74,7 +76,7 @@ function raum3d(p, haus, a) {
   }).join("")}</div></section>` : "";
   const verlauf = a.tempId ? `<section class="glass dzk dnverl" data-u="dnverl" data-area="${id}"><h2>Letzte 24 Stunden<small></small></h2><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d=""/></svg></section>` : "";
   const musik = spieler(p, a) && (eng || !hatPunkt) ? `<section class="glass dzk dnspiel" data-u="dnspiel" data-area="${id}" hidden></section>` : "";
-  return rahmenHTML(p, { cls: "dnraum", fok: bild.fok, hoehe: 330,
+  return rahmenHTML(p, { cls: `dnraum${szenen.length === alleSzenen.length ? " alleszenen" : ""}`, fok: bild.fok, hoehe: 330,
     kopf: kopfHTML(p, a.name, `<div data-u="dnrkl" data-area="${id}"></div>${eng ? "" : `<div>${esc(etageName(p, a))}</div>`}`, knoepfe, { vorn: zurueckKnopf() }),
     bild: buehneHTML(p, bild.key, { schilder: true, raum: () => "", dazu: schilder(p, a, bild) }),
     oben: eng && knoepfe ? `<div class="dnraumk">${knoepfe}</div>` : "",
