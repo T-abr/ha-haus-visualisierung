@@ -26,7 +26,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   (z. B. am Wandpanel), steht oben „Verbindung getrennt, Stand hh:mm“, die Werte sind abgegraut und Tippen schaltet nichts.
 - **Navigation:** Am Computer stehen die Seiten links, darunter als Schnellzugriff die Sprünge (Solar, Heizung, Kameras,
   Lüftung) und eigene Verknüpfungen; Reihenfolge und Ausblenden: Einstellungen → Darstellung → „Navigation am Computer“.
-  Die Alarme stehen auf allen Geräten als **Glocke** mit Zähler oben rechts (Kopfzeile der Übersicht, Raumkopf, sonst
+  Die Seite „Alarme“ steht in der Leiste (am Handy unter „Mehr“) und auf allen Geräten zusätzlich als **Glocke** mit Zähler oben rechts (Kopfzeile der Übersicht, Raumkopf, sonst
   über dem Seitentitel). Auf dem Handy stehen unten 4 bis 8 feste Seiten mit großen, beschrifteten Knöpfen (Standard:
   Übersicht, Licht, Klima, Sicherheit), alle übrigen Seiten, Verknüpfungen und die Einstellungen öffnet „Mehr“ als
   Kacheln. Anzahl und Seiten je Platz: Einstellungen → Darstellung → „Navigation auf dem Handy“.

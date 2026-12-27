@@ -1000,8 +1000,8 @@ def handy_navigation():
     mp.mouse.click(195, 80); mp.wait_for_timeout(300)
     check("NV: Tipp daneben schließt das Blatt", "open" not in mp.locator(f"{P} .msheet").get_attribute("class"))
     mp.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); mp.wait_for_timeout(1200)
-    check("NV: Zähler offener Warnungen an der Glocke oben rechts", "on" in (mp.locator(f"{P} .hvbell .nbadge").get_attribute("class") or "")
-          and mp.locator(f"{P} .msheet .mtile[data-to=alarme]").count() == 0)
+    check("NV: Zähler offener Warnungen an der Glocke oben rechts, Alarme auch im Blatt „Mehr“", "on" in (mp.locator(f"{P} .hvbell .nbadge").get_attribute("class") or "")
+          and mp.locator(f"{P} .msheet .mtile[data-to=alarme]").count() == 1)
     # Einstellungen: 6 feste Seiten, Platz 1 = Beschattung, Klima auf Platz 2 (tauscht mit Licht)
     mp.locator(f"{P} .nmehr").click(); mp.wait_for_timeout(250)
     mp.locator(f"{P} .msheet .mtile[data-to=einstellungen]").click(); mp.wait_for_timeout(300); stab(mp, "darstellung", "navigation-auf-dem-handy")
@@ -1101,7 +1101,7 @@ def computer_navigation():
     pg.goto(dense + "?lueftung"); pg.wait_for_timeout(600)
     VIS = f"[...{R}.querySelectorAll('.rail .nav')].filter(n => n.offsetParent).map(n => n.dataset.to ?? n.dataset.path)"
     v = pg.evaluate(VIS)
-    check("CN: Leiste ohne Alarme, Batterien, Wartung; mit Pflege", "alarme" not in v and "batterien" not in v and "wartung" not in v and "pflege" in v)
+    check("CN: Leiste mit Alarme und Pflege, ohne Batterien und Wartung", v.index("sicherheit") + 1 == v.index("alarme") and "batterien" not in v and "wartung" not in v and "pflege" in v)
     check("CN: Glocke in der Kopfzeile der Übersicht", pg.locator(f"{P} .dtop .hvbell, {P} .hbar .hvbell").count() == 1)
     check("CN: Sprünge bleiben als Schnellzugriff in der Leiste", all(x in v for x in ("/solar-visualisierung", "/protect", "/solarthermie", "/lueftung-cw300")))
     pg.locator(f"{P} .rail .nav[data-to=klima]").click(); pg.wait_for_timeout(400)
@@ -1182,7 +1182,7 @@ def alarmmanager():
     pg.evaluate("window.__api.set('binary_sensor.kuche_fenster', 'on')"); pg.wait_for_timeout(300)
     A = f"{P} .acard"
     nb = pg.locator(f"{P} .hvbell .nbadge")
-    check("AM: Alarme als Glocke oben rechts mit Zähler offener Warnungen, nicht in der Leiste", pg.locator(f'{P} .nav[data-to="alarme"]').count() == 0
+    check("AM: Alarme als Glocke oben rechts und in der Leiste mit Zähler offener Warnungen", pg.locator(f'{P} .nav[data-to="alarme"] .nbadge').inner_text() == "2"
           and pg.locator(f"{P} .hvbell").count() == 1 and nb.inner_text() == "2" and "on" in nb.get_attribute("class"))
     check("AM: Kopfzeilen-Glocke führt zum Alarmmanager", pg.locator(f"{P} .kchip[data-k=alerts]").get_attribute("data-to") == "alarme")
     pg.locator(f"{A} .aitem").first.click(); pg.wait_for_timeout(400)
@@ -2482,6 +2482,7 @@ def design_geraetegroessen():
     seite(1180, 820, "licht", "", "f-mittel")
     k = [pg.locator(f"{P} .dzet .rechts > *").nth(i).bounding_box() for i in range(pg.locator(f"{P} .dzet .rechts > *").count())]
     nav = kasten(".rail")
+    check("DG: iPad quer: Alarme in der Leiste, alle Einträge im Bild", pg.evaluate(f"(() => {{ const r = {R}, m = r.querySelector('.main').getBoundingClientRect(), n = [...r.querySelectorAll('.rail .nav')].filter((e) => e.offsetParent); return n.some((e) => e.dataset.to === 'alarme') && n.every((e) => {{ const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.width >= 30; }}); }})()"))
     check("DG: iPad quer: Karten neben dem Grundriss liegen über der Navigation", max(b["y"] + b["height"] for b in k) <= nav["y"] + 1)
     # iPad hochkant und Handy quer: Handy-Aufbau, Bild lässt Platz für Karten
     seite(820, 1180, "", schmal, "f-breit")
@@ -2490,6 +2491,7 @@ def design_geraetegroessen():
     b = kasten(".dzbild"); check("DG: Handy quer: Hausbild höchstens drei Viertel hoch", b["height"] <= 390 * .75)
     # Die Bildschirmtastatur (nur niedriger) ändert den Aufbau nicht
     seite(820, 1180, "", "", "f-hoch f-mittel")
+    check("DG: iPad hochkant ohne Handy-Aufbau: Alarme in der Leiste, alle Einträge im Bild", pg.evaluate(f"(() => {{ const r = {R}, m = r.querySelector('.main').getBoundingClientRect(), n = [...r.querySelectorAll('.rail .nav')].filter((e) => e.offsetParent); return n.some((e) => e.dataset.to === 'alarme') && n.every((e) => {{ const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.width >= 30; }}); }})()"))
     pg.set_viewport_size({"width": 820, "height": 700}); pg.wait_for_timeout(400)
     check("DG: Tastatur: Aufbau bleibt", form() == "f-hoch f-mittel")
     # Doppeltes entfällt unter dem Haus, der Rest bleibt

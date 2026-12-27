@@ -424,7 +424,7 @@ const NAV = [
   ["klima", "Klima", "mdi:thermometer"],
   ["energie", "Energie", "mdi:lightning-bolt-circle"],
   ["sicherheit", "Sicherheit", "mdi:shield-home"],
-  ["alarme", "Alarme", "mdi:bell-ring-outline"], // nicht in der Leiste: Glocke oben rechts (navigation.js)
+  ["alarme", "Alarme", "mdi:bell-ring-outline"], // zusätzlich Glocke oben rechts (navigation.js)
   ["pflege", "Pflege", "mdi:toolbox-outline"], // Wartung + Batterien, nur mit Aufgaben oder Batterien
   ["kalender", "Kalender", "mdi:calendar-month"], // nur mit Kalendern (kalender.js)
   ["listen", "Listen", "mdi:format-list-checks"], // nur mit To-do-Listen (listen.js)

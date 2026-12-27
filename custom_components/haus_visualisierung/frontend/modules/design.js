@@ -104,6 +104,8 @@ ${DD} .app:not(.narrow) .rail .nend:not(.active){background:var(--dz-bg)}
 ${D3} .app:not(.narrow) .rail{position:absolute;left:28px;bottom:22px;width:auto;max-width:calc(100% - 56px);height:auto;flex-direction:row;gap:2px;padding:6px;border:0;border-radius:99px;overflow:auto hidden;
   background:rgba(20,21,38,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.13),0 18px 50px rgba(5,6,18,.35)}
 ${D3} .app.blur:not(.narrow) .rail{-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5)}
+/* Schmal: Knöpfe rücken zusammen, damit alle Einträge ohne Wischen zu sehen sind */
+${D3} .app.f-hoch .rail{gap:0}${D3} .app.f-hoch .rail .nav{flex:0 1 52px;min-width:38px;height:48px;border-radius:99px}${D3} .app.f-hoch .rail .nav ha-icon{--mdc-icon-size:23px}
 ${D3} .app:not(.narrow) .main{padding-bottom:112px}
 ${D3} .app:not(.narrow) .main.ext{padding-bottom:0}${D3} .app:not(.narrow) .main.ext .extwrap{padding-bottom:0}
 ${D3} .app:not(.narrow) .savebar{bottom:-20px}${D3} .app:not(.narrow) .toast{bottom:104px}

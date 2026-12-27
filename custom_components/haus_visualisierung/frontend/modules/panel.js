@@ -386,9 +386,9 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const active = view === "raum" ? "overview" : view;
 
     // Leiste: Energie nur mit Energiedaten, Pflege nur mit Aufgaben oder Batterien (Zahl = fällige Aufgaben + kritische
-    // Batterien); Alarme stehen als Glocke oben rechts; Handy: feste Seiten + „Mehr“ (navigation.js)
+    // Batterien); Alarme mit dem Zähler der Glocke; Handy: feste Seiten + „Mehr“ (navigation.js)
     const nCare = maintDueCount(L, h) + this._battLists().crit.length;
-    const badge = (k) => (k === "pflege" && nCare ? `<i class="nbadge on wbadge">${nCare}</i>` : "");
+    const badge = (k) => (k === "pflege" && nCare ? `<i class="nbadge on wbadge">${nCare}</i>` : k === "alarme" ? '<i class="nbadge" data-u="navbadge"></i>' : "");
     const nav = navHTML(h, L, this._model, isAdmin, {
       active, badge, wall: this._wallIsOn(), logo: `${LOGO}<small>v${VERSION}</small>`,
       isLink: (path) => view === "extern" && panelPathOf(path) === this._arg,

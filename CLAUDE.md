@@ -132,7 +132,7 @@ Frontend (`frontend/`):
   Einrichtungsassistent: `assistent.js` (Seite `einrichtung`, `setup.done`; bestehende Installationen gelten als eingerichtet).
 - Navigation: `modules/navigation.js` (Einträge der Leiste; Computer: Reihenfolge/Ausblenden aus `nav_desktop`, Abschnitt
   „Navigation am Computer“; Handy: feste Seiten aus `nav_mobile` + Blatt „Mehr“, nur per CSS über `.narrow` umgeschaltet;
-  Alarme nur als Glocke `bellHTML`; Seite „Pflege“ = Wartung + Batterien, alte Seiten in `OLD_VIEWS`; Sprung-Knöpfe der
+  Alarme als Eintrag und zusätzlich als Glocke `bellHTML`; Seite „Pflege“ = Wartung + Batterien, alte Seiten in `OLD_VIEWS`; Sprung-Knöpfe der
   Fachseiten `jumpBtnsHTML`).
 - `haus-visualisierung.js` Einstieg des Panels (nur beim Öffnen geladen). Panel = `modules/panel.js` plus Mixins
   `panel-*.js` (Ansichten, Einstellungen, Alarmseite, Wandpanel, Klingel, Aktionen, Kompakt).
