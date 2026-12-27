@@ -2,7 +2,7 @@
  * links, sortiert und ohne Ausgeblendete (Layout `nav_desktop`); auf dem Handy stehen 4 bis 8 feste Seiten unten
  * (Layout `nav_mobile`), alle übrigen im Blatt „Mehr“. Am Wandpanel ebenso, aber mit eigener Auswahl (Layout `nav_wall`)
  * und, solange es breit genug ist, als Leiste links (Klasse `wnav`). Alles steckt im selben HTML: Welche Einträge
- * sichtbar sind, regelt das CSS über die Klassen `narrow` und `wnav`. Die Alarme stehen als Glocke oben rechts. */
+ * sichtbar sind, regelt das CSS über die Klassen `narrow` und `wnav`. Die Alarme stehen zusätzlich als Glocke oben rechts. */
 
 import { esc, icon, NAV } from "./grundlagen.js";
 import { activeLinks, linkSeg } from "./erkennung.js";
@@ -24,10 +24,10 @@ const navCount = (L, key = "nav_mobile") => Math.max(N_MIN, Math.min(N_MAX, Math
 const careOn = (h, L, model) => maintVisible(L, h) || !!(model && model.batteries && model.batteries.length);
 
 /** Alle Einträge, die gerade verfügbar sind: { key, title, icon, act, to | path }. Verknüpfungen heißen `link:<Pfad>`.
- *  Ohne Alarme (Glocke oben rechts). Reihenfolge wie vorgegeben; sortiert wird nur für die Leiste am Computer. */
+ *  Alarme stehen zusätzlich als Glocke oben rechts. Reihenfolge wie vorgegeben; sortiert wird nur für die Leiste am Computer. */
 function navEntries(h, L, model, isAdmin) {
   const hasEnergy = !!(model && (model.energy || (model.water && (model.water.water || model.water.gas))));
-  const pages = NAV.filter(([k]) => k !== "alarme" && (k !== "energie" || hasEnergy) && (k !== "pflege" || careOn(h, L, model)) && (k !== "kalender" || kalOn(h, L)) && (k !== "listen" || lsOn(h, L)) && (k !== "musik" || msOn(h, L)) && (k !== "grundriss" || planOn(L)) && (k !== "automationen" || isAdmin))
+  const pages = NAV.filter(([k]) => (k !== "energie" || hasEnergy) && (k !== "pflege" || careOn(h, L, model)) && (k !== "kalender" || kalOn(h, L)) && (k !== "listen" || lsOn(h, L)) && (k !== "musik" || msOn(h, L)) && (k !== "grundriss" || planOn(L)) && (k !== "automationen" || isAdmin))
     .map(([k, t, i]) => ({ key: k, title: t, icon: i, act: "go", to: k === "overview" ? "" : k }));
   const links = activeLinks(h, L).map((l) => ({ key: `link:${l.path}`, title: l.title, icon: l.icon || "mdi:link", act: "link", path: l.path, link: true }));
   const set = isAdmin ? [{ key: "einstellungen", title: "Einstellungen", icon: "mdi:cog", act: "go", to: "einstellungen", end: true }] : [];
@@ -85,7 +85,7 @@ function navHTML(h, L, model, isAdmin, o) {
   const end = entries.filter((e) => e.end).map(btn).join("");
   const wall = o.wall ? `<button class="nav wallbtn${more.length ? " nmore" : ""}" data-act="saver" title="Bildschirmschoner">${icon("mdi:power-sleep")}<span>Ruhe</span></button>` : "";
   const moreOn = more.some(on);
-  const moreBadge = more.map((e) => o.badge(e.key)).find(Boolean) || "";
+  const moreBadge = more.filter((e) => e.key !== "alarme").map((e) => o.badge(e.key)).find(Boolean) || "";
   const moreBtn = more.length ? `<button class="nav nmehr${moreOn ? " active" : ""}" data-act="nav-mehr" title="Weitere Seiten" aria-haspopup="true" aria-expanded="false">${icon("mdi:dots-horizontal-circle-outline")}${moreBadge}<span>Mehr</span></button>` : "";
   const tile = (e) => `<button class="mtile${on(e) ? " active" : ""}" ${attrs(e)}>${icon(e.icon)}${o.badge(e.key)}<span>${esc(e.title)}</span></button>`;
   const sheet = more.length ? `<div class="msheet${o.wall ? " wnav" : ""}" data-act="nav-mehr-zu"><div class="mpanel" data-act="noop" role="dialog" aria-label="Weitere Seiten">
@@ -167,7 +167,7 @@ function navDesktopHTML(p, D) {
       <button class="pbtn sm" data-act="s-navd-hide" data-k="${esc(e.key)}" title="${off ? "Einblenden" : "Ausblenden"}" aria-pressed="${!off}">${icon(off ? "mdi:eye-off-outline" : "mdi:eye-outline")}</button></div>`;
   }).join("");
   return `<div class="set glass"><h2>${icon("mdi:monitor")}Navigation am Computer</h2>
-    <div class="srow"><span class="lbl">Leiste links<small>Reihenfolge mit den Pfeilen, Auge blendet aus · Übersicht steht immer oben, Einstellungen unten, Alarme als Glocke oben rechts · auf dem Handy gilt „Navigation auf dem Handy“</small></span>
+    <div class="srow"><span class="lbl">Leiste links<small>Reihenfolge mit den Pfeilen, Auge blendet aus · Übersicht steht immer oben, Einstellungen unten · auf dem Handy gilt „Navigation auf dem Handy“</small></span>
       <button class="pbtn sm" data-act="s-navd-reset" ${(D.nav_desktop.order || []).length || (D.nav_desktop.hidden || []).length ? "" : "disabled"}>${icon("mdi:restore")}Standard</button></div>
     ${rows(G.pages)}
     ${G.links.length ? `<div class="srow"><span class="lbl"><b>Schnellzugriff</b><small>Sprünge zu Solar, Heizung, Kameras, Lüftung und eigene Verknüpfungen</small></span></div>${rows(G.links)}` : ""}</div>`;
