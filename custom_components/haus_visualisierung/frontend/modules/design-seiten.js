@@ -9,7 +9,7 @@
 import { dom, entName, esc, icon, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { anBtnHTML, anMain } from "./alarmanlage.js";
 import { ansicht, buehneHTML, buehneVorschau, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht } from "./buehne.js";
-import { designOf } from "./design.js";
+import { aussenWahl, designOf, formIst } from "./design.js";
 import { felderHTML, pilleHTML } from "./design-personen.js";
 import { areaPath, energyNow, energyToday, energyWatch, kwhTxt, kwTxt } from "./energie.js";
 import { checkOn } from "./gutenacht.js";
@@ -53,7 +53,8 @@ const STIL = defCss("design-seiten", `
 .app.blur .dzh.d3 .dzk,.app.blur .dzh.d3 .dzpille{-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5)}
 .dzbild{position:absolute;inset:0;container-type:size;display:grid;place-items:center;overflow:hidden}
 .dzbild::after{content:"";position:absolute;left:0;right:0;top:0;height:190px;background:linear-gradient(rgba(21,22,42,.5),rgba(21,22,42,0));pointer-events:none}
-.dzbild .dzst{width:max(100cqw,calc(100cqh*var(--ar)));flex:none}
+/* Passt das Bild nicht in der Breite, rückt es so weit nach links, dass das äußerste Schild (--rx, Anteil am Bild) zu sehen ist */
+.dzbild .dzst{--W:max(100cqw,100cqh*var(--ar));width:var(--W);margin-left:calc(-1*clamp(0px,var(--rx,0)*var(--W) + 132px - 100cqw,var(--W) - 100cqw));flex:none}
 .dzen{width:300px}.app:not(.narrow) .dzh.d3 .dzen{position:absolute;left:36px;bottom:112px;z-index:2}
 .dzen .oben{display:flex;align-items:center;gap:16px}.dzen .rgr{width:94px;flex:none}.dzen .rgr small{display:none}.dzen .oben b.t{display:block;font-size:19px;font-weight:600;line-height:1.25}.dzen .oben .u{display:block;margin-top:4px;font-size:16px;color:var(--hv-dim)}.dzen .u:empty{display:none}
 .dzen .zeilen{margin-top:16px;display:flex;flex-direction:column;gap:7px}.dzen .z{display:flex;align-items:center;gap:12px;font-size:17px;min-height:30px}.dzen .z ha-icon{--mdc-icon-size:21px}.dzen .z b{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
@@ -87,14 +88,20 @@ const STIL = defCss("design-seiten", `
 .dzet .platz{position:relative;container-type:size;display:grid;place-items:center;margin:-40px 0 62px -30px}
 .dzet .dzst{width:min(100cqw,calc(100cqh*var(--ar)))}
 .dzet .rechts{display:flex;flex-direction:column;gap:14px;min-height:0}.dzet .rechts .dzk{display:flex;flex-direction:column}.dzet .rechts .dzlicht{flex:1;min-height:0}
-.dzetagen{display:flex;gap:2px;padding:5px;border-radius:99px;overflow:auto hidden;${GLAS}}.dzetagen button{height:44px;padding:0 18px;border-radius:99px;font-size:16px;font-weight:500;white-space:nowrap}.dzetagen button.an{background:var(--dz-an);color:var(--dz-an-text)}
+.dzkopf .dzetagen{flex:none}.dzetagen{display:flex;gap:2px;padding:5px;border-radius:99px;overflow:auto hidden;${GLAS}}.dzetagen button{height:44px;padding:0 18px;border-radius:99px;font-size:16px;font-weight:500;white-space:nowrap}.dzetagen button.an{background:var(--dz-an);color:var(--dz-an-text)}
 .wrap.bp .dzh .dzkopf{padding-right:48px}.wrap.bp:has(>.anbtn.float:not([hidden])) .dzh .dzkopf{padding-right:calc(var(--anw,160px) + 60px)}
 .dzsz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.dzsz.lang{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:0}
 .dzsz button{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;border-radius:18px;background:var(--hv-surface-2);font-size:16px;font-weight:500;text-align:left;min-width:0}.dzsz.lang button{min-height:78px;padding:0 20px;border-radius:24px;background:var(--hv-glass)}
 .dzsz ha-icon{--mdc-icon-size:22px;flex:none}.dd .dzsz ha-icon{color:var(--hv-warm)}.dzsz span{min-width:0}.dzsz b,.dzsz small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dzsz b{font-weight:inherit}.dzsz small{font-size:14px;font-weight:400;color:var(--hv-dim)}.d3 .dzsz small{display:none}
 .dzh.dd.licht .dzlicht{flex:1;display:flex;flex-direction:column;min-height:0}
-/* Bisherige Seite darunter: Uhr und Datum stehen schon oben */
-.dzrest .clock,.dzrest .date{display:none}.dzrest .clockbox{min-width:0;padding:0;border:0}
+/* Doppelt: Was im 3D-Haus oben vollständig steht, entfällt darunter (weitere Regeln in design-alltag.js, design-haus.js, design-raum.js) */
+.dzh.d3:has(>.dzschnell)~.dzrest :is(.qbtns,.ebar) :is([data-act=lights-off],[data-svc=close_cover],[data-mode=nacht]){display:none}
+@media (min-height:701px){.dzh.d3.ueber:has(>.dzen)~.dzrest .ecard{display:none}}.narrow .dzh.d3.ueber:has(>.dzen)~.dzrest .ecard{display:none}
+@media (min-height:931px){.w2 .dzh.d3:has(>.dzgr .mscard)~.dzrest .mscard{display:none}}
+/* Licht, Klima: Karten rechts enden über der Navigation, wenn sie bis dorthin reicht */
+@media (max-width:1500px){.app:not(.narrow) .dzh.viele .dzet .rechts{padding-bottom:74px}}
+/* Bisherige Seite darunter: Uhr, Datum, Menü, Wetter, Personen, Hausmodus und Alarmanlage stehen schon oben */
+.dzrest .clock,.dzrest .date,.dzrest .menu,.dzrest .dtop :is(.anbtn,.hmode,.weather,.persons){display:none}.app:not(.narrow) .dzrest .dtop{flex-wrap:wrap}.dzrest .clockbox{min-width:0;padding:0;border:0}
 .dzrest>.ptitle h1{font-size:28px;letter-spacing:-.8px}
 /* Große Monitore (Klasse w2, siehe gross()): Karten rechts in zwei Spalten, am Hausbild der Übersicht eine Spalte dazu */
 .dzzwei{display:flex;gap:14px;min-width:0;min-height:0}.dzgitter>.dzzwei,.dzet>.dzzwei{flex-direction:row}
@@ -107,11 +114,18 @@ const STIL = defCss("design-seiten", `
   .w2 .dzen{width:360px}.w2 .dzst .dzr:not(.dzkt),.w2 .dzst .dzl{font-size:18px}.w2 .dzst .dzr:not(.dzkt){height:48px;padding:0 20px 0 14px}}
 @media (max-height:930px){.w2 .dzh.d3>.dzgr .mscard{display:none}}@media (max-height:760px){.w2 .dzh.d3>.dzgr{display:none}}
 /* Niedrige Bildschirme */
+@media (max-height:840px){.app:not(.narrow) .dzh.dd.ueber .dzsoll .rgd{width:166px}}
 @media (max-height:700px){.app:not(.narrow) .dzs .saeule{min-height:44px;border-radius:18px}.app:not(.narrow) .dzs .rgs b{margin-top:5px}.app:not(.narrow) .dzkopf .clock{font-size:58px}.app:not(.narrow) .dzunter .clock{font-size:inherit}.dzgitter .dzsoll .rgd{width:170px}.dztag .w b{font-size:21px}.dztag .w small{font-size:13px}.app:not(.narrow) .dzh .msov,.app:not(.narrow) .dzh.d3 .dzen .zeilen{display:none}.app .dzh .dzf ha-icon{margin-bottom:2px}}
 /* Hochkant (Tablet): Bild oben, Karten darunter */
-@media (max-aspect-ratio:1/1){.app:not(.narrow) .dzh.d3.ueber{height:auto;padding-bottom:112px}.app:not(.narrow) .dzh.d3.ueber .dzbild{position:relative;inset:auto;container-type:normal;margin:-22px -36px 0}.app:not(.narrow) .dzh.d3.ueber>.dzkopf{position:absolute;left:36px;right:36px;top:22px}.app:not(.narrow) .dzh.d3.ueber .dzbild .dzst{width:100%}
-  .app:not(.narrow) .dzh.d3.ueber .dzen,.app:not(.narrow) .dzh.d3.ueber>.dzschnell{position:static;width:auto}.app:not(.narrow) .dzh.d3.ueber>.dzschnell{align-self:flex-start}
-  .app:not(.narrow) .dzet{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.app:not(.narrow) .dzet .platz{margin:0}.app:not(.narrow) .dzet .rechts .dzlicht .dzs{height:260px;flex:none}.app:not(.narrow) .dzh.d3.licht{padding-bottom:100px}}
+.app.f-hoch .dzh.d3.ueber{height:auto;padding-bottom:112px}.app.f-hoch .dzh.d3.ueber .dzbild{position:relative;inset:auto;container-type:normal;margin:18px -36px 0;max-height:56vh;max-height:56dvh;place-items:start;-webkit-mask-image:linear-gradient(transparent,#000 70px);mask-image:linear-gradient(transparent,#000 70px)}.app.f-hoch .dzh.d3.ueber>.dzkopf{position:absolute;left:36px;right:36px;top:22px}.app.f-hoch .dzh.d3.ueber .dzbild .dzst{width:100%;margin-left:0}
+  .app.f-hoch .dzh.d3.ueber .dzen,.app.f-hoch .dzh.d3.ueber>.dzschnell{position:static;width:auto}.app.f-hoch .dzh.d3.ueber>.dzschnell{align-self:flex-start}
+  .app.f-hoch .dzh.d3:has(>.dzet){height:auto}.app.f-hoch .dzet{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(max(320px,44vh),1fr) auto}.app.f-hoch .dzet .platz{margin:0}.app.f-hoch .dzet .rechts .dzlicht .dzs{height:260px;flex:none}.app.f-hoch .dzh.d3.licht{padding-bottom:100px}.app.f-hoch .dzh.viele .dzet .rechts{padding-bottom:0}.app.f-hoch .dzst .dzr.ohne{display:none}
+/* Handy-Aufbau auf breiter Fläche (iPad hochkant, Handy quer): Bild höchstens so hoch, dass die Karten noch zu sehen sind */
+.app.narrow.f-breit .dzh.d3.ueber .dzbild{margin-bottom:-40px;max-height:74vh;max-height:74dvh;overflow:hidden;align-content:center;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.app.narrow.f-breit .dzh.d3.ueber .dzbild .dzst{-webkit-mask-image:none;mask-image:none}
+.app.narrow.f-breit .dzet .dzst{width:min(100%,calc(66vh*var(--ar)));margin:0 auto}
+.app.narrow:not(.f-breit) .dzst .dzr.ohne{display:none}
+@media (max-height:500px){.app.f-breit .dzst .dzr.ohne,.app.f-breit .dzst .dzl.speicher{display:none}}
 /* Handy */
 .app.narrow .dzh{min-height:0;padding:14px 14px 10px;gap:10px;margin-bottom:10px}
 .narrow .dzkopf{gap:8px 12px;min-height:44px}.narrow .dzkopf .clock{font-size:54px;letter-spacing:-3px}.narrow .dzkopf h1{font-size:36px;letter-spacing:-1.5px}
@@ -124,7 +138,7 @@ const STIL = defCss("design-seiten", `
 .app.narrow .dzh.d3.ueber>*:not(.dzbild){position:relative;z-index:1}
 .app.narrow .dzh.d3.ueber>.dzkopf{position:absolute;z-index:3;left:14px;right:14px;top:14px;flex-wrap:wrap}.app.narrow .dzh.d3.ueber .dzunter{order:9;flex:1 0 100%;display:flex;gap:12px}
 .narrow .dzen{width:auto}.narrow .dzen .rgr{width:62px}.narrow .dzen .rgr b{font-size:15px}.narrow .dzen .rgr .mitte{letter-spacing:0}.narrow .dzen .oben b.t{font-size:16px}.narrow .dzen .oben .u{font-size:14px;margin-top:2px}.narrow .dzen .zeilen{margin-top:10px;gap:2px}.narrow .dzen .z{font-size:15px;min-height:26px}
-.dzraeume{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dzraeume{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .app .dzraeume .dzr{position:relative;transform:none;height:64px;padding:0 16px;border-radius:22px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-content:center;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);font-size:14px}
 .app .dzraeume .dzr.an{background:var(--hv-warm)}.dzraeume .dzr ha-icon{grid-row:1/3;align-self:center}.dzraeume .dzr span{overflow:hidden;text-overflow:ellipsis}.dzraeume .dzr b{font-size:17px}.dzraeume .dzr .auf{position:absolute;right:12px;top:12px}
 .narrow .dzschnell{justify-content:space-between;border-radius:24px}.narrow .dzschnell button{flex:1;justify-content:center;height:46px;padding:0 6px;gap:6px;font-size:14px}
@@ -148,10 +162,12 @@ function gross(p) {
 /** Übersicht 3D-Haus: Ist rechts neben Haus und Schildern Platz für eine Kartenspalte? Das Bild füllt die Bühne ab links oben (.dzbild),
  *  gerechnet wird mit dem Raum- oder PV-Schild, das am weitesten rechts steht; Autoschilder rücken bei Bedarf nach links (--dzmax) und über die Knöpfe (--dzunten). Kleinere oder hohe Fenster behalten das freie Bild. */
 const SCHILD_HALB = 118;
+const rechtsAussen = (a) => Math.max(...[...a.raeume, ...(a.punkte || []).filter((q) => q.art === "pv").slice(0, 1)].map((q) => q.x / a.w), 0);
+/** Stil fürs Bild: äußerstes Schild rechts, damit es auf schmalen Flächen im Bild bleibt (--rx im CSS oben) */
+const bildFokus = (p, key) => (p._isNarrow ? "" : `--rx:${rechtsAussen(ansicht(p._layout, key)).toFixed(4)}`);
 function rechtsFrei(p, key) {
   const a = ansicht(p._layout, key), W = p.clientWidth, H = p.clientHeight, spalte = W >= 2200 && H >= 1100 ? 390 : 330;
-  const x = Math.max(...[...a.raeume, ...(a.punkte || []).filter((q) => q.art === "pv").slice(0, 1)].map((q) => q.x / a.w), 0);
-  return x * Math.max(W, (H * a.w) / a.h) + SCHILD_HALB <= W - 36 - spalte;
+  return rechtsAussen(a) * Math.max(W, (H * a.w) / a.h) + SCHILD_HALB <= W - 36 - spalte;
 }
 /** Passt der Aufbau noch zur Fenstergröße? */
 const dzVeraltet = (p) => p._dzGross !== undefined && (p._dzGross !== p._isW2 || (p._dzFrei && p._dzFrei.frei !== (p._isW2 && rechtsFrei(p, p._dzFrei.key))));
@@ -198,14 +214,14 @@ function szenenHTML(p, areas, n = 3, lang = false) {
 const uhrHTML = (unter) => `<div class="clock"></div><div class="dzunter">${unter}</div>`;
 
 function ueber3d(p, key) {
-  const eng = p._isNarrow, rest = wetterHTML(p) + anBtnHTML(p._hass);
-  const bild = `<div class="dzbild">${buehneHTML(p, key, { schilder: !eng, rolloTipp: true, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
-  const kopf = `<header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${lichtSumme()}`)}<span class="sp"></span>${eng ? "" : warnHTML()}${eng ? (rest ? `<div class="dzpille">${rest}</div>` : "") : pilleHTML(p, rest)}</header>`;
+  const eng = p._isNarrow, hoch = formIst(p, "f-hoch"), rest = wetterHTML(p) + anBtnHTML(p._hass);
+  const bild = `<div class="dzbild" style="${bildFokus(p, key)}">${buehneHTML(p, key, { schilder: !eng, rolloTipp: true, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
+  const kopf = `<header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${lichtSumme()}`)}<span class="sp"></span>${eng || hoch ? "" : warnHTML()}${eng ? (rest ? `<div class="dzpille">${rest}</div>` : "") : pilleHTML(p, rest)}</header>`;
   const en = p._model.energy ? '<section class="glass dzk dzen" data-u="dzen" aria-label="Energie"></section>' : "";
   const frei = gross(p) && rechtsFrei(p, key);
   p._dzFrei = { key, frei };
   const rechts = frei ? `<div class="dzgr">${sollHTML(p)}<div class="dzpaar">${paarHTML(p)}</div>${msCardHTML(p._hass, p._layout, "side")}</div>` : "";
-  if (!eng) return `<section class="dzh d3 ueber${p._wallIsOn() ? "" : " viele"}">${bild}${kopf}${en}${rechts}${schnellHTML(p)}${mehrHTML(p)}</section>`;
+  if (!eng) return `<section class="dzh d3 ueber${p._wallIsOn() ? "" : " viele"}">${bild}${kopf}${hoch ? warnHTML() : ""}${en}${rechts}${schnellHTML(p)}${mehrHTML(p)}</section>`;
   const raeume = beleuchtetZuerst(p).slice(0, 4);
   return `<section class="dzh d3 ueber">${kopf}${bild}${felderHTML(p)}${warnHTML()}${raeume.length ? `<div class="dzraeume">${raeume.map((a) => raumSchild(p, a)).join("")}</div>` : ""}${en}${schnellHTML(p)}</section>`;
 }
@@ -275,7 +291,7 @@ function uebersichtSeite(p, bisher) {
   let oben;
   if (wartet(p, d)) oben = leer(p);
   else {
-    const key = d === "haus3d" ? (p._isNarrow ? ["handy", "wand"] : ["wand"]).find((k) => ansicht(p._layout, k)) : "";
+    const key = d === "haus3d" ? aussenWahl(p).find((k) => ansicht(p._layout, k)) : "";
     oben = key ? ueber3d(p, key) : ueberDunkel(p);
   }
   return `${oben}<div class="dzrest">${bisher()}</div>`;
@@ -301,7 +317,7 @@ function licht3d(p, haus) {
   const tabs = etagenHTML(haus, e), G = gross(p), sonst = G ? beleuchtetZuerst(p).filter((a) => !areas.includes(a)).slice(0, 8) : [];
   const hier = hell.length ? `<section class="glass dzk dzlicht"><h2>Helligkeit</h2>${saeulenHTML(p, hell)}</section>` : "";
   const uebrige = sonst.length ? `<section class="glass dzk dzlicht"><h2>Übriges Haus</h2>${saeulenHTML(p, sonst)}</section>` : "";
-  return `<section class="dzh d3 licht"><header class="dzkopf">${menuKnopf()}<h1>Licht</h1><div class="dzunter">${p._isNarrow ? "" : '<div class="clock"></div>'}<div data-u="dzsum"></div></div><span class="sp"></span>${p._isNarrow ? "" : tabs}</header>
+  return `<section class="dzh d3 licht${p._wallIsOn() ? "" : " viele"}"><header class="dzkopf">${menuKnopf()}<h1>Licht</h1><div class="dzunter">${p._isNarrow ? "" : '<div class="clock"></div>'}<div data-u="dzsum"></div></div><span class="sp"></span>${p._isNarrow ? "" : tabs}</header>
     <div class="dzet"><div class="platz">${buehneHTML(p, `etage:${e.id}`, { schilder: true, ohneTemp: true })}</div>${p._isNarrow ? tabs : ""}
       ${spalten(p, hier, uebrige + szenenKarte(p, areas, G ? 5 : 3), "rechts")}</div>${mehrHTML(p)}</section>`;
 }
@@ -377,7 +393,7 @@ function updateEnergieKarte(el, p) {
   const E = energieLage(h, c), T = energyToday(el, p), z = (ic, f, t, w) => `<div class="z">${icon(ic)}<span>${t}</span><b>${w}</b></div>`.replace("<ha-icon", `<ha-icon style="color:${f}"`);
   const F = E.F, netz = F.grid === null ? "–" : kwTxt(Math.abs(F.grid));
   setHtml(el, `<div class="oben">${E.ring === null ? "" : ringHTML({ v: E.ring, name: E.name })}<div><b class="t">${esc(E.titel)}</b><span class="u">${esc(E.sub)}</span></div></div>
-    <div class="zeilen">${z("mdi:home", "#8CC8FF", "Verbrauch", kwTxt(F.home))}${c.pvs.length ? z("mdi:solar-power-variant", "var(--hv-warm)", "Heute erzeugt", T ? kwhTxt(T.day.pv) : "–") : ""}${c.grid ? z("mdi:transmission-tower", "#B9A4FF", F.grid < -STILL_W ? "Einspeisung" : "Netz", netz) : ""}</div>`);
+    <div class="zeilen">${c.pvs.length && !p.shadowRoot.querySelector(".dzh [data-u=dzpv]") ? z("mdi:white-balance-sunny", "var(--hv-warm)", "Solar jetzt", F.pv === null ? "–" : kwTxt(F.pv)) : ""}${z("mdi:home", "#8CC8FF", "Verbrauch", kwTxt(F.home))}${c.pvs.length ? z("mdi:solar-power-variant", "var(--hv-warm)", "Heute erzeugt", T ? kwhTxt(T.day.pv) : "–") : ""}${c.grid ? z("mdi:transmission-tower", "#B9A4FF", F.grid < -STILL_W ? "Einspeisung" : "Netz", netz) : ""}</div>`);
 }
 function updatePvSchild(el, p) {
   const F = energyNow(p._hass, p._model.energy), an = (F.pv || 0) > 5;
@@ -450,4 +466,4 @@ const DZ_UPD = {
   dzauto: { watch: (el, p) => wbIds(p), run: updateAutoFeld },
 };
 
-export { DZ_UPD, dzVeraltet, energieLage, etagenHTML, etageVon, gross, grundStil, leer, lichtSeite, mehrHTML, menuKnopf, SOLL_KEY, sollHTML, sollKarte, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, uebersichtSeite, updateModusFeld, updateWarnPille, W2_AB, wartet, warnHTML };
+export { bildFokus, DZ_UPD, dzVeraltet, energieLage, etagenHTML, etageVon, gross, grundStil, leer, lichtSeite, mehrHTML, menuKnopf, SOLL_KEY, sollHTML, sollKarte, sollRaeume, sollRaum, spalten, STILL_W, tagKurve, uebersichtSeite, updateModusFeld, updateWarnPille, W2_AB, wartet, warnHTML };

@@ -17,7 +17,7 @@ import { lsItems, openOf, shopList } from "./listen.js";
 import { LV_MODES, ventMode } from "./lueftung.js";
 import { energySoc } from "./solar.js";
 import { defCss, useCss } from "./stile.js";
-import { ALARMS, alertWatch, curMode, durTxt, evalAlertsAll, LEVEL_ICON, sinceTs, statusTxt } from "./warnungen.js";
+import { ALARMO_TXT, ALARMS, alertWatch, clockOf, curMode, dayOf, durTxt, evalAlertsAll, LEVEL_ICON, sinceTs, statusTxt } from "./warnungen.js";
 import { doneFrage, maintList, statusTxt as faelligTxt } from "./wartung.js";
 
 const STIL = defCss("design-haus", `
@@ -32,6 +32,8 @@ const STIL = defCss("design-haus", `
 .dnalk .kopf{display:flex;align-items:center;gap:14px}.dnalk .kopf>span:first-child{width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--f);color:#2A0B05}.dnalk .kopf>span:first-child ha-icon{--mdc-icon-size:28px}.dnalk .kopf>span:last-child{min-width:0;line-height:1.25}.dnalk .kopf b{display:block;font-size:20px;font-weight:600;letter-spacing:-.4px}.dnalk .kopf small{font-size:15px;color:var(--hv-dim)}
 .dnalk p{margin:14px 0 0;font-size:16px;line-height:1.45}.dnalk .kn{display:flex;gap:8px;margin-top:16px}.dnalk .kn .dnb{flex:1}.dnalk .mehr{display:flex;flex-direction:column;margin-top:10px;padding-top:6px;border-top:1px solid var(--hv-line)}.dnalk .mehr .dnz{min-height:44px}
 .dnmod{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.dnmod button{min-height:62px;border-radius:18px;background:var(--hv-surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:600}.dnmod button.an{background:#fff;color:#15162A}.dnmod ha-icon{--mdc-icon-size:22px}.dnmod span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* Doppelt: Hausmodus, Reiter und „Neue Automation“ stehen oben */
+.dnalarm~.dzrest .ptitle .altabs,.dnalarm:has([data-u=dnmodus])~.dzrest .hmcard,.dnauto~.dzrest .ptitle [data-act=auto-form]{display:none}
 /* Automationen */
 .app .dzst>.dnzeit{left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .5s}.app .dzst>.dnzeit.da{opacity:1}.dnzeit.abend{-webkit-mask-image:linear-gradient(100deg,transparent 28%,#000 42%);mask-image:linear-gradient(100deg,transparent 28%,#000 42%)}.dnzeit.nacht{-webkit-mask-image:linear-gradient(100deg,transparent 56%,#000 70%);mask-image:linear-gradient(100deg,transparent 56%,#000 70%)}
 .narrow .dnzeit.abend{-webkit-mask-image:linear-gradient(100deg,transparent 36%,#000 48%);mask-image:linear-gradient(100deg,transparent 36%,#000 48%)}.narrow .dnzeit.nacht{-webkit-mask-image:linear-gradient(100deg,transparent 56%,#000 68%);mask-image:linear-gradient(100deg,transparent 56%,#000 68%)}
@@ -39,17 +41,17 @@ const STIL = defCss("design-haus", `
 .dnzl{position:relative;height:86px;padding:0!important;overflow:visible!important}.dnzl .bahn{position:absolute;left:28px;right:28px;top:36px;height:6px;border-radius:9px;background:linear-gradient(90deg,#2E3A78,#8A6BC8 24%,#FFB37A 31%,#BFE3FF 40%,#8CC8FF 60%,#FFB37A 72%,#8A6BC8 80%,#2E3A78)}.dnzl .bahn>*{position:absolute;left:var(--x)}
 .dnzl button{top:3px;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#15162A;box-shadow:0 6px 16px rgba(5,6,18,.4)}.dnzl button ha-icon{--mdc-icon-size:21px}.dnzl button.aus{opacity:.5}.dnzl small{top:26px;transform:translateX(-50%);font-size:14px;font-weight:600;white-space:nowrap}
 .dnzl .jetzt{top:-48px;height:66px;width:3px;margin-left:-1px;border-radius:3px;background:var(--hv-alert)}.dnzl .jetzt b{position:absolute;left:50%;top:-22px;transform:translateX(-50%);padding:3px 10px;border-radius:99px;background:var(--hv-alert);color:#2A0B05;font-size:14px;font-weight:600;white-space:nowrap}
-.app:not(.narrow) .dnauto>.dnzl{position:absolute;z-index:2;left:36px;right:444px;bottom:28px}.app:not(.narrow) .dnauto.viele>.dnzl{bottom:104px}.narrow .dnzl{height:78px}
-@media (max-aspect-ratio:1/1){.app:not(.narrow) .dnauto>.dnzl{position:relative;inset:auto}}
+.app:not(.narrow) .dnauto>.dnzl{position:absolute;z-index:2;left:36px;right:444px;bottom:104px}.narrow .dnzl{height:78px}
+.app.f-hoch .dnauto>.dnzl{position:relative;inset:auto}
 .dnauz{display:flex;align-items:center;gap:13px;min-height:60px}.dnauz>.ic{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--hv-surface-2);color:var(--f)}.dnauz>.ic ha-icon{--mdc-icon-size:22px}.dnauz>.tx{flex:1;min-width:0;line-height:1.28}.dnauz b,.dnauz small{display:block;overflow:hidden;text-overflow:ellipsis}.dnauz b{font-size:16px;font-weight:600}.dnauz small{font-size:14px;color:var(--hv-dim);white-space:nowrap}.dnauz.aus>.ic,.dnauz.aus>.tx{opacity:.6}
 /* Einstellungen */
-.dnst{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:14px 20px;align-items:center;margin-bottom:14px}.dnstb{position:relative;padding:6px 0 10px}.dnsf{position:relative;opacity:.42;transition:opacity .4s,transform .4s;pointer-events:none}.dnsf+.dnsf{margin-top:-42%}.dnsf.an{opacity:1;transform:translateX(3%);z-index:5!important}.dnsf .dzst{width:100%}.dnsf .dzst>.grund{filter:brightness(1.1)}
+.dnst{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:14px 20px;align-items:center;margin-bottom:14px}.dnst{overflow-x:clip}.dnstb{position:relative;padding:6px 0 10px}.dnsf{position:relative;opacity:.42;transition:opacity .4s,transform .4s;pointer-events:none}.dnsf+.dnsf{margin-top:-42%}.dnsf.an{opacity:1;transform:translateX(3%);z-index:5!important}.dnsf .dzst{width:100%}.dnsf .dzst>.grund{filter:brightness(1.1)}
 .dnsf svg{position:absolute;inset:0;width:100%;height:100%}.dnsf polygon{fill:transparent;pointer-events:all;cursor:pointer}.dnsf.an polygon.an{fill:rgba(255,255,255,.14)}
 .dnstb>.dnb{position:absolute;z-index:9;left:0;transform:translateY(-50%);min-height:44px;padding:0 16px}.dnstb>.dnb.an{background:#fff;color:#15162A}
 .app .dnst .dzk{padding:18px 20px 12px;border-radius:28px}.dnst .dnz{min-height:54px}.dnst .dnz.weg{opacity:.55}.dnst p{margin:10px 0 0;font-size:15px;line-height:1.45;color:var(--hv-dim)}.dnst .dnfu{display:flex;gap:8px;margin:12px 0 6px;flex-wrap:wrap}.dnst .dnfu .dnb{flex:1 1 auto}
 .dnsu{position:relative}.dnsu label{display:flex;align-items:center;gap:9px;min-height:46px;padding:0 18px 0 14px;border-radius:99px;background:var(--hv-glass);box-shadow:inset 0 0 0 1px var(--hv-line)}.dnsu label ha-icon{--mdc-icon-size:21px;color:var(--hv-dim)}.dnsu input{width:190px;min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:16px;outline:none}.dnsu input::placeholder{color:var(--hv-dim)}.dnsu label:focus-within{box-shadow:inset 0 0 0 2px #fff}
 .dnsu>div{position:absolute;z-index:30;right:0;top:54px;width:320px;max-height:420px;overflow:auto;padding:8px;border-radius:22px;background:var(--dz-fest);box-shadow:inset 0 0 0 1px var(--hv-line),0 18px 50px rgba(5,6,18,.5)}.dnsu>div[hidden]{display:none}.dnsu>div button{display:block;width:100%;padding:10px 14px;border-radius:14px;text-align:left;line-height:1.3}.dnsu>div button:hover,.dnsu>div button:focus-visible{background:var(--hv-surface-2)}.dnsu>div b{display:block;font-size:16px;font-weight:600}.dnsu>div small{font-size:14px;color:var(--hv-dim)}.dnsu>div p{margin:8px 12px;font-size:15px;color:var(--hv-dim)}
-@media (max-width:1180px){.dnst{grid-template-columns:minmax(0,1fr)}}.narrow .dnst{grid-template-columns:minmax(0,1fr)}.narrow .dnsu{flex:1 0 100%}.narrow .dnsu>div{left:0;right:0;width:auto}.narrow .dnsu input{width:100%}
+.app.f-mittel .dnst,.narrow .dnst{grid-template-columns:minmax(0,1fr)}.narrow .dnsu{flex:1 0 100%}.narrow .dnsu>div{left:0;right:0;width:auto}.narrow .dnsu input{width:100%}
 `);
 
 const FARBE = { due: "var(--hv-alert)", soon: "var(--hv-warm)", ok: "var(--hv-ok)" };
@@ -177,9 +179,15 @@ function updateAlarmKarte(el, p) {
     ${a.detail && !/^seit /.test(a.detail) ? `<p>${esc(a.detail)}</p>` : ""}<div class="kn">${knoepfe}</div>
     ${alle.length > 1 ? `<div class="mehr">${alle.filter((x) => x.key !== a.key).slice(0, 3).map((x) => `<button class="dnz" data-act="dn-alarm" data-key="${esc(x.key)}" style="--f:${x.level === "info" ? "var(--hv-cool)" : "var(--hv-alert)"}">${icon(x.icon || LEVEL_ICON[x.level])}<span><b>${esc(x.title)}</b></span>${icon("mdi:chevron-right")}</button>`).join("")}</div>` : ""}`);
 }
+/** Seit wann und durch wen der Hausmodus gilt, Kopplung mit der Alarmanlage und Automatik */
+function modusInfo(p, M, H) {
+  const h = p._hass, st = M.panel && h.states[M.panel];
+  return [M.since ? `seit ${clockOf(M.since)}${dayOf(M.since) !== "Heute" ? ` (${dayOf(M.since)})` : ""} · ${M.by || "Automatik"}` : "", st ? `${entName(h, M.panel)}: ${ALARMO_TXT[st.state] || st.state}${M.sync ? ", gekoppelt" : ", nicht gekoppelt"}` : "",
+    [H.auto_away ? "Abwesend, wenn alle weg sind" : "", H.auto_night ? `Nacht ${H.night_start}–${H.night_end}` : ""].filter(Boolean).join(", ")].filter(Boolean).map((t) => `<p class="dnleer">${esc(t)}</p>`).join("");
+}
 function updateModus(el, p) {
   const H = p._layout.house_mode || {}, m = curMode(), M = (ALARMS && ALARMS.mode) || {}, scharf = (k) => H.alarmo_sync && /^arm_/.test((H.arm || {})[k] || "");
-  setHtml(el, `<h2>Hausmodus<small>${M.away_pending ? "gleich „Abwesend“" : ""}</small></h2><div class="dnmod">${HOUSE_MODES.map(([k, t, i]) => `<button class="${k === m ? "an" : ""}" data-act="hm-set" data-mode="${k}"${scharf(k) && k !== m ? ' data-confirm="1"' : ""} aria-pressed="${k === m}">${icon(i)}<span>${t}</span></button>`).join("")}</div>`);
+  setHtml(el, `<h2>Hausmodus<small>${M.away_pending ? "gleich „Abwesend“" : ""}</small></h2><div class="dnmod">${HOUSE_MODES.map(([k, t, i]) => `<button class="${k === m ? "an" : ""}" data-act="hm-set" data-mode="${k}"${scharf(k) && k !== m ? ' data-confirm="1"' : ""} aria-pressed="${k === m}">${icon(i)}<span>${t}</span></button>`).join("")}</div>${modusInfo(p, M, H)}`);
 }
 
 /* =============================== Automationen =============================== */

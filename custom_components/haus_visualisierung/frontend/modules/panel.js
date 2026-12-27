@@ -36,7 +36,7 @@ import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
 import { energyPrefs } from "./erkennung.js";
 import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
-import { designAnwenden } from "./design.js";
+import { designAnwenden, formKlassen } from "./design.js";
 import { bilderUebernehmen, buehnenBilder } from "./buehne.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
 import { rolloSeite } from "./design-rollos.js";
@@ -278,8 +278,21 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const w2 = !this._isNarrow && main.offsetWidth >= W2_AB;
     this._isW2 = w2;
     if (app.classList.contains("w2") !== w2) app.classList.toggle("w2", w2);
+    this._updateForm(app);
     // Neue Designs bauen am großen Monitor andere Spalten (gross und rechtsFrei in design-seiten.js)
     if (dzVeraltet(this)) { this._dirty = true; this._schedule(); }
+  }
+
+  /** Form des Panels (formKlassen in design.js). Wird es nur niedriger (Bildschirmtastatur), bleibt der Aufbau stehen. */
+  _updateForm(app) {
+    const W = this.clientWidth, H = this.clientHeight, narrow = this._isNarrow;
+    if (!W || (this._formVon && W === this._formVon.W && H <= this._formVon.H && narrow === this._formVon.narrow)) return;
+    this._formVon = { W, H, narrow };
+    const f = formKlassen(this);
+    if (f === this._form) return;
+    for (const k of ["f-hoch", "f-mittel", "f-breit"]) app.classList.toggle(k, f.split(" ").includes(k));
+    this._form = f;
+    if (this._view !== "extern") { this._dirty = true; this._schedule(); }
   }
 
   _subscribe() {
@@ -359,6 +372,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     setCssRoot(null);  // Stile, die beim Aufbau gebraucht werden, kommen mit pageCss() in den neuen Stand
     const h = this._hass;
     if (this._isNarrow === undefined) this._isNarrow = !!(this._narrowProp && !this._sbHidden()) || (this.clientWidth || window.innerWidth) < 760;
+    this._form ??= formKlassen(this);
     this._isWide = weit();
     this._dzGross = this._dzFrei = undefined;  // setzt gross() beim Aufbau einer Seite der neuen Designs
     const L = this._layout;
@@ -403,7 +417,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
 
     const design = designAnwenden(this);
     this.shadowRoot.innerHTML = `<style>${STYLES}</style>${pageCss()}${design}
-      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}${this._wallIsOn() && this._wallCfg().big_font ? " big" : ""}${this._isW2 ? " w2" : ""}">
+      <div class="app${L.glass ? " blur" : ""}${this._isNarrow ? " narrow" : ""}${this._sbHidden() ? " sbhide" : ""}${isDense(L) ? " dense" : ""}${this._wallIsOn() && this._wallCfg().big_font ? " big" : ""}${this._isW2 ? " w2" : ""}${this._form ? ` ${this._form}` : ""}">
         <div class="bg"></div>
         ${nav.rail}
         <main class="main${view === "extern" ? " ext" : ""}"><div class="wrap${bell ? " bp" : ""}">${view === "extern" ? "" : verNote}${bell}${anHost}${body}</div></main>
@@ -540,7 +554,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "alarme": return alarmSeite(this, () => this._vAlarme());
       case "pflege": return pflegeSeite(this, () => this._vPflege());
       case "kalender": return kalenderSeite(this, () => kalPageHTML(this));
-      case "listen": return listenSeite(this, () => lsPageHTML(this));
+      case "listen": return listenSeite(this, (oben) => lsPageHTML(this, oben));
       case "musik": return musikSeite(this, () => msPageHTML(this));
       case "grundriss": return planPageHTML(this);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, () => this._vOverview());

@@ -5,8 +5,8 @@
 
 import { esc, icon, setHtml, setText } from "./grundlagen.js";
 import { ansicht, buehneHTML, updateBuehne } from "./buehne.js";
-import { designOf } from "./design.js";
-import { grundStil, leer, mehrHTML, menuKnopf, wartet, warnHTML } from "./design-seiten.js";
+import { aussenWahl, designOf, formIst } from "./design.js";
+import { bildFokus, grundStil, leer, mehrHTML, menuKnopf, wartet, warnHTML } from "./design-seiten.js";
 import { reglerAn, reglerSetzen, rolloHTML } from "./regler.js";
 import { fahreRollos, position, rolloRaeume, rolloStand, rolloVorschau, standText } from "./rollos.js";
 import { shadeHeadline, shadeHints, shadeWatch } from "./wetter.js";
@@ -22,8 +22,8 @@ const STIL = defCss("design-rollos", `
 .app:not(.narrow) .dzh.dd.rollos .dzs{grid-template-columns:repeat(auto-fit,minmax(92px,190px));justify-content:center;gap:14px 20px}
 .dzhint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dzhint:empty{display:none}
 @media (max-height:700px){.app:not(.narrow) .dzh.d3>.dzrk .dzs .saeule{height:84px}}
-@media (max-aspect-ratio:1/1){.app:not(.narrow) .dzh.d3>.dzrk{position:static;width:auto}}
-.app.narrow .dzh .glass.dzrk .dzs{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}.app.narrow .dzrk .dzs .saeule{height:112px}
+.app.f-hoch .dzh.d3>.dzrk{position:static;width:auto}
+.app.narrow .dzh .glass.dzrk .dzs{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}.app.narrow .dzrk .dzs .saeule{height:112px}
 `);
 
 const jeSpalte = 9;
@@ -31,7 +31,7 @@ const alle = (p) => rolloRaeume(p).flatMap((x) => x.eids);
 const saeulen = (p, l) => `<div class="dzs" data-u="dzrol">${l.map(({ a, eids }) => rolloHTML({ id: a.id, v: rolloStand(p._hass, eids).v ?? 100, name: a.name, icon: a.icon })).join("")}</div>`;
 const karte = (p, l, cls) => `<section class="glass dzk ${cls}" style="--n:${Math.min(l.length, jeSpalte)}"><h2>Rollos</h2>${saeulen(p, l)}</section>`;
 const befehle = (p) => { const e = esc(alle(p).join(",")); return [["open_cover", "mdi:arrow-up", "Alle hoch", ' data-confirm="1"'], ["stop_cover", "mdi:stop", "Stopp", ""], ["close_cover", "mdi:arrow-down", "Alle runter", ' data-confirm="1"']].map(([svc, ic, t, c]) => `<button data-act="list-covers" data-svc="${svc}"${c} data-eids="${e}">${icon(ic)}<span>${t}</span></button>`).join(""); };
-const kopf = (p) => `<header class="dzkopf">${menuKnopf()}<h1>Beschattung</h1><div class="dzunter"><div data-u="dzrok"></div><div class="dzhint" data-u="dzroh"></div></div><span class="sp"></span>${p._isNarrow ? "" : warnHTML()}</header>`;
+const kopf = (p, d3 = false) => `<header class="dzkopf">${menuKnopf()}<h1>Beschattung</h1><div class="dzunter"><div data-u="dzrok"></div><div class="dzhint" data-u="dzroh"></div></div><span class="sp"></span>${p._isNarrow || (d3 && formIst(p, "f-hoch")) ? "" : warnHTML()}</header>`;
 
 /** Schild am Haus: Raum mit Stand, hoch und runter */
 function schild(p, a, stil) {
@@ -43,8 +43,8 @@ function schild(p, a, stil) {
 
 function rollos3d(p, key) {
   const eng = p._isNarrow;
-  return `<section class="dzh d3 ueber rollos${p._wallIsOn() ? "" : " viele"}">${kopf(p)}<div class="dzbild">${buehneHTML(p, key, { schilder: !eng, raum: (a, stil) => schild(p, a, stil) })}</div>
-    ${eng ? warnHTML() : ""}${karte(p, rolloRaeume(p), "dzrk")}<div class="dzschnell">${befehle(p)}</div>${mehrHTML(p)}</section>`;
+  return `<section class="dzh d3 ueber rollos${p._wallIsOn() ? "" : " viele"}">${kopf(p, true)}<div class="dzbild" style="${bildFokus(p, key)}">${buehneHTML(p, key, { schilder: !eng, raum: (a, stil) => schild(p, a, stil) })}</div>
+    ${eng || formIst(p, "f-hoch") ? warnHTML() : ""}${karte(p, rolloRaeume(p), "dzrk")}<div class="dzschnell">${befehle(p)}</div>${mehrHTML(p)}</section>`;
 }
 const rollosDunkel = (p) => `<section class="dzh dd licht rollos">${kopf(p)}${p._isNarrow ? warnHTML() : ""}${karte(p, rolloRaeume(p), "dzlicht")}<div class="dzschnell">${befehle(p)}</div>${mehrHTML(p)}</section>`;
 
@@ -54,7 +54,7 @@ function rolloSeite(p, bisher) {
   if (!d || !rolloRaeume(p).length) return bisher("Beschattung");
   grundStil();
   useCss(STIL);
-  const key = d === "haus3d" ? (p._isNarrow ? ["handy", "wand"] : ["wand"]).find((k) => ansicht(p._layout, k)) : "";
+  const key = d === "haus3d" ? aussenWahl(p).find((k) => ansicht(p._layout, k)) : "";
   return `${wartet(p, d) ? leer(p, "Beschattung") : key ? rollos3d(p, key) : rollosDunkel(p)}<div class="dzrest">${bisher("Alle Rollos")}</div>`;
 }
 

@@ -13,6 +13,7 @@ import { raumBereich } from "./hauspaket.js";
 import { addDays, colorOf, hm, kalCals, kalLeeren, kalRange, kalState, lastDay, monday, onDay, rangeEvents, wholeDay, ymd } from "./kalender.js";
 import { addHTML, doneOf, dueText, lsItems, lsLists, NOTE, openOf } from "./listen.js";
 import { msMusic, msPlayers, partnersOf, stageHTML, stageOf } from "./musik.js";
+import { aussenWahl } from "./design.js";
 import { defCss, useCss } from "./stile.js";
 import { midnight, termSummary, termWatch } from "./termine.js";
 
@@ -27,10 +28,10 @@ const STIL = defCss("design-alltag", `
 @keyframes dnwelle{from{transform:translate(-50%,-50%) scale(.3);opacity:.9}to{transform:translate(-50%,-50%) scale(1);opacity:0}}.dnringe.aus .dnring{display:none}
 @media (prefers-reduced-motion:reduce){.dnring{animation:none;opacity:.5;transform:translate(-50%,-50%) scale(.75)}}
 .dnmit{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}.dnmit button{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 14px;border-radius:20px;background:var(--hv-surface-2);text-align:left;line-height:1.25;min-width:0}.dnmit button.an{background:#fff;color:#15162A}.dnmit span{min-width:0}.dnmit b,.dnmit small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dnmit b{font-size:16px;font-weight:600}.dnmit small{font-size:14px;opacity:.85}
-.app .dnh .dnfav{padding:18px 20px;background:rgba(20,21,38,.52)}.dnfav .mstgt,.app .dnh .dnfav .mstabs{display:none}.dnfav .msfavs{display:flex;gap:8px;margin-top:12px;overflow:auto hidden;scrollbar-width:none}
+.app .dnh .dnfav{padding:18px 20px;background:rgba(20,21,38,.52)}.dnfav :is(.mstgt,.mstabs){margin-top:10px}.dnmusik~.dzrest .msfav,.app:not(.narrow) .dnmusik~.dzrest .ptitle [data-act=ms-pause-all]{display:none}.dnfav .msfavs{display:flex;gap:8px;margin-top:12px;overflow:auto hidden;scrollbar-width:none}
 .app .dnh .dnfav .msfb{flex:none;display:flex;flex-direction:row;align-items:center;gap:9px;width:auto;max-width:210px;height:52px;padding:0 14px 0 6px;border-radius:17px;background:var(--hv-surface-2);font-size:14px;font-weight:600}.app .dnh .dnfav .msfb .fc{width:40px;height:40px;flex:none;border-radius:12px;aspect-ratio:auto}.dnfav .msfb .fc ha-icon{--mdc-icon-size:20px}.dnfav .msfb .pl,.dnfav .msfb small{display:none}.dnfav .msfb .fn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app:not(.narrow) .dnmusik .dnr{justify-content:flex-end;top:auto;max-height:calc(100% - 122px);overflow:visible}.app:not(.narrow) .dnmusik .dnl{bottom:22px}.app:not(.narrow) .dnmusik.viele .dnl{bottom:100px}
-.app.narrow .dnh .msstage.glass{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;padding:16px}.app.narrow .dnh .msstage>.mscov{width:84px;height:84px;border-radius:18px;aspect-ratio:1}.app.narrow .dnh .msstage .msfoot{grid-column:1/-1}.app.narrow .dnh .msstage .mstitle{font-size:21px}
+.app:is(.narrow,.f-hoch) .dnh .msstage.glass{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;padding:16px}.app:is(.narrow,.f-hoch) .dnh .msstage>.mscov{width:84px;height:84px;border-radius:18px;aspect-ratio:1}.app:is(.narrow,.f-hoch) .dnh .msstage .msfoot{grid-column:1/-1}.app.narrow .dnh .msstage .mstitle{font-size:21px}
 /* Kalender */
 .dnmon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:10px}.dnmon>span{font-size:14px;font-weight:500;color:var(--hv-dim);text-align:center}
 .dnmon button{height:var(--th,47px);padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:17px;font-weight:500}.dnmon button.raus{color:var(--hv-faint);font-weight:400}.dnmon button.heute{background:#fff;color:#15162A;font-weight:600}.dnmon button.wahl:not(.heute){box-shadow:inset 0 0 0 2px #fff}.dnmon button.tonne:not(.heute){box-shadow:inset 0 0 0 2px rgba(255,211,122,.9)}
@@ -41,13 +42,15 @@ const STIL = defCss("design-alltag", `
 .dntf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.dntf>*{min-width:0}.dntf .b{grid-column:1/-1}.dntf label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--hv-dim)}.dntf label.q{flex-direction:row;align-items:center;gap:10px;font-size:16px;color:var(--hv-text)}.app .dntf .inp{width:100%;box-sizing:border-box;min-height:46px;font-size:16px;color-scheme:dark}.dntf .u{display:flex;gap:10px}.dntf .u .dnb{flex:1}
 .app .dnh .dntonne.dzk{background:var(--hv-warm);color:#1C1608;padding:12px 16px;border-radius:22px}.dntonne small{color:inherit!important}.dntonne .dnz>ha-icon{color:inherit}
 @media (max-height:860px){.app:not(.narrow) .dnkal .dnmon{--th:41px}}@media (max-height:720px){.app:not(.narrow) .dnkal .dnmon{--th:34px}}.narrow .dnmon{--th:44px}
-/* Listen */
+/* Listen (stehen alle Zettel oben, entfällt die Pinnwand darunter) */
+.dnlisten:has(.dnzet.alle)~.dzrest .lscard.board[data-oben]{display:none}
+.dnlisten:has(.dnzet.alle)~.dzrest:not(:has(.lscard:not([data-oben]))) .ptitle h1{visibility:hidden}
 .dnit{display:flex;align-items:center;gap:13px;width:100%;min-height:48px;text-align:left;font-size:17px;font-weight:500}.dnit i{width:27px;height:27px;flex:none;box-sizing:border-box;border-radius:50%;border:2px solid rgba(255,255,255,.7);display:grid;place-items:center}.dnit i ha-icon{--mdc-icon-size:18px;color:#0C2418;opacity:0}.dnit.ab i{background:var(--hv-ok);border-color:var(--hv-ok)}.dnit.ab ha-icon{opacity:1}.dnit.ab span{text-decoration:line-through;opacity:.7}.dnit span{flex:1;min-width:0;overflow-wrap:anywhere}.dnit small{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;color:var(--hv-dim)}.dnit small.spaet{color:#FFB59E}
 .app .dnh .lsadd{margin:14px 0 6px}
 .dnzet{position:absolute;z-index:2;right:36px;bottom:26px;display:flex;gap:18px;align-items:flex-end;justify-content:flex-end;max-width:calc(100% - 470px)}.dnzn{position:relative;flex:none;width:152px;min-height:120px;box-sizing:border-box;padding:18px 15px 12px;border-radius:6px 6px 22px 6px;background:var(--nc);color:#241C06;transform:rotate(var(--nr));box-shadow:0 18px 30px rgba(5,6,18,.45);display:flex;flex-direction:column;justify-content:space-between;gap:8px;font-size:16px;line-height:1.3}
-.dnzn::before{content:"";position:absolute;left:50%;top:-7px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#E4553F;box-shadow:inset -3px -3px 5px rgba(0,0,0,.25),0 4px 6px rgba(5,6,18,.4)}.dnzn b{font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.dnzn small{font-size:14px}.dnzn button{position:absolute;right:2px;top:2px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;opacity:.6}.dnzn button[data-armed]{opacity:1;background:#E5484D;color:#fff}.dnzn button ha-icon{--mdc-icon-size:18px}
+.dnzn::before{content:"";position:absolute;left:50%;top:-7px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#E4553F;box-shadow:inset -3px -3px 5px rgba(0,0,0,.25),0 4px 6px rgba(5,6,18,.4)}.dnzn b{padding-right:16px;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.dnzn small{font-size:14px}.dnzn button{position:absolute;right:2px;top:2px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;opacity:.6}.dnzn button[data-armed]{opacity:1;background:#E5484D;color:#fff}.dnzn button ha-icon{--mdc-icon-size:18px}
 .app:not(.narrow) .dnzk{position:absolute;z-index:3;right:36px;top:100px;width:340px}
-.narrow .dnzet{position:relative;inset:auto;max-width:none;justify-content:center;gap:14px;padding:4px 0 6px}.narrow .dnzn{flex:1 1 0;width:auto;max-width:180px;min-height:92px;font-size:15px}
+.app:is(.narrow,.f-hoch) .dnzet{position:relative;inset:auto;max-width:none;justify-content:center;gap:14px;padding:4px 0 6px}.app:is(.narrow,.f-hoch) .dnzn{flex:1 1 0;width:auto;max-width:180px;min-height:92px;font-size:15px}
 `);
 
 /* =============================== Musik =============================== */
@@ -73,7 +76,7 @@ function musik3d(p, haus) {
     kopf: kopfHTML(p, "Musik", '<div data-u="dnmuk" data-neu="musik"></div>', (tv.length ? `<button class="dnb" data-u="dntv" data-neu="musik" data-act="dz-runter">${icon("mdi:television")}<span></span></button>` : "") + `<button class="dnb" data-act="ms-pause-all">${icon("mdi:pause")}<span>Alle pausieren</span></button>`),
     bild: buehneHTML(p, b.key, { schilder: true, raum: () => "", unter: ringe, dazu: schildHTML(unten, b.a, { u: "dnmup", ic: "mdi:speaker", f: "#C9B8FF", daten: 'data-neu="musik"' }) }),
     links: stageHTML(),
-    rechts: `${eng ? mit : ""}<section class="glass dzk dnfav" data-u="msfavs"><h2>Favoriten</h2><div class="mstabs" hidden></div><div class="mstgt"></div><div class="msfavs"></div></section>${eng ? "" : mit}` });
+    rechts: `${eng ? mit : ""}<section class="glass dzk dnfav" data-u="msfavs"><div class="dnkh"><h2>Favoriten</h2><button class="dnb rund" data-act="ms-reload" title="Favoriten neu laden" aria-label="Favoriten neu laden">${icon("mdi:refresh")}</button></div><div class="mstabs" hidden></div><div class="mstgt"></div><div class="msfavs"></div></section>${eng ? "" : mit}` });
 }
 const musikSeite = (p, bisher) => buehnenSeite(p, "Musik", "Alle Player", bisher, (haus) => musik3d(p, haus));
 
@@ -149,7 +152,7 @@ function formularHTML(p, cals) {
     <div class="u b"><button class="dnb" data-act="dn-termin" data-k="zu">Abbrechen</button><button class="dnb hell" data-act="dn-termin" data-k="ok">${icon("mdi:check")}Anlegen</button></div></div></section>`;
 }
 function kalender3d(p) {
-  const h = p._hass, L = p._layout, cals = kalCals(h, L), v = ersteAnsicht(L, "kalender", ...(p._isNarrow ? ["handy", "wand"] : ["wand"]));
+  const h = p._hass, L = p._layout, cals = kalCals(h, L), v = ersteAnsicht(L, "kalender", ...aussenWahl(p));
   if (!v || !cals.length) return "";
   useCss(STIL);
   const [key, a] = v, eng = p._isNarrow, jetzt = new Date(), heute = midnight(jetzt), S = kalState(p), art = p._dnKal || "monat", R = kalRange(S.ref);
@@ -251,7 +254,16 @@ function listen3d(p, haus) {
     oben: `${eng && (seg || zettel) ? `<div style="display:flex;gap:8px"><div style="flex:1;min-width:0;display:flex">${seg}</div>${zettel}</div>` : ""}${neu}${B ? `<div class="dnzet" data-u="dnzet" data-neu="listen" data-eid="${esc(B.eid)}"></div>` : ""}`,
     links: karte });
 }
-const listenSeite = (p, bisher) => buehnenSeite(p, "Listen", "Alle Listen", bisher, (haus) => listen3d(p, haus));
+/** Die oben gezeigte Liste entfällt darunter, außer dort lässt sich mehr tun (Erledigte entfernen, wenn das Bild keinen Korb hat);
+ *  die Pinnwand bekommt data-oben, updateZettel blendet sie aus, solange oben alle Zettel Platz haben */
+function listenSeite(p, bisher) {
+  let oben = {};
+  return buehnenSeite(p, "Listen", "Alle Listen", () => bisher(oben), (haus) => {
+    const html = listen3d(p, haus), l = wahlListe(p), B = bretter(p)[0];
+    if (html) oben = { liste: l && html.includes('data-u="dnkorb"') ? l.eid : "", brett: B ? B.eid : "" };
+    return html;
+  });
+}
 
 const IM_KORB = 6;  // so viele abgehakte Einträge stehen noch unter den offenen
 function updateListe(el, p) {
@@ -272,6 +284,7 @@ function updateKorb(el, p) {
 }
 function updateZettel(el, p) {
   const h = p._hass, eid = el.dataset.eid, l = openOf(lsItems(h, eid)), n = p._isNarrow ? 2 : gross(p) ? 5 : 3, kann = Number((h.states[eid] || { attributes: {} }).attributes.supported_features) & 2;
+  el.classList.toggle("alle", l.length <= n);
   setHtml(el, l.slice(0, n).map((it, i) => `<div class="dnzn" style="--nc:${NOTE[i % NOTE.length]};--nr:${[-3, 2, -2, 3, -1][i % 5]}deg"><b>${esc(it.summary)}</b><small>${esc(it.description || dueText(it.due).t || "")}</small>${kann ? `<button data-act="ls-del" data-confirm="1" data-eid="${esc(eid)}" data-uid="${esc(it.uid)}" aria-label="Zettel entfernen: ${esc(it.summary)}">${icon("mdi:close")}</button>` : ""}</div>`).join(""));
 }
 

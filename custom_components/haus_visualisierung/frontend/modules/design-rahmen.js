@@ -5,7 +5,7 @@
 
 import { esc, icon } from "./grundlagen.js";
 import { ansicht } from "./buehne.js";
-import { designOf } from "./design.js";
+import { designOf, formIst } from "./design.js";
 import { grundStil, leer, mehrHTML, menuKnopf, wartet } from "./design-seiten.js";
 import { paketHaus } from "./hauspaket.js";
 import { defCss, useCss } from "./stile.js";
@@ -39,10 +39,10 @@ const STIL = defCss("design-rahmen", `
 .dnleer{margin:8px 0 0;font-size:15px;color:var(--hv-dim)}
 .dnh .dzkopf .dnseg{max-width:min(560px,46vw)}
 /* Gewählte Karten schmaler auf kleinen, breiter auf großen Bildschirmen */
-@media (max-width:1100px){.app:not(.narrow) .dnh{--dnk:.88}.app:not(.narrow) .dnh .dnr{width:min(var(--dnr,334px),40vw)}.app:not(.narrow) .dnh .dnl{width:min(var(--dnl,330px),32vw)}}
+.app.f-mittel .dnh{--dnk:.88}.app.f-mittel .dnh .dnr{width:min(var(--dnr,334px),40vw)}.app.f-mittel .dnh .dnl{width:min(var(--dnl,330px),32vw)}
 @media (min-width:2200px) and (min-height:1100px){.w2 .dnh .dnr{width:calc(var(--dnr,334px) + 60px)}.w2 .dnh .dnl{width:calc(var(--dnl,330px) + 60px)}}
 /* Hochkant (Tablet): Bild oben, Karten darunter */
-@media (max-aspect-ratio:1/1){.app:not(.narrow) .dzh.dnh{height:auto;padding-bottom:112px}.app:not(.narrow) .dnh .dzkopf{flex-wrap:wrap}.app:not(.narrow) .dnh .dzbild{position:relative;inset:auto;height:62vw;flex:none;margin:-94px -36px 0}.app:not(.narrow) .dnh .dnl,.app:not(.narrow) .dnh .dnr{position:static;width:auto;--dnr:0px;--dnl:0px;overflow:visible}.app:not(.narrow) .dnh .dnpl{--dnre:0px;--dnli:0px}}
+.app.f-hoch .dzh.dnh{height:auto;padding-bottom:112px}.app.f-hoch .dnh .dzkopf{flex-wrap:wrap}.app.f-hoch .dnh .dzkopf .dnseg{max-width:100%}.app.f-hoch .dnh .dzbild{position:relative;inset:auto;height:62vw;height:min(62vw,54vh);flex:none;margin:-94px -36px 0}.app.f-hoch .dnh .dnl,.app.f-hoch .dnh .dnr{position:static;width:auto;--dnr:0px;--dnl:0px;overflow:visible}.app.f-hoch .dnh .dnpl{--dnre:0px;--dnli:0px}
 /* Handy */
 .app.narrow .dnh .dzbild{position:relative;inset:auto;flex:none;height:var(--dnbh,320px);margin:-68px -14px -52px;-webkit-mask-image:linear-gradient(#000 74%,transparent);mask-image:linear-gradient(#000 74%,transparent)}
 .app.narrow .dnh .dzbild .dzst,.app.narrow .dnh .dzbild.fok .dzst{--W:calc(100cqw*var(--zh,2.1));--sl:clamp(100cqw - var(--W),50cqw - var(--fx,.5)*var(--W),0px);--st:clamp(var(--dnbh,320px) - var(--W)/(var(--ar)),calc(var(--dnbh,320px)*.54) - var(--fy,.5)*var(--W)/(var(--ar)),0px)}
@@ -62,9 +62,9 @@ const kopfHTML = (p, titel, unter, rechts = "", o = {}) => `<header class="dzkop
 /** Bühne mit Karten. o: { cls, kopf, bild (buehneHTML …), links, rechts (HTML), breite: [links, rechts] in px,
  *  fok: { x, y, z (Vergrößerung am Bildschirm, ohne = ganzes Bild), zh (am Handy) } (Mitte des Ausschnitts, Anteile 0–1), hoehe (Bild am Handy) } */
 function rahmenHTML(p, o) {
-  const [bl, br] = o.breite || [330, 334], F = o.fok || {}, eng = p._isNarrow;
+  const [bl, br] = o.breite || [330, 334], F = o.fok || {}, eng = p._isNarrow, breit = formIst(p, "f-breit");
   const stil = [`--dnl:${bl}px;--dnr:${br}px;--dnli:${o.links && !eng ? bl + 36 : 0}px;--dnre:${o.rechts && !eng ? br + 36 : 0}px`,
-    F.x !== undefined ? `--fx:${F.x.toFixed(4)};--fy:${F.y.toFixed(4)}` : "", F.z ? `--z:${F.z}` : "", F.zh ? `--zh:${F.zh}` : "", o.hoehe ? `--dnbh:${o.hoehe}px` : ""].filter(Boolean).join(";");
+    F.x !== undefined ? `--fx:${F.x.toFixed(4)};--fy:${F.y.toFixed(4)}` : "", F.z ? `--z:${F.z}` : "", F.zh ? `--zh:${breit ? Math.max(1, F.zh * 0.55).toFixed(2) : F.zh}` : "", o.hoehe ? `--dnbh:${breit ? "clamp(220px,min(46vw,56vh),520px)" : `${o.hoehe}px`}` : ""].filter(Boolean).join(";");
   return `<section class="dzh d3 dnh ${o.cls || ""}${p._wallIsOn() ? "" : " viele"}" style="${stil}">${o.kopf}<div class="dzbild${F.z ? " fok" : ""}">${o.bild}</div>
     ${o.oben || ""}${o.links ? `<div class="dnl">${o.links}</div>` : ""}${o.rechts ? `<div class="dnr">${o.rechts}</div>` : ""}${mehrHTML(p)}</section>`;
 }

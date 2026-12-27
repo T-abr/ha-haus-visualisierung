@@ -2391,7 +2391,7 @@ def design_weitere_seiten():
     fachseite("", "raum/wohnzimmer")
     check("DW: ohne neues Design bleibt der Raumkopf wie bisher", css(".hero.slim h1", "fontSize") == "22px" and css(".fhead, .shead .st", "fontSize") == "14px")
     fachseite("haus3d", "raum/wohnzimmer")
-    glocke, knopf = kasten(".hero .hvbell"), kasten(".hero .pbtn.hl")
+    glocke, knopf = kasten(".hero .hvbell"), kasten(".hero .pbtn[data-act=area-covers]")
     check("DW: Raumseite: großer Name, Glocke oben rechts, Knöpfe in der Zeile darunter", css(".hero.slim h1", "fontSize") == "46px" and glocke["x"] > 1200 and glocke["y"] + glocke["height"] <= knopf["y"] + 1)
     check("DW: Raumseite: gleiche Gerätegruppen, Licht an ist gefärbt", pg.locator(f"{P} .sections .section").count() >= 4 and css(".tile.light.on .tic", "color") == "rgb(28, 22, 8)")
     fachseite("dunkel", "alarme")
@@ -2453,6 +2453,64 @@ def design_fachseiten_schmal():
                 # Tablet: nur der neue Teil; die Raumtabelle der bisherigen Klimaseite ist dort breiter als der Platz
                 check(f"DF: {w} breit, {d} {v}: nichts ragt heraus", pg.evaluate("""w => { const r = window.__panel.shadowRoot, m = r.querySelector('.main'), h = r.querySelector('.dzh');
                     return (w > 400 || m.scrollWidth <= m.clientWidth) && [...h.querySelectorAll('button, .glass')].every(e => { const b = e.getBoundingClientRect(); return !b.width || e.closest('.dzst') || (b.left >= 0 && b.right <= w); }); }""", w))
+    pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
+@gruppe("designseiten")
+def design_geraetegroessen():
+    # ---------- 3D-Haus auf Handy, iPad (hoch, quer, mit HA-Seitenleiste) und Wandpanel: alles im Bild, nichts hinter der Navigation, nichts doppelt ----------
+    form = lambda: pg.evaluate(f"['f-hoch', 'f-mittel', 'f-breit'].filter((k) => {R}.querySelector('.app').classList.contains(k)).join(' ')")
+    kasten = lambda sel: pg.locator(f"{P} {sel}").first.bounding_box()
+    sicht = lambda sel: pg.evaluate("s => [...window.__panel.shadowRoot.querySelectorAll(s)].filter((e) => e.getClientRects().length).length", sel)
+    ueber = lambda: pg.evaluate("(() => { const m = window.__panel.shadowRoot.querySelector('.main'); return m.scrollWidth - m.clientWidth; })()")
+    neu = "window.__panel._dirty = true; window.__panel._flush();"
+    leiste = lambda px: "document.getElementById('host').style.marginLeft = '%dpx';" % px
+    schmal = "window.__panel.narrow = true;"
+    def seite(w, h, view, extra="", soll=""):
+        pg.set_viewport_size({"width": w, "height": h}); fachseite("haus3d", view, extra)
+        check(f"DG: {w}x{h} {view or 'Übersicht'}: Aufbau „{soll}“, nichts ragt heraus", form() == soll and ueber() <= 0)
+    # iPad quer mit offener Seitenleiste: Bild oben, Karten darunter
+    for v in ("", "licht", "klima", "energie", "musik"):
+        seite(1180, 820, v, leiste(256), "f-hoch f-mittel")
+    seite(1180, 820, "", leiste(256), "f-hoch f-mittel")
+    bild, karte, rand = kasten(".dzbild"), kasten(".dzen"), kasten(".main")
+    check("DG: iPad quer mit Leiste: Hausbild oben, Energiekarte darunter", bild["y"] + bild["height"] <= karte["y"] + 1 and abs(kasten(".dzbild .dzst")["x"] - rand["x"]) < 40)
+    seite(1180, 820, "licht", leiste(256), "f-hoch f-mittel")
+    check("DG: iPad quer mit Leiste: Grundriss bleibt groß genug", kasten(".dzet .dzst")["height"] > 180)
+    # iPad quer ohne Leiste: Karten rechts enden über der Navigation
+    seite(1180, 820, "licht", "", "f-mittel")
+    k = [pg.locator(f"{P} .dzet .rechts > *").nth(i).bounding_box() for i in range(pg.locator(f"{P} .dzet .rechts > *").count())]
+    nav = kasten(".rail")
+    check("DG: iPad quer: Karten neben dem Grundriss liegen über der Navigation", max(b["y"] + b["height"] for b in k) <= nav["y"] + 1)
+    # iPad hochkant und Handy quer: Handy-Aufbau, Bild lässt Platz für Karten
+    seite(820, 1180, "", schmal, "f-breit")
+    b = kasten(".dzbild"); check("DG: iPad hochkant: Hausbild höchstens drei Viertel hoch", b["height"] <= 1180 * .75)
+    seite(844, 390, "", schmal, "f-breit")
+    b = kasten(".dzbild"); check("DG: Handy quer: Hausbild höchstens drei Viertel hoch", b["height"] <= 390 * .75)
+    # Die Bildschirmtastatur (nur niedriger) ändert den Aufbau nicht
+    seite(820, 1180, "", "", "f-hoch f-mittel")
+    pg.set_viewport_size({"width": 820, "height": 700}); pg.wait_for_timeout(400)
+    check("DG: Tastatur: Aufbau bleibt", form() == "f-hoch f-mittel")
+    # Doppeltes entfällt unter dem Haus, der Rest bleibt
+    cockpit = "window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: 'cockpit' } });"
+    seite(390, 844, "", schmal + cockpit, "")
+    check("DG: Übersicht: Energie steht nur oben, mit aktueller Solarleistung", sicht(".dzen") == 1 and sicht(".dzrest .ecard") == 0 and "Solar jetzt" in pg.locator(f"{P} .dzen").inner_text())
+    check("DG: Übersicht: Alles aus und Rollos zu nur oben, Rollos auf bleibt", sicht(".dzrest .qbtns [data-act=lights-off]") == 0 and sicht(".dzrest .qbtns [data-svc=close_cover]") == 0 and pg.locator(f"{P} .dzrest .qbtns [data-svc=open_cover]").count() == 1)
+    listen = "window.__api.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch']); window.__api.todoSet('todo.pinnwand', 'Pinnwand', ['A', 'B', 'C', 'D']);" + neu
+    seite(1280, 800, "listen", listen, "")
+    if pg.locator(f"{P} .dnlisten").count():
+        check("DG: Listen: mehr Zettel als oben Platz haben, Pinnwand bleibt darunter", sicht(".dzrest .lscard.board") == 1)
+        pg.evaluate("window.__api.todoSet('todo.pinnwand', 'Pinnwand', ['A']);" + neu); pg.wait_for_timeout(400)
+        check("DG: Listen: alle Zettel oben, Pinnwand entfällt darunter", sicht(".dnzet .dnzn") == 1 and sicht(".dzrest .lscard.board") == 0)
+    seite(1280, 800, "alarme", "", "")
+    check("DG: Alarme: Hausmodus nur oben", sicht("[data-u=dnmodus] .dnmod button") == 4 and sicht(".dzrest .hmcard") == 0 and sicht(".dzrest .ptitle .altabs") == 0)
+    seite(1280, 800, "automationen", "", "")
+    check("DG: Automationen: „Neue Automation“ nur einmal", sicht(".main [data-act=auto-form]") == 1)
+    seite(1280, 800, "raum/wohnzimmer", "", "")
+    check("DG: Raum: Licht, Klima und Zurück nur oben, Rollos und Nachbarräume bleiben", sicht(".dnraum") == 1 and sicht(".dzrest .hero :is(.pbtn.hl, .ht, .hh, .iconbtn[data-to=''])") == 0 and sicht(".dzrest .hero .iconbtn.pn") >= 1)
+    fachseite("dunkel", "raum/wohnzimmer")
+    check("DG: Dunkel: Raumkopf bleibt vollständig", sicht(".hero .pbtn.hl") == 1)
     pg.evaluate("localStorage.removeItem('hv-dz-raum'); localStorage.removeItem('hv-design')")
     pg.set_viewport_size({"width": 1280, "height": 800})
 
