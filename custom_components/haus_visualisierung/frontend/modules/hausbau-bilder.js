@@ -238,7 +238,7 @@ function aussenSzene(V, X) {
   const { haus, dazu, umgebung } = V.teile;
   S.add(haus, dazu, umgebung);
   const raumVon = (w) => {
-    if (w.art === "fenster") { const E = X.etagen.find((e) => e.id === w.floor), f = E && E.fenster.find((q) => q.i === w.i); return f ? X.raumId(E, f.raum) : ""; }
+    if (w.art === "fenster") { const E = X.etagen.find((e) => e.id === w.floor), f = E && E.alle.find((q) => q.i === w.i); return f ? X.raumId(E, f.raum) : ""; }
     if (w.art === "teile" && D.teile[w.i].k === "fenster") { const r = raumBei(oben, D.teile[w.i].x, D.teile[w.i].y); return r ? X.raumId(oben, r.key) : ""; }
     return "";
   };
@@ -287,7 +287,7 @@ function sichtbar(szene, b) {
 function oeffnungen(X) {
   const out = [];
   for (const e of X.H.etagen) for (const w of e.waende) for (const f of w.fenster) {
-    const E = X.etagen.find((q) => q.id === e.id), g = E && E.fenster.find((q) => q.i === f.i), r = g && E.raeume.find((q) => q.key === g.raum), o = (u, y) => [w.p[0] + w.d[0] * u - w.n[0] * 0.05, y, w.p[1] + w.d[1] * u - w.n[1] * 0.05];
+    const E = X.etagen.find((q) => q.id === e.id), g = E && E.alle.find((q) => q.i === f.i), r = g && E.raeume.find((q) => q.key === g.raum), o = (u, y) => [w.p[0] + w.d[0] * u - w.n[0] * 0.05, y, w.p[1] + w.d[1] * u - w.n[1] * 0.05];
     out.push({ id: kennung(`${kennung(e.id).slice(0, 34)}_${f.i}`), k: f.k, name: r ? r.name : "", raum: r ? X.raumId(E, r.key) : "", ecken: [o(f.u0, f.y1), o(f.u1, f.y1), o(f.u1, f.y0), o(f.u0, f.y0)], mitte: o((f.u0 + f.u1) / 2, (f.y0 + f.y1) / 2), w });
   }
   return out;
@@ -450,7 +450,7 @@ async function erzeuge(q, stufe, merk, o) {
       if (X.nah) for (const r of raeume) {
         const b = X.nahFeld(r), id = X.raumId(E, r.key), n = await ansicht(`nah-${id}`, `${r.name} aus der Nähe`, b, [r]), punkt = (art, name, p) => { const [x, y] = b.punkt(p); return b.drin([x, y], 4) ? [{ art, name, raum: id, x: round(x), y: round(y) }] : []; };
         const laut = r.moebel.find((m) => m.k === "tv") || r.moebel.find((m) => m.k === "regal" || m.k === "kommode");
-        haus.nah[id] = { ...n, punkte: [...E.fenster.filter((f) => f.raum === r.key).flatMap((f) => punkt(f.k === "tor" ? "tor" : f.k === "fenster" ? "fenster" : "tuer", f.k === "haustuer" ? "Haustür" : f.k === "tor" ? "Tor" : f.k === "fenster" ? "Fenster" : "Tür", [f.x, min(1.2, f.oben), f.y])), ...(laut ? punkt("lautsprecher", "Musik", [laut.x, 0.9, laut.y]) : [])] };
+        haus.nah[id] = { ...n, punkte: [...E.alle.filter((f) => f.raum === r.key).flatMap((f) => punkt(f.k === "tor" ? "tor" : f.k === "fenster" ? "fenster" : "tuer", f.k === "haustuer" ? "Haustür" : f.k === "tor" ? "Tor" : f.k === "fenster" ? "Fenster" : "Tür", [f.x, min(1.2, f.oben), f.y])), ...(laut ? punkt("lautsprecher", "Musik", [laut.x, 0.9, laut.y]) : [])] };
       }
       S.ende(); S = null;
     }
