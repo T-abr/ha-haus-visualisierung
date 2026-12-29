@@ -2389,6 +2389,18 @@ def design_rollos():
     check("DR: beim Ziehen folgt das Bild sofort, gefahren wird noch nicht", 30 < unten("schlafen") < 50 and len(calls()) == n)
     pg.mouse.up(); pg.wait_for_timeout(200); c = calls()[-1]
     check("DR: Loslassen fährt auf die Position", c[1] == "set_cover_position" and c[2]["position"] == 60 and c[2]["entity_id"] == ["cover.schlafzimmer_rollo"])
+    # iPad quer: erst die Übersicht (deren Stile bleiben in der Seite), dann Beschattung mit neun Räumen; alle Säulen bleiben in der Karte
+    pg.set_viewport_size({"width": 1112, "height": 834})
+    fachseite("haus3d", "")
+    for a in ("bad", "gastezimmer", "kuche", "gaste_wc", "flur"):
+        pg.evaluate("""(a) => { const h = window.__panel._hass, e = `cover.${a}_neu`; h.entities[e] = { ...h.entities["cover.esszimmer_rollo"], entity_id: e, area_id: a };
+            window.__api.set(e, "open", { friendly_name: "Rollo", device_class: "shutter", current_position: 100 }); }""", a)
+    pg.evaluate(f"{PP}._go('beschattung')"); pg.wait_for_timeout(500)
+    k = pg.locator(f"{P} .dzh .dzrkarte").bounding_box(); s = [x.bounding_box() for x in pg.locator(f"{P} .dzrkarte .rgs").all()]
+    check("DR: iPad quer: neun Rollosäulen in zwei Reihen in der Karte, Überschrift darüber", len(s) == 9 and len({round(x["y"]) for x in s}) == 2
+          and all(x["x"] >= k["x"] and x["x"] + x["width"] <= k["x"] + k["width"] and x["y"] + x["height"] <= k["y"] + k["height"] and x["width"] > 60 for x in s)
+          and pg.locator(f"{P} .dzrkarte h2").bounding_box()["y"] < s[0]["y"] - 10)
+    pg.set_viewport_size({"width": 1280, "height": 800})
     # Übersicht: Rollos zu verdecken das Licht, das Fenster führt zur Beschattung
     fachseite("haus3d", "", "window.__api.set('light.kuche_decke', 'on', {}); window.__api.set('sun.sun', 'below_horizon', { elevation: -20 })")
     licht = lambda r: float(pg.evaluate(f"{R}.querySelector('.dzst .licht[data-id={r}]').style.opacity || 0"))
