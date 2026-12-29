@@ -2148,6 +2148,36 @@ def design_uebersicht_licht():
         return [ordneZu(h, a), ordneZu(h, a, { bad: 'b', wc: 'b' })]; }""")
     check("DS: gleichnamige Räume bekommen denselben Bereich, doppelte Zuordnung bleibt beim neuen Hochladen",
           zu == [{"treppe_og": "th", "bad": "b", "treppe_eg": "th"}, {"bad": "b", "wc": "b", "treppe_og": "th", "treppe_eg": "th"}])
+    # Räume unter dem 3D-Haus: Etagen nebeneinander statt des bisherigen Aufbaus (design-raeume.js)
+    design("haus3d")
+    et = pg.locator(f"{P} .dzrm .dzrg > section"); z = lambda a: pg.locator(f"{P} .dzrm .dzz[data-area={a}]")
+    ids = pg.evaluate(f"[...{R}.querySelectorAll('.dzrm [data-area]:not(button.li)')].map((e) => e.dataset.area)")
+    check("DS: Räume: beide Etagen mit Bild, jeder Raum genau einmal, keine doppelte Raumliste", et.count() == 2 and pg.locator(f"{P} .dzrm .dzst").count() == 2 and pg.locator(f"{P} .dzrest .cmain").count() == 0
+          and pg.locator(f"{P} .dzrest .cside").count() == 1 and sorted(ids) == sorted(pg.evaluate(f"{PP}._model.visibleAreas.map((a) => a.id)")))
+    check("DS: Räume: Temperatur, Licht, offenes Fenster, Hintergrund in der Tageszeit", "21,8°" in z("kuche").inner_text() and "an" in z("kuche").get_attribute("class").split() and z("schlafzimmer").locator(".auf").is_visible()
+          and z("kuche").locator(".auf").is_hidden() and "1 Fenster offen" in pg.locator(f"{P} .dzrm .summe").inner_text() and pg.evaluate(f"{R}.querySelector('.bg').dataset.haus") == "abend")
+    pg.evaluate("window.__api.set('sun.sun', 'above_horizon', { elevation: 30 })"); pg.wait_for_timeout(300)
+    check("DS: Räume: am Tag heller Hintergrund", pg.evaluate(f"{R}.querySelector('.bg').dataset.haus") == "tag")
+    z("kuche").locator("button.li").click(); pg.wait_for_timeout(400)
+    check("DS: Räume: Symbol schaltet das Licht des Raums", calls()[-1][1] == "turn_off" and "an" not in z("kuche").get_attribute("class").split())
+    pg.locator(f"{P} .dzrm section:has([data-area=schlafzimmer]) [data-act=lights-off]").click(); pg.wait_for_timeout(400)
+    check("DS: Räume: Etage aus", calls()[-1][1] == "turn_off" and "an" not in z("schlafzimmer").get_attribute("class").split() and "alles dunkel" in pg.locator(f"{P} .dzrm section:has([data-area=schlafzimmer]) small").inner_text())
+    z("kuche").locator(".ra").click(); pg.wait_for_timeout(400)
+    check("DS: Räume: Zeile öffnet den Raum", pg.evaluate(f"[{PP}._view, {PP}._arg]") == ["raum", "kuche"])
+    design("haus3d")
+    for stil, weg in (("spalten", ".fcols"), ("fokus", "[data-u=focus]"), ("haus", ".house")):
+        pg.evaluate("s => window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: s } })", stil); pg.wait_for_timeout(400)
+        check(f"DS: Räume: Aufbau „{stil}“ ohne doppelte Räume", et.count() == 2 and pg.locator(f"{P} .dzrest {weg}").count() == 0)
+    pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: 'cockpit', hauspaket: { id: '0123456789ab', autos: {}, raeume: {} } } })"); pg.wait_for_timeout(400)
+    check("DS: Räume: ohne zugeordnete Räume bleibt der bisherige Aufbau", pg.locator(f"{P} .dzrm").count() == 0 and pg.locator(f"{P} .dzrest .cmain").count() == 1)
+    pg.set_viewport_size({"width": 390, "height": 844}); design("haus3d")
+    tabs = pg.locator(f"{P} .dzrm .dzetagen button")
+    check("DS: Räume am Handy: eine Etage mit Reitern", pg.locator(f"{P} .dzrm .dzst").count() == 1 and tabs.count() >= 3 and z("kuche").count() == 1 and z("bad").count() == 0)
+    tabs.filter(has_text="Obergeschoss").click(); pg.wait_for_timeout(400); og = z("bad").count() == 1 and z("kuche").count() == 0
+    tabs.last.click(); pg.wait_for_timeout(400)
+    check("DS: Räume am Handy: Etage wechseln, auch nach außen", og and pg.locator(f"{P} .dzrm .dzra .dzr").count() > 0 and pg.locator(f"{P} .dzrm .dzst").count() == 0)
+    check("DS: Räume am Handy: nichts ragt heraus", pg.evaluate(f"(() => {{ const m = {R}.querySelector('.main'); return m.scrollWidth <= m.clientWidth && [...{R}.querySelectorAll('.dzrm button, .dzrm .glass')].every(e => {{ const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; }}); }})()"))
+    pg.set_viewport_size({"width": 1280, "height": 800})
     # Dunkel
     design("dunkel")
     check("DS: Dunkel: Energie, Licht und Drehregler, kein Hausbild", pg.locator(f"{P} .dztag").count() == 1 and pg.locator(f"{P} .dzs .rgs").count() == 6 and pg.locator(f"{P} .dzst").count() == 0

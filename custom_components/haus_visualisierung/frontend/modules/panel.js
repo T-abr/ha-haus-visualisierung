@@ -557,11 +557,11 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "listen": return listenSeite(this, (oben) => lsPageHTML(this, oben));
       case "musik": return musikSeite(this, () => msPageHTML(this));
       case "grundriss": return planPageHTML(this);
-      case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, () => this._vOverview());
+      case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, (ohne) => this._vOverview(ohne));
       case "einstellungen": return this._vSettings();
       case "einrichtung": return asPageHTML(this);
       case "extern": return `<div class="extwrap"><div class="extload">${icon("mdi:loading", "spin")}Lade …</div></div>`;
-      default: return uebersichtSeite(this, () => this._vOverview());
+      default: return uebersichtSeite(this, (ohne) => this._vOverview(ohne));
     }
   }
 
