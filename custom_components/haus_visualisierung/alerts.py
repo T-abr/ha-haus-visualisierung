@@ -313,6 +313,7 @@ class AlertMonitor:
         await self.wallbox.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
+        self.book.wege_info = self.heim.wege
         self.book.standort_info = self.standort.snapshot
         self.book.wallbox_info = self.wallbox.snapshot
         self.book.verkehr_info = self.verkehr.snapshot

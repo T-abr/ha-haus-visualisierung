@@ -12,6 +12,8 @@ import { outdoorTemp } from "./klima.js";
 import { fcastShown, fcastWatch, solarCfg, solarVals } from "./prognose.js";
 import { pvIstHTML } from "./grundlast.js";
 import { vkCardHTML, vkSnap } from "./verkehr.js";
+import { heimWege } from "./heimkommen.js";
+import { ortText } from "./standorte.js";
 import { sgCanAreas, sgCardHTML, sgDev, sgEnts, sgSnap, sgStatus } from "./saugroboter.js";
 import { applList, GERAETE, remainMin } from "./geraete.js";
 import { activePlayer, msCardHTML, msWatch, updateHead as musikKopf } from "./musik.js";
@@ -21,7 +23,7 @@ import { postBtnHTML } from "./briefkasten.js";
 import { simBtnHTML } from "./anwesenheit.js";
 import { heatSideHTML } from "./heizung.js";
 import { ventSideHTML } from "./lueftung.js";
-import { alertWatch, CHIPS, clockOf, evalAlerts } from "./warnungen.js";
+import { ALARMS, alertWatch, CHIPS, clockOf, evalAlerts } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
 
 const STIL = defCss("design-heute", `
@@ -47,7 +49,7 @@ const STIL = defCss("design-heute", `
 .dhist{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--hv-dim)}.dhist:empty{display:none}.dhist ha-icon{--mdc-icon-size:18px;color:var(--hv-ok)}.dhist.low ha-icon{color:var(--hv-alert)}
 /* Unterwegs */
 .dhziele{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:20px;padding:8px 0}
-.dhziel{--f:var(--hv-ok);display:flex;flex-direction:column;gap:10px;width:100%;color:inherit;text-align:left}.dhziel.zaeh{--f:var(--hv-warm)}.dhziel.stau{--f:var(--hv-alert)}.dhziel.leer{--f:rgba(255,255,255,.3)}
+.dhziel{--f:var(--hv-ok);display:flex;flex-direction:column;gap:10px;width:100%;color:inherit;text-align:left}.dhziel.zaeh{--f:var(--hv-warm)}.dhziel.stau{--f:var(--hv-alert)}.dhziel.leer,.dhziel.weg0{--f:rgba(255,255,255,.3)}.dhziel.heim{--f:var(--hv-cool)}
 .dhziel>span{display:flex;align-items:flex-end;gap:10px;width:100%}.dhziel .n{flex:1;min-width:0;font-size:17px;font-weight:500}.dhziel .n>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dhziel small{margin-top:3px;font-size:15px;font-weight:400;color:var(--hv-dim)}
 .dhziel .m{font-size:16px;font-weight:500;white-space:nowrap}.dhziel .m b{font-size:32px;font-weight:500;letter-spacing:-1.4px;line-height:1}
 .dhziel>.weg{align-items:center;gap:8px;height:22px}.weg ha-icon{--mdc-icon-size:20px;flex:none}.weg .bahn{flex:1;min-width:0;display:flex;align-items:center;gap:6px}.weg .bahn i{width:calc((100% - 26px)*var(--w));height:6px;border-radius:3px;background:var(--f)}.weg .bahn ha-icon{color:var(--f)}.weg em{font-style:normal;font-size:15px;font-weight:500;color:var(--f);white-space:nowrap}.dhziel.leer em{color:var(--hv-dim)}
@@ -91,7 +93,9 @@ function wetterHTML(p) {
     <div class="dhtage"></div><div class="fuell"></div><div class="dhpv" hidden><i class="dhkn">${icon("mdi:solar-power-variant")}</i><span>Sonne heute<small></small></span><b></b></div><div class="dhist"></div></section>`;
 }
 // Ob eine Karte erscheint, entscheiden die Karten der Fachmodule (Einstellungen „Karte auf der Übersicht“)
-const verkehrHTML = (p) => (vkCardHTML(p._hass, p._layout) ? `<section class="glass dhc" data-u="dhverkehr" data-neu="alarme">${kopf("Unterwegs", "stand", knopf("vk-refresh", "mdi:refresh", "Verkehr aktualisieren") + knopf("vk-map", "mdi:map-outline", "Live-Karte öffnen"))}<div class="dhziele"></div></section>` : "");
+const verkehrAn = (p) => !!vkCardHTML(p._hass, p._layout);
+const personenAn = (p) => !!(p._layout.heim && p._layout.heim.enabled) && Object.keys(p._hass.states).some((e) => e.startsWith("person."));
+const verkehrHTML = (p) => (verkehrAn(p) || personenAn(p) ? `<section class="glass dhc" data-u="dhverkehr" data-neu="alarme takt">${kopf("Unterwegs", "stand", verkehrAn(p) ? knopf("vk-refresh", "mdi:refresh", "Verkehr aktualisieren") + knopf("vk-map", "mdi:map-outline", "Live-Karte öffnen") : "")}<div class="dhziele"></div></section>` : "");
 
 /** Etage des Pakets, die einen Bereich zeigt */
 const etageMit = (p, area) => (area ? paketHaus(p._layout).etagen.find((e) => e.raeume.some((r) => raumBereich(p._layout, r.id) === area)) : null);
@@ -180,9 +184,19 @@ function updateWetter(el, p) {
   z.classList.toggle("low", ist.low);
 }
 
-function updateVerkehrKarte(el) {
-  const S = vkSnap(), l = S.ziele || [], stand = Math.max(0, ...l.map((z) => z.at || 0)), max = Math.max(1, ...l.map((z) => z.min || 0));
-  setHidden(el, !l.length && S.waze !== false);
+/** Person mit ihrem Weg nach Hause; veralteter Standort steht statt der Strecke da */
+function wegHTML(p, w, max) {
+  const st = p._hass.states[w.eid], S = ((ALARMS && ALARMS.standort) || {})[w.eid], da = fin(w.min), km = fin(w.km) ? `${NF0.format(w.km)} km` : "";
+  const wo = w.arrive ? "fährt heim" : st && !["not_home", "home"].includes(st.state) ? st.state : "";
+  const strecke = S && (S.stale || S.unknown) ? ortText(w.eid) : [km, km && w.luft ? "Luftlinie" : "", w.route ? `über ${w.route}` : ""].filter(Boolean).join(" ");
+  const sub = [wo, strecke].filter(Boolean).join(", ");
+  return `<button class="dhziel ${w.arrive ? "heim" : da ? "weg0" : "leer"}" data-act="more" data-eid="${esc(w.eid)}" title="${esc(`${w.name}: ${da ? `${w.min} min bis nach Hause` : "keine Fahrzeit nach Hause"}`)}"><span><span class="n"><span>${esc(w.name)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="m">${da ? `<b>${NF0.format(w.min)}</b> min` : "<b>–</b>"}</span></span>
+      <span class="weg">${icon("mdi:account")}<span class="bahn"><i style="--w:${da ? Math.min(1, w.min / max).toFixed(3) : 1}"></i>${icon("mdi:home")}</span><em>${w.arrive ? `an ${clockOf(w.arrive)}` : ""}</em></span></button>`;
+}
+function updateVerkehrKarte(el, p) {
+  const S = verkehrAn(p) ? vkSnap() : {}, l = S.ziele || [], wege = personenAn(p) ? heimWege() : [];
+  const stand = Math.max(0, ...l.map((z) => z.at || 0)), max = Math.max(1, ...l.map((z) => z.min || 0), ...wege.map((w) => w.min || 0));
+  setHidden(el, !l.length && !wege.length && S.waze !== false);
   setText(el, ".stand", stand ? `Stand ${clockOf(stand)}` : "");
   const html = l.map((z) => {
     const da = z.min !== null && z.min !== undefined, mehr = da && z.usual ? Math.round(z.min - z.usual) : 0;
@@ -190,7 +204,7 @@ function updateVerkehrKarte(el) {
     return `<button class="dhziel ${da ? esc(z.lvl || "ok") : "leer"}" data-act="vk-route" data-ziel="${esc(z.ziel)}" data-name="${esc(z.name)}"><span><span class="n"><span>${esc(z.name)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="m">${da ? `<b>${NF0.format(z.min)}</b> min` : "<b>–</b>"}</span></span>
       <span class="weg">${icon("mdi:home")}<span class="bahn"><i style="--w:${da ? (z.min / max).toFixed(3) : 1}"></i>${icon("mdi:map-marker")}</span><em>${mehr >= 1 ? `+${mehr} min` : da && z.usual ? "wie üblich" : ""}</em></span></button>`;
   }).join("");
-  setHtml(el.querySelector(".dhziele"), html + (S.waze === false ? '<div class="dhtext">Waze-Integration nicht eingerichtet: in Home Assistant „Waze Travel Time“ hinzufügen.</div>'
+  setHtml(el.querySelector(".dhziele"), html + wege.map((w) => wegHTML(p, w, max)).join("") + (S.waze === false ? '<div class="dhtext">Waze-Integration nicht eingerichtet: in Home Assistant „Waze Travel Time“ hinzufügen.</div>'
     : l.length && !stand ? `<div class="dhtext">Noch keine Fahrzeiten${S.fenster ? "" : ", abgefragt wird im eingestellten Zeitfenster"}.</div>` : ""));
 }
 
