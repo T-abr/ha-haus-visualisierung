@@ -2667,6 +2667,15 @@ def design_alltagsseiten():
     lage("sunny", -20)
     check("DN: Kalender: klare Nacht", bild(".grund") == "haus-nacht.png" and bild(".tonne[data-id=gelb]") == "tonne-gelb.png")
 
+    # dieselben Tonnen vor dem Haus der Übersicht
+    fachseite("haus3d", "", kal)
+    draussen = lambda: pg.locator(f"{P} .dzh.ueber img.tonne:not(.weg)").evaluate_all("l => l.map((e) => e.dataset.id)")
+    check("DN: Übersicht: am Vorabend steht die gelbe Tonne vor dem Haus", draussen() == ["gelb"])
+    lage("rainy", 30)
+    check("DN: Übersicht: Tonne passend zum Wetter", pg.evaluate(f"{R}.querySelector('.dzh.ueber .tonne[data-id=gelb]')._name") == "tonne-gelb-regen.png")
+    pg.evaluate("(() => { const L = window.__panel._layout; window.__api.layoutCb({ layout: { ...L, termine: { ...L.termine, evening: 24 } } }); })()"); pg.wait_for_timeout(500)
+    check("DN: Übersicht: vor der eingestellten Stunde keine Tonne", draussen() == [] and pg.locator(f"{P} .dzh.ueber img.tonne").count() == 4)
+
     fachseite("haus3d", "listen", listen)
     pg.locator(f"{P} .dnh .lsadd input").first.fill("Tomaten"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
     check("DN: Listen: Eintrag landet auf der Einkaufsliste", any(x[1] == "add_item" and x[2].get("item") == "Tomaten" for x in log()) and "Paket" in tx(".dnzet"))

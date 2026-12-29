@@ -8,7 +8,7 @@
 
 import { dom, entName, esc, icon, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { anBtnHTML, anMain } from "./alarmanlage.js";
-import { ansicht, buehneHTML, buehneVorschau, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht } from "./buehne.js";
+import { ansicht, buehneHTML, buehneVorschau, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht, zeigeTonnen } from "./buehne.js";
 import { aussenWahl, designOf, formIst } from "./design.js";
 import { felderHTML, pilleHTML } from "./design-personen.js";
 import { heuteHTML } from "./design-heute.js";
@@ -22,6 +22,7 @@ import { dialHTML, reglerAn, reglerSetzen, ringHTML, saeuleHTML } from "./regler
 import { energySoc } from "./solar.js";
 import { trendPath } from "./verlauf.js";
 import { evalAlerts } from "./warnungen.js";
+import { termWatch } from "./termine.js";
 import { weatherIdOf } from "./wetter.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -217,7 +218,7 @@ const uhrHTML = (unter) => `<div class="clock"></div><div class="dzunter">${unte
 
 function ueber3d(p, key) {
   const eng = p._isNarrow, hoch = formIst(p, "f-hoch"), rest = wetterHTML(p) + anBtnHTML(p._hass);
-  const bild = `<div class="dzbild" style="${bildFokus(p, key)}">${buehneHTML(p, key, { schilder: !eng, rolloTipp: true, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
+  const bild = `<div class="dzbild" style="${bildFokus(p, key)}">${buehneHTML(p, key, { schilder: !eng, rolloTipp: true, tonnen: true, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
   const kopf = `<header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${lichtSumme()}`)}<span class="sp"></span>${eng || hoch ? "" : warnHTML()}${eng ? (rest ? `<div class="dzpille">${rest}</div>` : "") : pilleHTML(p, rest)}</header>`;
   const en = p._model.energy ? '<section class="glass dzk dzen" data-u="dzen" aria-label="Energie"></section>' : "";
   const frei = gross(p) && rechtsFrei(p, key);
@@ -464,6 +465,7 @@ const DZ_UPD = {
   dzen: { watch: energie, run: updateEnergieKarte },
   dztag: { watch: energie, run: updateTag },
   dzpv: { watch: energie, run: updatePvSchild },
+  dzton: { watch: (el, p) => termWatch(p._hass, p._layout), run: (el, p) => { zeigeTonnen(p, el.closest(".dzst")); } },
   dzsoll: { watch: (el, p) => [el.dataset.eid, (p._model.areas.get(el.dataset.area) || {}).tempId].filter(Boolean), run: updateSoll },
   dztemp: { watch: (el, p) => { const a = p._model.areas.get(el.dataset.area); return a ? [a.tempId, ...a.climates].filter(Boolean) : []; }, run: updateTempFeld },
   dzanlage: { watch: (el, p) => [el.dataset.eid, ...personen(p)], run: updateAnlageFeld },

@@ -9,6 +9,7 @@ import { esc, icon, isOn, NF0, NF1, num, setHidden, setHtml, setText } from "./g
 import { bildZu, paketBild, paketBildDa, paketHaus, paketId, raumBereich } from "./hauspaket.js";
 import { lichtRest, rolloEbenen, rolloTippHTML, rolloWatch, updateRollos } from "./rollos.js";
 import { homeLoc, sunPos, weatherIdOf } from "./wetter.js";
+import { tonnenDraussen } from "./termine.js";
 import { ALARMS } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -150,7 +151,7 @@ function updateRaumSchild(el, p) {
 }
 
 /** Bühne; o: { schilder (Räume und Autos), rolloTipp (Fenster führen zur Beschattung), ohneTemp, raum(Bereich, Lage) für eigene Raumschilder ("" = keins),
- *  zeit (feste Tageszeit statt Sonnenstand), ohneBindung (nicht selbst aktualisieren, das macht grundriss.js), unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
+ *  zeit (feste Tageszeit statt Sonnenstand), ohneBindung (nicht selbst aktualisieren, das macht grundriss.js), tonnen (Mülltonnen vor der Abfuhr zeigen, Bindung dzton), unter (HTML zwischen Bild und Schildern), dazu (weiteres HTML bei den Schildern) } */
 function buehneHTML(p, key, o = {}) {
   useCss(STIL);
   const L = p._layout, a = ansicht(L, key);
@@ -169,7 +170,7 @@ function buehneHTML(p, key, o = {}) {
   return `<div class="dzst"${o.ohneBindung ? "" : ' data-u="dzst"'} data-ansicht="${esc(key)}"${o.zeit ? ` data-fest="${o.zeit}"` : ""} style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
     ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
     ${(a.tonnen || []).map((x) => ebene("auto tonne weg", x.ebene, x.art)).join("")}
-    ${a.effekt ? ebene("licht effekt", a.effekt, "effekt") : ""}
+    ${o.tonnen && (a.tonnen || []).length ? '<i data-u="dzton" data-neu="termine takt" hidden></i>' : ""}${a.effekt ? ebene("licht effekt", a.effekt, "effekt") : ""}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
     ${rolloEbenen(p, a)}${mitWetter(a) && !o.zeit ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
@@ -226,6 +227,12 @@ function setzeEbene(p, el, art, an) {
   if (an) setzeBild(p, img, bildZu(x.bilder, bildLage(p, a, el.dataset.fest).bild));
   if (effekt) img.style.opacity = an ? 1 : 0; else img.classList.toggle("weg", !an);
 }
+/** Mülltonnen einer Bühne nach dem Abfuhrkalender zeigen oder ausblenden; liefert die Ebenen der gezeigten. */
+function zeigeTonnen(p, st) {
+  const l = (ansicht(p._layout, st.dataset.ansicht) || {}).tonnen || [], da = l.length ? tonnenDraussen(p._hass, p._layout) : new Set();
+  for (const t of l) setzeEbene(p, st, t.art, da.has(t.art));
+  return l.filter((t) => da.has(t.art)).map((t) => t.ebene);
+}
 /** Deckkraft einer Lichtebene: schon schwaches Licht ist zu sehen, am Tag fällt es weniger auf. */
 const staerke = (pct, zeit) => (pct <= 0 ? 0 : (0.4 + (0.6 * pct) / 100) * (zeit === "tag" ? 0.7 : 1));
 
@@ -265,4 +272,4 @@ function buehneVorschau(p, areaId, pct) {
   p.shadowRoot.querySelectorAll(`.dzst .licht[data-bereich="${areaId}"]`).forEach((img) => { if (img.src) img.style.opacity = staerke(pct, img.parentNode.dataset.zeit); });
 }
 
-export { ansicht, autoStand, autoWatch, bilderUebernehmen, buehneHTML, buehnenBilder, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBild, setzeBoden, setzeEbene, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild };
+export { ansicht, autoStand, autoWatch, bilderUebernehmen, buehneHTML, buehnenBilder, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBild, setzeBoden, setzeEbene, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild, zeigeTonnen };

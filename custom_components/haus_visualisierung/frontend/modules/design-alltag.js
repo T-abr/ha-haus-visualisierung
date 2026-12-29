@@ -5,7 +5,7 @@
  * Gleiche Aktionen und Daten wie die bisherigen Seiten (musik.js, kalender.js, listen.js), die darunter stehen. */
 
 import { esc, icon, NF0, setHidden, setHtml, setText } from "./grundlagen.js";
-import { ansicht, buehneHTML, setzeEbene } from "./buehne.js";
+import { ansicht, buehneHTML, setzeEbene, zeigeTonnen } from "./buehne.js";
 import { buehnenSeite, ersteAnsicht, kopfHTML, mitte, rahmenHTML, schildHTML, segHTML, setzeSchild } from "./design-rahmen.js";
 import { gross } from "./design-seiten.js";
 import { raumBild } from "./design-raum.js";
@@ -113,8 +113,6 @@ function updateTv(el, p) {
 }
 
 /* =============================== Kalender =============================== */
-const TONNE_ART = [["gelb", /gelb|wertstoff|verpackung|plastik|lvp|recycl/i], ["blau", /papier|pappe|karton|blau|paper/i], ["bio", /bio|braun|kompost|organic|grün|gruen/i], ["rest", /rest|grau|schwarz|haus|general/i]];
-const tonneArt = (titel) => (TONNE_ART.find(([, re]) => re.test(titel)) || ["rest"])[0];
 const WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"], KANN_ANLEGEN = 1;
 const tagName = (d, jetzt) => { const n = Math.round((midnight(d) - midnight(jetzt)) / 86400000); return n === 0 ? "Heute" : n === 1 ? "Morgen" : d.toLocaleDateString("de-DE", n > 1 && n < 7 ? { weekday: "long" } : { weekday: "short", day: "numeric", month: "long" }); };
 
@@ -180,9 +178,7 @@ const kalenderSeite = (p, bisher) => buehnenSeite(p, "Kalender", "Alle Termine",
 
 const abfuhr = (p) => { const w = termSummary(p._hass, p._layout).waste; return w ? { ...w, t: w.day ? "Morgen raus" : "Heute Abfuhr", s: w.titles.join(", ") } : null; };
 function updateTonnen(el, p) {
-  const w = abfuhr(p), st = el.closest(".dzst"), a = ansicht(p._layout, st.dataset.ansicht), da = new Set(w && w.hot ? w.titles.map(tonneArt) : []);
-  for (const t of a.tonnen || []) setzeEbene(p, st, t.art, da.has(t.art));
-  const gezeigt = (a.tonnen || []).filter((t) => da.has(t.art)).map((t) => t.ebene);
+  const w = abfuhr(p), st = el.closest(".dzst"), a = ansicht(p._layout, st.dataset.ansicht), gezeigt = zeigeTonnen(p, st);
   el.classList.toggle("weg", !gezeigt.length);
   if (!gezeigt.length) return;
   // Schild über der Mitte der Tonnen, die gerade dastehen
