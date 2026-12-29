@@ -74,13 +74,16 @@ Palette der Visualisierung.
 
 ```json
 {"name": "Flur", "seiten": ["start", "energie", "klima", "haus"], "dock_n": 4, "dock": ["start", "klima"], "hinweis": true,
- "hell_tag": 80, "hell_nacht": 10, "wecken": true, "nacht": false, "schoner": 5, "schoner_hell": 20}
+ "hell_tag": 80, "hell_nacht": 10, "wecken": true, "nacht": false, "schoner": 5, "schoner_hell": 20, "start": "kacheln"}
 ```
+
+`start` (ab Firmware 0.16.0): Aufbau der Startseite, `kacheln` (vier Kacheln) oder `regler` (Säulen aus dem Bereich `raum`; ohne Raum bleiben
+die Kacheln).
 
 `schoner`: Minuten ohne Berührung bis zum Bildschirmschoner (0 = aus), `schoner_hell`: Helligkeit dabei in %
 (gilt die geringere aus Schoner und Tag/Nacht). Ab Firmware 0.4.0.
 
-`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, `einkauf` (Seite „Einkauf“) ab 0.12.0, `musik` (Seite „Musik“) ab 0.13.0, ältere ignorieren sie.
+`seiten`: Reihenfolge im Dock, `start` immer zuerst; `termine` (Seite „Termine“ ab Firmware 0.10.0, ab 0.12.0 „Heute“), `wetter` (Seite „Wetter“) ab 0.11.0, `einkauf` (Seite „Einkauf“) ab 0.12.0, `musik` (Seite „Musik“) ab 0.13.0, `laden` (Seite „Laden“) ab 0.16.0, ältere ignorieren sie.
 `dock_n` (3–5, Standard 4) feste Plätze im Dock, `dock` Seite je Platz (Schlüssel aus `seiten` oder `eigen:0`–`eigen:2`, die
 Raumseite ist `eigen:0`); fehlende Plätze füllt die Firmware in Seitenreihenfolge auf, alle übrigen eingeschalteten Seiten stehen
 im Blatt „Mehr“. Passen alle (höchstens eine mehr als `dock_n`), gibt es kein „Mehr“. Ab Firmware 0.14.0, ältere zeigen alle
@@ -226,6 +229,22 @@ ignorieren das Feld (ab 4.2.0).
 `i` ist immer ein Symbol, das die Firmware kennt (`tools/icons.txt` im Firmware-Repository, `DISPLAY_ICONS` in
 `display.py`); sonst nimmt die Integration eines passend zur Domäne. Felder der Kacheln wie bei `kacheln`.
 
+### `raum`
+
+Säulen der Raumseite und der Startseite „Regler“ (ab Firmware 0.16.0), `null` ohne Raum oder ohne Licht und Rollo. Die Raumseite bleibt zusätzlich
+als erste Seite in `eigene` (für ältere Firmware); ist `raum` da, zeigt die Firmware dort stattdessen die Säulen.
+
+```json
+{"n": "Wohnzimmer",
+ "s": [{"i": "ceiling-light", "n": "Decke", "v": "70 %", "w": 70, "wa": "hell", "an": true, "ziel": "raum:light.decke"},
+       {"i": "window-shutter", "n": "Rollo", "v": "offen", "w": 100, "wa": "pos", "an": true, "ziel": "raum:cover.rollo"}],
+ "klima": {"t": "21,4°", "s": "Soll 21,5°", "ziel": "thermo:wohnzimmer"},
+ "k": [{"i": "star", "n": "Fernsehen", "s": "Szene", "ziel": "raum:scene.haus_1"}, {"i": "power", "n": "Alles aus", "s": "Licht im Raum", "ziel": "raum:aus"}]}
+```
+
+`s`: bis zu vier Säulen (Startseite: die ersten drei). `w` 0–100, `-1` = nicht stellbar (ein Tipp schaltet trotzdem); Ziehen
+schickt `wert:<ziel>:<0–100>`. `klima` fehlt ohne Fühler und Thermostat. `k`: bis zu zwei Knöpfe.
+
 ### `kacheln`
 
 Liste mit 1–4 Kacheln für die Startseite, in der eingestellten Reihenfolge:
@@ -247,6 +266,7 @@ Liste mit 1–4 Kacheln für die Startseite, in der eingestellten Reihenfolge:
 | `u` | unterste Zeile (klein) |
 | `hot` | hervorheben (gelber Rahmen, z. B. Mülltonne am Vorabend) |
 | `a` | `true`: ein Tipp schaltet bzw. löst aus (`entity:`-Kacheln); die Firmware zeigt sofort „…“, bis der neue Zustand kommt (höchstens 4 s) |
+| `an` | `true`: eingeschaltetes Licht, Firmware ab 0.16.0 färbt die Kachel warm |
 | `w`, `wa` | per langem Tippen stellbar: aktueller Wert 0–100 und Art (`hell` = Helligkeit eines dimmbaren Lichts, `pos` = Position eines Rollos, `vol` = Lautstärke eines Mediaplayers, Firmware ab 0.13.0 zeigt „%“ bzw. „stumm“); fehlt `w`, ist die Kachel nicht stellbar. Der Regler schickt beim Loslassen `wert:<ziel>:<0–100>` |
 
 Kachelarten: `pv_jetzt`, `energie_heute`, `klima_mittel`, `morgen` (Müll und Termine), `wetter`, `meldungen`,
@@ -289,6 +309,32 @@ Dienst schicken (siehe unten); leer = kein Knopf.
 ```
 
 `fluss`: Richtung der Linien zur Mitte (1 = zur Mitte, −1 = von der Mitte weg, 0 = ruht). `{}` ohne Energiedaten.
+
+Ab Firmware 0.16.0 zusätzlich: `jetzt` („91 % autark“, `""` = unbekannt), `tag` (drei Kennzahlen `[Name, Wert]`: erzeugt, verbraucht,
+Preis; Reihenfolge passend zu `detail:kpi:<i>`) und `auto` `{"v": "7,4 kW", "n": "Auto 64 %", "an": 1}` für den fünften Knoten
+(`an` = lädt; fehlt ohne Wallbox).
+
+### `laden`
+
+Seite „Laden“ (ab Firmware 0.16.0), `null` ohne die Seite, `{"leer": "Keine Wallbox gefunden"}` ohne Wallbox.
+
+```json
+{"st": "lädt", "f": "#4fd18b", "auto": "Ioniq", "soc": 64, "ziel": "Ziel 80 %", "p": "7,4 kW",
+ "ab": "Mi 7:00", "ab_s": "fertig gegen 5:40", "ab_f": "#4fd18b",
+ "pr": [80, 75, 40], "pr_an": [1, 2], "pr_t": "Lädt 1:00 bis 3:00", "pr_v": "24,1 ct",
+ "modi": [["pv", "PV"], ["now", "Sofort"]], "modus": "pv", "g": "Geladen 8,2 kWh", "g_s": "71 % Sonne"}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `st`, `f` | Zustand und Farbe |
+| `soc`, `ziel` | Ladestand in % (`-1` = unbekannt) und Ziel als Text |
+| `p` | Ladeleistung, `""` = lädt nicht |
+| `ab`, `ab_s`, `ab_f` | Abfahrt aus dem Ladeplan, Zeile darunter mit Farbe; `ab` `""` = keine geplant |
+| `pr`, `pr_an` | Strompreis je Stunde ab jetzt (höchstens 16, 0–100, −1 = fehlt), hervorgehoben von/bis (Index, `-1` = nichts) |
+| `pr_t`, `pr_v` | Überschrift dazu (geplante Ladezeit, sonst die günstigsten vier Stunden) und Preis jetzt |
+| `modi`, `modus` | bis zu fünf Lademodi `[Option, Name]`, gewählte Option |
+| `g`, `g_s` | geladene Energie und Sonnenanteil dieses Ladevorgangs |
 
 ### `termine`
 
@@ -342,6 +388,22 @@ dann `r_v` „keine Angabe“ bzw. `p_v` „keine Prognose“; `h` leer zeigt �
 Bis zu 8 Räume: `[{"n": "Bad", "t": "21,3°", "h": "62 %", "w": true, "c": "#ffc457"}]` (`w` = Schimmelrisiko, lüften;
 `c` = Farbe der CO₂-Ampel des Raums, fehlt ohne Fühler; Firmware ab 0.12.0 zeigt sie als Punkt neben der Feuchte).
 Ein Tipp auf einen Raum schickt `detail:raum:<i>` (Index in dieser Liste).
+
+Räume mit Thermostat haben zusätzlich (Firmware ab 0.16.0) `i` und `s` (Ist und Soll in Zehntelgrad, für den Balken) und `z`
+(Ziel beim Antippen, `thermo:<bereich>`); ohne `z` öffnet ein Tipp wie bisher `detail:raum:<i>`. Im Bereich `kopf` steht dafür
+`lueftung` `{"f": "#4fd18b", "t": "Lüftung 45 %"}`.
+
+### `thermostat`
+
+Drehregler für die Solltemperatur (ab Firmware 0.16.0), `null` = keiner offen. Kommt nach einem Tipp mit `thermo:<bereich>`.
+
+```json
+{"n": 3, "r": "wohnzimmer", "t": "Wohnzimmer", "ist": "ist 21,4°", "soll": 215, "min": 50, "max": 300, "step": 5, "heizt": true,
+ "w": [["water-percent", "#63c7ff", "48 %", "Feuchte"], ["fan", "#4fd18b", "Normal", "Lüftung"]], "verlauf": "detail:raum:2"}
+```
+
+`n` zählt jedes Öffnen (wie bei `detail`), `r` ist der Bereich fürs Ziel `soll:<r>:<zehntel>`, `soll`/`min`/`max`/`step` in Zehntelgrad, `w` bis zu
+vier Werte `[Symbol, Farbe, Wert, Name]`, `verlauf` das Ziel für den Verlauf (`""` = keiner).
 
 ### `detail`
 
@@ -492,6 +554,10 @@ data: {display: haus-display-a1b2c3, ziel: "gn:light.kueche"}
 | `geraet_ok` | fertige Haushaltsgeräte quittieren |
 | `sauger:<entity_id>` | Hinweis „… saugt“ angetippt: Saugroboter zurück zur Station (keine neue Firmware nötig) |
 | `detail:<schlüssel>` | Detailansicht öffnen (Firmware ab 0.12.0): `pv`, `netz`, `akku`, `haus` (Kreise der Seite Energie), `kpi:<0–2>` (Kennzahlen: Preis → Strompreis, sonst Rückblick), `raum:<i>` (Seite Klima), `wetter`, `prognose` (Seite Wetter), `meldung:<i>`, `geraete`, `los:<i>` (Seite Haus), `termin:<i>` (Seite Heute, Index wie in `termine`); `zu` schließt |
+| `raum:<entity_id>`, `raum:aus` | Säule bzw. Szene des Raums schalten, alle Lichter des Raums aus (Firmware ab 0.16.0); nur Entitäten aus dem Bereich `raum`. `wert:raum:<entity_id>:<0–100>` stellt eine Säule |
+| `thermo:<bereich>`, `thermo:zu` | Drehregler für die Solltemperatur öffnen bzw. schließen |
+| `soll:<bereich>:<zehntel>` | Solltemperatur setzen (z. B. `215` = 21,5 °C), in den Grenzen des Thermostats |
+| `laden:modus:<option>` | Lademodus der Wallbox wählen (Option aus `laden.modi`) |
 | `einkauf:<uid>` | Eintrag der Einkaufsliste abhaken (Seite „Einkauf“) |
 | `anlage:aus`, `anlage:an` | Alarmanlage unscharf bzw. scharf (Abwesend) schalten, mit dem hinterlegten Code; geschützt wie „Alarm aus“ bzw. „Abwesend/Urlaub“ (PIN-Tastenfeld). Kachel einer Alarmanlage (`entity:alarm_control_panel.*`) schaltet genauso |
 | `musik:play`, `musik:weiter`, `musik:zurueck` | Seite „Musik“: Play/Pause, nächster bzw. vorheriger Titel des gewählten Players |
@@ -513,6 +579,7 @@ Unbekannte Ziele und Displays werden ignoriert (Warnung im Log).
 
 | Protokoll | Haus Visualisierung | ha-haus-display |
 |---|---|---|
+| 1 (Design „Dunkel“: Startseite „Regler“, Raumseite mit Säulen, Solltemperatur, Seite „Laden“, Auto im Energiefluss; Bereiche `raum`, `thermostat`, `laden`) | ab der nächsten Version | ab 0.16.0 |
 | 1 (NSPanel EU als Alarm-Panel: Bereich `panel`, Ziele `np:*`) | ab der nächsten Version | haus-nspanel ab 0.1.0 |
 | 1 (Musik: großes Cover mit Akzentfarbe, Fortschritt, Lautstärke − / +, Blatt mit Favoriten und Playern samt Gruppen; `pos`/`dur`/`farbe`/`pl`, Ziele `musik:wahl`/`leiser`/`lauter`) | ab 5.2.0 | ab 0.15.1 |
 | 1 (Dock wie am Handy: feste Plätze und „Mehr“, `dock_n`/`dock` in `einstellungen`) | ab 4.5.0 | ab 0.14.0 |

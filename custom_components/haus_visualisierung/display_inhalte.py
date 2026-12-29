@@ -247,6 +247,8 @@ class InhalteMixin:
             # Bedienung am Display: a = Tipp schaltet (sofort „…“ als Rückmeldung), w/wa = per langem Tippen stellbar
             if tap_service(eid, st):
                 base["a"] = True
+            if eid.startswith("light.") and is_on(st):
+                base["an"] = True  # Firmware ab 0.16.0: Kachel in Warm
             if info := stell_info(st):
                 base["w"], base["wa"] = info
         return base
@@ -450,7 +452,7 @@ class InhalteMixin:
         if t.get("sub") is not None:  # Raumseite: Feuchte statt Raumname unter der Temperatur
             hum = num(self.hass.states.get(t["sub"])) if t["sub"] else None
             out["s"] = f"Feuchte {round(hum)} %" if hum is not None else ""
-        out.update({k: x[k] for k in ("a", "w", "wa") if k in x})
+        out.update({k: x[k] for k in ("a", "w", "wa", "an") if k in x})
         return out
 
     def hinweis(self, items: list[dict]) -> dict | None:
@@ -497,6 +499,8 @@ class InhalteMixin:
             return {}
         net, bat = F["grid"], F["bat"]
         ct = self.price_ct()
+        preis = ["Preis jetzt", f"{de(ct, 1)} ct" if ct is not None else "–"]
+        auto = self.auto_knoten()
         return {
             "pv": kw(F["pv"]), "haus": kw(F["home"]),
             "netz": kw(abs(net)) if net is not None else "", "netz_n": "Bezug" if (net or 0) > 0 else "Einspeisung" if net else "Netz",
@@ -505,5 +509,9 @@ class InhalteMixin:
             "fluss": {"pv": 1 if (F["pv"] or 0) > 20 else 0, "netz": (1 if net > 20 else -1 if net < -20 else 0) if net is not None else 0,
                       "akku": (1 if bat > 20 else -1 if bat < -20 else 0) if bat is not None else 0, "haus": 1},
             "kpi": [["Autarkie heute", pct(D["autark"])], ["Eigenverbrauch", pct(D["own"])],
-                    ["Preis jetzt", f"{de(ct, 1)} ct" if ct is not None else "–"]],
+                    preis],
+            # Firmware ab 0.16.0: Autarkie jetzt im Kopf, Mengen des Tages statt der Anteile, Auto als fünfter Knoten
+            "jetzt": f"{pct(F['autark'])} autark" if F["autark"] is not None else "",
+            "tag": [["Erzeugt", f"{de(D['pv'] / 1000, 1)} kWh"], ["Verbraucht", f"{de(D['use'] / 1000, 1)} kWh"], preis],
+            **({"auto": auto} if auto else {}),
         }
