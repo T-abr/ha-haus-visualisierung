@@ -1,5 +1,5 @@
 /* Haus Visualisierung – Pflege, Alarme, Automationen und Einstellungen im Design „3D-Haus“, jede Seite mit einem Bild aus dem
- * Hauspaket: Pflege = Technikraum bzw. Etage mit Schildern an Geräten und schwachen Batterien; Alarme = Haus bei Nacht, das
+ * Hauspaket: Pflege = Technikraum bzw. Etage mit Schildern an Geräten und schwachen Batterien; Alarme = Haus nach Tageszeit und Wetter, das
  * betroffene Fenster leuchtet; Automationen = Haus im Tageslauf (links Tag, rechts Nacht) mit Zeitleiste; Einstellungen =
  * gestapelte Etagen über „Etagen & Bereiche“ und eine Suche. Aktionen und Daten wie auf den bisherigen Seiten darunter. */
 
@@ -27,6 +27,8 @@ const STIL = defCss("design-haus", `
 .dnbt{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;text-align:left}.dnbt span{flex:1;min-width:0;line-height:1.25}.dnbt b,.dnbt small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dnbt b{font-size:16px;font-weight:600}.dnbt small{font-size:14px;color:var(--hv-dim)}.dnbt u{width:74px;height:8px;flex:none;border-radius:9px;background:var(--hv-surface-2);overflow:hidden}.dnbt u i{display:block;height:100%;border-radius:9px;background:var(--f)}.dnbt em{width:48px;flex:none;text-align:right;font-style:normal;font-size:16px;font-weight:600}
 /* Alarme */
 .dnglut{position:absolute;left:var(--x);top:var(--y);width:var(--gr,19%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;mix-blend-mode:screen;pointer-events:none;background:radial-gradient(circle,rgba(255,110,70,.85),rgba(255,110,70,.28) 38%,rgba(255,110,70,0) 70%);animation:dnpuls 2.4s ease-in-out infinite}.dnglut.ruhig{animation:none;opacity:.25}.dnglut.weg{display:none}@keyframes dnpuls{50%{opacity:.35}}
+/* Am hellen Tag ginge aufhellendes Leuchten auf der Fassade unter */
+.dzst:is([data-zeit=tag],[data-zeit=morgen]) .dnglut{mix-blend-mode:normal}
 @media (prefers-reduced-motion:reduce){.dnglut{animation:none}}
 .dnrand{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.dnrand polygon{fill:none;stroke:var(--hv-alert);stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .dnalk .kopf{display:flex;align-items:center;gap:14px}.dnalk .kopf>span:first-child{width:54px;height:54px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--f);color:#2A0B05}.dnalk .kopf>span:first-child ha-icon{--mdc-icon-size:28px}.dnalk .kopf>span:last-child{min-width:0;line-height:1.25}.dnalk .kopf b{display:block;font-size:20px;font-weight:600;letter-spacing:-.4px}.dnalk .kopf small{font-size:15px;color:var(--hv-dim)}
@@ -148,7 +150,7 @@ function alarm3d(p) {
   const p0 = { x: v.w / 2, y: v.h / 2 };
   return rahmenHTML(p, { cls: "dnalarm", breite: [330, 362], hoehe: 300, fok: { ...mitte(o || p0, v), zh: o ? 2.7 : 1.5 },
     kopf: kopfHTML(p, "Alarme", '<div data-u="dnalz" data-neu="alarme takt"></div>', seg),
-    bild: buehneHTML(p, key, { schilder: true, raum: () => "", zeit: "nacht", unter: `<div class="dnglut weg" style="${eng ? "--gr:18%" : ""}"></div><svg class="dnrand" viewBox="0 0 ${v.w} ${v.h}" preserveAspectRatio="none" aria-hidden="true"></svg>`,
+    bild: buehneHTML(p, key, { schilder: true, raum: () => "", unter: `<div class="dnglut weg" style="${eng ? "--gr:18%" : ""}"></div><svg class="dnrand" viewBox="0 0 ${v.w} ${v.h}" preserveAspectRatio="none" aria-hidden="true"></svg>`,
       dazu: schildHTML(p0, v, { u: "dnalo", cls: "warnt weg", ic: "mdi:alert", f: "var(--hv-alert)", daten: 'data-neu="alarme takt"' }) }),
     rechts: `<section class="glass dzk dnalk" data-u="dnalk" data-neu="alarme takt"></section>${hm ? '<section class="glass dzk" data-u="dnmodus" data-neu="alarme"></section>' : ""}<section class="glass dzk dzzu" data-u="dzzu" data-n="${eng ? 3 : 4}"><h2>Zuletzt</h2></section>${eng ? seg : ""}` });
 }

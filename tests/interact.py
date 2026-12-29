@@ -2628,6 +2628,9 @@ def design_alltagsseiten():
     da = lambda sel: pg.locator(f"{P} {sel}").count()
     tx = lambda sel: pg.locator(f"{P} {sel}").first.inner_text()
     ansicht = lambda: pg.locator(f"{P} .dnh .dzst").first.get_attribute("data-ansicht")
+    bild = lambda sel: pg.evaluate(f"{R}.querySelector('.dnh .dzst {sel}')._name")
+    def lage(wetter, hoehe):
+        pg.evaluate("([w, el]) => { window.__api.set('weather.forecast_home', w); window.__api.set('sun.sun', el > 0 ? 'above_horizon' : 'below_horizon', { elevation: el, azimuth: 180 }); }", [wetter, hoehe]); pg.wait_for_timeout(400)
     log = lambda: pg.evaluate("window.__api.log")
     neu = "window.__panel._dirty = true; window.__panel._flush();"
     # Abfuhr morgen, Vorabend ab 0 Uhr: unabhängig davon, wann die Prüfung läuft
@@ -2659,6 +2662,10 @@ def design_alltagsseiten():
     fachseite("haus3d", "kalender", kal)
     check("DN: Kalender: Termine und Monat", "Zahnarzt" in tx(".dnr") and da(".dnmon button.heute") == 1)
     check("DN: Kalender: am Vorabend steht nur die gelbe Tonne vor dem Haus", pg.locator(f"{P} .dnh img.tonne:not(.weg)").evaluate_all("l => l.map((e) => e.dataset.id)") == ["gelb"])
+    lage("rainy", 30)
+    check("DN: Kalender: bei Regen nasses Bild, Tonne passend dazu", bild(".grund") == "haus-tag-regen.png" and bild(".tonne[data-id=gelb]") == "tonne-gelb-regen.png" and da(".dnh .dzst[data-wetter=regen]") == 1)
+    lage("sunny", -20)
+    check("DN: Kalender: klare Nacht", bild(".grund") == "haus-nacht.png" and bild(".tonne[data-id=gelb]") == "tonne-gelb.png")
 
     fachseite("haus3d", "listen", listen)
     pg.locator(f"{P} .dnh .lsadd input").first.fill("Tomaten"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
@@ -2673,7 +2680,11 @@ def design_alltagsseiten():
 
     fachseite("haus3d", "alarme")
     st = pg.locator(f"{P} .dnh .dzst").first
-    check("DN: Alarme: Haus bei Nacht, offenes Fenster markiert", st.get_attribute("data-zeit") == "nacht" and da(".dnrand polygon") == 1 and "Schlafzimmer" in tx(".dnpp.warnt"))
+    check("DN: Alarme: offenes Fenster markiert", da(".dnrand polygon") == 1 and "Schlafzimmer" in tx(".dnpp.warnt"))
+    zeiten = []
+    for wetter, hoehe in (("sunny", 30), ("rainy", 30), ("sunny", -20)):
+        lage(wetter, hoehe); zeiten.append((st.get_attribute("data-zeit"), bild(".grund")))
+    check(f"DN: Alarme: Haus folgt Tageszeit und Wetter {zeiten}", zeiten == [("tag", "haus-tag.png"), ("tag", "haus-tag-regen.png"), ("nacht", "haus-nacht.png")])
     pg.locator(f"{P} .dnalk [data-act=al-ack]").first.click(); pg.wait_for_timeout(400)
     check("DN: Alarme: Quittieren beruhigt das Leuchten", da(".dnglut.ruhig") == 1 and da(".dnalk [data-act=al-ack]") == 0)
     pg.locator(f"{P} [data-act=dn-alarm][data-tab=protokoll]").click(); pg.wait_for_timeout(800)
