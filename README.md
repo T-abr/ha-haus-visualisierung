@@ -46,7 +46,7 @@ Design wählbar. Alle Neuerungen stehen in den [Änderungen](https://github.com/
    von einigen Minuten bis zu mehreren Stunden.
 
 Die Bilder bleiben in deinem Home Assistant und sind nur für angemeldete Benutzer abrufbar. Wer lieber selbst rendert, lädt ein eigenes
-[Hauspaket](https://github.com/T-abr/ha-haus-visualisierung/blob/main/docs/hauspaket.md) hoch. Ohne Hausbilder funktioniert alles genauso im Design „Dunkel“.
+[Hauspaket](https://github.com/T-abr/ha-haus-visualisierung/blob/main/docs/hauspaket.md) hoch. Ohne Hausbilder läuft die Visualisierung im Design „Dunkel“.
 
 ## Am Handy und ohne Hausbilder
 
