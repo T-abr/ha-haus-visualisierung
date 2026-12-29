@@ -512,7 +512,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Raum*, 3D-Haus: der Raum aus der Nähe (ohne Nahansicht im Paket der Ausschnitt der Etage), sein Licht wird im Bild mit den Lampen heller und
     dunkler. Schilder an Fenstern, Türen, Rauchmelder und Lautsprecher, daneben Heizung, Säulen für Lampen und Rollos und der Verlauf.
   - *Musik*, 3D-Haus: der Raum, in dem es spielt, mit Schallringen am Lautsprecher; daneben Player, Mitspieler und Favoriten.
-  - *Kalender*, 3D-Haus: Monat, Woche oder Liste neben dem Haus. Vor der Abfuhr stehen die passenden Mülltonnen an der Straße. Termine lassen sich
+  - *Kalender*, 3D-Haus: Monat, Woche oder Liste neben dem Haus. Vor der Abfuhr stehen die passenden Mülltonnen an der Straße,
+    mit passendem Hauspaket auch auf der Übersicht. Termine lassen sich
     direkt eintragen, wenn der Kalender das erlaubt.
   - *Listen*, 3D-Haus: Einkaufsliste und To-do-Listen in der Küche, Notizen der Pinnwand als Zettel.
   - *Pflege*, 3D-Haus: Technikraum mit Schildern an Heizung, Speicher, Lüftung und Hausakku, auf den anderen Etagen die Räume mit schwachen

@@ -147,6 +147,11 @@ function termSummary(h, L, now = new Date()) {
   return { all, waste, events };
 }
 
+const TONNE_ART = [["gelb", /gelb|wertstoff|verpackung|plastik|lvp|recycl/i], ["blau", /papier|pappe|karton|blau|paper/i], ["bio", /bio|braun|kompost|organic|grün|gruen/i], ["rest", /rest|grau|schwarz|haus|general/i]];
+const tonneArt = (titel) => (TONNE_ART.find(([, re]) => re.test(titel)) || ["rest"])[0];
+/** Mülltonnen, die gerade draußen stehen (Vorabend und Morgen der Abfuhr): Set aus rest, bio, gelb, blau */
+const tonnenDraussen = (h, L) => { const w = termSummary(h, L).waste; return new Set(w && w.hot ? w.titles.map(tonneArt) : []); };
+
 const wasteText = (w) => `${dayWord(w.day)}: ${w.titles.join(", ")}`;
 const eventText = (e, withDay = true) => `${withDay ? `${dayWord(e.day, e.start)} ` : ""}${timeOf(e) ? `${timeOf(e)} ` : ""}${e.title}`.trim();
 
@@ -191,4 +196,4 @@ function saverTermHTML(h, L) {
   return parts.join("");
 }
 
-export { binOf, calKind, fromApi, midnight, parseWhen, saverTermHTML, termCals, termEvents, terminBtnHTML, termListen, termSummary, termUnlisten, termWatch, updateTermin, WASTE_RE };
+export { binOf, calKind, fromApi, midnight, parseWhen, saverTermHTML, termCals, termEvents, terminBtnHTML, termListen, termSummary, termUnlisten, termWatch, tonnenDraussen, updateTermin, WASTE_RE };
