@@ -88,6 +88,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "dz-etage": this._dzEtage = t.dataset.v; this._dirty = true; this._schedule(); return;
       case "dz-soll": try { localStorage.setItem(SOLL_KEY, t.dataset.v); } catch (err) { /* privater Modus */ } this._dirty = true; this._schedule(); return;
       case "dp-open": case "dp-close": dpAction(this, act); return;
+      case "dh-offline": this._dhOffline = !this._dhOffline; this.shadowRoot.querySelectorAll("[data-u=dhhinweise]").forEach((el) => UPD.dhhinweise.run(el, this)); return;
       case "dz-runter": { const r = this.shadowRoot.querySelector(".dzrest"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       case "menu": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
       case "bell-close": case "bell-live": case "bell-protect": case "bell-unlock": this._bellAction(act, t); return;

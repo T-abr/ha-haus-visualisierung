@@ -294,4 +294,4 @@ function sgAction(p, act, t) {
   return true;
 }
 
-export { canAreas as sgCanAreas, sgAction, sgAreas, sgCardHTML, sgEnts, sgHours, sgRoomChip, sgSaverHTML, sgSettingsHTML, sgStatus, sgTasks, sgWatch, updateSauger };
+export { devOf as sgDev, snap as sgSnap, canAreas as sgCanAreas, sgAction, sgAreas, sgCardHTML, sgEnts, sgHours, sgRoomChip, sgSaverHTML, sgSettingsHTML, sgStatus, sgTasks, sgWatch, updateSauger };
