@@ -174,6 +174,13 @@ function buehneHTML(p, key, o = {}) {
     ${rolloEbenen(p, a)}${mitWetter(a) && !o.zeit ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
 
+/** Lage der Ansicht: { zeit, bild (Schlüssel im Paket, z. B. „tag_regen“), ebenen (Regen, Schnee … darüber) }; fest = feste Tageszeit ohne Wetter */
+function bildLage(p, a, fest = "", h = p._hass, wann = null) {
+  if (fest) return { zeit: fest, bild: fest, ebenen: "" };
+  // Unter Wolken gibt es keine Morgensonne: dann das trübe Bild von Tag oder Abend
+  const [wetter, ebenen] = wetterlage(h, p._layout, a), zeit = tageszeit(h, wann, !!a.bilder.morgen && !wetter);
+  return { zeit, bild: wetter ? `${zeit}_${wetter}` : zeit, ebenen };
+}
 /** Bild einsetzen, sobald es geladen ist; ein inzwischen überholtes Bild wird übergangen. */
 function setzeBild(p, img, name) {
   if (!name || img._name === name) return;
@@ -216,7 +223,7 @@ function setzeEbene(p, el, art, an) {
   const a = ansicht(p._layout, el.dataset.ansicht), effekt = art === "effekt", x = a && (effekt ? a.effekt : ((a.tonnen || []).find((t) => t.art === art) || {}).ebene);
   const img = x && el.querySelector(effekt ? ".effekt" : `.tonne[data-id="${art}"]`);
   if (!img) return;
-  if (an) setzeBild(p, img, bildZu(x.bilder, el.dataset.fest || tageszeit(p._hass)));
+  if (an) setzeBild(p, img, bildZu(x.bilder, bildLage(p, a, el.dataset.fest).bild));
   if (effekt) img.style.opacity = an ? 1 : 0; else img.classList.toggle("weg", !an);
 }
 /** Deckkraft einer Lichtebene: schon schwaches Licht ist zu sehen, am Tag fällt es weniger auf. */
@@ -231,9 +238,7 @@ function buehneWatch(el, p) {
 function updateBuehne(el, p, h = p._hass, wann = null) {
   const a = ansicht(p._layout, el.dataset.ansicht);
   if (!a) return;
-  const [wetter, ebenen] = el.dataset.fest ? ["", ""] : wetterlage(h, p._layout, a);
-  // Unter Wolken gibt es keine Morgensonne: dann das trübe Bild von Tag oder Abend
-  const zeit = el.dataset.fest || tageszeit(h, wann, !!a.bilder.morgen && !wetter), bild = wetter ? `${zeit}_${wetter}` : zeit;
+  const { zeit, bild, ebenen } = bildLage(p, a, el.dataset.fest, h, wann);
   el.dataset.zeit = zeit;
   if ((el.dataset.wetter || "") !== ebenen) el.dataset.wetter = ebenen;
   setzeBild(p, el.querySelector(".grund"), bildZu(a.bilder, bild));
@@ -243,6 +248,8 @@ function updateBuehne(el, p, h = p._hass, wann = null) {
     if (s) setzeBild(p, img, bildZu(r.licht.bilder, bild));
     img.style.opacity = s;
   });
+  // Mülltonnen vor der Abfuhr: welche zu sehen sind, bestimmt der Kalender (setzeEbene), das Bild folgt hier der Lage
+  for (const t of a.tonnen || []) { const img = el.querySelector(`.tonne[data-id="${t.art}"]`); if (img && !img.classList.contains("weg")) setzeBild(p, img, bildZu(t.ebene.bilder, bild)); }
   updateRollos(el, p, a, bild, (img, name) => setzeBild(p, img, name));
   for (const x of a.autos || []) {
     const S = autoStand(p, x), img = el.querySelector(`img.auto[data-id="${x.id}"]`), sch = el.querySelector(`[data-auto="${x.id}"]`);
