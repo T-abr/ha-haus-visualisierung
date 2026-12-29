@@ -36,11 +36,11 @@ const HILFE = {
   "alerts.builtin.standort": "Hinweis im Alarmmanager, wenn ein Standort trotz Abfrage veraltet oder unbekannt bleibt, z. B. weil der App die Standortfreigabe fehlt.",
 
   /* Heimkommen */
-  "heim.enabled": "Erkennt aus GPS-Annäherung oder Fahrzeit, wann jemand heimkommt, meldet es den Anwesenden und schaltet gewählte Szenen oder Geräte vorab ein (z. B. Licht im Flur).",
+  "heim.enabled": "Erkennt aus GPS-Annäherung oder Fahrzeit, wann jemand heimkommt, zeigt in der Karte „Unterwegs“ (Design „3D-Haus“) alle Abwesenden mit der Fahrzeit nach Hause, meldet Heimfahrten den Anwesenden und schaltet gewählte Szenen oder Geräte vorab ein (z. B. Licht im Flur).",
   "heim.minutes": "So viele Minuten vor der geschätzten Ankunft wird gemeldet und geschaltet. Kleine Werte sind genauer, große geben dem Haus Zeit (z. B. zum Heizen).",
   "heim.notify": "Alle, die laut Personen-Entität zuhause sind, bekommen die Meldung; die ankommende Person selbst nicht.",
   "heim.only_empty": "An = die Aktionen laufen nur, wenn das Haus leer ist (sonst ist ja schon jemand da, der Licht macht). Die Meldung kommt trotzdem.",
-  "heim.waze": "Während einer Heimfahrt fragt die Visu alle drei Minuten bei Waze die Fahrzeit vom Handy-Standort nach Hause ab, mit Staus und Umwegen. Dafür die Integration „Waze Travel Time“ in Home Assistant einmal einrichten (Region, Fahrzeug und Mautstraßen kommen von dort). Aus oder ohne Waze: Schätzung aus Luftlinie und Annäherungstempo.",
+  "heim.waze": "Die Visu fragt bei Waze die Fahrzeit vom Handy-Standort nach Hause ab, mit Staus und Umwegen: unterwegs höchstens alle drei Minuten, am selben Ort alle 15 Minuten. Dafür die Integration „Waze Travel Time“ in Home Assistant einmal einrichten (Region, Fahrzeug und Mautstraßen kommen von dort). Aus oder ohne Waze: Schätzung aus Luftlinie und Annäherungstempo.",
   "heim.persons.*.travel": "Nur nötig, wenn du einen eigenen Fahrzeit-Sensor nutzen willst (z. B. Google Travel Time); er hat Vorrang vor Waze.",
   "@Einschalten": "Was beim Heimkommen dieser Person eingeschaltet wird, z. B. Flurlicht, eine Szene oder ein Skript für die Heizung.",
 

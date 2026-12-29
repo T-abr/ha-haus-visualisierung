@@ -655,7 +655,10 @@ def ws_verkehr_refresh(hass: HomeAssistant, connection: websocket_api.ActiveConn
     if monitor is None:
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
-    connection.send_result(msg["id"], {"ok": monitor.verkehr.refresh()})
+    ok = monitor.verkehr.refresh()
+    if ok:
+        monitor.heim.refresh_wege()  # Karte „Unterwegs“ zeigt auch die Personen
+    connection.send_result(msg["id"], {"ok": ok})
 
 
 @websocket_api.websocket_command({

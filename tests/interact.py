@@ -2528,6 +2528,19 @@ def design_heute():
       a.layoutCb({ layout: { ...window.__panel._layout, verkehr: { ...(window.__panel._layout.verkehr || {}), enabled: true, ziele: [{ name: 'Arbeit A', ziel: 'zone.a' }] } } }); })()"""); pg.wait_for_timeout(900)
     v = txt("[data-u=dhverkehr]")
     check("DH: Unterwegs: Minuten, Strecke, Verzögerung", he(".dhziel").count() == 2 and "44 min" in v and "29 km über A45" in v and "+11 min" in v and "wie üblich" in v and he(".dhziel.zaeh").count() == 1)
+    # Personen auf dem Weg nach Hause, erst neben den Zielen, dann ohne Verkehr
+    pg.evaluate("""(() => { const a = window.__api, now = Date.now() / 1000;
+      a.alarmSnap.wege = [{ eid: 'person.tobias', name: 'Tobias', min: 21, km: 14.2, route: 'B3', luft: false, at: null, arrive: now + 20 * 60 },
+        { eid: 'person.zweite_person', name: 'Zweite Person', min: null, km: 12.3, route: '', luft: true, at: null, arrive: null }];
+      a.alarmPush();
+      a.layoutCb({ layout: { ...window.__panel._layout, heim: { ...(window.__panel._layout.heim || {}), enabled: true } } }); })()"""); pg.wait_for_timeout(900)
+    w = [" ".join(t.split()) for t in he(".dhziel[data-act=more]").all_inner_texts()]
+    check("DH: Unterwegs: Personen mit Weg nach Hause unter den Zielen", he(".dhziel").count() == 4 and len(w) == 2 and "20 min" in w[0] and "fährt heim, 14 km über B3" in w[0] and "an " in w[0] and "–" in w[1] and "12 km Luftlinie" in w[1] and he(".dhziel.heim").count() == 1)
+    pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, verkehr: { ...window.__panel._layout.verkehr, enabled: false } } })"); pg.wait_for_timeout(600)
+    ohne = he(".dhziel").count() == 2 and he("[data-u=dhverkehr] [data-act=vk-refresh]").count() == 0
+    pg.evaluate("(() => { window.__api.alarmSnap.wege = []; window.__api.alarmPush(); })()"); pg.wait_for_timeout(300)
+    check("DH: Unterwegs: Personen auch ohne Ziele, alle zuhause blendet die Karte aus", ohne and he("[data-u=dhverkehr]").is_hidden())
+    pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, heim: { ...window.__panel._layout.heim, enabled: false }, verkehr: { ...window.__panel._layout.verkehr, enabled: true } } })"); pg.wait_for_timeout(600)
     s = "[data-u=dhsauger] "
     check("DH: Saugroboter: Etage mit gesaugten Räumen, aktueller Raum, Akku", "saugt Küche, 82 %" in txt(s) and he(s + ".dzst").count() == 1 and he(s + "polygon.da").count() == 1 and he(s + "polygon.jetzt").count() == 1 and he(s + ".dhrob.an").count() == 1
           and [b.strip() for b in he(s + ".dhkns button").all_inner_texts()] == ["Pause", "Zur Station"])

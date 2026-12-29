@@ -10,6 +10,10 @@ die Ankunft kommt dann aus der Fahrzeit über die Straße:
 3. Rückfall: Luftlinie geteilt durch das Annäherungstempo.
 Ob die Person unterwegs nach Hause ist, sagt immer das GPS.
 
+Karte „Unterwegs“ (``wege``): alle, die nicht zuhause sind, mit der Fahrzeit von ihrem Standort nach Hause, auch ohne
+Heimfahrt. Dafür fragt der Takt Waze je Person alle ``ROUTE_EVERY_S`` Sekunden, solange sie sich bewegt, sonst alle
+``AWAY_EVERY_S``. Diese Antworten stehen getrennt von der Heimfahrt und lösen nie Meldungen oder Aktionen aus.
+
 Anzeige (Panel, Schoner, Wanddisplay) läuft über den Schnappschuss des Alarmmanagers (``heim``). Erreicht die
 geschätzte Ankunft die eingestellten Minuten, passiert einmal je Heimfahrt:
 - leise Push-Meldung an alle, die schon zuhause sind (abschaltbar), wird bei der Ankunft wieder entfernt;
@@ -46,6 +50,9 @@ MIN_SPEED = 0.08         # km/min (≈ 5 km/h): langsamer zählt nicht als „un
 ROUTE_EVERY_S = 180      # Waze höchstens alle drei Minuten je Person fragen
 ROUTE_MAX_AGE_S = 10 * 60  # ältere Waze-Antworten zählen nicht mehr
 ROUTE_TIMEOUT_S = 20
+AWAY_EVERY_S = 15 * 60   # Fahrzeit nach Hause ohne Heimfahrt: am selben Ort seltener fragen (nur der Verkehr ändert sich)
+AWAY_MOVE_KM = 0.5       # … ab dieser Strecke gilt der Ort als neu
+AWAY_MAX_AGE_S = 45 * 60  # ältere Antworten zählen nicht mehr
 WAZE = "waze_travel_time"
 STALE_S = 15 * 60        # ohne neue Annäherung verfällt die Heimfahrt
 MAX_ETA_MIN = 180
@@ -103,6 +110,8 @@ class Heimkommen:
         self.trips: dict[str, dict[str, Any]] = {}  # Person → {arrive, dist, seen, fired, n}
         self._n = 0
         self._route: dict[str, dict[str, Any]] = {}  # Person → {min, km, at, ask, busy}: letzte Waze-Fahrzeit
+        self._weg: dict[str, dict[str, Any]] = {}  # Person → {min, km, route, at, ask, busy, pos}: Weg nach Hause ohne Heimfahrt
+        self._weg_stand: dict[str, int | None] = {}  # zuletzt gemeldete Personen und Entfernungen
         self.fired: list[dict] = []  # zuletzt ausgelöste Heimfahrten (für Tests)
 
     @property
@@ -142,15 +151,15 @@ class Heimkommen:
             self._end(eid, arrived=st is not None and st.state == "home")
             self._track.pop(eid, None)
             self._route.pop(eid, None)
+            self._weg.pop(eid, None)
+            if eid in self._weg_stand:
+                del self._weg_stand[eid]
+                self.monitor.book._notify()  # steht nicht mehr in der Karte „Unterwegs“
             return
-        home = self.hass.states.get("zone.home")
-        try:
-            lat, lon = float(st.attributes["latitude"]), float(st.attributes["longitude"])
-            hlat, hlon = float(home.attributes["latitude"]), float(home.attributes["longitude"])  # type: ignore[union-attr]
-        except (AttributeError, KeyError, TypeError, ValueError):
+        ort = self._ort(st)
+        if ort is None:
             return
-        radius = float(home.attributes.get("radius") or 100) / 1000  # type: ignore[union-attr]
-        dist = max(0.0, distance_km(lat, lon, hlat, hlon) - radius)
+        lat, lon, dist = ort
         track = self._track.setdefault(eid, [])
         if track and track[-1][0] == now:
             track[-1] = (now, dist)
@@ -184,6 +193,17 @@ class Heimkommen:
         trip["wait"] = via == "gps" and bool(self._route.get(eid, {}).get("busy"))
         self._set_arrive(eid, now + eta * 60, dist, via, now)
 
+    def _ort(self, st: State | None) -> tuple[float, float, float] | None:
+        """Standort einer Person und Luftlinie zum Zuhause in km (abzüglich Radius); None ohne GPS."""
+        home = self.hass.states.get("zone.home")
+        try:
+            lat, lon = float(st.attributes["latitude"]), float(st.attributes["longitude"])  # type: ignore[union-attr]
+            hlat, hlon = float(home.attributes["latitude"]), float(home.attributes["longitude"])  # type: ignore[union-attr]
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
+        radius = float(home.attributes.get("radius") or 100) / 1000  # type: ignore[union-attr]
+        return lat, lon, max(0.0, distance_km(lat, lon, hlat, hlon) - radius)
+
     def _set_arrive(self, eid: str, arrive: float, dist: float, via: str, now: float) -> None:
         trip = self.trips[eid]
         if via == "waze":
@@ -215,7 +235,25 @@ class Heimkommen:
 
     async def _fetch_route(self, eid: str, lat: float, lon: float) -> None:
         r = self._route.get(eid)
-        minutes = km = None
+        best = await self._waze_route(eid, lat, lon)
+        if r is None or self._route.get(eid) is not r:
+            return  # inzwischen zuhause oder abgeschaltet
+        r["busy"] = False
+        now = time.time()
+        trip = self.trips.get(eid)
+        if best is None or best["min"] > MAX_ETA_MIN:
+            if trip is not None and trip.pop("wait", None):
+                self._check(eid, now)  # Rückfall Luftlinie darf jetzt melden
+            return
+        r.update({"min": best["min"], "route": best["route"], "at": now})
+        if best["km"] is not None:
+            r["km"] = best["km"]
+        if trip is not None:
+            trip["wait"] = False
+            self._set_arrive(eid, now + best["min"] * 60, trip.get("dist") or 0.0, "waze", now)
+
+    async def _waze_route(self, eid: str, lat: float, lon: float) -> dict | None:
+        """Schnellste Route vom Standort nach Hause: {min, km, route}; None, wenn Waze nichts liefert."""
         try:
             data = {"origin": f"{lat},{lon}", "destination": "zone.home", **waze_args(self.hass)}
             async with asyncio.timeout(ROUTE_TIMEOUT_S):
@@ -224,24 +262,86 @@ class Heimkommen:
             routes = [x for x in (res or {}).get("routes") or [] if isinstance(x, dict) and x.get("duration") is not None]
             if routes:
                 best = min(routes, key=lambda x: float(x["duration"]))
-                minutes, km = float(best["duration"]), float(best.get("distance") or 0) or None
+                return {"min": float(best["duration"]), "km": float(best.get("distance") or 0) or None,
+                        "route": str(best.get("name") or "")[:60]}
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Heimkommen: Waze-Abfrage für %s fehlgeschlagen: %s", eid, err)
-        if r is None or self._route.get(eid) is not r:
-            return  # inzwischen zuhause oder abgeschaltet
+        return None
+
+    # ---------- Weg nach Hause für alle Abwesenden (Karte „Unterwegs“) ----------
+    def _abwesend(self) -> dict[str, tuple[float, float, float]]:
+        """Personen, die sicher nicht zuhause sind, mit Standort und Luftlinie nach Hause."""
+        if not self.cfg.get("enabled"):
+            return {}
+        out = {}
+        for st in self.hass.states.async_all("person"):
+            if st.state in ("home", "unknown", "unavailable") or self._person_cfg(st.entity_id).get("enabled") is False:
+                continue
+            ort = self._ort(st)
+            if ort is not None:
+                out[st.entity_id] = ort
+        return out
+
+    @callback
+    def refresh_wege(self) -> None:
+        """Fahrzeiten sofort neu holen (Knopf an der Karte)."""
+        self._wege_fragen(time.time(), force=True)
+
+    @callback
+    def _wege_fragen(self, now: float, force: bool = False) -> bool:
+        """Fällige Fahrzeiten bei Waze holen; True, wenn sich Personen oder Entfernungen geändert haben."""
+        weg = self._abwesend()
+        for eid in [e for e in self._weg if e not in weg]:
+            del self._weg[eid]
+        for eid, (lat, lon, dist) in weg.items():
+            # Heimfahrt und Fahrzeit-Sensor haben ihre eigene Quelle
+            if eid in self.trips or self._person_cfg(eid).get("travel") or dist > MAX_DIST_KM or not self._waze_on():
+                continue
+            r = self._weg.setdefault(eid, {})
+            pos = r.get("pos")
+            neu = pos is None or distance_km(lat, lon, *pos) >= AWAY_MOVE_KM
+            if r.get("busy") or (not force and now - r.get("ask", 0) < (ROUTE_EVERY_S if neu else AWAY_EVERY_S)):
+                continue
+            r.update({"busy": True, "ask": now, "pos": (lat, lon)})
+            self.hass.async_create_task(self._fetch_weg(eid, r, lat, lon))
+        stand = {eid: round(ort[2]) for eid, ort in weg.items()}
+        changed = stand != self._weg_stand
+        self._weg_stand = dict(stand)
+        return changed
+
+    async def _fetch_weg(self, eid: str, r: dict, lat: float, lon: float) -> None:
+        best = await self._waze_route(eid, lat, lon)
         r["busy"] = False
-        now = time.time()
-        trip = self.trips.get(eid)
-        if minutes is None or minutes > MAX_ETA_MIN:
-            if trip is not None and trip.pop("wait", None):
-                self._check(eid, now)  # Rückfall Luftlinie darf jetzt melden
-            return
-        r.update({"min": minutes, "at": now})
-        if km is not None:
-            r["km"] = km
-        if trip is not None:
-            trip["wait"] = False
-            self._set_arrive(eid, now + minutes * 60, trip.get("dist") or 0.0, "waze", now)
+        if best is None or self._weg.get(eid) is not r:
+            return  # keine Antwort oder inzwischen zuhause
+        r.update(best, at=time.time())
+        self.monitor.book._notify()
+
+    def wege(self) -> list[dict]:
+        """Für die Karte „Unterwegs“: [{eid, name, min, km, route, luft, at, arrive}], ``arrive`` nur bei einer Heimfahrt.
+
+        ``luft``: die Entfernung ist nur die Luftlinie; ohne Fahrzeit (kein Waze, zu weit weg) ist ``min`` None.
+        """
+        now, out = time.time(), []
+        for eid, (_lat, _lon, dist) in self._abwesend().items():
+            item: dict[str, Any] = {"eid": eid, "name": self._name(eid), "min": None, "km": round(dist, 1), "route": "",
+                                    "luft": True, "at": None, "arrive": None}
+            trip, sensor, r = self.trips.get(eid), self._person_cfg(eid).get("travel"), self._weg.get(eid) or {}
+            if trip and "arrive" in trip:
+                route = self._route.get(eid) or {}
+                waze = trip.get("via") == "waze"
+                item.update({"min": max(1, round((trip["arrive"] - now) / 60)), "arrive": round(trip["arrive"]),
+                             "km": trip.get("dist"), "luft": not (waze and "km" in route),
+                             "route": route.get("route", "") if waze else ""})
+            elif sensor:
+                minuten = travel_minutes(self.hass.states.get(sensor))
+                item["min"] = None if minuten is None else max(1, round(minuten))
+            elif "min" in r and now - r["at"] <= AWAY_MAX_AGE_S:
+                item.update({"min": max(1, round(r["min"])), "route": r["route"], "at": round(r["at"])})
+                if r["km"] is not None:
+                    item.update({"km": round(r["km"], 1), "luft": False})
+            out.append(item)
+        return sorted(out, key=lambda x: (x["arrive"] is None, x["min"] is None, x["min"] or 0, x["name"]))
 
     @staticmethod
     def _speed(track: list[tuple[float, float]], now: float) -> float | None:
@@ -266,6 +366,7 @@ class Heimkommen:
                 changed = True
             else:
                 changed |= self._check(eid, now)
+        changed |= self._wege_fragen(now)
         if changed:
             self.monitor.book._notify()
 

@@ -167,3 +167,69 @@ async def test_waze_fahrzeit(hass: HomeAssistant, hass_ws_client, freezer) -> No
         _at(hass, "person.tobias", km)
         await hass.async_block_till_done()
     assert heim.snapshot()["person.tobias"]["via"] == "gps"
+
+
+async def test_wege_nach_hause(hass: HomeAssistant, hass_ws_client, freezer) -> None:
+    """Karte „Unterwegs“: jeder Abwesende mit Fahrzeit nach Hause, auch ohne Heimfahrt; löst nie etwas aus."""
+    from homeassistant.core import ServiceCall, SupportsResponse
+
+    hass.states.async_set("zone.home", "0", {"latitude": HOME[0], "longitude": HOME[1], "radius": 100})
+    async_mock_service(hass, "notify", "mobile_app_handy_tobias")
+    _phone(hass, "person.tobias", "Handy Tobias", "not_home")
+    hass.states.async_set("person.anna", "home", {})
+    calls: list[dict] = []
+
+    async def waze(call: ServiceCall) -> dict:
+        calls.append(dict(call.data))
+        return {"routes": [{"duration": 6.0, "distance": 9.4, "name": "B3", "street_names": []}]}
+
+    monitor = await _setup(hass)
+    heim = monitor.heim
+    client = await hass_ws_client(hass)
+    _at(hass, "person.tobias", 8, "Arbeit")
+
+    async def takt():
+        heim._tick()
+        await hass.async_block_till_done()
+
+    await takt()
+    assert heim.wege() == []  # Heimkommen aus
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/save", "changes": aenderungen({"heim": {"enabled": True, "minutes": 10}})})
+    await client.receive_json()
+    await takt()
+    w = heim.wege()
+    assert len(w) == 1 and w[0]["min"] is None and w[0]["luft"] is True and w[0]["km"] == 7.9  # ohne Waze nur die Luftlinie
+
+    hass.services.async_register("waze_travel_time", "get_travel_times", waze, supports_response=SupportsResponse.ONLY)
+    await takt()
+    w = monitor.book.snapshot()["wege"]
+    assert len(calls) == 1 and calls[0]["destination"] == "zone.home"
+    assert (w[0]["eid"], w[0]["min"], w[0]["km"], w[0]["route"], w[0]["luft"], w[0]["arrive"]) == ("person.tobias", 6, 9.4, "B3", False, None)
+    assert not heim.fired and heim.snapshot() == {}  # 6 min liegt unter der Schwelle, ist aber keine Heimfahrt
+
+    # am selben Ort erst nach 15 Minuten, nach einer Fahrt schon nach drei
+    freezer.tick(timedelta(minutes=5))
+    await takt()
+    assert len(calls) == 1
+    freezer.tick(timedelta(minutes=11))
+    await takt()
+    assert len(calls) == 2
+    freezer.tick(timedelta(minutes=4))
+    _at(hass, "person.tobias", 12)
+    await takt()
+    assert len(calls) == 3
+    heim.refresh_wege()
+    await hass.async_block_till_done()
+    assert len(calls) == 4
+
+    # Heimfahrt: Ankunft statt fester Fahrzeit
+    for km in (10, 7):
+        freezer.tick(timedelta(minutes=2))
+        _at(hass, "person.tobias", km)
+        await hass.async_block_till_done()
+    w = heim.wege()
+    assert w[0]["arrive"] and w[0]["min"] == 4 and w[0]["route"] == "B3"  # Waze: 6 min, vor zwei Minuten
+
+    _at(hass, "person.tobias", 0, "home")
+    await hass.async_block_till_done()
+    assert heim.wege() == []

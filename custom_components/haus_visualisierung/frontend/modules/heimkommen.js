@@ -24,6 +24,9 @@ function heimTrips(now = Date.now()) {
     .sort((a, b) => a.min - b.min);
 }
 
+/** Alle, die nicht zuhause sind, mit Fahrzeit nach Hause: [{ eid, name, min, km, route, luft, at, arrive }]; `arrive` nur bei einer Heimfahrt. */
+const heimWege = (now = Date.now()) => ((ALARMS && ALARMS.wege) || []).map((w) => (w.arrive ? { ...w, min: Math.max(1, Math.round((w.arrive * 1000 - now) / 60000)) } : w));
+
 /** Schild „10′“ am Personenbild (Kopfzeile); ohne Heimfahrt entfernt. */
 function heimBadge(el) {
   const t = heimTrips().find((x) => x.eid === el.dataset.eid);
@@ -97,4 +100,4 @@ function heimAction(p, act, t) {
   return true;
 }
 
-export { heimAction, heimBadge, heimSaverHTML, heimSettingsHTML, heimTrips };
+export { heimAction, heimBadge, heimSaverHTML, heimSettingsHTML, heimTrips, heimWege };

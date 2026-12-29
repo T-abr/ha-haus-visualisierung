@@ -250,7 +250,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   ausgenommene Personen und „Jetzt abfragen“ in den Einstellungen unter Sicherheit.
 - **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt, und holt die Fahrzeit über die Straße mit
   Live-Verkehr von Waze (Integration „Waze Travel Time“ einmal einrichten; kostenlos, ohne API-Schlüssel; abgefragt
-  nur während einer Heimfahrt, höchstens alle drei Minuten). Ohne Waze Schätzung aus Luftlinie und Annäherungstempo,
+  je Person, die nicht zuhause ist: in Bewegung höchstens alle drei Minuten, am selben Ort alle 15 Minuten). Ohne Waze Schätzung aus Luftlinie und Annäherungstempo,
   ein eigener Fahrzeit-Sensor je Person hat Vorrang. Zeigt „10′“ am Personenbild, im Schoner und als Popup am Wanddisplay. Vor der Ankunft auf Wunsch eine leise
   Meldung an alle, die zuhause sind, und je Person Szenen, Licht oder Lüftung, standardmäßig nur bei leerem Haus.
   Alarmanlage und Schloss werden nie automatisch geschaltet.
@@ -475,7 +475,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     eine Etage zu sehen, die anderen wählt man oben. Der Hintergrund folgt den Farben des Hauses am Tag, am Abend und in der Nacht. Das ersetzt
     dort Hausschnitt und Raumkacheln; ist der Grundriss als Übersicht gewählt oder noch kein Raum zugeordnet, bleibt der bisherige Aufbau.
   - *„Heute“ unter den Räumen*: Überschrift mit nächstem Termin und Regen, darunter Karten im selben Aussehen: Wetter (fünf Tage mit Spanne
-    der Temperatur, Solarprognose), Unterwegs (Fahrzeiten je Ziel, Verzögerung) und Saugroboter (Etage des Hauspakets, gesaugte Räume grün, der
+    der Temperatur, Solarprognose), Unterwegs (Fahrzeiten je Ziel, Verzögerung; mit Heimkommen auch alle, die nicht zuhause sind,
+    mit Fahrzeit nach Hause und bei einer Heimfahrt mit Ankunftszeit) und Saugroboter (Etage des Hauspakets, gesaugte Räume grün, der
     aktuelle blau, wenn der Sauger seinen Raum meldet). Musik, Haushaltsgeräte und Einkaufsliste erscheinen nur, wenn etwas läuft, fertig oder offen
     ist; Heizung, Lüftung und Favoriten, wenn sie eingerichtet sind. Die Zeile „Hinweise“ nennt schwache Batterien, Geräte offline (antippen zeigt
     sie), Beschattung und Hinweise des Alarmmanagers und entfällt, wenn nichts ansteht. Schnellzugriff, Badges und Glocke gibt es dort nicht mehr.
