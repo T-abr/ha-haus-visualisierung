@@ -3,7 +3,7 @@
 Hier stehen Lebenszyklus, Auslöser und Push; die Themen liegen in Mixins: ``display_daten.py`` (Daten sammeln),
 ``display_inhalte.py`` (Seiten und Kacheln), ``display_meldungen.py`` (Wecken, Popups, Klingel) und
 ``display_tippen.py`` (Tippen, PIN), ``display_detail.py`` (Detailansicht, Seite „Einkauf“), ``display_anlage.py`` (Alarmanlage),
-``display_nspanel.py`` (Sonoff NSPanel als Alarm-Panel). Gemeinsame Konstanten und Hilfen: ``display.py``.
+``display_nspanel.py`` (Sonoff NSPanel als Alarm-Panel), ``display_regler.py`` (Raumregler, Solltemperatur, Laden). Gemeinsame Konstanten und Hilfen: ``display.py``.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ from .display_inhalte import InhalteMixin
 from .display_meldungen import MeldungenMixin
 from .display_musik import MusikMixin
 from .display_nspanel import NSPanelMixin
+from .display_regler import ReglerMixin
 from .display_tippen import TippenMixin
 from .klingel import is_ring
 from .lueftung import vent_entities
@@ -48,7 +49,7 @@ from .takt import takt
 _LOGGER = logging.getLogger(__name__)
 
 
-class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin, MusikMixin, AnlageMixin, NSPanelMixin):
+class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMixin, MusikMixin, AnlageMixin, NSPanelMixin, ReglerMixin):
     """Rechnet die Inhalte aller Displays und führt Tipps aus."""
 
     def __init__(self, hass: HomeAssistant, monitor) -> None:
@@ -107,6 +108,9 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         # Detailansicht je Display (nach einem Tipp, Firmware ab 0.12.0) und offene Einträge der Einkaufsliste
         self._details: dict[str, dict[str, Any]] = {}
         self._detail_n = 0
+        # Drehregler für die Solltemperatur je Display (nach einem Tipp, Firmware ab 0.16.0)
+        self._thermo: dict[str, dict[str, Any]] = {}
+        self._thermo_n = 0
         self._shop: dict[str, Any] = {"at": 0.0, "eid": None, "state": "", "items": []}
 
     # ---------- Lebenszyklus ----------
@@ -197,6 +201,16 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         ents |= {pg["co2"] for d in self.displays for pg in self.pages(d) if pg.get("co2")}
         if any("klima" in d["pages"] for d in self.displays):
             ents |= {r.co2_id for r in self.monitor._rooms if r.co2_id}
+        flaeche = [d for d in self.displays if d.get("typ") != "nspanel"]
+        if any("klima" in d["pages"] or d.get("area") for d in flaeche):
+            ents |= {s["eid"] for r in self.monitor._rooms if (s := self.soll(r.area_id))}
+            V = vent_entities(self.hass)
+            ents |= {V[k] for k in ("modus", "stellwert") if V.get(k)}
+        if self._thermo and (flow := self.vorlauf()):
+            ents.add(flow)
+        ents |= {e for d in flaeche for e in self.raum_saeulen(d)}
+        if any("energie" in d["pages"] or "laden" in d["pages"] for d in flaeche):
+            ents |= set(self.wb_ents().values())
         if any("einkauf" in d["pages"] for d in self.displays) and (shop := self.shop_list()):
             ents.add(shop)
         ents |= self.musik_watch()
@@ -254,19 +268,24 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
         gn_rows = [{"g": GN_TITLE[x["kind"]], "i": x["i"], "n": x["n"], "s": " · ".join(p for p in (x["r"], x["z"]) if p),
                     "knopf": x["act"][2] if x["act"] else "", "ziel": f"gn:{x['eid']}"} for x in items[:GN_MAX]]
         n = len(items)
+        lv = self.lueftung_kurz() if "klima" in d["pages"] else None
         return {
             "protokoll": PROTOCOL,
             "einstellungen": _dumps({"name": d["name"], "seiten": d["pages"], "dock_n": d.get("dock_n", 4), "dock": d.get("dock", []),
+                                     "start": d.get("start", "kacheln"),
                                      "hinweis": d["hint"], "hell_tag": d["bright_day"],
                                      "hell_nacht": d["bright_night"], "wecken": d["wake"], "nacht": mode == "nacht",
                                      "schoner": d["saver_min"] if d["saver"] else 0, "schoner_hell": d["saver_bright"]}),
-            "kopf": _dumps(self.kopf()),
+            "kopf": _dumps({**self.kopf(), **({"lueftung": {"f": lv["f"], "t": f"Lüftung {lv['p'] or lv['n']}"}} if lv else {})}),
             "kacheln": _dumps([self.tile(t) for t in d["tiles"]]),
             "pin": _dumps(self.pin_ask(d["id"])),
             "hinweis": _dumps(self.locked_note(d["id"]) or (self.hinweis(items) if d["hint"] else None)),
             "energie": _dumps(self.energie()),
             "klima": _dumps([{"n": r["n"], "t": f"{de(r['t'], 1)}°", "h": f"{round(r['h'])} %" if r["h"] is not None else "", "w": r["w"],
-                              **({"c": c} if (c := self.room_dot(r["cid"])) else {})} for r in K["rooms"][:8]]),
+                              **({"c": c} if (c := self.room_dot(r["cid"])) else {}),
+                              # Firmware ab 0.16.0: Balken Ist/Soll in Zehntelgrad, Tipp öffnet den Drehregler
+                              **({"i": round(r["t"] * 10), "s": round(s["v"] * 10), "z": f"thermo:{r['area']}"} if (s := self.soll(r["area"])) else {})}
+                             for r in K["rooms"][:8]]),
             "gute_nacht": _dumps({"n": n, "txt": "Alles zu." if not n else f"{n} {'Punkt ist' if n == 1 else 'Punkte sind'} noch offen.",
                                   "p": gn_rows, "mehr": max(0, n - GN_MAX)}),
             "schoner": _dumps(self.schoner() if d["saver"] else None),
@@ -274,6 +293,9 @@ class DisplayHub(MeldungenMixin, DatenMixin, InhalteMixin, TippenMixin, DetailMi
             "alarm": _dumps(self.alarm() if d["alarm"] else None),
             "eigene": _dumps([{"n": pg["name"], "i": pg["icon"], "k": [self.custom_tile(t) for t in pg["tiles"]],
                                **({"l": la} if (la := self.room_air(pg)) else {})} for pg in self.pages(d)]),
+            "raum": _dumps(self.raum(d)),
+            "thermostat": _dumps(self.thermostat(d)),
+            "laden": _dumps(self.laden() if "laden" in d["pages"] else None),
             "termine": _dumps(self.termine_liste() if "termine" in d["pages"] else None),
             "heute": _dumps(self.heute() if "termine" in d["pages"] else None),
             "wetter": _dumps(self.wetter() if "wetter" in d["pages"] else None),

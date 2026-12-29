@@ -35,7 +35,7 @@ def test_sanitize() -> None:
     assert a == {"id": "flur_oben", "name": "Flur Oben", "pages": ["start", "klima", "haus"], "dock_n": 5, "dock": ["haus", "eigen:1"], "tiles": ["pv_jetzt", "entity:light.flur"],
                  "hint": False, "bright_day": 100, "bright_night": 0, "wake": True, "device": "", "custom": [],
                  "saver": False, "saver_min": 5, "saver_bright": 20, "bell": True, "alarm": True,
-                 "area": "", "motion": "", "popup": True, "typ": "",
+                 "area": "", "motion": "", "popup": True, "typ": "", "start": "kacheln",
                  "np": {"tor": "", "kontakt": "", "sirene": "", "taste_l": "", "taste_r": "", "toene": True, "klick": True, "laut": 100}}
     assert b["id"] == "flur_oben_2" and b["dock_n"] == 4 and b["dock"] == [] and b["tiles"] == ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"] and b["pages"] == ["start"]
     wz, leer, b3 = b["custom"]
@@ -242,7 +242,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     assert {k: json.loads(sent["einstellungen"])[k] for k in ("dock_n", "dock")} == {"dock_n": 4, "dock": []}
     # leeres Haus ohne Meldungen: ruhige Hinweiszeile statt leerer Fläche
     assert json.loads(sent["hinweis"]) == {"i": "shield-check", "f": "#4fd18b", "n": "Alles in Ordnung", "s": "Keine offenen Meldungen", "knopf": "", "ziel": ""}
-    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "heute", "wetter", "detail", "einkauf", "musik"}
+    assert set(sent) == {"protokoll", "einstellungen", "kopf", "kacheln", "hinweis", "energie", "klima", "gute_nacht", "schoner", "klingel", "alarm", "pin", "eigene", "haus", "wecken", "popup", "termine", "heute", "wetter", "detail", "einkauf", "musik", "raum", "thermostat", "laden"}
     assert json.loads(sent["schoner"]) is None
     assert json.loads(sent["eigene"]) == []
     assert json.loads(sent["klingel"]) is None
@@ -256,7 +256,7 @@ async def test_display_push_and_setup(hass: HomeAssistant, hass_ws_client, monke
     # „hallo“ nach dem Verbinden → alles neu; Tipp mit Gerätenamen wirkt auf das zugeordnete Display
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "hallo"}, blocking=True)
     await hass.async_block_till_done()
-    assert len(calls) == n + 22
+    assert len(calls) == n + 25
     await hass.services.async_call(DOMAIN, "display_tap", {"display": "haus-display-a1b2c3", "ziel": "modus:abwesend"}, blocking=True)
     await _tick(hass)
     assert monitor.house.mode == "abwesend"

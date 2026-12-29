@@ -12,7 +12,7 @@ der Geräte: ``display_setup.py``.
 
 Aufteilung: Hier stehen Schnittstelle (``PROTOCOL``, ``DISPLAY_ICONS``), Konstanten, Formatier-Hilfen und das Bereinigen
 der Einstellungen. ``display_hub.py`` (``DisplayHub``: Auslöser, Push) mit den Mixins ``display_daten.py``,
-``display_inhalte.py``, ``display_meldungen.py`` und ``display_tippen.py`` rechnet die Inhalte.
+``display_inhalte.py``, ``display_regler.py``, ``display_meldungen.py`` und ``display_tippen.py`` rechnet die Inhalte.
 
 Die Schnittstelle ist versioniert (``PROTOCOL``) und in ``DISPLAY_PROTOKOLL.md`` beschrieben; die Firmware liegt im
 Repository ha-haus-display. Neue Felder dürfen hinzukommen, ohne die Version zu erhöhen; Umbenennen oder Entfernen
@@ -58,7 +58,8 @@ TILES = {
     "kameras": "Kameras",
     "musik": "Musik",
 }
-PAGES = ("start", "energie", "wetter", "klima", "haus", "termine", "einkauf", "musik")
+PAGES = ("start", "energie", "laden", "wetter", "klima", "haus", "termine", "einkauf", "musik")
+STARTSEITEN = ("kacheln", "regler")  # Aufbau der Startseite: vier Kacheln oder Regler des Raums (Bereich „raum“)
 DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"]
 
 # Farben wie im Panel (stile.js)
@@ -344,6 +345,7 @@ def sanitize_displays(raw: Any) -> list[dict]:
             "dock": [k for k in dict.fromkeys(d.get("dock") if isinstance(d.get("dock"), list) else [])
                      if isinstance(k, str) and (k in pages or re.match(r"^eigen:[0-2]$", k))][:5],
             "tiles": tiles,
+            "start": d["start"] if d.get("start") in STARTSEITEN else STARTSEITEN[0],
             "hint": d.get("hint", True) is not False,
             "bright_day": _int("bright_day", 10, 100, 80),
             "bright_night": _int("bright_night", 0, 100, 10),
