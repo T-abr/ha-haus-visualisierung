@@ -14,7 +14,7 @@ const DISPLAY_PROTOCOL = 1;
 const DISPLAY_TILES = [["pv_jetzt", "PV jetzt"], ["energie_heute", "Energie heute"], ["klima_mittel", "Raumklima Ø"], ["morgen", "Müll und Termine"],
   ["wetter", "Wetter"], ["meldungen", "Meldungen"], ["geraete", "Haushaltsgeräte"], ["strompreis", "Strompreis"],
   ["heizung", "Heizung"], ["lueftung", "Lüftung"], ["wasser", "Wasser heute"], ["kameras", "Kameras"], ["musik", "Musik"]];
-const DISPLAY_PAGES = [["start", "Start"], ["energie", "Energie"], ["wetter", "Wetter"], ["klima", "Klima"], ["haus", "Haus"], ["termine", "Heute"], ["einkauf", "Einkauf"], ["musik", "Musik"]];
+const DISPLAY_PAGES = [["start", "Start"], ["energie", "Energie"], ["laden", "Laden"], ["wetter", "Wetter"], ["klima", "Klima"], ["haus", "Haus"], ["termine", "Heute"], ["einkauf", "Einkauf"], ["musik", "Musik"]];
 const DEFAULT_TILES = ["pv_jetzt", "energie_heute", "klima_mittel", "morgen"];
 const FIRMWARE_URL = "https://github.com/T-abr/ha-haus-display";
 /* Eigene Seiten: Grenzen wie display.py (CUSTOM_PAGES, CUSTOM_TILES); Symbole nur aus der Firmware (DISPLAY_ICONS) */
@@ -31,7 +31,7 @@ function newDisplay(list) {
   while (ids.has(id)) id = `flur_${n++}`;
   return { id, name: n > 2 ? `Flur ${n - 1}` : "Flur", pages: ["start", "energie", "klima", "haus"], dock_n: 4, dock: [], tiles: [...DEFAULT_TILES],
     hint: true, bright_day: 80, bright_night: 10, wake: true, device: "", custom: [], saver: false, saver_min: 5, saver_bright: 20, bell: true, alarm: true,
-    area: "", motion: "", popup: true };
+    area: "", motion: "", popup: true, start: "kacheln" };
 }
 
 /** Sonoff NSPanel als Alarm-Panel (Firmware haus-nspanel): eigene Einstellungen statt Seiten und Kacheln */
@@ -151,6 +151,8 @@ function displaySettingsHTML(ctx, D) {
       ${head}
       <div class="srow"><span class="lbl">Seiten<small>Start ist immer dabei; Wischen blättert in dieser Reihenfolge</small></span><span class="dpages">${pages}</span></div>
       ${dockHTML(d, i)}
+      <div class="srow"><span class="lbl">Aufbau der Startseite<small>„Kacheln“: Uhr und vier Kacheln; „Regler“: Uhr, Säulen für Licht und Rollos des Raums zum Ziehen, dazu Solar und Raumklima${d.start === "regler" && !d.area ? " – dafür unten einen Raum wählen, bis dahin erscheinen die Kacheln" : ""}; ab Firmware 0.16.0</small></span>
+        <select class="inp" data-set="displays.${i}.start"><option value="kacheln" ${d.start !== "regler" ? "selected" : ""}>Kacheln</option><option value="regler" ${d.start === "regler" ? "selected" : ""}>Regler des Raums</option></select></div>
       <div class="srow dtiles"><span class="lbl">Kacheln auf „Start“<small>bis zu vier; „Entität“ zeigt den Zustand und schaltet Licht, Schalter, Rollo oder Schloss</small></span>
         <div class="dslots">${[0, 1, 2, 3].map((k) => tileSel(d, i, k)).join("")}</div></div>
       ${customHTML(d, i)}
@@ -170,7 +172,7 @@ function displaySettingsHTML(ctx, D) {
         <label class="tgl"><input type="checkbox" data-set="displays.${i}.alarm" data-bool="1" ${d.alarm !== false ? "checked" : ""}><span></span></label></div>
       <div class="srow"><span class="lbl">Aufwecken bei Alarm<small>neue Alarm-Meldung schaltet das Display hell</small></span>
         <label class="tgl"><input type="checkbox" data-set="displays.${i}.wake" data-bool="1" ${d.wake !== false ? "checked" : ""}><span></span></label></div>
-      <div class="srow"><span class="lbl">Raum<small>eigene Seite mit Temperatur, Feuchte, Licht und Rollos dieses Bereichs, ohne Kacheln von Hand; steht im Dock vor den eigenen Seiten</small></span>
+      <div class="srow"><span class="lbl">Raum<small>eigene Seite mit Klima, Licht und Rollos dieses Bereichs, ohne Kacheln von Hand (ab Firmware 0.16.0 mit bis zu vier Säulen zum Ziehen); steht im Dock vor den eigenen Seiten</small></span>
         <select class="inp" data-set="displays.${i}.area"><option value="">– kein Raum –</option>${areaOpts(d.area)}</select></div>
       <div class="srow"><span class="lbl">Wecken bei Bewegung<small>Bewegungsmelder im Raum: erkennt er jemanden, wird das Display hell und verlässt den Bildschirmschoner (nachts mit der Nacht-Helligkeit); ab Firmware 0.9.0</small></span>
         <input class="inp w" list="dl-motion" data-set="displays.${i}.motion" value="${esc(d.motion || "")}" placeholder="binary_sensor.flur_bewegung"></div>

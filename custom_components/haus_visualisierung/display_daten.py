@@ -506,7 +506,7 @@ class DatenMixin:
             if t is None:
                 continue
             mold = bool(self.monitor._mold.get(r.area_id, {}).get("on"))
-            rooms.append({"n": r.name, "t": t, "h": h, "w": mold, "tid": r.temp_id, "cid": r.co2_id or ""})
+            rooms.append({"n": r.name, "t": t, "h": h, "w": mold, "tid": r.temp_id, "cid": r.co2_id or "", "area": r.area_id})
         rooms.sort(key=lambda x: x["n"].lower())
         ts = [x["t"] for x in rooms]
         hs = [x["h"] for x in rooms if x["h"] is not None]

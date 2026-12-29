@@ -4744,6 +4744,16 @@ def displays():
     mo = pg.locator(f"{P} [data-set='displays.0.motion']")
     mo.fill("binary_sensor.flur_bewegung"); mo.dispatch_event("change"); pg.wait_for_timeout(150)
     pg.locator(f"{P} .tgl:has([data-set='displays.0.popup'])").click(); pg.wait_for_timeout(150)
+    # Startseite je Display: Kacheln (Vorgabe) oder Regler; ohne Raum steht der Hinweis dabei
+    start = pg.locator(f"{P} [data-set='displays.0.start']")
+    vorgabe = start.input_value()
+    start.select_option("regler"); pg.wait_for_timeout(150)
+    zeile = pg.locator(f"{P} .srow:has([data-set='displays.0.start'])")
+    mit = zeile.text_content()
+    pg.locator(f"{P} [data-set='displays.0.area']").select_option(""); pg.wait_for_timeout(150)
+    check("WD: Startseite wählbar, Hinweis nur ohne Raum", vorgabe == "kacheln" and "einen Raum wählen" not in mit
+          and "einen Raum wählen" in zeile.text_content())
+    pg.locator(f"{P} [data-set='displays.0.area']").select_option("wohnzimmer"); pg.wait_for_timeout(150)
     # Dock wie am Handy: 5 Seiten (Start, Energie, Haus, Raum, Wohnzimmer); bei 3 Plätzen kommt „Mehr“, bei 4 passen alle
     slots = f"{P} [data-disp-dock^='0.']:not([data-disp-dock='0.n'])"
     pg.locator(f"{P} [data-disp-dock='0.n']").select_option("3"); pg.wait_for_timeout(150)
@@ -4761,6 +4771,7 @@ def displays():
     saved = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.displays)")
     d = saved[0] if saved else {}
     check("WD: Dock gespeichert", d.get("dock_n") == 3 and d.get("dock") == ["haus", "energie", "eigen:1"])
+    check("WD: Aufbau der Startseite gespeichert", d.get("start") == "regler")
     check("WD: Raum, Bewegungsmelder und Popups gespeichert", d.get("area") == "wohnzimmer"
           and d.get("motion") == "binary_sensor.flur_bewegung" and d.get("popup") is False)
     check("WD: gespeichert mit Kennung aus dem Namen, Seiten, Kacheln ohne Lücke", len(saved) == 1 and d["id"] == "kueche_oben" and d["name"] == "Küche Oben"

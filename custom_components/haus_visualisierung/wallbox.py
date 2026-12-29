@@ -42,6 +42,8 @@ KEYS = {
     "effectiveplantime": "plan_time", "effectiveplansoc": "plan_soc", "planprojectedstart": "start", "planprojectedend": "end",
     "effectivelimitsoc": "limit", "sessionenergy": "energy",
 }
+# nur für die Anzeige am Wanddisplay (display_regler.py), ohne Einfluss auf den Ladeplan
+MEHR = {"chargepower": "power", "sessionsolarpercentage": "sun"}
 UNAV = ("unavailable", "unknown", "none", "null", "")
 SOC_WAIT_S = 180        # so lange nach dem Anstecken auf Auto und Ladestand warten, bevor in kWh geplant wird
 RETRY_S = 300           # nach einem Fehler frühestens dann erneut an evcc schicken
@@ -94,6 +96,7 @@ class Ladeplan:
         self._unsubs: list[Callable[[], None]] = []
         self._track: Callable[[], None] | None = None
         self.ids: dict[str, str] = {}         # Rolle → Entität des Ladepunkts
+        self.mehr: dict[str, str] = {}        # weitere Werte (MEHR)
         self.entry_id = ""                    # Config-Entry von evcc (bei mehreren Instanzen nötig)
         self.lp: int | None = None            # Nummer des Ladepunkts (nur für Pläne in kWh)
         self.manual: dict | None = None       # einmalige Fahrt {at, soc, kwh}
@@ -147,7 +150,8 @@ class Ladeplan:
         reg = er.async_get(self.hass)
         points: dict[str, dict[str, er.RegistryEntry]] = {}
         for e in reg.entities.values():
-            role = KEYS.get(e.translation_key or "")
+            key = e.translation_key or ""
+            role = KEYS.get(key) or MEHR.get(key)
             if e.platform == EVCC and role and e.device_id and not e.disabled_by:
                 points.setdefault(e.device_id, {})[role] = e
         points = {d: p for d, p in points.items() if "mode" in p}
@@ -155,7 +159,8 @@ class Ladeplan:
         own = next((e.device_id for e in map(reg.async_get, want) if e is not None and e.device_id in points), None)
         best = own or next(iter(sorted(points, key=lambda d: ("vehicle" not in points[d], points[d]["mode"].entity_id))), None)
         found = points.get(best, {}) if best and self.cfg.get("enabled", True) else {}
-        ids = {role: e.entity_id for role, e in found.items()}
+        ids = {role: e.entity_id for role, e in found.items() if role not in MEHR.values()}
+        self.mehr = {role: e.entity_id for role, e in found.items() if role in MEHR.values()}
         if found:
             mode = found["mode"]
             self.entry_id = mode.config_entry_id or ""

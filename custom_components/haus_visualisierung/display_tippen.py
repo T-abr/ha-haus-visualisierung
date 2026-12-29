@@ -161,6 +161,7 @@ class TippenMixin:
             self.hello[did] = time.time()
             if d is not None and d.get("device") == did:
                 self._sent.pop(did, None)
+                self._thermo.pop(d["id"], None)
                 self._details.pop(d["id"], None)  # nach einem Neustart keine alte Detailansicht
                 self._push()
             elif d is None and DEVICE_RE.match(did):
@@ -182,6 +183,9 @@ class TippenMixin:
                 and self.monitor.book.pin.get("hash") and self._unlocked.get(d["id"], 0.0) <= time.time():
             # Mit PIN geschützt: nicht ausführen, sondern das Tastenfeld am Display öffnen
             self._pin_start(d, did, ziel, kind)
+            return
+        if ziel.startswith("thermo:"):
+            self.thermo_open(d, ziel[7:])
             return
         if ziel in ("anlage:aus", "anlage:an"):
             await self.anlage_tap(d, ziel)
@@ -254,6 +258,8 @@ class TippenMixin:
                         await self.musik_tile_tap(v)
                         return
                     eid = key[7:] if key.startswith("entity:") else ""
+                elif inner.startswith("raum:"):
+                    eid = inner[5:] if inner[5:] in self.raum_saeulen(d) else ""
                 else:
                     _p, pi, ki = inner.split(":")
                     eid = self.pages(d)[int(pi)]["tiles"][int(ki)]["entity"]
@@ -272,6 +278,12 @@ class TippenMixin:
                 await self.hass.services.async_call(*call, blocking=False)
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Display %s: %s nicht gestellt: %s", did, eid, err)
+        elif ziel.startswith("raum:"):
+            await self.raum_tap(d, ziel[5:])
+        elif ziel.startswith("soll:"):
+            await self.soll_tap(d, ziel[5:])
+        elif ziel.startswith("laden:"):
+            await self.laden_tap(d, ziel[6:])
         elif ziel == "klingel:tuer" and self.ring:
             try:
                 await self._open_door()
