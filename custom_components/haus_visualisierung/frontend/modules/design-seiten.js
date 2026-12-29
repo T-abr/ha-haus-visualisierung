@@ -11,6 +11,7 @@ import { anBtnHTML, anMain } from "./alarmanlage.js";
 import { ansicht, buehneHTML, buehneVorschau, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht } from "./buehne.js";
 import { aussenWahl, designOf, formIst } from "./design.js";
 import { felderHTML, pilleHTML } from "./design-personen.js";
+import { raeumeHTML } from "./design-raeume.js";
 import { areaPath, energyNow, energyToday, energyWatch, kwhTxt, kwTxt } from "./energie.js";
 import { checkOn } from "./gutenacht.js";
 import { paketDa, paketHaus, paketLaden } from "./hauspaket.js";
@@ -283,18 +284,20 @@ function warteAufPaket(p) {
 const wartet = (p, d) => d === "haus3d" && paketDa(p._layout) && !paketHaus(p._layout);
 const leer = (p, titel) => { warteAufPaket(p); return `<section class="dzh d3"><header class="dzkopf">${menuKnopf()}${titel ? `<h1>${titel}</h1>` : uhrHTML('<div class="date"></div>')}</header></section>`; };
 
-/** Übersicht; bisher() baut die bisherige Seite. */
+/** Übersicht; bisher(ohneRaeume) baut die bisherige Seite. Unter dem 3D-Haus stehen die Räume je Etage (design-raeume.js), außer
+ *  der Grundriss ist als Übersicht gewählt. */
 function uebersichtSeite(p, bisher) {
   const d = designOf(p);
   if (!d) return bisher();
   useCss(STIL);
-  let oben;
+  let oben, raeume = "";
   if (wartet(p, d)) oben = leer(p);
   else {
     const key = d === "haus3d" ? aussenWahl(p).find((k) => ansicht(p._layout, k)) : "";
     oben = key ? ueber3d(p, key) : ueberDunkel(p);
+    if (key && !p._ovPlan()) raeume = raeumeHTML(p);
   }
-  return `${oben}<div class="dzrest">${bisher()}</div>`;
+  return `${oben}<div class="dzrest">${raeume}${bisher(!!raeume)}</div>`;
 }
 
 /* ---------- Licht ---------- */
