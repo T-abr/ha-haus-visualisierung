@@ -5,7 +5,7 @@ Antworten auf Deutsch, auch Kommentare, Commit-Texte und CHANGELOG. `README.md` 
 Einzelheiten in `docs/`: Funktionsumfang `docs/funktionen.md` (dort auch die Firmware-Kompatibilität), Labels
 `docs/erkennung.md`, Befehle für Tests, Version und ZIP `docs/entwicklung.md`. Hier steht nur, was dort fehlt.
 Neue Funktionen in `docs/funktionen.md` beschreiben, im README nur die Tabelle „Auf einen Blick“ ergänzen; Links und
-Bilder im README absolut (HACS löst relative Pfade nicht auf).
+Bilder im README absolut (HACS löst relative Pfade nicht auf). Bilder dort nur mit dem erfundenen Musterhaus.
 
 ## Arbeitsweise
 - Entscheidungen (auch kleine) bei Tobias erfragen, nicht selbst treffen. Firmware nie ungefragt bauen.
