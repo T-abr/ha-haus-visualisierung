@@ -2300,7 +2300,7 @@ def design_fachseiten():
     fachseite("haus3d", "sicherheit", anlage)
     pt = lambda n: pg.locator(f"{P} .dzpt[data-name={n}]")
     offen = lambda n: "offen" in pt(n).get_attribute("class").split()
-    check("DF: Sicherheit: Punkte am Haus, offenes Fenster hervorgehoben", offen("Schlafzimmer") and not offen("Terrasse") and not offen("Garagentor") and not offen("Haustür") and pt("Nirgendwo").count() == 0
+    check("DF: Sicherheit: Punkte am Haus, offenes Fenster hervorgehoben", offen("Schlafzimmer") and not offen("Terrasse") and not offen("Garagentor") and not offen("Haustür") and pt("Nirgendwo").count() == 0 and pg.locator(f"{P} .dzpt[data-name='']").count() == 0
           and pg.locator(f"{P} .dzkegel polygon").count() == 1 and pg.locator(f"{P} .dzpt.kam").count() == 1 and unten() == "Alles zur Sicherheit")
     pille = pg.locator(f"{P} [data-u=dztp]")
     check("DF: Sicherheit: Kopfzeile nennt Fenster und Schloss", "1 Fenster offen" in seite().inner_text() and "verriegelt" in pille.inner_text())
@@ -6604,7 +6604,7 @@ def hausbau_bilder():
     # Erfundenes Haus 9 × 8 m mit Auto
     pg.evaluate("""() => { const p = window.__panel, R = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]], f = { img: "", w: 1100, h: 1000, look: "dim" };
       p._layout = { ...p._layout, grundriss: { ...p._layout.grundriss, floors: { eg: { ...f, scale: { a: [100, 100], b: [1000, 100], m: 9 }, rooms: [{ area: "wohnzimmer", pts: R(100, 100, 540, 900) }, { area: "flur", pts: R(550, 100, 1000, 900) }],
-          doors: [{ x: 545, y: 650 }], windows: [{ x: 300, y: 900, k: "fenster", b: 1.8, h: 1.4, u: 0.9 }, { x: 700, y: 900, k: "haustuer", b: 1.1, h: 2.1, u: 0 }] } } } };
+          doors: [{ x: 545, y: 650 }], windows: [{ x: 300, y: 900, k: "fenster", b: 1.8, h: 1.4, u: 0.9 }, { x: 700, y: 900, k: "haustuer", b: 1.1, h: 2.1, u: 0 }, { x: 900, y: 900, k: "fenster", b: 0.8, h: 0.5, u: 1.5 }] } } } };
       p._layout.hausbau = { ...structuredClone(p._draft.hausbau), autos: [{ id: "auto1", name: "Kombi", typ: "kombi", farbe: "#30507a", x: 1, y: 7.5, r: 90 }] };
       p._draft = structuredClone(p._layout); p._dirty = true; p._flush(); }""")
     pg.wait_for_function("window.__panel._hb.V && window.__panel._hb.H.etagen", timeout=30000); pg.wait_for_timeout(300)
@@ -6631,7 +6631,8 @@ def hausbau_bilder():
     check(f"Bilder: Paket vollständig ({len(namen)} Bilder)", genannt(h) == namen and [e["id"] for e in h["etagen"]] == ["eg"] and set(h["aussen"]) == {"wand", "handy", "sicherheit"}
           and all(set(a["bilder"]) == {"tag", "abend", "nacht"} for a in [*h["etagen"], *h["aussen"].values()]) and [a["id"] for a in h["aussen"]["wand"]["autos"]] == ["auto1"])
     check("Bilder: Räume, Licht und Rollo gehören zum Bereich", B("B.erg.raeume") == {"wohnzimmer": "wohnzimmer", "flur": "flur"} and all("licht" in r for r in h["etagen"][0]["raeume"])
-          and [r["raum"] for r in h["aussen"]["wand"]["rollos"]] == ["wohnzimmer"])
+          and sorted(r["raum"] for r in h["aussen"]["wand"]["rollos"]) == ["flur", "wohnzimmer"])
+    check("Bilder: Fenster mit hoher Brüstung gehört zu seinem Raum", {x.get("raum") for x in h["aussen"]["sicherheit"]["punkte"] if x["art"] == "fenster"} == {"wohnzimmer", "flur"})
     hell = "(() => { const c = window.__panel.shadowRoot.querySelector('.hbrc'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / d.length * 4 / 3; })()"
     tag = pg.evaluate(hell); knopf("ezeit", "nacht"); pg.wait_for_timeout(300); nacht = pg.evaluate(hell); knopf("sicht", "e:eg"); pg.wait_for_timeout(300); innen = pg.evaluate(hell); knopf("ezeit", "abend"); pg.wait_for_timeout(300)
     check(f"Bilder: Ergebnis ansehen, Tag heller als Nacht, abends brennt Licht ({tag:.0f}, {nacht:.0f}; {innen:.0f}, {pg.evaluate(hell):.0f})", tag > nacht * 1.5 and pg.evaluate(hell) > innen * 1.5)

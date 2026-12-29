@@ -96,7 +96,7 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 - **Energie:** `pv` zeigt die Anlage mit demselben Namen, bei gleicher Anzahl die Anlagen der Reihe nach, sonst die Summe am ersten Punkt.
   `akku`, `wallbox` und `pv` sind mit `haus` durch laufende Linien verbunden; `speicher` zeigt den Warmwasserspeicher.
 - **Sicherheit:** `fenster`, `tuer` und `tor` finden ihre Sensoren über `raum` (Bereich aus der Zuordnung und passende Geräteklasse), ohne
-  Raum über den `name`, z. B. „Haustür“ (Kontakt, sonst Schloss). Ohne passende Entität bleibt der Punkt unsichtbar. `kamera` gehört zur
+  Raum über den `name`, z. B. „Haustür“ (Kontakt, sonst Schloss). Ohne passende Entität oder ohne Raum und Namen bleibt der Punkt unsichtbar. `kamera` gehört zur
   Kamera, deren Name den Namen des Punkts enthält, sonst bei gleicher Anzahl der Reihe nach.
 - **Raumseite** (`nah`): `fenster`, `tuer` und `tor` zeigen der Reihe nach die Kontakte des Raums, `melder` den Rauchmelder, `lautsprecher`
   die laufende Musik. Was es im Raum nicht gibt, bleibt unsichtbar.

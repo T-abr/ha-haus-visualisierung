@@ -344,14 +344,15 @@ function punktEntitaeten(p, x) {
     const k = [...b.contacts, ...(x.art === "tor" ? b.covers : [])], l = k.filter(passt);
     if (l.length || x.art !== "tor") return l.length ? l : b.contacts;
   }
-  const alle = [...kontakte(p).map((k) => k.e), ...tore(p).map((k) => k.e)], heisst = (e) => enthaelt(norm(entName(h, e)), n) || norm(e.split(".")[1]).replace(/ /g, "").includes(n.replace(/ /g, "").replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u"));
+  if (!n && x.art !== "tor") return [];  // ohne Raum und Namen gehört der Punkt zu nichts, sonst passte jeder Kontakt
+  const alle = [...kontakte(p).map((k) => k.e), ...tore(p).map((k) => k.e)], heisst = (e) => !!n && (enthaelt(norm(entName(h, e)), n) || norm(e.split(".")[1]).replace(/ /g, "").includes(n.replace(/ /g, "").replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u")));
   const l = alle.filter(heisst);
   if (!l.length && x.art === "tuer") return schloesser(p).filter(heisst);
   return l.length || x.art !== "tor" ? l : alle.filter(passt);
 }
 function kameraZu(p, x, i, n) {
   const l = kameras(p), h = p._hass, name = norm(x.name);
-  return l.find((e) => enthaelt(norm(entName(h, e)), name) || norm(e.split(".")[1]).includes(name)) || (l.length === n ? l[i] : "");
+  return (name && l.find((e) => enthaelt(norm(entName(h, e)), name) || norm(e.split(".")[1]).includes(name))) || (l.length === n ? l[i] : "");
 }
 const PT_IC = { fenster: "mdi:window-open-variant", tuer: "mdi:door-open", tor: "mdi:garage-open-variant" };
 function sicherPunkte(p, key) {

@@ -252,8 +252,8 @@ function baueEtage(m, L, floors, id) {
   if (raeume.length > 1 && !E.tueren.length) warn.push(`${f.name}: noch keine Türen. Mit „Tür setzen“ auf eine Wand zwischen zwei Räumen tippen.`);
   const frei = raeume.filter((r) => !r.area).length;
   if (frei) warn.push(`${f.name}: ${frei === 1 ? "Eine Fläche ist" : `${frei} Flächen sind`} im Grundriss nicht als Raum gezeichnet und ${frei === 1 ? "bleibt" : "bleiben"} leer.`);
-  // Fenster und Außentüren
-  E.fenster = [];
+  // Fenster und Außentüren: `fenster` durchschneiden die aufgeschnittene Wand, `alle` enthält auch die darüber (hohe Brüstung)
+  E.fenster = []; E.alle = [];
   (c.windows || []).forEach((w, i) => {
     const q = outerWall(g.rooms, w.x, w.y, max(c.w, c.h) / 200, wallDepth(g.ppm));
     if (!q) return;
@@ -262,6 +262,7 @@ function baueEtage(m, L, floors, id) {
     if (!R || l < 0.5) return;
     if (inside(R.roh, (a[0] + b[0]) / 2 + n[0] * 0.05, (a[1] + b[1]) / 2 + n[1] * 0.05)) n = [-n[0], -n[1]];
     const br = min(w.b, l - 0.1), t = max(br / 2 + 0.05, min(l - br / 2 - 0.05, (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1])), o = [a[0] + u[0] * t, a[1] + u[1] * t];
+    E.alle.push({ i, k: w.k, x: o[0], y: o[1], oben: w.u + w.h, raum: R.key });
     let d = 0; while (d < 1 && g.U.some((P) => inside(P, o[0] + n[0] * d, o[1] + n[1] * d))) d += 0.02;
     if (d < 1 && w.u < SCHNITT - 0.1) E.fenster.push({ i, k: w.k, x: o[0], y: o[1], u, n, b: br, unten: w.u, oben: w.u + w.h, dick: d, raum: R.key, riegel: riegel(o, u, n, br, -0.45, d + 0.05) });
   });
