@@ -1,20 +1,58 @@
 # Haus Visualisierung 6.0.0
 
-**Das ganze Haus auf einen Blick – als eigenes Panel für Home Assistant.**
-Räume, Licht, Rollos, Klima, Energie, Sicherheit und Alarme in einem eigenen Design, mit Alarmmanager, Hausmodus und
-Wandpanel-Modus. Die Visualisierung baut sich selbst aus Etagen, Bereichen und Geräten auf; ein Assistent fragt nur
-dort nach, wo die Erkennung nicht reicht.
+**Dein Haus als eigenes Panel für Home Assistant: von außen, von innen und in Echtzeit.**
+Räume, Licht, Rollos, Klima, Energie, Sicherheit und Alarme in einem eigenen Design, am Computer, am Handy und an der
+Wand. Die Visualisierung baut sich selbst aus Etagen, Bereichen und Geräten auf; ein Assistent fragt nur dort nach, wo
+die Erkennung nicht reicht.
 
 [![HACS](https://img.shields.io/badge/HACS-Benutzerdefiniert-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories/)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-ab%202026.12-18BCF2.svg)
 ![Sprache](https://img.shields.io/badge/Oberfl%C3%A4che-Deutsch-lightgrey.svg)
 [![Release](https://img.shields.io/github/v/release/T-abr/ha-haus-visualisierung?label=Version)](https://github.com/T-abr/ha-haus-visualisierung/releases)
 
-| Übersicht | Heizung | Einrichtungsassistent |
-| --- | --- | --- |
-| [![Übersicht mit Hausschnitt, Räumen und Meldungen](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/uebersicht.png)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/uebersicht.png) | [![Heizungskarte mit Speicher, Kamin und Heizkurve](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/heizung.png)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/heizung.png) | [![Assistent: erkannte Energiesensoren mit Herkunft](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/assistent.png)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/assistent.png) |
+[![Übersicht im Design 3D-Haus am Abend: beleuchtete Fenster, Raumschilder, Energie und Hausmodus](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/uebersicht.png)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/uebersicht.png)
 
-*Bilder aus der Testumgebung mit Beispieldaten.*
+*Übersicht am Abend: Die Fenster leuchten in den Räumen, in denen Licht brennt. Alle Bilder zeigen ein erfundenes Haus mit
+Beispieldaten; das 3D-Haus darin hat der eingebaute Hausbaukasten gerechnet.*
+
+| Licht | Klima |
+| --- | --- |
+| [![Seite Licht: Erdgeschoss von innen mit dem Licht je Raum und Lichtsäulen](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/licht.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/licht.jpg) | [![Seite Klima: Räume nach Abweichung vom Soll gefärbt, Drehregler und Verlauf](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/klima.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/klima.jpg) |
+| **Energie** | **Sicherheit** |
+| [![Seite Energie: Stromfluss am Haus, Tageswerte und Strompreis](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/energie.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/energie.jpg) | [![Seite Sicherheit: offene Fenster und Türen am Haus, Hausmodus und Kameras](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/sicherheit.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/sicherheit.jpg) |
+| **Raum** | **Heizung** |
+| [![Raumseite Wohnzimmer: Raum im 3D-Haus, Heizung, Lampen und Rollos](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/raum.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/raum.jpg) | [![Heizungsraum im Design Dunkel: Speicher, Kamin und Heizkurve](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/heizung.png)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/heizung.png) |
+
+## Neu in Version 6
+
+- **3D-Haus:** Dein eigenes Haus ist die Oberfläche. Es folgt der Tageszeit, zeigt Licht, Rollos und Autos, mit
+  passenden Bildern im Hauspaket auch Regen und Schnee. Ein Tipp aufs Raumschild schaltet das Licht, ein langer öffnet den Raum.
+- **Hausbaukasten:** baut dein Haus aus dem Grundriss als 3D-Modell und rechnet daraus alle Bilder, direkt im Browser.
+- **Dunkel:** das neue Design ohne Hausbilder, mit Lichtsäulen, Drehregler und Energiekurve. Es gilt, solange kein
+  Hauspaket da ist.
+- **Je Gerät wählbar:** „3D-Haus“, „Dunkel“ oder das bisherige Design, einzeln für Wandpanel, Handy und Computer.
+
+Beim Update von Version 5 muss Home Assistant einmal neu starten. Das bisherige Design bleibt unter Einstellungen → Darstellung →
+Design wählbar. Alle Neuerungen stehen in den [Änderungen](https://github.com/T-abr/ha-haus-visualisierung/blob/main/CHANGELOG.md).
+
+## So kommt dein Haus hinein
+
+[![Hausbaukasten: 3D-Modell des Hauses mit Dach, PV-Modulen, Garage und Auto](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/hausbaukasten.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/hausbaukasten.jpg)
+
+1. **Grundriss** je Etage hochladen, Räume einzeichnen, Maßstab, Fenster und Türen setzen (Einstellungen → Haus → Grundriss).
+2. Im **Hausbaukasten** Dach, Farben, PV, Garage, Garten und Autos ergänzen, auf Wunsch mit einem Foto als Vorlage. Die Etagen richtet er
+   passend zur Raumart ein.
+3. Im Schritt **Bilder** die Qualität wählen, rechnen lassen und übernehmen. Das dauert je nach Qualität und Grafikkarte
+   von einigen Minuten bis zu mehreren Stunden.
+
+Die Bilder bleiben in deinem Home Assistant und sind nur für angemeldete Benutzer abrufbar. Wer lieber selbst rendert, lädt ein eigenes
+[Hauspaket](https://github.com/T-abr/ha-haus-visualisierung/blob/main/docs/hauspaket.md) hoch. Ohne Hausbilder läuft die Visualisierung im Design „Dunkel“.
+
+## Am Handy und ohne Hausbilder
+
+| Handy: Übersicht | Handy: Klima | Design „Dunkel“ |
+| --- | --- | --- |
+| [![Übersicht am Handy mit Haus, Personen, Hausmodus und Räumen](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/handy-uebersicht.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/handy-uebersicht.jpg) | [![Klima am Handy mit Etage und Drehregler](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/handy-klima.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/handy-klima.jpg) | [![Übersicht im Design Dunkel mit Energiekurve, Lichtsäulen und Drehregler](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/dunkel.jpg)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/dunkel.jpg) |
 
 ## Darum
 
@@ -29,7 +67,7 @@ dort nach, wo die Erkennung nicht reicht.
 
 | Bereich | Was die Visualisierung kann |
 | --- | --- |
-| **Haus und Räume** | Übersicht in fünf Varianten (auch als Grundriss je Etage), Raumseiten, Sammelseiten für Licht, Beschattung, Klima und Sicherheit, Seite „Pflege“ (Wartung und Batterien), Szenen je Raum |
+| **Haus und Räume** | Übersicht mit dem eigenen Haus in 3D oder als Karten, Grundriss je Etage, Raumseiten, Sammelseiten für Licht, Beschattung, Klima und Sicherheit, Seite „Pflege“ (Wartung und Batterien), Szenen je Raum |
 | **Klima** | Temperatur und Luftfeuchte je Raum und im Haus-Durchschnitt, Taupunkt, Verläufe von 24 Stunden bis zu einem Jahr, Warnung bei Schimmelrisiko, Luftqualität (CO₂/VOC) als Ampel mit „Jetzt lüften“, Heizungs-Analyse mit Empfehlungen für Heizkurve, Nachtpause und Abgleich |
 | **Energie** | Energiefluss mit bis zu 3 PV-Anlagen und 3 Akkus, Netz, Wallbox und Haus, Autarkie, Verlauf, Strompreis mit günstigem Zeitfenster, Solarprognose, Rückblick mit Vormonat und Vorjahr, Wasser und Gas mit Kosten, Grundlast und Stromfresser, PV-Ertrag gegen Prognose |
 | **Technik** | Heizungskarte aus Bausteinen (Speicher, Kamin, Heizkurve, Heizkreis, Werte), Wallbox mit Lademodus, „Fertig“-Meldungen für Waschmaschine, Trockner und Spülmaschine, Saugroboter (Räume saugen, Bewegungsmelder still beim Saugen, Alarmanlage) |
@@ -38,7 +76,8 @@ dort nach, wo die Erkennung nicht reicht.
 | **Alltag** | Müllabfuhr und Termine, Familienkalender, Einkaufsliste und Pinnwand, Verkehr mit Fahrzeit zur Arbeit und Waze-Live-Karte, Wartungsplaner, Automationen anlegen und schalten |
 | **Musik** | Alle Mediaplayer, vorrangig Music Assistant: Seite „Musik“ mit Cover, Lautstärke, Gruppen und Favoriten, Mini-Player in der Kopfzeile, leiser beim Klingeln, Pause je Hausmodus |
 | **An der Wand** | Wandpanel-Modus mit Bildschirmschoner und Fotos aus iCloud, Echo-Modus für den Echo Show, eigene ESP32-Wanddisplays, NSPanel als Alarm-Panel, Verbundene Geräte zentral verwalten, Akku-Schonladen fürs iPad |
-| **Einrichtung und Pflege** | Design je Gerät (3D-Haus mit eigenen Hausbildern, Dunkel, bisheriges Design), Hausbaukasten (eigenes Haus als 3D-Modell, Bilder fürs 3D-Haus im Browser gerechnet), Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
+| **Design** | 3D-Haus mit eigenen Hausbildern (Tageszeit, Licht, Rollos, Autos, Wetter mit passenden Bildern), Dunkel oder bisheriges Design, je Gerät wählbar; Hausbaukasten für das eigene Haus als 3D-Modell |
+| **Einrichtung und Pflege** | Einrichtungsassistent, Erkennung über Labels und das Energie-Dashboard, Einstellungen im Panel, Einrichtungs-Check, Sicherungen, Standard-Dashboard |
 
 Alle Einzelheiten: **[Funktionen im Einzelnen](https://github.com/T-abr/ha-haus-visualisierung/blob/main/docs/funktionen.md)**.
 
@@ -60,7 +99,7 @@ Einstellungen → Reparaturen.
 
 ### Beta-Versionen
 
-Neue Funktionen gibt es manchmal vorab als Beta (z. B. `5.6.0-beta.1`). HACS bietet sie nur an, wenn man es einschaltet:
+Neue Funktionen gibt es manchmal vorab als Beta (z. B. `6.1.0-beta.1`). HACS bietet sie nur an, wenn man es einschaltet:
 Einstellungen → Geräte & Dienste → HACS → Haus Visualisierung → Schalter für Vorabversionen (Pre-release) aktivieren
 (Entität ist anfangs deaktiviert) und einschalten. Zurück zur letzten festen Version: Schalter aus, dann in HACS bei
 „Haus Visualisierung“ ⋮ → **Erneut herunterladen**, dort die Version wählen und Home Assistant neu starten.
@@ -73,6 +112,8 @@ Einstellungen → Geräte & Dienste → HACS → Haus Visualisierung → Schalte
 3. Home Assistant neu starten und die Integration hinzufügen (wie oben, Schritt 3).
 
 ## Erste Einrichtung
+
+[![Einrichtungsassistent, Schritt Energie: erkannte Sensoren mit Herkunft](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/assistent.png)](https://raw.githubusercontent.com/T-abr/ha-haus-visualisierung/main/docs/bilder/assistent.png)
 
 Beim ersten Öffnen des Panels startet der **Einrichtungsassistent** (nur für Administratoren). Er geht die Themen
 nacheinander durch – **Räume, Energie, Wetter, Sicherheit, Heizung & Wallbox, Kalender, Push** – und zeigt bei jedem,
