@@ -109,8 +109,7 @@ const AnsichtenMixin = (Base) => class extends Base {
   _ovStil() { const o = this._layout.overview_style; return !o || o === "auto" ? (this._isNarrow ? "fokus" : "cockpit") : o; }
   /** Grundriss als Übersicht (beide Darstellungen); ohne markierte Räume die übliche Übersicht */
   _ovPlan() { return this._ovStil() === "grundriss" && planOn(this._layout); }
-  /** ohne: ohne Räume, die stehen dann schon unter dem 3D-Haus (design-raeume.js) */
-  _vOverview(ohne = false) {
+  _vOverview() {
     const m = this._model, L = this._layout, h = this._hass;
     if (!m.visibleAreas.length) {
       return `${this._topbar()}<div class="glass empty" style="margin-top:20px">${icon("mdi:floor-plan")}
@@ -119,16 +118,16 @@ const AnsichtenMixin = (Base) => class extends Base {
     const fav = (L.favorites || []).filter((e) => h.states[e]);
     const ov = this._ovStil();
     if (this._ovPlan()) return `${isDense(L) ? this._topbarDense() : this._topbar()}${alertsCardHTML("slim")}${planPageHTML(this, true)}`;
-    if (isDense(L) && ov === "cockpit") return this._ovCockpit(fav, ohne);
-    if (isDense(L) && ov === "spalten") return this._ovSpalten(fav, ohne);
-    if (isDense(L) && ov === "fokus") return this._ovFokus(fav, ohne);
+    if (isDense(L) && ov === "cockpit") return this._ovCockpit(fav);
+    if (isDense(L) && ov === "spalten") return this._ovSpalten(fav);
+    if (isDense(L) && ov === "fokus") return this._ovFokus(fav);
     if (isDense(L)) {
       const tabs = this._isNarrow ? (this._floorTab && m.floors.some((f) => f.id === this._floorTab) ? this._floorTab : m.floors[0].id) : null;
-      return `${this._topbarDense()}${alertsCardHTML("slim")}${fcastCardHTML(h, L)}${applCardHTML(h, L)}${sgCardHTML(h, L)}${lsCardHTML(h, L)}${msCardHTML(h, L)}${vkCardHTML(h, L)}${ohne ? "" : houseHTML(m, L, h, { dense: true, tab: tabs })}
+      return `${this._topbarDense()}${alertsCardHTML("slim")}${fcastCardHTML(h, L)}${applCardHTML(h, L)}${sgCardHTML(h, L)}${lsCardHTML(h, L)}${msCardHTML(h, L)}${vkCardHTML(h, L)}${houseHTML(m, L, h, { dense: true, tab: tabs })}
         ${fav.length ? `<div class="secttitle">${icon("mdi:star")}Favoriten</div><div class="glass"><div class="rows favrows">${fav.map((e) => rowHTML(h, e, null)).join("")}</div></div>` : ""}`;
     }
     return `${this._topbar()}${this._chips()}
-      ${ohne ? "" : houseHTML(m, L, this._hass)}
+      ${houseHTML(m, L, this._hass)}
       ${fcastCardHTML(h, L)}${applCardHTML(h, L)}${sgCardHTML(h, L)}${lsCardHTML(h, L)}${msCardHTML(h, L)}${vkCardHTML(h, L)}
       ${fav.length ? `<div class="secttitle">${icon("mdi:star")}Favoriten</div><div class="glass"><div class="tiles">${fav.map((e) => tileHTML(h, e, null)).join("")}</div></div>` : ""}`;
   }
@@ -384,7 +383,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <span class="sp"></span>${this._sceneChips(fav)}${this._quickBtns("pbtn sm")}</div>`;
   }
 
-  _ovCockpit(fav, ohne) {
+  _ovCockpit(fav) {
     const m = this._model, L = this._layout, h = this._hass;
     const H = headerOf(h, L);
     const rows = [["pv", "mdi:solar-power-variant", "PV"], ["battery", "mdi:battery", "Akku"], ["power", "mdi:home-lightning-bolt-outline", "Haus"], ["grid", "mdi:transmission-tower", "Netz"]]
@@ -392,8 +391,8 @@ const AnsichtenMixin = (Base) => class extends Base {
     const other = fav.filter((e) => !["scene", "script"].includes(dom(e)));
     const scenes = this._sceneChips(fav);
     return `${this._topbarDense()}
-      <div class="cockpit${ohne ? " ohne" : ""}">
-        ${ohne ? "" : `<div class="cmain">${m.floors.map((f) => `<section class="cfloor glass${f.outdoor ? " out" : ""}" data-u="floor" data-floor="${esc(f.id)}">${this._floorHead(f)}<div class="fbody">${this._floorBody(f)}</div></section>`).join("")}</div>`}
+      <div class="cockpit">
+        <div class="cmain">${m.floors.map((f) => `<section class="cfloor glass${f.outdoor ? " out" : ""}" data-u="floor" data-floor="${esc(f.id)}">${this._floorHead(f)}<div class="fbody">${this._floorBody(f)}</div></section>`).join("")}</div>
         <aside class="cside">
           ${alertsCardHTML()}
           ${rows ? `<div class="glass ecard" data-u="roof" tabindex="0" role="button" data-act="roof"><div class="qhead"><span class="sun">${icon("mdi:white-balance-sunny")}</span>Energie<span class="sp"></span>${icon("mdi:chevron-right")}</div>${rows}</div>` : ""}
@@ -409,27 +408,27 @@ const AnsichtenMixin = (Base) => class extends Base {
       </div>`;
   }
 
-  _ovSpalten(fav, ohne) {
+  _ovSpalten(fav) {
     const m = this._model, h = this._hass;
     const other = fav.filter((e) => !["scene", "script"].includes(dom(e)));
     return `${this._topbarDense()}${this._ebar(fav)}${alertsCardHTML("slim")}${fcastCardHTML(h, this._layout)}${applCardHTML(h, this._layout)}${sgCardHTML(h, this._layout)}${lsCardHTML(h, this._layout)}${msCardHTML(h, this._layout)}${vkCardHTML(h, this._layout)}
-      ${ohne ? "" : `<div class="fcols">${m.floors.map((f) => `<section class="fcol glass${f.outdoor ? " out" : ""}" data-u="floor" data-floor="${esc(f.id)}">${this._floorHead(f)}
-        <div class="rrows">${f.areas.map(roomRowHTML).join("")}</div></section>`).join("")}</div>`}
+      <div class="fcols">${m.floors.map((f) => `<section class="fcol glass${f.outdoor ? " out" : ""}" data-u="floor" data-floor="${esc(f.id)}">${this._floorHead(f)}
+        <div class="rrows">${f.areas.map(roomRowHTML).join("")}</div></section>`).join("")}</div>
       ${other.length ? `<div class="secttitle">${icon("mdi:star")}Favoriten</div><div class="glass"><div class="rows favrows">${other.map((e) => rowHTML(h, e, null)).join("")}</div></div>` : ""}`;
   }
 
-  _ovFokus(fav, ohne) {
+  _ovFokus(fav) {
     const m = this._model, h = this._hass;
     const active = focusRooms(h, m, this._layout);
     const calm = m.floors.map((f) => [f, f.areas.filter((a) => !active.includes(a))]).filter(([, l]) => l.length);
     const other = fav.filter((e) => !["scene", "script"].includes(dom(e)));
     return `${this._topbarDense()}${alertsCardHTML("fokus")}${this._ebar(fav)}${fcastCardHTML(h, this._layout)}${applCardHTML(h, this._layout)}${sgCardHTML(h, this._layout)}${lsCardHTML(h, this._layout)}${msCardHTML(h, this._layout)}${vkCardHTML(h, this._layout)}
-      ${ohne ? "" : `<div data-u="focus" data-ids="${esc(active.map((a) => a.id).join(","))}">
+      <div data-u="focus" data-ids="${esc(active.map((a) => a.id).join(","))}">
         ${active.length
           ? `<div class="secttitle">${icon("mdi:flash")}Jetzt aktiv<span class="gc">${active.length} ${active.length === 1 ? "Raum" : "Räume"}</span></div><div class="factive">${active.map((a) => roomTileHTML(a, true, { act: true })).join("")}</div>`
           : `<div class="glass calm">${icon("mdi:weather-night")}<div><b>Alles ruhig</b><small>Keine Lichter an, alle Fenster zu, keine Bewegung.</small></div></div>`}
         ${calm.length ? `<div class="secttitle">${icon("mdi:home-outline")}Übrige Räume</div><div class="glass fcalm">${calm.map(([f, l]) => `<div class="crow2"><span class="cfl">${esc(f.short || f.name)}</span><div class="rchips">${l.map(roomChipHTML).join("")}</div></div>`).join("")}</div>` : ""}
-      </div>`}
+      </div>
       ${other.length ? `<div class="secttitle">${icon("mdi:star")}Favoriten</div><div class="glass"><div class="rows favrows">${other.map((e) => rowHTML(h, e, null)).join("")}</div></div>` : ""}`;
   }
 };

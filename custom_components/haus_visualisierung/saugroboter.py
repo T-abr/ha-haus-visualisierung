@@ -295,6 +295,12 @@ class Saugroboter:
         """Stille Räume neu bestimmen: unterwegs = jetzt plus Nachlauf; Nachbarräume mit Tür dazu."""
         now = time.time() if now is None else now
         cfg = self.cfg
+        # Räume dieser Fahrt, sobald der Sauger seinen Raum selbst meldet (Etagenbild der Übersicht)
+        for eid, lauf in self.data["laufend"].items():
+            st = self.hass.states.get(eid)
+            raum = self._raum_jetzt(eid) if st and st.state == "cleaning" else ""  # auf der Rückfahrt nur durchgefahren
+            if raum and raum not in lauf.setdefault("besucht", []):
+                lauf["besucht"].append(raum)
         if cfg.get("still", True) is False:
             self._bis.clear()
         else:
@@ -328,6 +334,10 @@ class Saugroboter:
     @callback
     def _on_state(self, event: Event) -> None:
         eid = str(event.data.get("entity_id") or "")
+        if self.data["laufend"] and any(eid == d["raum"] for d in self._dev.values()):  # nächster Raum: gleich zeigen
+            self.update()
+            self.monitor.book._notify()
+            return
         if not eid.startswith("vacuum.") or eid not in self.ents():
             return
         new, old = event.data.get("new_state"), event.data.get("old_state")
@@ -529,6 +539,7 @@ class Saugroboter:
             geraete.append({
                 "eid": eid, "akku": info.get("akku", ""), "raeume": self.basis(eid) if unterwegs else [],
                 "jetzt": self._raum_jetzt(eid), "ziel": lauf.get("ziel") or [], "start": lauf.get("start"),
+                "besucht": lauf.get("besucht") or [],
                 "karte": self.karte(eid), "flaechen": self.kann_raeume(eid), "station": self._area(eid),
                 "letzte": self.data["letzte"].get(eid) or {}, "teile": teile,
             })

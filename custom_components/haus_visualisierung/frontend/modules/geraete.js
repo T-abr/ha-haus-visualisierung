@@ -174,4 +174,4 @@ function applSaverHint(h, L) {
   return run.length ? { icon: "mdi:washing-machine", text: run.join(" · ") } : null;
 }
 
-export { applCardHTML, applList, applSaverHint, applShown, applWatch, GERAETE, startTip, updateAppl };
+export { applCardHTML, applList, remainMin, applSaverHint, applShown, applWatch, GERAETE, startTip, updateAppl };

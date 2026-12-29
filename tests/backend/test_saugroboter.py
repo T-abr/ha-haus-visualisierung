@@ -144,6 +144,26 @@ async def test_melder_still_und_alarmanlage(hass: HomeAssistant, hass_ws_client)
     assert hass.states.get(AL).state == "armed_custom_bypass" and monitor.sauger.still() == ["bad", "flur", "kuche"]
 
 
+async def test_besuchte_raeume(hass: HomeAssistant, hass_ws_client) -> None:
+    """Räume, in denen er saugt, sammeln sich für das Etagenbild; auf der Rückfahrt kommt keiner dazu."""
+    await _haus(hass)
+    dev = er.async_get(hass).async_get(VAC).device_id
+    raum = er.async_get(hass).async_get_or_create("sensor", "roborock", "robbi_current_room", suggested_object_id="robbi_current_room", device_id=dev).entity_id
+    hass.states.async_set(raum, "unknown")
+    monitor = await _setup(hass)
+    attrs = hass.states.get(VAC).attributes
+    geraet = lambda: monitor.book.snapshot()["sauger"]["geraete"][0]
+    for state, name in (("cleaning", "Küche"), ("cleaning", "Bad"), ("returning", "Flur")):
+        hass.states.async_set(VAC, state, attrs)
+        await hass.async_block_till_done()
+        hass.states.async_set(raum, name)
+        await _tick(hass)
+    assert geraet()["besucht"] == ["kuche", "bad"] and geraet()["jetzt"] == "flur"
+    hass.states.async_set(VAC, "docked", attrs)
+    await _tick(hass)
+    assert geraet()["besucht"] == []
+
+
 async def test_meldungen_und_wartung(hass: HomeAssistant, hass_ws_client) -> None:
     ids = await _haus(hass)
     monitor = await _setup(hass)
