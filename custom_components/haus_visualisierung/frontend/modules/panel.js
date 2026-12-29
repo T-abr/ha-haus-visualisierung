@@ -114,7 +114,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     // Wettervorhersage: neue Daten frischen Kopfzeile, Karten „Sonne & Wetter“ und „Vorhersage“ sowie Bildschirmschoner auf
     this._onForecast = this._onForecast || (() => {
       if (!this._model) return;
-      this.shadowRoot.querySelectorAll('[data-u="weather"], [data-u="shade"], [data-u="fcast"]').forEach((el) => UPD[el.dataset.u].run(el, this));
+      this.shadowRoot.querySelectorAll('[data-u="weather"], [data-u="shade"], [data-u="fcast"], [data-neu~="wetter"]').forEach((el) => UPD[el.dataset.u].run(el, this));
       this._saverDirty = true;
     });
     fcListen(this._onForecast);
@@ -557,11 +557,11 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "listen": return listenSeite(this, (oben) => lsPageHTML(this, oben));
       case "musik": return musikSeite(this, () => msPageHTML(this));
       case "grundriss": return planPageHTML(this);
-      case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, (ohne) => this._vOverview(ohne));
+      case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, () => this._vOverview());
       case "einstellungen": return this._vSettings();
       case "einrichtung": return asPageHTML(this);
       case "extern": return `<div class="extwrap"><div class="extload">${icon("mdi:loading", "spin")}Lade …</div></div>`;
-      default: return uebersichtSeite(this, (ohne) => this._vOverview(ohne));
+      default: return uebersichtSeite(this, () => this._vOverview());
     }
   }
 

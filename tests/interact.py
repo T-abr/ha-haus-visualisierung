@@ -2082,8 +2082,8 @@ def design_uebersicht_licht():
     # Übersicht 3D-Haus
     design("haus3d")
     h = pg.locator(f"{P} .dzh").bounding_box()
-    check("DS: 3D-Haus füllt den Bildschirm, bisherige Karten folgen darunter", h["y"] == 0 and h["height"] == 800 and pg.locator(f"{P} .dzrest .cockpit").count() == 1
-          and pg.locator(f"{P} .dzrest .clock").is_hidden() and ":" in pg.locator(f"{P} .dzkopf .clock").inner_text())
+    check("DS: 3D-Haus füllt den Bildschirm, Räume und „Heute“ folgen darunter", h["y"] == 0 and h["height"] == 800 and pg.locator(f"{P} .dzrest .dzrm").count() == 1
+          and pg.locator(f"{P} .dzrest .dzhe").count() == 1 and pg.locator(f"{P} .dzrest .cockpit").count() == 0 and ":" in pg.locator(f"{P} .dzkopf .clock").inner_text())
     abend = grund()
     pg.evaluate("window.__api.set('sun.sun', 'above_horizon', { elevation: 30 })"); pg.wait_for_timeout(300); tag = grund()
     pg.evaluate("window.__api.set('sun.sun', 'below_horizon', { elevation: -20 })"); pg.wait_for_timeout(300); nacht = grund()
@@ -2153,7 +2153,7 @@ def design_uebersicht_licht():
     et = pg.locator(f"{P} .dzrm .dzrg > section"); z = lambda a: pg.locator(f"{P} .dzrm .dzz[data-area={a}]")
     ids = pg.evaluate(f"[...{R}.querySelectorAll('.dzrm [data-area]:not(button.li)')].map((e) => e.dataset.area)")
     check("DS: Räume: beide Etagen mit Bild, jeder Raum genau einmal, keine doppelte Raumliste", et.count() == 2 and pg.locator(f"{P} .dzrm .dzst").count() == 2 and pg.locator(f"{P} .dzrest .cmain").count() == 0
-          and pg.locator(f"{P} .dzrest .cside").count() == 1 and sorted(ids) == sorted(pg.evaluate(f"{PP}._model.visibleAreas.map((a) => a.id)")))
+          and pg.locator(f"{P} .dzrest .cside").count() == 0 and sorted(ids) == sorted(pg.evaluate(f"{PP}._model.visibleAreas.map((a) => a.id)")))
     check("DS: Räume: Temperatur, Licht, offenes Fenster, Hintergrund in der Tageszeit", "21,8°" in z("kuche").inner_text() and "an" in z("kuche").get_attribute("class").split() and z("schlafzimmer").locator(".auf").is_visible()
           and z("kuche").locator(".auf").is_hidden() and "1 Fenster offen" in pg.locator(f"{P} .dzrm .summe").inner_text() and pg.evaluate(f"{R}.querySelector('.bg').dataset.haus") == "abend")
     pg.evaluate("window.__api.set('sun.sun', 'above_horizon', { elevation: 30 })"); pg.wait_for_timeout(300)
@@ -2169,7 +2169,7 @@ def design_uebersicht_licht():
         pg.evaluate("s => window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: s } })", stil); pg.wait_for_timeout(400)
         check(f"DS: Räume: Aufbau „{stil}“ ohne doppelte Räume", et.count() == 2 and pg.locator(f"{P} .dzrest {weg}").count() == 0)
     pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: 'cockpit', hauspaket: { id: '0123456789ab', autos: {}, raeume: {} } } })"); pg.wait_for_timeout(400)
-    check("DS: Räume: ohne zugeordnete Räume bleibt der bisherige Aufbau", pg.locator(f"{P} .dzrm").count() == 0 and pg.locator(f"{P} .dzrest .cmain").count() == 1)
+    check("DS: Räume: ohne zugeordnete Räume bleibt der bisherige Aufbau", pg.locator(f"{P} .dzrm, {P} .dzhe").count() == 0 and pg.locator(f"{P} .dzrest .cmain").count() == 1)
     pg.set_viewport_size({"width": 390, "height": 844}); design("haus3d")
     tabs = pg.locator(f"{P} .dzrm .dzetagen button")
     check("DS: Räume am Handy: eine Etage mit Reitern", pg.locator(f"{P} .dzrm .dzst").count() == 1 and tabs.count() >= 3 and z("kuche").count() == 1 and z("bad").count() == 0)
@@ -2488,6 +2488,55 @@ def design_fachseiten_schmal():
 
 
 @gruppe("designseiten")
+def design_heute():
+    # ---------- 3D-Haus: Abschnitt „Heute“ unter den Räumen (design-heute.js) ----------
+    he = lambda sel: pg.locator(f"{P} .dzhe {sel}")
+    txt = lambda sel: " ".join(he(sel).first.inner_text().split())
+    pg.set_viewport_size({"width": 1112, "height": 834}); fachseite("haus3d", "")
+    check("DH: weder Schnellzugriff noch Badges noch bisherige Karten", pg.locator(f"{P} .dzhe").count() == 1 and pg.locator(f"{P} .dzrest :is(.qbtns, .chips, .cside, .fcast, [data-u=verkehr], [data-u=sauger])").count() == 0)
+    check("DH: Wetter: jetzt und fünf Tage mit Spanne", "teils bewölkt" in txt("[data-u=dhwetter]") and txt(".dhgrad") == "7°" and he(".dhtag").count() == 5 and he(".dhspan i").count() == 5 and he(".dhpv").is_hidden())
+    check("DH: Hinweise: Batterien und Geräte offline", "Batterien schwach" in txt(".dhh") and "offline" in txt(".dhh"))
+    he("[data-act=dh-offline]").click(); pg.wait_for_timeout(200); offen = he(".dhoff button").count()
+    he("[data-act=dh-offline]").click(); pg.wait_for_timeout(200)
+    check("DH: Offline-Geräte auf- und zuklappen", offen >= 1 and he(".dhoff").count() == 0)
+    check("DH: ohne Verkehr und Saugroboter keine leere Karte", he("[data-u=dhverkehr]").count() == 0 and he("[data-u=dhsauger]").count() == 0)
+    # Verkehr, Saugroboter, Solarprognose, Haushaltsgeräte und Einkaufsliste dazu
+    pg.evaluate("""(() => { const a = window.__api, now = Date.now() / 1000, E = { unit_of_measurement: 'kWh', device_class: 'energy' };
+      a.set('vacuum.robbi', 'cleaning', { friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 }); a.set('sensor.robbi_akku', '82', { unit_of_measurement: '%' });
+      a.set('sensor.energy_production_today', '12.4', E); a.set('sensor.energy_production_tomorrow', '20', E);
+      a.set('sensor.haus_geraete', '1', { geraete: [
+        { id: 'wash', name: 'Waschmaschine', kind: 'wash', icon: 'mdi:washing-machine', state: 'laeuft', since: now - 42 * 60, start: now - 42 * 60, end: null, power: '', status: '', door: '', remaining: '', avg_min: 100 },
+        { id: 'dish', name: 'Spülmaschine', kind: 'dish', icon: 'mdi:dishwasher', state: 'fertig', since: now - 12 * 60, start: now - 160 * 60, end: now - 12 * 60, power: '', status: '', door: '', remaining: '' },
+        { id: 'dry', name: 'Trockner', kind: 'dry', icon: 'mdi:tumble-dryer', state: 'aus', since: now - 86400, start: null, end: null, power: '', status: '', door: '', remaining: '' } ] });
+      a.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch', 'Brot']);
+      a.alarmSnap.sauger = { geraete: [{ eid: 'vacuum.robbi', akku: 'sensor.robbi_akku', raeume: ['kuche'], jetzt: 'kuche', besucht: ['wohnzimmer', 'kuche'], ziel: ['wohnzimmer', 'kuche'],
+        karte: ['kuche', 'wohnzimmer'], flaechen: true, station: 'kuche', letzte: {}, teile: [] }], still: ['kuche'], alarm: [], nachbarn: {} };
+      a.alarmSnap.verkehr = { fenster: true, waze: true, ziele: [{ name: 'Arbeit A', ziel: 'zone.a', min: 44, usual: 33, km: 29.2, route: 'A45', at: now, lvl: 'zaeh' }, { name: 'Arbeit B', ziel: 'zone.b', min: 60, usual: 60, km: 76.7, route: 'A1', at: now, lvl: 'ok' }] };
+      a.alarmPush();
+      a.layoutCb({ layout: { ...window.__panel._layout, verkehr: { ...(window.__panel._layout.verkehr || {}), enabled: true, ziele: [{ name: 'Arbeit A', ziel: 'zone.a' }] } } }); })()"""); pg.wait_for_timeout(900)
+    v = txt("[data-u=dhverkehr]")
+    check("DH: Unterwegs: Minuten, Strecke, Verzögerung", he(".dhziel").count() == 2 and "44 min" in v and "29 km über A45" in v and "+11 min" in v and "wie üblich" in v and he(".dhziel.zaeh").count() == 1)
+    s = "[data-u=dhsauger] "
+    check("DH: Saugroboter: Etage mit gesaugten Räumen, aktueller Raum, Akku", "saugt Küche, 82 %" in txt(s) and he(s + ".dzst").count() == 1 and he(s + "polygon.da").count() == 1 and he(s + "polygon.jetzt").count() == 1 and he(s + ".dhrob.an").count() == 1
+          and [b.strip() for b in he(s + ".dhkns button").all_inner_texts()] == ["Pause", "Zur Station"])
+    pg.evaluate("window.__api.set('vacuum.robbi', 'docked', { friendly_name: 'Robbi', supported_features: 4 | 16 | 8192 | 4096 | 16384 })"); pg.wait_for_timeout(400)
+    check("DH: Saugroboter in der Station: keine Färbung, „Alles saugen“ und „Räume“", he(s + "polygon").count() == 0 and [b.strip() for b in he(s + ".dhkns button").all_inner_texts()] == ["Alles saugen", "Räume"])
+    check("DH: Solarprognose heute und morgen", "12,4 kWh" in txt(".dhpv") and "morgen 20" in txt(".dhpv"))
+    g = txt(".dhger")
+    check("DH: nur laufende und fertige Geräte, mit Restzeit", he(".dhger .dhk").count() == 2 and "noch etwa 58 min" in g and "fertig seit 12 min" in g and he(".dhger [data-act=appl-ack]").count() == 1)
+    check("DH: Einkaufsliste mit offenen Einträgen", "2 Einträge offen" in txt("[data-u=dheinkauf]"))
+    check("DH: Musik läuft: Titel und Pause", he(".musik [data-act=media]").is_visible() and len(txt(".musik .msht")) > 0)
+    k = [b["height"] for b in (e.bounding_box() for e in he(".dhg").first.locator(":scope > section").all())]
+    check("DH: Karten einer Reihe gleich hoch", len(k) == 3 and max(k) - min(k) < 1)
+    rand = f"(() => {{ const m = {R}.querySelector('.main'); return m.scrollWidth <= m.clientWidth && [...{R}.querySelectorAll('.dzhe button, .dzhe .glass')].filter((e) => e.getClientRects().length).every((e) => {{ const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; }}); }})()"
+    breit = pg.evaluate(rand)
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(600)
+    check("DH: nichts ragt heraus, am Tablet und am Handy", breit and pg.evaluate(rand))
+    he(".dhziel").first.click(); pg.wait_for_timeout(300)
+    check("DH: Ziel antippen öffnet die Route", pg.locator(f"{P} .sheet, {P} .modal, {P} [role=dialog]").count() >= 1)
+
+
+@gruppe("designseiten")
 def design_geraetegroessen():
     # ---------- 3D-Haus auf Handy, iPad (hoch, quer, mit HA-Seitenleiste) und Wandpanel: alles im Bild, nichts hinter der Navigation, nichts doppelt ----------
     form = lambda: pg.evaluate(f"['f-hoch', 'f-mittel', 'f-breit'].filter((k) => {R}.querySelector('.app').classList.contains(k)).join(' ')")
@@ -2527,8 +2576,8 @@ def design_geraetegroessen():
     # Doppeltes entfällt unter dem Haus, der Rest bleibt
     cockpit = "window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: 'cockpit' } });"
     seite(390, 844, "", schmal + cockpit, "")
-    check("DG: Übersicht: Energie steht nur oben, mit aktueller Solarleistung", sicht(".dzen") == 1 and sicht(".dzrest .ecard") == 0 and "Solar jetzt" in pg.locator(f"{P} .dzen").inner_text())
-    check("DG: Übersicht: Alles aus und Rollos zu nur oben, Rollos auf bleibt", sicht(".dzrest .qbtns [data-act=lights-off]") == 0 and sicht(".dzrest .qbtns [data-svc=close_cover]") == 0 and pg.locator(f"{P} .dzrest .qbtns [data-svc=open_cover]").count() == 1)
+    check("DG: Übersicht: Energie steht nur oben, mit aktueller Solarleistung", sicht(".dzen") == 1 and pg.locator(f"{P} .dzrest .ecard").count() == 0 and "Solar jetzt" in pg.locator(f"{P} .dzen").inner_text())
+    check("DG: Übersicht: Alles aus und Rollos zu nur oben", pg.locator(f"{P} .dzrest .qbtns").count() == 0)
     listen = "window.__api.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Milch']); window.__api.todoSet('todo.pinnwand', 'Pinnwand', ['A', 'B', 'C', 'D']);" + neu
     seite(1280, 800, "listen", listen, "")
     if pg.locator(f"{P} .dnlisten").count():

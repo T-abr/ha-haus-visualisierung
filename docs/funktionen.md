@@ -467,6 +467,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     den Raum, die Lampe oben rechts schaltet die Etage aus. Was das Paket nicht zeigt (z. B. Außen), steht darunter als Schilder. Am Handy ist
     eine Etage zu sehen, die anderen wählt man oben. Der Hintergrund folgt den Farben des Hauses am Tag, am Abend und in der Nacht. Das ersetzt
     dort Hausschnitt und Raumkacheln; ist der Grundriss als Übersicht gewählt oder noch kein Raum zugeordnet, bleibt der bisherige Aufbau.
+  - *„Heute“ unter den Räumen*: Überschrift mit nächstem Termin und Regen, darunter Karten im selben Aussehen: Wetter (fünf Tage mit Spanne
+    der Temperatur, Solarprognose), Unterwegs (Fahrzeiten je Ziel, Verzögerung) und Saugroboter (Etage des Hauspakets, gesaugte Räume grün, der
+    aktuelle blau, wenn der Sauger seinen Raum meldet). Musik, Haushaltsgeräte und Einkaufsliste erscheinen nur, wenn etwas läuft, fertig oder offen
+    ist; Heizung, Lüftung und Favoriten, wenn sie eingerichtet sind. Die Zeile „Hinweise“ nennt schwache Batterien, Geräte offline (antippen zeigt
+    sie), Beschattung und Hinweise des Alarmmanagers und entfällt, wenn nichts ansteht. Schnellzugriff, Badges und Glocke gibt es dort nicht mehr.
   - *Übersicht, Personen und Hausmodus* (beide Designs): oben rechts die Bilder der Personen (grüner Ring = zuhause, sonst grau; dazu Minuten
     bis zur Ankunft oder „?“ bei veraltetem Standort) und der Hausmodus, am Handy als zwei Felder. Antippen öffnet „Wer ist da?“
     mit dem Stand je Person und den vier Modi zum Umschalten. Die Alarmanlage steht daneben als Symbol.

@@ -195,4 +195,4 @@ function vkAction(p, act, t) {
   return true;
 }
 
-export { closeMap as vkCloseMap, mapUrl as vkMapUrl, routeUrl as vkRouteUrl, vkAction, vkCardHTML, vkSaverHTML, vkSettingsHTML, updateVerkehr };
+export { snap as vkSnap, closeMap as vkCloseMap, mapUrl as vkMapUrl, routeUrl as vkRouteUrl, vkAction, vkCardHTML, vkSaverHTML, vkSettingsHTML, updateVerkehr };

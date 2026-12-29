@@ -38,6 +38,7 @@ import { buehneWatch, updateBuehne, updateRaumSchild } from "./buehne.js";
 import { DF_UPD } from "./design-fachseiten.js";
 import { DN_ALLTAG_UPD } from "./design-alltag.js";
 import { DN_HAUS_UPD } from "./design-haus.js";
+import { DH_UPD } from "./design-heute.js";
 import { DE_UPD } from "./design-raeume.js";
 import { DN_RAUM_UPD } from "./design-raum.js";
 import { DR_UPD } from "./design-rollos.js";
@@ -51,6 +52,7 @@ Object.assign(UPD, {
   // Neues Design: Bühne mit Bild und Schildern (buehne.js), Karten der Seiten (design-seiten.js)
   ...DZ_UPD,
   ...DE_UPD,
+  ...DH_UPD,
   ...DP_UPD,
   ...DF_UPD,
   ...DR_UPD,

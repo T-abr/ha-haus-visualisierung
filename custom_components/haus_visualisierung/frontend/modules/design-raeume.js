@@ -1,7 +1,7 @@
 /* Haus Visualisierung – Räume unter dem 3D-Haus der Übersicht: die Etagen des Hauspakets nebeneinander (am Handy eine, mit Reitern),
  * jede mit ihrem Bild (Licht je Raum, buehne.js) und der Liste ihrer Räume. Symbol antippen schaltet das Licht, die Zeile öffnet den
  * Raum. Etagen, die das Paket nicht zeigt (Außen …), stehen darunter als Schilder. Ersetzt den gezeichneten Hausschnitt und die
- * Raumkacheln der bisherigen Übersicht (_vOverview(true)); die Farben folgen dem Hausbild am Tag, am Abend und in der Nacht. */
+ * Raumkacheln der bisherigen Übersicht, darunter folgt „Heute“ (design-heute.js); die Farben folgen dem Hausbild am Tag, am Abend und in der Nacht. */
 
 import { esc, icon, isOn, NF1, num, setHidden, setText } from "./grundlagen.js";
 import { buehneHTML, raumLicht, raumSchild, tageszeit } from "./buehne.js";
@@ -29,8 +29,6 @@ const STIL = defCss("design-raeume", `
 .dzrm .dzra .dzr,.narrow .dzrm .dzra .dzr{position:static;transform:none;height:48px;padding:0 18px 0 14px;font-size:16px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}.dzrm .dzra .dzr.an{background:var(--hv-warm)}
 .narrow .dzrm{gap:10px}.narrow .dzrm>header{justify-content:space-between}.narrow .dzrm h2{font-size:34px;letter-spacing:-1.4px}.narrow .dzrm .summe{font-size:14px;text-align:right}
 .app.narrow .dzrm .glass{border-radius:24px;padding:10px 14px}.narrow .dzra h3{flex:1 0 100%}
-/* Übersicht „Cockpit“ ohne Räume: die Karten der Seitenspalte nebeneinander */
-.app:not(.narrow) .cockpit.ohne{display:block}.app:not(.narrow) .cockpit.ohne .cside{position:static;display:block;columns:3 290px;column-gap:14px}.cockpit.ohne .cside>*{break-inside:avoid;margin:0 0 14px!important}
 `);
 
 const TOR = ["garage", "gate"], dc = (st) => (st && st.attributes.device_class) || "";

@@ -3,7 +3,7 @@
   Fenstern, Türen und Toren. Symbol antippen schaltet das Licht, die Zeile öffnet den Raum. Am Handy eine Etage mit Auswahl.
 
 ### Geändert
-- Hausschnitt und Raumkacheln entfallen dort. Wetter, Musik und Favoriten folgen unter den Räumen. Der Hintergrund der Übersicht passt sich am
+- Hausschnitt und Raumkacheln entfallen dort. Der Hintergrund der Übersicht passt sich am
   Tag, am Abend und in der Nacht dem Hausbild an.
 
 ### Tests
