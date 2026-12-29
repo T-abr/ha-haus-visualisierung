@@ -2,6 +2,39 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 6.1.0-beta.2 – 2026-12-29
+
+### Neu
+- **4"-Display im Design „Dunkel“** (braucht Firmware ab 0.16.0): Farben, Schrift und Karten wie in der Visualisierung.
+  Die Startseite ist je Display wählbar (Einstellungen → Wanddisplays → „Aufbau der Startseite“): vier Kacheln wie bisher oder
+  Regler für Licht und Rollos des Raums.
+- Raumseite des Displays mit bis zu vier Säulen für Licht und Rollos (ziehen stellt, tippen schaltet), Klima und Szenen.
+- Solltemperatur am Display: Die Seite „Klima“ zeigt Ist und Soll je Raum, ein Tipp öffnet einen Drehregler.
+- Seite „Laden“ für das Display: Ladestand, Abfahrt, günstige Stunden und Lademodus der Wallbox; das Auto steht auch im
+  Energiefluss.
+- Übersicht im Design „3D-Haus“: Unter den Räumen steht der Abschnitt „Heute“ im selben Aussehen, mit Termin und Regen in der Überschrift und
+  den Karten Wetter, Unterwegs und Saugroboter. Der Saugroboter fährt auf dem Bild der Etage, gesaugte Räume sind grün.
+- Musik, Haushaltsgeräte und Einkaufsliste erscheinen dort nur, wenn etwas läuft, fertig oder offen ist.
+- Zeile „Hinweise“ für schwache Batterien, Geräte offline, Beschattung und Hinweise des Alarmmanagers; ohne Hinweis entfällt sie.
+- Übersicht im Design „3D-Haus“: Unter dem Haus stehen die Räume je Etage nebeneinander, mit 3D-Bild der Etage, Licht, Temperatur und offenen
+  Fenstern, Türen und Toren. Symbol antippen schaltet das Licht, die Zeile öffnet den Raum. Am Handy eine Etage mit Auswahl.
+
+### Behoben
+- **Beschattung im 3D-Haus:** Die Rollosäulen liefen aus der Karte heraus, sobald vorher die Übersicht offen war (zwei
+  Module nutzten denselben Klassennamen). Am iPad quer stehen mehr als fünf Räume jetzt in zwei Reihen, damit die
+  Raumnamen lesbar bleiben.
+
+### Geändert
+- Schnellzugriff, Badges und Glocke entfallen im Design „3D-Haus“ unter den Räumen.
+- Hausschnitt und Raumkacheln entfallen dort. Der Hintergrund der Übersicht passt sich am
+  Tag, am Abend und in der Nacht dem Hausbild an.
+
+### Tests
+- Bedienprüfung: neun Rollosäulen bleiben am iPad quer in der Karte, auch nach dem Wechsel von der Übersicht.
+- Backend: Raumregler, Solltemperatur, Seite „Laden“ und Auto im Energiefluss; Bedienprüfung für den Aufbau der Startseite.
+- Bedienprüfungen für „Heute“ (Tablet und Handy), Backend-Prüfung für die gesaugten Räume.
+- Bedienprüfungen für die Räume unter dem 3D-Haus (Wandpanel und Handy).
+
 ## 6.0.0 – 2026-12-29
 
 ### Neu
