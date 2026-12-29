@@ -462,6 +462,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Morgen, Abend oder Nacht (Sonnenstand) und zum Wetter (siehe unten), beleuchtete Fenster je Raum so hell wie die
     Lampen, Autos nur, wenn sie da sind. Raumschild antippen schaltet das Licht, lange tippen öffnet den Raum; ein Punkt zeigt ein
     offenes Fenster. Dazu Akku und Verbrauch, PV, Warnung, Wetter, „Alles aus“, „Rollos runter“ und „Gute Nacht“.
+  - *Räume unter dem 3D-Haus*: beim Scrollen folgen die Etagen des Hauspakets nebeneinander, je Etage das 3D-Bild (beleuchtete Räume leuchten)
+    und die Liste ihrer Räume mit Temperatur und Zeichen für offene Fenster, Türen und Tore. Symbol antippen schaltet das Licht, die Zeile öffnet
+    den Raum, die Lampe oben rechts schaltet die Etage aus. Was das Paket nicht zeigt (z. B. Außen), steht darunter als Schilder. Am Handy ist
+    eine Etage zu sehen, die anderen wählt man oben. Der Hintergrund folgt den Farben des Hauses am Tag, am Abend und in der Nacht. Das ersetzt
+    dort Hausschnitt und Raumkacheln; ist der Grundriss als Übersicht gewählt oder noch kein Raum zugeordnet, bleibt der bisherige Aufbau.
   - *Übersicht, Personen und Hausmodus* (beide Designs): oben rechts die Bilder der Personen (grüner Ring = zuhause, sonst grau; dazu Minuten
     bis zur Ankunft oder „?“ bei veraltetem Standort) und der Hausmodus, am Handy als zwei Felder. Antippen öffnet „Wer ist da?“
     mit dem Stand je Person und den vier Modi zum Umschalten. Die Alarmanlage steht daneben als Symbol.

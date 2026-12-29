@@ -63,6 +63,7 @@ GRUPPEN_FUER = {
     "modules/regler.js": {"design"},  # Drehregler, Lichtsäule, Ring
     "modules/buehne.js": {"design", "designseiten", "grundriss"},  # Bild mit Licht, Autos, Schildern
     "modules/design-personen.js": {"designseiten"},  # Personen und Hausmodus auf der Übersicht
+    "modules/design-raeume.js": {"designseiten"},  # Räume je Etage unter dem 3D-Haus der Übersicht
     "modules/design-seiten.js": {"designseiten"},  # Übersicht und Licht im neuen Design
     "modules/design-fachseiten.js": {"designseiten"},  # Klima, Energie und Sicherheit im neuen Design
     **{f"modules/design-{m}.js": {"designseiten"} for m in ("rahmen", "raum", "alltag", "haus")},  # Alltagsseiten im 3D-Haus
