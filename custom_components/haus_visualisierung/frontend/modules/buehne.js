@@ -97,14 +97,16 @@ const lichtAnzahl = (p) => p._model.visibleAreas.filter((a) => a.lights.some((e)
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim();
 const UHR = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
 const DA = new Set(["home", "on", "true", "zuhause"]), WEG = new Set(["not_home", "off", "false"]);
+/** Ist ein Auto mit diesem Zustand weg? Unbekannt oder ohne Angabe: Auto zeigen; andere Zonen von device_tracker und person heißen „weg“ */
+const autoWeg = (eid, ort) => !DA.has(ort) && (WEG.has(ort) || (/^(device_tracker|person)\./.test(eid) && !["unavailable", "unknown"].includes(ort)));
+/** Meldung des Backends zur Wallbox; im Tagesrückblick (design-tag.js) gilt sie nicht, sie kennt nur jetzt */
+const wbMeldung = (p) => (!p._damals && ALARMS && ALARMS.wallbox) || {};
 /** Zuordnung eines Autos im Paket (Einstellungen → Hauspaket); dazu die Wallbox, wenn evcc gerade dieses Auto meldet. */
 function autoStand(p, auto) {
   const h = p._hass, Z = ((p._layout.hauspaket || {}).autos || {})[auto.id] || {}, wb = (p._model.tech || {}).wb;
-  const S = (ALARMS && ALARMS.wallbox) || {}, v = norm(S.vehicle), n = norm(auto.name);
+  const S = wbMeldung(p), v = norm(S.vehicle), n = norm(auto.name);
   const amKabel = !!(wb && v && n && (v.includes(n) || n.includes(v)) && S.connected);
-  const st = Z.da && h.states[Z.da], ort = st ? st.state : "";
-  // Unbekannt oder ohne Angabe: Auto zeigen; andere Zonen von device_tracker und person heißen „weg“
-  const weg = !!st && !DA.has(ort) && (WEG.has(ort) || (/^(device_tracker|person)\./.test(Z.da) && !["unavailable", "unknown"].includes(ort)));
+  const st = Z.da && h.states[Z.da], weg = !!st && autoWeg(Z.da, st.state);
   const soc = Z.soc ? num(h.states[Z.soc]) : amKabel ? num(h.states[wb.soc]) : null;
   return { da: amKabel || !weg, soc, eid: Z.soc || (amKabel ? wb.soc : "") || Z.da || "", sub: amKabel ? ladeText(p) : "" };
 }
@@ -114,7 +116,7 @@ const autoWatch = (p) => {
 };
 /** „lädt mit 7,4 kW“, „lädt ab 01:00“, „angesteckt“ oder "" */
 function ladeText(p) {
-  const wb = (p._model.tech || {}).wb, h = p._hass, S = (ALARMS && ALARMS.wallbox) || {};
+  const wb = (p._model.tech || {}).wb, h = p._hass, S = wbMeldung(p);
   if (!wb) return "";
   const st = wb.power && h.states[wb.power], w = num(st), kw = w === null ? null : st.attributes.unit_of_measurement === "kW" ? w : w / 1000;
   if (wb.charging ? isOn(h.states[wb.charging]) : kw !== null && kw > 0.05) return kw ? `lädt mit ${NF1.format(kw)} kW` : "lädt";
@@ -240,8 +242,8 @@ function buehneWatch(el, p) {
   const ids = [...el.querySelectorAll("[data-bereich]")].flatMap((i) => (p._model.areas.get(i.dataset.bereich) || { lights: [] }).lights);
   return ["sun.sun", ...(wetter ? [wetter] : []), ...new Set([...ids, ...rolloWatch(p, a)]), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
 }
-/** h und wann: Zustände und Zeitpunkt der Zeitreise am Grundriss */
-function updateBuehne(el, p, h = p._hass, wann = null) {
+/** h und wann: Zustände und Zeitpunkt der Zeitreise am Grundriss; im Tagesrückblick der Übersicht stecken beide in p (design-tag.js) */
+function updateBuehne(el, p, h = p._hass, wann = p._damals ? p._damals.wann : null) {
   const a = ansicht(p._layout, el.dataset.ansicht);
   if (!a) return;
   const { zeit, bild, ebenen } = bildLage(p, a, h, wann);
@@ -271,4 +273,4 @@ function buehneVorschau(p, areaId, pct) {
   p.shadowRoot.querySelectorAll(`.dzst .licht[data-bereich="${areaId}"]`).forEach((img) => { if (img.src) img.style.opacity = staerke(pct, img.parentNode.dataset.zeit); });
 }
 
-export { ansicht, autoStand, autoWatch, bilderUebernehmen, buehneHTML, buehnenBilder, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBild, setzeBoden, setzeEbene, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild, zeigeTonnen };
+export { ansicht, autoStand, autoWatch, autoWeg, bilderUebernehmen, buehneHTML, buehnenBilder, buehneVorschau, buehneWatch, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeBild, setzeBoden, setzeEbene, setzeRaumLicht, tageszeit, updateBuehne, updateRaumSchild, zeigeTonnen };

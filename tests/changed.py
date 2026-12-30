@@ -64,6 +64,7 @@ GRUPPEN_FUER = {
     "modules/buehne.js": {"design", "designseiten", "grundriss"},  # Bild mit Licht, Autos, Schildern
     "modules/design-personen.js": {"designseiten"},  # Personen und Hausmodus auf der Übersicht
     "modules/design-raeume.js": {"designseiten"},  # Räume je Etage unter dem 3D-Haus der Übersicht
+    "modules/design-tag.js": {"designseiten"},  # Tagesrückblick am 3D-Haus der Übersicht
     "modules/design-heute.js": {"designseiten"},  # Abschnitt „Heute“ unter den Räumen
     "modules/design-seiten.js": {"designseiten"},  # Übersicht und Licht im neuen Design
     "modules/design-fachseiten.js": {"designseiten"},  # Klima, Energie und Sicherheit im neuen Design

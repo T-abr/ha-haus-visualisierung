@@ -35,6 +35,7 @@ import { valveService } from "./wasser.js";
 import { postClear } from "./briefkasten.js";
 import { anAction } from "./alarmanlage.js";
 import { dpAction } from "./design-personen.js";
+import { dtAction } from "./design-tag.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice, checkFirmware } from "./wanddisplay.js";
 
@@ -54,6 +55,7 @@ const AktionenMixin = (Base) => class extends Base {
   async _actionExtra(act, t) {
     const D = this._draft;
     if (act.startsWith("an-") && await anAction(this, act, t)) return;
+    if (act.startsWith("dt-")) { dtAction(this, act, t); return; }
     if (act.startsWith("dn-")) { dnAction(this, act, t); return; }
     switch (act) {
       case "go": navSheet(this.shadowRoot, false); this._go(t.dataset.to); return;

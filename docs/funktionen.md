@@ -469,6 +469,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Übersicht, 3D-Haus*: Außenansicht passend zu Tag, Morgen, Abend oder Nacht (Sonnenstand) und zum Wetter (siehe unten), beleuchtete Fenster je Raum so hell wie die
     Lampen, Autos nur, wenn sie da sind. Raumschild antippen schaltet das Licht, lange tippen öffnet den Raum; ein Punkt zeigt ein
     offenes Fenster. Dazu Akku und Verbrauch, PV, Warnung, Wetter, „Alles aus“, „Rollos runter“ und „Gute Nacht“.
+  - *Tagesrückblick*, 3D-Haus: „Rückblick“ neben „Gute Nacht“ blendet auf der Übersicht eine Leiste am Haus ein.
+    Mit dem Regler (5-Minuten-Schritte) oder per Abspielen (ein Tag in knapp 30 Sekunden) zeigt das Haus den Tag von 0 bis 24 Uhr: Sonnenstand
+    und Wetter, Licht je Raum, Rollos, Autos, Temperaturen, PV, Akku und Verbrauch von damals. Unter der Stromkurve stehen Spuren für Licht,
+    Rollos und Autos; zwei Tasten springen zur vorigen und nächsten Änderung, daneben steht, was sich geändert hat. Die Pfeile am Tag blättern
+    bis zu 7 Tage zurück, soweit Home Assistant den Verlauf aufhebt (normal 10 Tage). Ein Auto fährt nur weg, wenn ihm im Hauspaket ein
+    Gerät für die Anwesenheit zugeordnet ist. Schalten ist im Rückblick gesperrt; Schließen, eine andere Seite oder 5 Minuten ohne Bedienung
+    führen zurück zu jetzt. Warnungen, Personen, Hausmodus und alles unter dem Haus gelten weiter für jetzt.
   - *Räume unter dem 3D-Haus*: beim Scrollen folgen die Etagen des Hauspakets nebeneinander, je Etage das 3D-Bild (beleuchtete Räume leuchten)
     und die Liste ihrer Räume mit Temperatur und Zeichen für offene Fenster, Türen und Tore. Symbol antippen schaltet das Licht, die Zeile öffnet
     den Raum, die Lampe oben rechts schaltet die Etage aus. Was das Paket nicht zeigt (z. B. Außen), steht darunter als Schilder. Am Handy ist
