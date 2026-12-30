@@ -2051,6 +2051,11 @@ def design_je_geraet():
     paket = "window.__api.hpId = '0123456789ab'; window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: { id: '0123456789ab', autos: {}, raeume: { wohnen: 'wohnzimmer' } } } })"
     pg.evaluate(paket); pg.wait_for_timeout(500)
     check("DZ: ohne Wahl gilt mit Hauspaket 3D-Haus", design() == "haus3d" and merker() == "haus3d" and pg.locator(f"{P} .dzwk.on").get_attribute("data-v") == "haus3d")
+    # Erst die Übersicht (Stile des Hausbilds bleiben in der Seite), dann die Auswahl: Kacheln stehen in ihrer Karte über den Reglern
+    pg.evaluate(f"{PP}._go('')"); pg.wait_for_timeout(300); pg.evaluate(f"{PP}._go('einstellungen/design')"); pg.wait_for_timeout(400)
+    check("DZ: Auswahl steht nach der Übersicht in der Karte über den Reglern", pg.evaluate(f"""(() => {{ const w = {R}.querySelector('.dzwk').parentElement, k = [...w.children].map((e) => e.getBoundingClientRect()),
+          c = w.parentElement.getBoundingClientRect(), u = w.nextElementSibling.getBoundingClientRect();
+        return !!{R}.querySelector('style[data-css=buehne]') && k.length === 3 && k.every((r) => r.height > 80 && r.height < 200 && r.top > c.top && r.left >= c.left && r.right <= c.right && r.bottom <= u.top); }})()"""))
     pg.locator(f"{P} .dzwk[data-v=bisher]").click(); pg.wait_for_timeout(400)
     check("DZ: bisheriges Design bleibt wählbar und gemerkt", ws("client_set")[-1]["cfg"] == {"design": "bisher"} and design() == "" and merker() == "bisher"
           and pg.locator(f"{P} style[data-css=design]").count() == 0)
