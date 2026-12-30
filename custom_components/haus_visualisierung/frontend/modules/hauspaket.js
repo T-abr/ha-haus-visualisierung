@@ -1,11 +1,12 @@
 /* Haus Visualisierung – Hauspaket fürs Design „3D-Haus“ (Backend: hauspaket.py, Aufbau der ZIP: docs/hauspaket.md).
  * Laden: paketLaden holt die Beschreibung (Etagen, Räume, Ansichten), paketBild einzelne Bilder als Blob-Adresse; beides
  * per fetchWithAuth, die Bilder gibt es nur für angemeldete Benutzer. raumBereich ordnet Räume im Paket den Bereichen zu.
- * Einstellungen → Haus → Hauspaket: hochladen, entfernen, Räume, Rollos und Autos zuordnen, Vorschau je Etage. */
+ * Einstellungen → Haus → Hauspaket: hochladen, entfernen, Räume, Rollos und Autos zuordnen, Jahreszeiten, Vorschau je Etage. */
 
 import { DOMAIN } from "./version.js";
 import { esc, icon } from "./grundlagen.js";
 import { defCss, useCss } from "./stile.js";
+import { JAHR, WEIHNACHT, tagLesen, tagText } from "./jahreszeit.js";
 
 const URL_PAKET = `/api/${DOMAIN}/hauspaket`, URL_UPLOAD = `/api/${DOMAIN}/hauspaket_upload`;
 const MAX_MB = 100;
@@ -126,6 +127,38 @@ function rollosHTML(h, D, haus) {
     ${l.map((r) => `<div class="srow"><span class="lbl">${esc(r.name)}</span><select class="inp" data-hp="rollo" data-rollo="${esc(r.id)}" aria-label="Rollo ${esc(r.name)}"><option value="">Rollos des Raums</option>${[...new Set([...ids, ...(Z[r.id] ? [Z[r.id]] : [])])].map((e) => `<option value="${esc(e)}" ${Z[r.id] === e ? "selected" : ""}>${esc(h.states[e] ? h.states[e].attributes.friendly_name || e : e)}</option>`).join("")}</select></div>`).join("")}`;
 }
 
+/** Jahreszeiten und Weihnachtsbeleuchtung, soweit das Paket Bilder dafür hat */
+function jahrHTML(h, D, haus) {
+  const l = Object.values(haus.aussen || {}), J = { ...JAHR, ...(D.hauspaket || {}).jahr }, W = { ...WEIHNACHT, ...(D.hauspaket || {}).weihnacht };
+  const tag = (teil, k, wert, lbl, ph = "TT.MM.") => `<input class="inp" size="8" data-hp="jahr" data-teil="${teil}" data-k="${k}" value="${esc(tagText(wert))}" placeholder="${ph}" aria-label="${lbl}">`;
+  const haken = (teil, an, lbl) => `<label class="srow"><span class="lbl">${lbl}</span><input type="checkbox" data-hp="jahr" data-teil="${teil}" data-k="an" ${an ? "checked" : ""}></label>`;
+  let out = "";
+  if (l.some((a) => a.jahr)) {
+    out += `<div class="fl-title">Jahreszeiten</div>${haken("jahr", J.an, "Herbst und Winter am Haus zeigen")}${J.an ? `
+      <div class="srow"><span class="lbl">Herbstlaub ab</span>${tag("jahr", "herbst", J.herbst, "Herbstlaub ab")}</div>
+      <div class="srow"><span class="lbl">Kahle Bäume von / bis</span>${tag("jahr", "winter", J.winter, "Kahle Bäume von")}${tag("jahr", "ende", J.ende, "Kahle Bäume bis")}</div>` : ""}`;
+  }
+  if (l.some((a) => a.weihnacht)) {
+    const ids = Object.keys(h.states).filter((e) => /^(switch|light|input_boolean|group|binary_sensor)\./.test(e)).sort();
+    out += `<div class="fl-title">Weihnachtsbeleuchtung</div>${haken("weihnacht", W.an, "Weihnachtsbeleuchtung zeigen")}${W.an ? `
+      <p class="hint">Ohne Schalter leuchtet sie im Zeitraum, sobald es dämmert. Mit Schalter gilt nur noch, ob er an ist. Geschaltet wird hier nichts.</p>
+      <datalist id="dl-hpkette">${ids.map((e) => `<option value="${esc(e)}">${esc(h.states[e].attributes.friendly_name || e)}</option>`).join("")}</datalist>
+      <div class="srow"><span class="lbl">Schalter</span><input class="inp" list="dl-hpkette" data-hp="jahr" data-teil="weihnacht" data-k="schalter" value="${esc(W.schalter)}" placeholder="ohne (switch.…)" aria-label="Schalter der Weihnachtsbeleuchtung"></div>
+      ${W.schalter ? "" : `<div class="srow"><span class="lbl">Zeitraum von / bis</span>${tag("weihnacht", "von", W.von, "Beleuchtung von", "1. Advent")}${tag("weihnacht", "bis", W.bis, "Beleuchtung bis")}</div>`}` : ""}`;
+  }
+  return out;
+}
+/** Eine Angabe daraus in den Entwurf übernehmen; was dem Üblichen entspricht, wird nicht gespeichert. false = Datum unverständlich */
+function setzeJahr(H, t) {
+  const { teil, k } = t.dataset, std = teil === "jahr" ? JAHR : WEIHNACHT, text = t.value.trim();
+  const wert = k === "an" ? t.checked : k === "schalter" ? text : text ? tagLesen(text) : std[k];
+  if (wert === null) return false;
+  const neu = { ...H[teil], [k]: wert };
+  if (wert === std[k]) delete neu[k];
+  if (Object.keys(neu).length) H[teil] = neu; else delete H[teil];
+  return true;
+}
+
 const areasOf = (h) => Object.values((h && h.areas) || {}).map((a) => ({ id: a.area_id, name: a.name || a.area_id })).sort((a, b) => a.name.localeCompare(b.name, "de"));
 
 function hauspaketHTML(p, D) {
@@ -145,7 +178,7 @@ function hauspaketHTML(p, D) {
     rest = `<div class="ftabs" role="group" aria-label="Etage">${haus.etagen.map((e) => `<button class="ftab${e.id === et.id ? " active" : ""}" data-hp="etage" data-v="${esc(e.id)}" aria-pressed="${e.id === et.id}">${esc(e.name)}</button>`).join("")}</div>
       <div class="hpvor"><div class="hpb"><img alt="${esc(et.name)}" data-hpimg="${esc(bildZu(et.bilder))}" style="aspect-ratio:${et.w}/${et.h}">${et.raeume.map(licht).join("")}</div>${et.raeume.map(schild).join("")}</div>
       <p class="hint">Tippen auf einen Raum zeigt sein Licht in der Vorschau, geschaltet wird nichts. Ein Bereich darf zu mehreren Räumen gehören, z. B. das Treppenhaus auf jeder Etage.</p>
-      ${et.raeume.map(wahl).join("")}${rollosHTML(p._hass, D, haus)}${autosHTML(p._hass, D, haus)}`;
+      ${et.raeume.map(wahl).join("")}${rollosHTML(p._hass, D, haus)}${autosHTML(p._hass, D, haus)}${jahrHTML(p._hass, D, haus)}`;
   }
   return `<div class="set glass"><h2>${icon("mdi:home-export-outline")}Hauspaket</h2>
     <p class="hint">Bilder und Positionen deines Hauses für das Design „3D-Haus“, als eine ZIP-Datei. Das Paket bleibt in deinem Home Assistant und ist nur für angemeldete Benutzer abrufbar.</p>
@@ -168,7 +201,7 @@ async function sende(p, datei) {
 async function eigenesPaket(p, zip, raeume) {
   const res = await sende(p, zip), alt = (p._draft || {}).hauspaket || {};
   if (!p._draft) return "";
-  p._draft.hauspaket = { id: res.id, raeume: { ...raeume }, autos: alt.autos || {}, rollos: alt.rollos || {} };
+  p._draft.hauspaket = { ...alt, id: res.id, raeume: { ...raeume }, autos: alt.autos || {}, rollos: alt.rollos || {} };
   S.etage = ""; S.an.clear();
   return res.id;
 }
@@ -180,7 +213,7 @@ async function hochladen(p, el, datei) {
     const res = await sende(p, datei);
     // Einstellungen inzwischen verlassen: nichts übernehmen, das Paket räumt das Backend wieder ab
     if (!p._draft) return;
-    p._draft.hauspaket = { id: res.id, raeume: ordneZu(res.haus, areasOf(p._hass), (p._draft.hauspaket || {}).raeume), autos: (p._draft.hauspaket || {}).autos || {}, rollos: (p._draft.hauspaket || {}).rollos || {} };
+    p._draft.hauspaket = { ...p._draft.hauspaket, id: res.id, raeume: ordneZu(res.haus, areasOf(p._hass), (p._draft.hauspaket || {}).raeume), autos: (p._draft.hauspaket || {}).autos || {}, rollos: (p._draft.hauspaket || {}).rollos || {} };
     S.etage = ""; S.an.clear();
     p._toast("Paket geprüft. Zuordnung ansehen, dann speichern.");
     p._rerenderSettings();
@@ -206,6 +239,10 @@ function mountHauspaket(el, p) {
     if (art === "raum" && p._draft) {
       const R = p._draft.hauspaket.raeume;
       if (t.value) R[t.dataset.raum] = t.value; else delete R[t.dataset.raum];
+      p._rerenderSettings();
+    }
+    if (art === "jahr" && p._draft) {
+      if (!setzeJahr(p._draft.hauspaket, t)) p._toast("Datum bitte als Tag.Monat. angeben, z. B. 1.10.");
       p._rerenderSettings();
     }
     if (art === "rollo" && p._draft) {

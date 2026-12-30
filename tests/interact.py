@@ -2006,6 +2006,17 @@ def design_je_geraet():
     check("HP: Zuordnung von Hand", pg.evaluate(f"{D}.raeume.lager") == "hauswirtschaftsraum" and pg.locator(f"{P} .hpr.leer").count() == 0)
     pg.locator(f"{P} [data-hp=rollo][data-rollo=wohnen]").select_option("cover.wohnzimmer_fenster"); pg.wait_for_timeout(300)
     check("HP: Rollo eines Fensters wählen", pg.evaluate(f"{D}.rollos") == {"wohnen": "cover.wohnzimmer_fenster"})
+    # Jahreszeiten: Abschnitt nur, wenn das Paket Bilder dafür hat; gespeichert wird nur, was vom Üblichen abweicht
+    ohne = pg.locator(f"{P} [data-hp=jahr]").count()
+    pg.evaluate("""async () => { const { paketHaus } = await import('/modules/hauspaket.js'), p = document.querySelector('haus-visualisierung-panel'), w = paketHaus(p._draft).aussen.wand;
+        w.jahr = { herbst: { tag: 'haus-tag.png' } }; w.weihnacht = { bilder: { abend: 'effekt.png' }, x: 0, y: 0, w: 400, h: 200 }; p._rerenderSettings(); }"""); pg.wait_for_timeout(300)
+    feld = lambda teil, k: pg.locator(f"{P} [data-hp=jahr][data-teil={teil}][data-k={k}]")
+    def setze(teil, k, v): feld(teil, k).fill(v); feld(teil, k).press("Tab"); pg.wait_for_timeout(200)
+    check("HP: Jahreszeiten: übliche Tage stehen da", ohne == 0 and [feld("jahr", k).input_value() for k in ("herbst", "winter", "ende")] == ["1.10.", "21.11.", "20.3."] and feld("weihnacht", "bis").input_value() == "6.1.")
+    setze("jahr", "herbst", "25.9."); setze("jahr", "ende", "31.2."); setze("weihnacht", "schalter", "switch.lichterkette")
+    check("HP: Jahreszeiten: Tag und Schalter übernommen, falsches Datum nicht", pg.evaluate(f"[{D}.jahr, {D}.weihnacht]") == [{"herbst": "09-25"}, {"schalter": "switch.lichterkette"}] and feld("weihnacht", "bis").count() == 0)
+    setze("jahr", "herbst", ""); setze("weihnacht", "schalter", "")
+    check("HP: Jahreszeiten: leer = wieder das Übliche", pg.evaluate(f"!{D}.jahr && !{D}.weihnacht"))
     pg.locator(f"{P} .hpr[data-raum=wohnen]").click(); pg.wait_for_timeout(600)
     check("HP: Vorschau zeigt Etage und Licht des Raums", pg.evaluate(f"[...{R}.querySelectorAll('.hpvor img[src]')].map(i => i.naturalWidth > 0)") == [True, True]
           and css(".hpvor img[data-licht=wohnen]", "opacity") == "1")
@@ -2792,6 +2803,25 @@ def design_alltagsseiten():
     for wetter, hoehe in (("sunny", 30), ("rainy", 30), ("sunny", -20)):
         lage(wetter, hoehe); zeiten.append(bild(".grund"))
     check(f"DN: Automationen: Haus folgt Tageszeit und Wetter {zeiten}", zeiten == ["haus-tag.png", "haus-tag-regen.png", "haus-nacht.png"])
+    # Jahreszeit und Weihnachtsbeleuchtung: Tage so gesetzt, dass heute immer Winter ist
+    pg.evaluate("""async () => { const { paketHaus } = await import('/modules/hauspaket.js'), p = window.__panel, w = paketHaus(p._layout).aussen.wand;
+        w.jahr = { winter: { tag: 'haus-winter-tag.png', nacht_schnee: 'haus-winter-nacht-schnee.png' } }; w.weihnacht = { bilder: { abend: 'effekt.png' }, x: 100, y: 100, w: 400, h: 200 };
+        window.__api.layoutCb({ layout: { ...p._layout, hauspaket: { ...p._layout.hauspaket, jahr: { winter: '01-01', ende: '12-31' }, weihnacht: { von: '01-01', bis: '12-31' } } } }); }"""); pg.wait_for_timeout(400)
+    kette = lambda: pg.evaluate("Number(window.__panel.shadowRoot.querySelector('.dnh .weihnacht').style.opacity)")
+    zeiten = []
+    for wetter, hoehe in (("sunny", 30), ("rainy", 30), ("sunny", -20), ("snowy", -20)):
+        lage(wetter, hoehe); zeiten.append((bild(".grund"), kette()))
+    check(f"DN: Winter: eigene Bilder, sonst die bisherigen; Beleuchtung bei Dunkelheit {zeiten}",
+          zeiten == [("haus-winter-tag.png", 0), ("haus-winter-tag.png", 0), ("haus-nacht.png", 1), ("haus-winter-nacht-schnee.png", 1)])
+    pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: { ...window.__panel._layout.hauspaket, weihnacht: { von: '01-01', bis: '12-31', schalter: 'automation.wecker' } } } })"); pg.wait_for_timeout(300)
+    an = kette(); lage("sunny", 30); an_tag = kette()
+    pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: { ...window.__panel._layout.hauspaket, weihnacht: { schalter: 'switch.gibt_es_nicht' } } } })"); pg.wait_for_timeout(300)
+    check(f"DN: Beleuchtung folgt dem Schalter {an, an_tag, kette()}", an == 1 and an_tag == 0.6 and kette() == 0)
+    tage = pg.evaluate("""async () => { const J = await import('/modules/jahreszeit.js'), d = (t) => new Date(`${t}T12:00`), h = { states: {} };
+        return [["2026-09-30", "2026-10-01", "2026-11-20", "2026-11-21", "2027-03-20", "2027-03-21"].map((t) => J.jahreszeit({}, d(t))), [2022, 2023, 2026].map(J.advent),
+          ["2026-11-28", "2026-11-29", "2027-01-06", "2027-01-07"].map((t) => J.weihnachtAn(h, {}, "nacht", d(t))),
+          J.grundBild({ jahr: { herbst: { tag: "h" }, winter: { tag_schnee: "w" } } }, "herbst", "tag_schnee"), ["1.10.", "29.2.", "31.4", "x"].map(J.tagLesen)]; }""")
+    check(f"DN: Jahreszeiten: feste Tage, 1. Advent, Schnee im Herbst {tage}", tage == [["", "herbst", "herbst", "winter", "winter", ""], ["11-27", "12-03", "11-29"], [False, True, True, False], "w", ["10-01", "02-29", None, None]])
     pg.locator(f"{P} .dnauz label").first.click(); pg.wait_for_timeout(300)
     check("DN: Automationen: Schalter wirkt", pg.evaluate("window.__api.hass.states['automation.wecker'].state") == "off" and da(".dnauz.aus") == 1)
 

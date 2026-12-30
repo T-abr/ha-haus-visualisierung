@@ -3,10 +3,11 @@
  * Das Grundbild richtet sich nach dem Sonnenstand (Tag, Morgen, Abend, Nacht) und außen nach dem Wetter (bedeckt, Regen, Schnee), soweit
  * das Paket solche Bilder hat; dann fallen auch Regen und Schnee, dazu Nebel und Blitze (wetterlage, .dzw). Geladen wird nur, was zu sehen ist: das Licht eines
  * Raums erst, wenn dort eine Lampe brennt. Dazu das Licht je Raum als ein Wert (raumLicht, setzeRaumLicht) für die
- * Lichtsäulen beider neuen Designs. */
+ * Lichtsäulen beider neuen Designs. Herbst, Winter und Weihnachtsbeleuchtung: jahreszeit.js. */
 
 import { esc, icon, isOn, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { bildZu, paketBild, paketBildDa, paketHaus, paketId, raumBereich } from "./hauspaket.js";
+import { grundBild, jahreszeit, weihnachtAn, weihnachtWatch } from "./jahreszeit.js";
 import { lichtRest, rolloEbenen, rolloTippHTML, rolloWatch, updateRollos } from "./rollos.js";
 import { homeLoc, sunPos, weatherIdOf } from "./wetter.js";
 import { tonnenDraussen } from "./termine.js";
@@ -174,7 +175,7 @@ function buehneHTML(p, key, o = {}) {
     ${(a.tonnen || []).map((x) => ebene("auto tonne weg", x.ebene, x.art)).join("")}
     ${o.tonnen && (a.tonnen || []).length ? '<i data-u="dzton" data-neu="termine takt" hidden></i>' : ""}${a.effekt ? ebene("licht effekt", a.effekt, "effekt") : ""}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
-    ${rolloEbenen(p, a)}${mitWetter(a) ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
+    ${rolloEbenen(p, a)}${a.weihnacht ? ebene("licht weihnacht", a.weihnacht, "weihnacht") : ""}${mitWetter(a) ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
 
 /** Lage der Ansicht: { zeit, bild (Schlüssel im Paket, z. B. „tag_regen“), ebenen (Regen, Schnee … darüber) } */
@@ -240,7 +241,7 @@ const staerke = (pct, zeit) => (pct <= 0 ? 0 : (0.4 + (0.6 * pct) / 100) * (zeit
 function buehneWatch(el, p) {
   const a = ansicht(p._layout, el.dataset.ansicht), wetter = a && mitWetter(a) ? weatherIdOf(p._hass, p._layout) : "";
   const ids = [...el.querySelectorAll("[data-bereich]")].flatMap((i) => (p._model.areas.get(i.dataset.bereich) || { lights: [] }).lights);
-  return ["sun.sun", ...(wetter ? [wetter] : []), ...new Set([...ids, ...rolloWatch(p, a)]), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
+  return ["sun.sun", ...(wetter ? [wetter] : []), ...(a && a.weihnacht ? weihnachtWatch(p._layout) : []), ...new Set([...ids, ...rolloWatch(p, a)]), ...(el.querySelector("[data-auto],.auto") ? autoWatch(p) : [])];
 }
 /** h und wann: Zustände und Zeitpunkt der Zeitreise am Grundriss; im Tagesrückblick der Übersicht stecken beide in p (design-tag.js) */
 function updateBuehne(el, p, h = p._hass, wann = p._damals ? p._damals.wann : null) {
@@ -249,7 +250,13 @@ function updateBuehne(el, p, h = p._hass, wann = p._damals ? p._damals.wann : nu
   const { zeit, bild, ebenen } = bildLage(p, a, h, wann);
   el.dataset.zeit = zeit;
   if ((el.dataset.wetter || "") !== ebenen) el.dataset.wetter = ebenen;
-  setzeBild(p, el.querySelector(".grund"), bildZu(a.bilder, bild));
+  setzeBild(p, el.querySelector(".grund"), grundBild(a, jahreszeit(p._layout, wann), bild) || bildZu(a.bilder, bild));
+  const kette = a.weihnacht && el.querySelector(".weihnacht");
+  if (kette) {
+    const an = weihnachtAn(h, p._layout, zeit, wann);
+    if (an) setzeBild(p, kette, bildZu(a.weihnacht.bilder, bild));
+    kette.style.opacity = an ? (zeit === "tag" || zeit === "morgen" ? 0.6 : 1) : 0;
+  }
   el.querySelectorAll(".licht[data-bereich]").forEach((img) => {
     const area = p._model.areas.get(img.dataset.bereich), r = a.raeume.find((x) => x.id === img.dataset.id);
     const s = area && r ? staerke(raumLicht(h, area).pct, zeit) * lichtRest(p, a, r.id) : 0;
