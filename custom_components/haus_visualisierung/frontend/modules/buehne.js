@@ -8,7 +8,7 @@
 import { esc, icon, isOn, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { bildZu, paketBild, paketBildDa, paketHaus, paketId, raumBereich } from "./hauspaket.js";
 import { grundBild, jahreszeit, weihnachtAn, weihnachtWatch } from "./jahreszeit.js";
-import { lichtRest, rolloEbenen, rolloTippHTML, rolloWatch, updateRollos } from "./rollos.js";
+import { lichtAufRollos, lichtRest, rolloEbenen, rolloTippHTML, rolloWatch, updateRollos } from "./rollos.js";
 import { homeLoc, sunPos, weatherIdOf } from "./wetter.js";
 import { tonnenDraussen } from "./termine.js";
 import { ALARMS } from "./warnungen.js";
@@ -174,7 +174,7 @@ function buehneHTML(p, key, o = {}) {
   return `<div class="dzst"${o.ohneBindung ? "" : ' data-u="dzst"'} data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
     ${o.tonnen && (a.tonnen || []).length ? '<i data-u="dzton" data-neu="termine takt" hidden></i>' : ""}${a.effekt ? ebene("licht effekt", a.effekt, "effekt") : ""}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
-    ${rolloEbenen(p, a)}${a.weihnacht ? ebene("licht weihnacht", a.weihnacht, "weihnacht") : ""}
+    ${a.weihnacht ? ebene("licht weihnacht", a.weihnacht, "weihnacht") : ""}${rolloEbenen(p, a)}
     ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
     ${(a.tonnen || []).map((x) => ebene("auto tonne weg", x.ebene, x.art)).join("")}
     ${mitWetter(a) ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
@@ -256,8 +256,10 @@ function updateBuehne(el, p, h = p._hass, wann = p._damals ? p._damals.wann : nu
   const kette = a.weihnacht && el.querySelector(".weihnacht");
   if (kette) {
     const an = weihnachtAn(h, p._layout, zeit, wann);
-    if (an) setzeBild(p, kette, bildZu(a.weihnacht.bilder, bild));
-    kette.style.opacity = an ? (zeit === "tag" || zeit === "morgen" ? 0.6 : 1) : 0;
+    const name = an ? bildZu(a.weihnacht.bilder, bild) : "", s = an ? (zeit === "tag" || zeit === "morgen" ? 0.6 : 1) : 0;
+    if (an) setzeBild(p, kette, name);
+    kette.style.opacity = s;
+    lichtAufRollos(el, p, a, name, s);
   }
   el.querySelectorAll(".licht[data-bereich]").forEach((img) => {
     const area = p._model.areas.get(img.dataset.bereich), r = a.raeume.find((x) => x.id === img.dataset.id);

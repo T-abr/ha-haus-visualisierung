@@ -2478,6 +2478,14 @@ def design_rollos():
     s.locator(".k.halt").click(); pg.wait_for_timeout(200); c = calls()[-1]
     check("DR: Stopp gilt für die Rollos des Raums", c[1] == "stop_cover" and sorted(c[2]["entity_id"]) == ["cover.wohnzimmer_fenster", "cover.wohnzimmer_terrassentur"])
     setz("cover.wohnzimmer_fenster", "open", 60)
+    # Weihnachtsbeleuchtung: Rollos liegen über der Lichtebene (sonst scheint das offene Fenster durch) und tragen eigenes Licht
+    pg.evaluate("""async () => { const { paketHaus } = await import('/modules/hauspaket.js'), p = window.__panel, H = paketHaus(p._layout);
+        H.aussen[p.shadowRoot.querySelector('.dzh .dzst').dataset.ansicht].weihnacht = { bilder: { abend: 'effekt.png' }, x: 0, y: 0, w: 1280, h: 800 };
+        window.__api.layoutCb({ layout: { ...p._layout, hauspaket: { ...p._layout.hauspaket, weihnacht: { von: '01-01', bis: '12-31' } } } });
+        window.__api.set('sun.sun', 'below_horizon', { elevation: -20, azimuth: 300 }); }"""); pg.wait_for_timeout(600)
+    w = pg.evaluate(f"""(() => {{ const st = {R}.querySelector('.dzh .dzst'), k = [...st.children], c = st.querySelector('[data-rollo=schlafen] canvas'), i = c.parentElement.firstElementChild;
+        return {{ oben: k.findIndex((x) => x.matches('.dzro')) > k.findIndex((x) => x.matches('.weihnacht')), an: c.style.opacity, gemalt: !!c._name && c.width !== 300, clip: c.style.clipPath === i.style.clipPath && c.style.clipPath !== '' }}; }})()""")
+    check(f"DR: Rollos bleiben bei Weihnachtsbeleuchtung zu sehen {w}", w == {"oben": True, "an": "1", "gemalt": True, "clip": True})
     s.locator(".k").nth(1).click(); pg.wait_for_timeout(200)
     check("DR: Runter am Schild schließt den Raum", calls()[-1][1] == "close_cover" and len(calls()[-1][2]["entity_id"]) == 2)
     setz("cover.schlafzimmer_rollo", "closed", 0)
