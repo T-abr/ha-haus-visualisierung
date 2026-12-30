@@ -2,6 +2,35 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 6.2.0-beta.1 – 2026-12-30
+
+### Neu
+- Hausbaukasten: Der Schritt „Bilder“ rechnet das eigene Haus jetzt auch am Morgen, bei bedecktem Himmel, im Regen (nasser Boden
+  mit Pfützen) und im Schnee, dazu die vier Mülltonnen vor der Abfuhr. Beides ist eingeschaltet und lässt sich abschalten; die Außenbilder dauern
+  mit Wetter etwa viermal so lange. Für ein vorhandenes Paket aus dem Baukasten die Bilder einmal neu rechnen und übernehmen.
+- Hausbaukasten: Das Ergebnis lässt sich vor dem Übernehmen je Tageszeit und Wetter und mit Mülltonnen ansehen.
+- 3D-Haus: Jahreszeiten am Haus, wenn das Hauspaket Bilder dafür hat: Herbstlaub vom 1. Oktober bis 20. November, kahle Bäume bis
+  20. März, dazu Weihnachtsbeleuchtung vom 1. Advent bis 6. Januar bei Dunkelheit. Die Tage sind einstellbar; mit gewähltem Schalter
+  zeigt das Bild, ob die echte Beleuchtung an ist (Einstellungen → Haus → Hauspaket).
+- Saugroboter: „Immer still beim Saugen“ (Einstellungen → Saugroboter). Gewählte Räume, z. B. das Treppenhaus, melden Bewegung
+  während jeder Fahrt und im Nachlauf nur still ins Alarmbuch, egal in welchem Raum der Sauger gerade ist.
+- 3D-Haus: Tagesrückblick auf der Übersicht. „Rückblick“ blendet am Haus eine Leiste ein; mit dem Regler oder per Abspielen
+  zeigt das Haus Licht, Rollos, Autos, Wetter, Sonnenstand und Strom zu jeder Uhrzeit, tageweise bis zu 7 Tage zurück. Tasten
+  springen zur vorigen und nächsten Änderung. Die Daten kommen aus dem Verlauf von Home Assistant, ein neues Hauspaket ist nicht nötig.
+
+### Behoben
+- Hausbaukasten: Stehen zwei Autos nah beieinander, übermalt das eine nicht mehr den Schatten des anderen. Das hintere Auto liegt jetzt
+  immer hinter dem vorderen.
+- Saugroboter: Meldet der Sauger seinen aktuellen Raum, blieben nur dieser Raum und seine direkten Nachbarn still. Bewegung
+  im Raum der Station oder auf dem Weg dorthin (z. B. Treppenhaus) löste dann trotzdem einen Alarm aus. Beides ist jetzt
+  bis zum Ende der Fahrt und im Nachlauf still.
+
+### Tests
+- Bedienprüfung „hausbau“: Wetterbilder, Mülltonnen, Schalter und Schatten übereinanderliegender Ebenen.
+- Hauspaket: Bilder für Herbst, Winter und Weihnachtsbeleuchtung, feste Tage, 1. Advent und Schalter.
+- Fest stille Räume: Speichern, Wirkung nur während der Fahrt, Auswahl in den Einstellungen.
+- Weg zur Station über mehrere Räume bei gemeldetem Raum.
+
 ## 6.1.0 – 2026-12-30
 
 ### Neu
