@@ -1,4 +1,4 @@
-# Haus Visualisierung 6.0.0
+# Haus Visualisierung 6.1.0
 
 **Dein Haus als eigenes Panel für Home Assistant: von außen, von innen und in Echtzeit.**
 Räume, Licht, Rollos, Klima, Energie, Sicherheit und Alarme in einem eigenen Design, am Computer, am Handy und an der
