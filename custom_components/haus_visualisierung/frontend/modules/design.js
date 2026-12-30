@@ -129,7 +129,7 @@ ${N} .mtile{border-radius:20px}
 
 /* ---------- Einstellungen: Abschnitt „Design“ (Darstellung) ---------- */
 const STIL = defCss("design-wahl", `
-.dzw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+.dzwahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
 .dzwk{display:flex;flex-direction:column;gap:9px;padding:9px 9px 11px;border-radius:18px;background:var(--hv-surface);border:2px solid transparent;font-size:14px;font-weight:600;text-align:left}
 .dzwk.on{border-color:var(--hv-accent)}
 .dzwk i{position:relative;display:block;height:84px;border-radius:12px;overflow:hidden}
@@ -147,7 +147,7 @@ function designHTML(p) {
   const wahl = designWahl(p), w = wahl || designOf(p) || "bisher", ohne = w === "haus3d" && !paketDa(p._layout);
   return `<div class="set glass"><h2>${icon("mdi:palette-swatch-outline")}Design ${instant("sofort, ohne Speichern")}</h2>
     <p class="hint">Gilt nur für dieses Gerät. Ohne eigene Wahl zeigt es „3D-Haus“, sobald ein Hauspaket hochgeladen ist, sonst „Dunkel“ (Echo Show immer „Dunkel“). Übersicht, Licht, Klima, Energie und Sicherheit sind neu aufgebaut, die bisherigen Karten stehen darunter. Alle übrigen Seiten behalten ihren Aufbau im neuen Aussehen. Andere Geräte stellst du unter Geräte &amp; Displays → Verbundene Geräte um.</p>
-    <div class="dzw" role="group" aria-label="Design auf diesem Gerät">${DESIGNS.map(([k, t, i]) => `<button class="dzwk${w === k ? " on" : ""}" data-act="s-cl-design" data-v="${k}" aria-pressed="${w === k}"><i class="d-${k}"></i><span>${icon(i)}${esc(t)}</span></button>`).join("")}</div>
+    <div class="dzwahl" role="group" aria-label="Design auf diesem Gerät">${DESIGNS.map(([k, t, i]) => `<button class="dzwk${w === k ? " on" : ""}" data-act="s-cl-design" data-v="${k}" aria-pressed="${w === k}"><i class="d-${k}"></i><span>${icon(i)}${esc(t)}</span></button>`).join("")}</div>
     ${ohne ? `<div class="srow"><span class="lbl">Noch kein Hauspaket<small class="st">Bis dahin zeigt dieses Gerät „Dunkel“.</small></span><button class="pbtn" data-act="go" data-to="einstellungen/hauspaket">${icon("mdi:upload")}Hauspaket hochladen</button></div>` : ""}
     ${wahl ? `<div class="srow"><span class="lbl">Für dieses Gerät gewählt<small class="st">${esc(DESIGN_TXT[wahl])}</small></span><button class="pbtn" data-act="s-cl-design" data-v="">${icon("mdi:restore")}Standard verwenden</button></div>` : ""}
     <div class="fl-title">Neue Regler zum Ausprobieren (schaltet nichts)</div>
