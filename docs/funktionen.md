@@ -202,7 +202,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   und Knöpfen Start/Pause/Station; „Räume saugen“ wählt Räume über `vacuum.clean_area` (Zuordnung Karte ↔ Bereiche im
   HA-Dialog des Saugers). Solange er fährt, melden die **Bewegungsmelder** der gerade gereinigten Räume nur still ins
   Alarmbuch (kein Push, keine Eskalation), dazu die Räume, die über eine Tür im Grundriss direkt angrenzen, der Raum
-  der Station mit dem Weg dorthin durch die Türen und eine Nachlaufzeit nach dem Andocken; weitere Nachbarn lassen sich von Hand ergänzen. Meldet der Sauger keinen aktuellen
+  der Station mit dem Weg dorthin durch die Türen und eine Nachlaufzeit nach dem Andocken; weitere Nachbarn lassen sich von Hand ergänzen, und unter
+  „Immer still beim Saugen“ gewählte Räume (z. B. Treppenhaus) sind während jeder Fahrt still. Meldet der Sauger keinen aktuellen
   Raum (Roborock), gelten alle Räume des Auftrags bzw. der Karte. **Alarmanlage:** Wahlweise schaltet die Visu Alarmo
   beim Saugen von „Abwesend“/„Urlaub“ auf „Benutzerdefiniert“ (dort nur Türen und Fenster) und danach zurück.
   Außerdem: Warnungen bei Störung, Problem der Station und „steht herum“, „Saugen fertig“, Verbrauchsteile in der

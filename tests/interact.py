@@ -782,11 +782,13 @@ def saugroboter():
     check("SG: Abschnitt mit Tür aus dem Grundriss", sec.count() == 1 and "Türen im Grundriss: Flur – Küche" in sec.text_content())
     pg.locator(f'{P} select[data-sg-nb="a"]').select_option("kuche"); pg.locator(f'{P} select[data-sg-nb="b"]').select_option("bad")
     pg.locator(f"{P} [data-act=s-sg-nbadd]").click(); pg.wait_for_timeout(150)
+    pg.locator(f'{P} [data-act=s-sg-immer][data-area="flur"]').click(); pg.wait_for_timeout(150)
+    check("SG: fest stiller Raum gewählt", pg.locator(f'{P} [data-act=s-sg-immer][data-area="flur"]').get_attribute("aria-pressed") == "true")
     pg.locator(f'{P} input[data-set="sauger.alarmo"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} .set[data-sec="saugroboter"] [data-act=s-sg-mode][data-m="urlaub"]').click(); pg.wait_for_timeout(150)
     pg.locator(f'{P} [data-act=s-save]').click(); pg.wait_for_timeout(300)
     sg = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.sauger)")
-    check("SG: gespeichert", sg["nachbarn"] == {"kuche": ["bad"]} and sg["alarmo"] is True and sg["auto_modes"] == ["abwesend", "urlaub"])
+    check("SG: gespeichert", sg["nachbarn"] == {"kuche": ["bad"]} and sg["immer"] == ["flur"] and sg["alarmo"] is True and sg["auto_modes"] == ["abwesend", "urlaub"])
 
 @gruppe("klingel")
 def klingel_overlay():

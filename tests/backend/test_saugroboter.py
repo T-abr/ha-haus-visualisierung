@@ -39,9 +39,10 @@ def test_helpers() -> None:
 def test_store() -> None:
     s = sanitize({"sauger": {"still": False, "nachlauf": 99, "off": ["vacuum.a", "light.x"], "auto_modes": ["nacht", "urlaub"],
                              "auto_von": "8:00", "auto_bis": "17:30", "nachbarn": {"kuche": ["flur", "kuche", "X!"], "a": []},
-                             "auto_raeume": ["kuche", "Böse"]}})["sauger"]
+                             "auto_raeume": ["kuche", "Böse"], "immer": ["flur", "Böse"]}})["sauger"]
     assert s["still"] is False and s["nachlauf"] == 30 and s["off"] == ["vacuum.a"] and s["auto_modes"] == ["urlaub"]
     assert s["auto_von"] == "09:00" and s["auto_bis"] == "17:30" and s["nachbarn"] == {"kuche": ["flur"]}
+    assert s["immer"] == ["flur"]
     assert s["auto_raeume"] == ["kuche"] and s["tueren"] is True and s["alarmo"] is False
 
 
@@ -191,6 +192,29 @@ async def test_weg_zur_station_still(hass: HomeAssistant, hass_ws_client) -> Non
     assert f"presence:{treppe}" in monitor._still
     # Im Protokoll der Fahrt stehen weiter nur gesaugte Räume
     assert monitor.sauger.data["laufend"][VAC]["raeume"] == ["bad"]
+
+
+async def test_immer_still(hass: HomeAssistant, hass_ws_client) -> None:
+    """Fest gewählte Räume sind während jeder Fahrt still, auch ohne Tür zum Sauger; in der Station melden sie wie immer."""
+    ids = await _haus(hass)
+    monitor = await _setup(hass)
+    ws = await hass_ws_client(hass)
+    dr.async_get(hass).async_update_device(er.async_get(hass).async_get(VAC).device_id, area_id="kuche")
+    er.async_get(hass).async_update_entity_options(VAC, "vacuum", {"area_mapping": {"kuche": ["16"]}})
+    await _save(hass, ws, 1, {"sauger": {"immer": ["bad"], "nachlauf": 0}})
+    monitor.house.set_mode("abwesend", "Tobias")
+    await _tick(hass)
+    assert monitor.sauger.still() == []
+    hass.states.async_set(VAC, "cleaning", hass.states.get(VAC).attributes)
+    await hass.async_block_till_done()
+    assert set(monitor.sauger._bis) == {"kuche", "bad"}
+    monitor.sauger._bis.clear()
+    hass.states.async_set(VAC, "docked", hass.states.get(VAC).attributes)
+    await _tick(hass)
+    monitor.sauger._bis.clear()
+    hass.states.async_set(ids["bad"], "on", {"device_class": "motion", "friendly_name": "bad Bewegung"})
+    await _tick(hass)
+    assert f"presence:{ids['bad']}" in monitor.book.alarms and f"presence:{ids['bad']}" not in monitor._still
 
 
 async def test_meldungen_und_wartung(hass: HomeAssistant, hass_ws_client) -> None:

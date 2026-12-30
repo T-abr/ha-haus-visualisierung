@@ -5,7 +5,7 @@
 - Melder still (Layout ``sauger.still``): Solange ein Sauger unterwegs ist, kommen Meldungen der Regel „Bewegung bei
   Abwesenheit“ aus den Räumen, die er gerade reinigt, nur still ins Alarmbuch (kein Push, keine Eskalation), dazu die
   direkt angrenzenden Räume mit Tür (Türen im Grundriss bzw. ``sauger.nachbarn``), weil die Melder ihn durch die offene
-  Tür sehen. Nach dem Andocken gilt ``sauger.nachlauf`` Minuten weiter. Welche Räume: der aktuelle Raum, wenn der Sauger
+  Tür sehen, und die fest gewählten Räume ``sauger.immer`` (still während jeder Fahrt). Nach dem Andocken gilt ``sauger.nachlauf`` Minuten weiter. Welche Räume: der aktuelle Raum, wenn der Sauger
   ihn meldet (Sensor „aktueller Raum“), sonst die Räume der Reinigung (``clean_area`` aus der Visu) bzw. alle Räume
   seiner Karte, sonst seine Etage – jeweils mit dem Raum der Station und den Räumen auf dem Weg dorthin (kürzester Weg
   durch die Türen), denn beim Losfahren und auf der Rückfahrt fährt er dort durch, und der gemeldete Raum hinkt nach.
@@ -336,7 +336,7 @@ class Saugroboter:
                 station = self._area(eid)
                 fahrt = {*base, *([station] if station else [])}
                 durch = {a for b in base for a in weg(self._nachbarn, b, station)} if station else set()
-                for a in {*fahrt, *durch, *(n for b in fahrt for n in self._nachbarn.get(b, ()))}:
+                for a in {*fahrt, *durch, *(n for b in fahrt for n in self._nachbarn.get(b, ())), *(cfg.get("immer") or [])}:
                     self._bis[a] = now + nach
             for a in [a for a, t in self._bis.items() if t < now]:
                 self._bis.pop(a, None)
