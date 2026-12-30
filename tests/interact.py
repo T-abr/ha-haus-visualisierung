@@ -2807,6 +2807,8 @@ def design_alltagsseiten():
     pg.evaluate("""async () => { const { paketHaus } = await import('/modules/hauspaket.js'), p = window.__panel, w = paketHaus(p._layout).aussen.wand;
         w.jahr = { winter: { tag: 'haus-winter-tag.png', nacht_schnee: 'haus-winter-nacht-schnee.png' } }; w.weihnacht = { bilder: { abend: 'effekt.png' }, x: 100, y: 100, w: 400, h: 200 };
         window.__api.layoutCb({ layout: { ...p._layout, hauspaket: { ...p._layout.hauspaket, jahr: { winter: '01-01', ende: '12-31' }, weihnacht: { von: '01-01', bis: '12-31' } } } }); }"""); pg.wait_for_timeout(400)
+    check("DN: Autos und Tonnen liegen über dem Licht, sonst wirken sie durchsichtig", pg.evaluate("""() => { const l = [...window.__panel.shadowRoot.querySelector('.dnh .dzst').querySelectorAll(':scope > img')].map((i) => i.className),
+        autos = l.map((c, n) => (/^auto/.test(c) ? n : -1)).filter((n) => n >= 0), licht = l.map((c, n) => (/^licht/.test(c) ? n : -1)); return autos.length > 0 && Math.min(...autos) > Math.max(...licht) && Math.max(...licht) > 0; }"""))
     kette = lambda: pg.evaluate("Number(window.__panel.shadowRoot.querySelector('.dnh .weihnacht').style.opacity)")
     zeiten = []
     for wetter, hoehe in (("sunny", 30), ("rainy", 30), ("sunny", -20), ("snowy", -20)):
