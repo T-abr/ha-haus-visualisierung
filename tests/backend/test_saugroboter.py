@@ -6,7 +6,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.haus_visualisierung.const import DOMAIN
-from custom_components.haus_visualisierung.saugroboter import hours_left, neighbours, pretty
+from custom_components.haus_visualisierung.saugroboter import hours_left, neighbours, pretty, weg
 from custom_components.haus_visualisierung.store import sanitize
 from hilfen import aenderungen
 from test_push import _ent, _setup, _tick
@@ -25,6 +25,8 @@ def test_helpers() -> None:
     nb = neighbours(PLAN, {"bad": ["schlaf"]})
     assert nb["kuche"] == {"flur"} and nb["flur"] == {"kuche"} and nb["bad"] == {"schlaf"}
     assert neighbours(PLAN, {}, doors=False) == {}
+    kette = neighbours(None, {"a": ["b"], "b": ["c", "x"], "c": ["d"]})
+    assert weg(kette, "a", "d") == ["a", "b", "c", "d"] and weg(kette, "a", "a") == ["a"] and weg(kette, "a", "fremd") == []
     assert pretty("main_brush_jammed") == "Main brush jammed"
 
     class S:
@@ -162,6 +164,33 @@ async def test_besuchte_raeume(hass: HomeAssistant, hass_ws_client) -> None:
     hass.states.async_set(VAC, "docked", attrs)
     await _tick(hass)
     assert geraet()["besucht"] == []
+
+
+async def test_weg_zur_station_still(hass: HomeAssistant, hass_ws_client) -> None:
+    """Meldet der Sauger seinen Raum, bleiben auch die Station und die Räume auf dem Weg dorthin still (Treppenhaus)."""
+    await _haus(hass)
+    areas, reg = ar.async_get(hass), er.async_get(hass)
+    for name in ("Treppenhaus", "Diele", "Schlafzimmer"):
+        areas.async_create(name)
+    melder = {"device_class": "motion", "friendly_name": "Treppenhaus Bewegung"}
+    treppe = _ent(hass, reg, "treppenhaus", "binary_sensor", "treppenhaus_bewegung", "off", melder)
+    dev = reg.async_get(VAC).device_id
+    raum = reg.async_get_or_create("sensor", "roborock", "robbi_current_room", suggested_object_id="robbi_current_room", device_id=dev).entity_id
+    hass.states.async_set(raum, "Bad")
+    monitor = await _setup(hass)
+    ws = await hass_ws_client(hass)
+    # Bad – Diele – Treppenhaus – Küche – Flur (Station); das Schlafzimmer liegt abseits an der Diele
+    await _save(hass, ws, 1, {"sauger": {"nachbarn": {"bad": ["diele"], "diele": ["treppenhaus", "schlafzimmer"],
+                                                      "treppenhaus": ["kuche"], "kuche": ["flur"]}}})
+    monitor.house.set_mode("abwesend", "Tobias")
+    hass.states.async_set(VAC, "cleaning", hass.states.get(VAC).attributes)
+    await _tick(hass)
+    assert monitor.sauger.still() == ["bad", "diele", "flur", "kuche", "treppenhaus"]
+    hass.states.async_set(treppe, "on", melder)
+    await _tick(hass)
+    assert f"presence:{treppe}" in monitor._still
+    # Im Protokoll der Fahrt stehen weiter nur gesaugte Räume
+    assert monitor.sauger.data["laufend"][VAC]["raeume"] == ["bad"]
 
 
 async def test_meldungen_und_wartung(hass: HomeAssistant, hass_ws_client) -> None:

@@ -7,7 +7,8 @@
   direkt angrenzenden Räume mit Tür (Türen im Grundriss bzw. ``sauger.nachbarn``), weil die Melder ihn durch die offene
   Tür sehen. Nach dem Andocken gilt ``sauger.nachlauf`` Minuten weiter. Welche Räume: der aktuelle Raum, wenn der Sauger
   ihn meldet (Sensor „aktueller Raum“), sonst die Räume der Reinigung (``clean_area`` aus der Visu) bzw. alle Räume
-  seiner Karte, sonst seine Etage – jeweils mit dem Raum der Station.
+  seiner Karte, sonst seine Etage – jeweils mit dem Raum der Station und den Räumen auf dem Weg dorthin (kürzester Weg
+  durch die Türen), denn beim Losfahren und auf der Rückfahrt fährt er dort durch, und der gemeldete Raum hinkt nach.
 - Alarmanlage (``sauger.alarmo``): Startet ein Sauger, während die Anlage „Abwesend“ oder „Urlaub“ scharf ist, schaltet
   die Visu sie in den Alarmo-Modus „Benutzerdefiniert“ (dort nur Türen und Fenster scharf, in Alarmo einzurichten) und
   nach dem Andocken plus Nachlauf zurück. Startet die Visu selbst, schaltet sie vorher um. Der Zustand wird gespeichert
@@ -127,6 +128,23 @@ def neighbours(grundriss: dict | None, extra: dict | None = None, doors: bool = 
         for b in lst if isinstance(lst, list) else []:
             link(str(a), str(b))
     return out
+
+
+def weg(nachbarn: dict[str, set[str]], von: str, nach: str) -> list[str]:
+    """Räume auf dem kürzesten Weg durch die Türen, mit Start und Ziel; ohne Weg leer."""
+    vor: dict[str, str] = {von: ""}
+    offen = [von]
+    for a in offen:
+        if a == nach:
+            out = [a]
+            while vor[out[-1]]:
+                out.append(vor[out[-1]])
+            return out[::-1]
+        for b in sorted(nachbarn.get(a, ())):
+            if b not in vor:
+                vor[b] = a
+                offen.append(b)
+    return []
 
 
 def _edge_dist(pts: list, x: float, y: float) -> float:
@@ -314,7 +332,11 @@ class Saugroboter:
                 if lauf is not None:
                     gesehen = lauf.setdefault("raeume", [])
                     gesehen.extend(a for a in base if a not in gesehen)
-                for a in {*base, *(n for b in base for n in self._nachbarn.get(b, ()))}:
+                # Station und Weg dorthin immer dazu, auch wenn der Sauger seinen Raum meldet (basis = nur dieser Raum)
+                station = self._area(eid)
+                fahrt = {*base, *([station] if station else [])}
+                durch = {a for b in base for a in weg(self._nachbarn, b, station)} if station else set()
+                for a in {*fahrt, *durch, *(n for b in fahrt for n in self._nachbarn.get(b, ()))}:
                     self._bis[a] = now + nach
             for a in [a for a, t in self._bis.items() if t < now]:
                 self._bis.pop(a, None)
