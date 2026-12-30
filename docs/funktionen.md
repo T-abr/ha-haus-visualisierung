@@ -554,7 +554,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     auf Knopfdruck Dachform, Neigung, Farben, Garage, PV und Fenster aus den Fotos. Das Ergebnis ist ein Vorschlag, übernommen wird nur
     das Ausgewählte. Bei Cloud-Anbietern verlassen die Fotos dabei das Haus. Fenster lassen sich nur übernehmen, wenn im Foto die Punkte gesetzt sind.
   - *Bilder*: rechnet im Browser alle Bilder fürs Design „3D-Haus“: außen für große Bildschirme und fürs Handy, jede Etage, auf Wunsch jeder
-    Raum aus der Nähe, jeweils Tag, Abend und Nacht, dazu das Licht jedes Raums und jedes Auto als eigene Ebene. Qualität „Schnell“ zum
+    Raum aus der Nähe, jeweils Tag, Abend und Nacht, dazu das Licht jedes Raums und jedes Auto als eigene Ebene. Außen kommen
+    „Morgen und Wetter“ dazu (Morgensonne, bedeckt, Regen mit nassem Boden, Schnee) und „Mülltonnen“, die vor der Abfuhr dastehen. Beides ist
+    von Anfang an eingeschaltet und lässt sich abschalten; ohne Wetter dauern die Außenbilder nur etwa ein Viertel. Den Platz der Tonnen
+    sucht der Baukasten selbst: möglichst an der Straße neben Haustür oder Einfahrt, frei von Autos und im Bild gut zu sehen. Qualität „Schnell“ zum
     Ausprobieren, „Normal“ und „Fein“ mit geschätzter Dauer; sie gilt für einen Rechner mit guter Grafikkarte, sonst dauert es deutlich
     länger. Die Seite muss dabei geöffnet bleiben. Nach dem Anhalten oder einem Fehler geht es bei den fertigen Bildern weiter, solange die
     Visualisierung nicht neu geladen wird. Danach das Ergebnis ansehen und „Als Hauspaket übernehmen“, dann speichern; die Räume

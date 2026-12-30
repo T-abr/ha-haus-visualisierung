@@ -82,6 +82,7 @@ GRUPPEN_FUER = {
     "modules/hausbau-etage.js": {"hausbau"},  # Hausbaukasten: 3D-Modell einer Etage
     "modules/hausbau-ablauf.js": {"hausbau"},  # Hausbaukasten: Schritte, Bilder starten und übernehmen
     "modules/hausbau-bilder.js": {"hausbau"},  # Hausbaukasten: Bilder und haus.json fürs Hauspaket
+    "modules/hausbau-wetter.js": {"hausbau"},  # Hausbaukasten: Morgen, Regen, Schnee, Mülltonnen
     "modules/hausbau-rechner.js": {"hausbau"},  # Hausbaukasten: Lichtberechnung
     "vendor/pathtracer/pathtracer.min.js": {"hausbau"},
     "vendor/pathtracer/LICENSE": set(),

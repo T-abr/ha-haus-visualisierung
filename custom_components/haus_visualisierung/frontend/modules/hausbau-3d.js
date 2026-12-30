@@ -40,7 +40,7 @@ function werkstoffe(D) {
     first: s({ color: C.dach, roughness: 0.7 }), rahmen: s({ color: C.rahmen, roughness: 0.45 }), tuer: s({ color: C.tuer, roughness: 0.5 }), tor: s({ color: C.tor, roughness: 0.5 }), sockel: s({ color: C.sockel, roughness: 0.95 }),
     weiss: s({ color: "#eceae5", roughness: 0.7 }), metall: s({ color: "#9ea3a7", roughness: 0.35, metalness: 0.8 }), dunkel: s({ color: "#22252a", roughness: 0.5 }), innen: s({ color: "#4a4844", roughness: 1 }),
     glas: s({ color: "#5f7688", roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.72 }), klar: s({ color: "#b9cbd6", roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.35, side: T.DoubleSide }),
-    pv: s({ map: tex("pv"), roughness: 0.22, metalness: 0.3 }), farbig: s({ roughness: 0.9 }), lack: s({ roughness: 0.28, metalness: 0.35 }), blatt: s({ side: T.DoubleSide, roughness: 0.75 }), boden: s({ roughness: 1 }), holzbau: s({ color: "#9b7550", roughness: 0.75 }),
+    pv: s({ map: tex("pv"), roughness: 0.22, metalness: 0.3 }), farbig: s({ roughness: 0.9 }), lack: s({ roughness: 0.28, metalness: 0.35 }), blatt: s({ side: T.DoubleSide, roughness: 0.75 }), boden: s({ roughness: 1 }), rasen: s({ roughness: 1 }), holzbau: s({ color: "#9b7550", roughness: 0.75 }),
   };
 }
 
@@ -219,15 +219,18 @@ function autoGruppe(q, i, M) {
 
 /** Richtung der Straße im Plan: unten, rechts, oben, links */
 const STRASSE = { u: [0, 1], r: [1, 0], o: [0, -1], l: [-1, 0] };
+/** Lage zur Straße: s = Richtung zu ihr, q = quer dazu, E = Ecken von Haus und Anbauten, vorn = Abstand der Gehwegkante vom Ursprung entlang s */
+function grundstueck(H, D) {
+  const s = STRASSE[D.umgebung.strasse], B = H.box, E = [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]], ...D.anbauten.flatMap(ecken)], ab = (P) => max(...P.map((e) => e[0] * s[0] + e[1] * s[1]));
+  return { s, q: [-s[1], s[0]], E, vorn: max(ab(E) + 3.5, ab(E.slice(0, 4)) + 6) };
+}
 /** Rasen, Straße, Wege, Bäume, Hecke und Nachbarhäuser, je nach Auswahl; frei bleibt, wo Haus, Anbauten und Wege sind */
 function umgebungGruppe(H, D, M) {
   saeen(11);
-  const b = new Bau(), U = D.umgebung, s = STRASSE[U.strasse], q = [-s[1], s[0]], B = H.box, belegt = [[B[0] - 0.4, B[1] - 0.4, B[2] + 0.4, B[3] + 0.4]];
-  const E = [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]], ...D.anbauten.flatMap(ecken)], ab = (d) => max(...E.map((e) => e[0] * d[0] + e[1] * d[1]));
-  const vorn = max(ab(s) + 3.5, max(...[[B[0], B[1]], [B[2], B[3]], [B[0], B[3]], [B[2], B[1]]].map((e) => e[0] * s[0] + e[1] * s[1])) + 6), P = (a, c, y) => [s[0] * a + q[0] * c, y, s[1] * a + q[1] * c];
+  const b = new Bau(), U = D.umgebung, B = H.box, belegt = [[B[0] - 0.4, B[1] - 0.4, B[2] + 0.4, B[3] + 0.4]], { s, q, E, vorn } = grundstueck(H, D), P = (a, c, y) => [s[0] * a + q[0] * c, y, s[1] * a + q[1] * c];
   const streifen = (a0, a1, c0, c1, y, farbe, mat = M.boden) => b.eck(mat, P(a0, c0, y), P(a0, c1, y), P(a1, c1, y), P(a1, c0, y), rgb(farbe));
   for (const a of D.anbauten) { const k = ecken(a); belegt.push([min(...k.map((e) => e[0])) - 0.4, min(...k.map((e) => e[1])) - 0.4, max(...k.map((e) => e[0])) + 0.4, max(...k.map((e) => e[1])) + 0.4]); }
-  b.add(M.boden, new T.CircleGeometry(90, 48), new T.Matrix4().makeRotationX(-PI / 2).setPosition(0, -0.02, 0), rgb("#6d9444"));
+  b.add(M.rasen, new T.CircleGeometry(90, 48), new T.Matrix4().makeRotationX(-PI / 2).setPosition(0, -0.02, 0), rgb("#6d9444"));
   streifen(vorn, vorn + 1.6, -90, 90, 0.012, "#b9b5ac"); streifen(vorn + 1.6, vorn + 7.6, -90, 90, 0.008, "#5b5d61"); b.box(M.sockel, ...P(vorn + 1.6, 0, -0.05), abs(q[0]) ? 180 : 0.14, 0.09, abs(q[0]) ? 0.14 : 180);
   if (U.weg) {
     const weg = (x, z, n, breit, farbe) => {
@@ -372,4 +375,4 @@ async function ladeAnsicht() {
   return new Ansicht();
 }
 
-export { autoMass, ladeAnsicht };
+export { autoMass, grundstueck, ladeAnsicht };

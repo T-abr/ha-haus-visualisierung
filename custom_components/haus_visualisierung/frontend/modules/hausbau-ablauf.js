@@ -5,15 +5,15 @@
 import { esc, icon } from "./grundlagen.js";
 import { edFloors } from "./grundriss-editor.js";
 import { floorScale } from "./grundriss-masse.js";
-import { eigenesPaket } from "./hauspaket.js";
+import { bildZu, eigenesPaket } from "./hauspaket.js";
 import { Abbruch, abdruck, erzeuge, STUFEN, umfang } from "./hausbau-bilder.js";
 
 /** [Schlüssel, Name, Symbol, Felder unter `hausbau`, an denen man eigene Angaben erkennt] */
 const SCHRITTE = [["plan", "Grundriss", "mdi:vector-square"], ["haus", "Haus", "mdi:home-outline", ["fassade", "farben", "sockel", "wand", "rechteck"]], ["dach", "Dach", "mdi:home-roof", ["neigung", "traufe", "ueberstand", "eindeckung", "pult_um", "teile", "pv"]],
   ["anbau", "Anbauten", "mdi:garage-variant", ["anbauten"]], ["garten", "Garten", "mdi:tree-outline", ["umgebung"]], ["autos", "Autos", "mdi:car-side", ["autos"]], ["innen", "Etagen", "mdi:floor-plan", ["innen"]], ["foto", "Foto", "mdi:image-outline", ["fotos"]], ["bilder", "Bilder", "mdi:image-multiple-outline"]];
-const ZEITEN = [["tag", "Tag"], ["abend", "Abend"], ["nacht", "Nacht"]];
+const ZEITEN = [["morgen", "Morgen"], ["tag", "Tag"], ["abend", "Abend"], ["nacht", "Nacht"]], WETTER = [["", "Klar"], ["bedeckt", "Bedeckt"], ["regen", "Regen"], ["schnee", "Schnee"]];
 
-const bilder = (S) => (S.B = S.B || { stufe: "", nah: false, merk: new Map(), lauf: null, erg: null, fehler: "", sicht: "wand", zeit: "tag" });
+const bilder = (S) => (S.B = S.B || { stufe: "", nah: false, wetter: true, tonnen: true, merk: new Map(), lauf: null, erg: null, fehler: "", sicht: "wand", zeit: "tag", lage: "", raus: true });
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /* ------------------------------------------------------------------------ */
@@ -69,11 +69,12 @@ function planFelder(p) {
 /* ------------------------------------------------------------------------ */
 const zeitText = (s) => (s < 90 ? "rund 1 Minute" : s < 3600 ? `rund ${Math.round(s / 60)} Minuten` : `rund ${Math.floor(s / 3600)} Std. ${Math.round((s % 3600) / 60)} Min.`);
 /** Eingaben für die Rechnung; Kameras stehen im Grundriss als platzierte Geräte */
-function auftrag(p, nah) {
+function auftrag(p, { nah, wetter, tonnen }) {
   const L = structuredClone(p._draft), h = p._hass, name = (e) => ((h.states[e] || {}).attributes || {}).friendly_name || "Kamera";
   const kameras = Object.entries((L.grundriss || {}).floors || {}).flatMap(([floor, c]) => (c.items || []).filter((i) => i.e.startsWith("camera.")).map((i) => ({ floor, x: i.x, y: i.y, name: name(i.e) })));
-  return { m: p._model, L, floors: edFloors(p), nah, name: "Mein Haus", kameras };
+  return { m: p._model, L, floors: edFloors(p), nah, wetter, tonnen, name: "Mein Haus", kameras };
 }
+const schalter = (B, k, t, st) => `<div class="srow"><span class="lbl">${t}<small class="st">${st}</small></span><label class="tgl"><input type="checkbox" data-hbb="${k}" ${B[k] ? "checked" : ""} aria-label="${t}"><span></span></label></div>`;
 function bilderFelder(p, S) {
   const B = bilder(S), l = B.lauf;
   if (!S.H || S.H.fehlt) return `<p class="hbh">Zuerst den Schritt „Grundriss“ abschließen, dann lassen sich die Bilder rechnen.</p>`;
@@ -81,14 +82,16 @@ function bilderFelder(p, S) {
       <div class="hbkn"><button class="pbtn sm" data-hbk="halt"${l.stop ? " disabled" : ""}>${icon("mdi:pause")}${l.stop ? "Hält an …" : "Anhalten"}</button></div>
       <p class="hbh">Diese Seite geöffnet und den Rechner wach lassen. Fertige Bilder bleiben erhalten, solange die Visualisierung offen ist; nach dem Anhalten geht es dort weiter.</p>`;
   if (!B.stufe) B.stufe = (p._draft.hausbau.paket || {}).id ? "normal" : "schnell";
-  const X = S.V ? Object.fromEntries(Object.keys(STUFEN).map((k) => [k, umfang(S.V, auftrag(p, B.nah), k)])) : null, x = X && X[B.stufe], stand = paketStand(p), weiter = B.angefangen && B.merk.size > 0 && !B.erg;
+  const X = S.V ? Object.fromEntries(Object.keys(STUFEN).map((k) => [k, umfang(S.V, auftrag(p, B), k)])) : null, x = X && X[B.stufe], stand = paketStand(p), weiter = B.angefangen && B.merk.size > 0 && !B.erg;
   if (x && x.fehlt) return `<p class="hbh">${esc(x.fehlt)}</p>`;
   const wahl = Object.entries(STUFEN).map(([k, q]) => `<label class="hbst2"><input type="radio" name="hbstufe" value="${k}" data-hbb="stufe" ${k === B.stufe ? "checked" : ""}><span><b>${q.name}</b><small>${{ schnell: "zum Ausprobieren", normal: "scharf auf großen Bildschirmen", fein: "am wenigsten Rauschen" }[k]}${X ? `, ${zeitText(X[k].dauer)}` : ""}</small></span></label>`).join("");
   const lage = { da: "Das eingestellte Hauspaket passt zu diesem Haus.", alt: "Am Haus hat sich seit den letzten Bildern etwas geändert.", fremd: "Zurzeit ist ein hochgeladenes Hauspaket eingestellt. Es bleibt, bis du die neuen Bilder übernimmst.", "": "" }[stand];
   return `${B.erg ? ergebnisHTML(p, B, stand) : ""}<p class="hbh">Aus dem Modell entstehen die fertigen Bilder fürs Design „3D-Haus“: von außen, jede Etage, jeweils Tag, Abend und Nacht, dazu das Licht jedes Raums und jedes Auto. Gerechnet wird in diesem Browser, nichts verlässt dein Haus.</p>
     ${lage ? `<p class="hbh hblage">${icon(stand === "da" ? "mdi:check-circle" : "mdi:information-outline")}<span>${lage}</span></p>` : ""}
     <fieldset class="hbstw"><legend>Qualität</legend>${wahl}</fieldset>
-    <div class="srow"><span class="lbl">Räume aus der Nähe<small class="st">je Raum vier Bilder mehr, für die Raumseiten</small></span><label class="tgl"><input type="checkbox" data-hbb="nah" ${B.nah ? "checked" : ""} aria-label="Räume aus der Nähe"><span></span></label></div>
+    ${schalter(B, "wetter", "Morgen und Wetter", "außen auch Morgensonne, bedeckt, Regen und Schnee; dauert außen etwa viermal so lange")}
+    ${schalter(B, "tonnen", "Mülltonnen", "stehen vor der Abfuhr vor dem Haus")}
+    ${schalter(B, "nah", "Räume aus der Nähe", "je Raum vier Bilder mehr, für die Raumseiten")}
     <p class="hbh">${x ? `${x.bilder} Bilder. ` : ""}Die Zeiten gelten für einen Rechner mit guter Grafikkarte (gemessen mit einem Apple M4), sonst dauert es deutlich länger. Am Handy oder Wandpanel besser nicht starten. Der Blick von außen ist der, den du mit „Blickwinkel fürs Bild merken“ festgelegt hast.</p>
     ${B.fehler ? `<p class="hbh hblage warn">${icon("mdi:alert-outline")}<span>${esc(B.fehler)}</span></p>` : ""}
     <div class="hbkn"><button class="pbtn sm ${B.erg ? "" : "primary"}" data-hbk="start">${icon("mdi:play")}${weiter ? "Weiterrechnen" : B.erg ? "Neu rechnen" : "Bilder rechnen"}</button></div>`;
@@ -97,10 +100,15 @@ const laufText = (l) => `${esc(l.text)}<br>${Math.round(l.anteil * 100)} %${l.re
 
 /** Ansichten des Ergebnisses: [Schlüssel, Name, Ansicht] */
 const sichten = ({ haus }, namen = {}) => [["wand", "Außen", haus.aussen.wand], ["handy", "Handy", haus.aussen.handy], ...haus.etagen.map((e) => [`e:${e.id}`, e.name, e]), ...Object.entries(haus.nah).map(([k, n]) => [`n:${k}`, namen[k] || (n.raeume[0] || {}).name || k, n])];
+/** Gewählte Ansicht; Morgen und Wetter gibt es nur außen, sonst gilt der Tag */
+const gezeigt = (B, L) => (L.find((x) => x[0] === B.sicht) || L[0])[2];
+const zeitVon = (B, v) => (B.zeit === "morgen" && !v.bilder.morgen ? "tag" : B.zeit);
 function ergebnisHTML(p, B, stand) {
-  const passt = B.erg.abdruck === abdruck(p._draft), L = sichten(B.erg), b = (akt, v, t, an) => `<button class="pbtn sm${an ? " primary" : ""}" data-hbk="${akt}" data-v="${esc(v)}" aria-pressed="${an}">${esc(t)}</button>`, ist = B.erg.id && B.erg.id === (p._draft.hauspaket || {}).id;
+  const passt = B.erg.abdruck === abdruck(p._draft), L = sichten(B.erg), v = gezeigt(B, L), zeit = zeitVon(B, v), b = (akt, v, t, an) => `<button class="pbtn sm${an ? " primary" : ""}" data-hbk="${akt}" data-v="${esc(v)}" aria-pressed="${an}">${esc(t)}</button>`, ist = B.erg.id && B.erg.id === (p._draft.hauspaket || {}).id;
   return `<div class="hberg"><b>Ergebnis ansehen</b><div class="hbkn" role="group" aria-label="Ansicht">${L.map(([k, t]) => b("sicht", k, t, k === B.sicht)).join("")}</div>
-    <div class="hbkn" role="group" aria-label="Tageszeit">${ZEITEN.map(([k, t]) => b("ezeit", k, t, k === B.zeit)).join("")}</div>
+    <div class="hbkn" role="group" aria-label="Tageszeit">${ZEITEN.filter(([k]) => k !== "morgen" || v.bilder.morgen).map(([k, t]) => b("ezeit", k, t, k === zeit)).join("")}</div>
+    ${v.bilder.tag_regen && zeit !== "morgen" ? `<div class="hbkn" role="group" aria-label="Wetter">${WETTER.map(([k, t]) => b("elage", k, t, k === B.lage)).join("")}</div>` : ""}
+    ${(v.tonnen || []).length ? `<div class="hbkn">${b("etonnen", "", "Mülltonnen", B.raus)}</div>` : ""}
     ${passt ? "" : `<p class="hbh hblage warn">${icon("mdi:alert-outline")}<span>Das Haus hat sich seitdem geändert, diese Bilder zeigen den Stand davor.</span></p>`}
     ${ist ? `<p class="hbh hblage">${icon("mdi:check-circle")}<span>Übernommen. Mit „Speichern“ gilt das neue Hauspaket; Räume, Rollos und Autos ordnest du im Abschnitt „Hauspaket“ zu.</span></p>` : stand === "fremd" ? '<p class="hbh">Übernehmen ersetzt das hochgeladene Hauspaket. Hebe dessen ZIP-Datei auf, falls du zurück möchtest.</p>' : ""}
     <div class="hbkn">${ist ? `<button class="pbtn sm" data-act="s-go" data-tab="raeume" data-sk="hauspaket">${icon("mdi:home-export-outline")}Zum Hauspaket</button>` : `<button class="pbtn sm primary" data-hbk="nimm"${B.laedt ? " disabled" : ""}>${icon("mdi:check")}${B.laedt ? "Übernimmt …" : "Als Hauspaket übernehmen"}</button>`}<button class="pbtn sm" data-hbk="zip">${icon("mdi:download")}ZIP speichern</button></div></div>`;
@@ -112,12 +120,12 @@ function leinwandZeigen(S, el) {
   c.hidden = !an;
   if (an && !B.lauf) zeigeErgebnis(B, c).catch((err) => console.warn("Hausbaukasten:", err));
 }
-/** Ansicht wie in der Visualisierung zusammensetzen: Grundbild, Autos, abends das Licht aller Räume */
+/** Ansicht wie in der Visualisierung zusammensetzen: Grundbild, Autos, Mülltonnen, abends das Licht aller Räume */
 async function zeigeErgebnis(B, c) {
-  const { dateien } = B.erg, L = sichten(B.erg), v = (L.find((x) => x[0] === B.sicht) || L[0])[2], nr = (B.nr = (B.nr || 0) + 1), lies = (n) => createImageBitmap(dateien.get(n));
-  const E = [[null, await lies(v.bilder[B.zeit])]];
-  for (const a of v.autos || []) if (a.ebene) E.push([a.ebene, await lies(a.ebene.bilder[B.zeit])]);
-  if (B.zeit === "abend") for (const r of v.raeume) if (r.licht) E.push([r.licht, await lies(r.licht.bilder.abend), "screen"]);
+  const { dateien } = B.erg, v = gezeigt(B, sichten(B.erg)), zeit = zeitVon(B, v), lage = B.lage && zeit !== "morgen" ? `${zeit}_${B.lage}` : zeit, nr = (B.nr = (B.nr || 0) + 1), lies = (b) => createImageBitmap(dateien.get(bildZu(b, lage)));
+  const E = [[null, await lies(v.bilder)]];
+  for (const { ebene } of [...(v.autos || []), ...((B.raus && v.tonnen) || [])]) if (ebene) E.push([ebene, await lies(ebene.bilder)]);
+  if (zeit === "abend") for (const r of v.raeume) if (r.licht) E.push([r.licht, await lies(r.licht.bilder), "screen"]);
   if (nr !== B.nr || B.lauf) return;
   const g = c.getContext("2d"), k = E[0][1].width / v.w;
   c.width = E[0][1].width; c.height = E[0][1].height;
@@ -128,7 +136,7 @@ async function zeigeErgebnis(B, c) {
 async function starte(p, S, ed) {
   const B = bilder(S);
   if (B.lauf) return;
-  const l = B.lauf = { text: "Wird vorbereitet …", anteil: 0, rest: null, stop: false }, q = auftrag(p, B.nah), jetzt = () => performance.now();
+  const l = B.lauf = { text: "Wird vorbereitet …", anteil: 0, rest: null, stop: false }, q = auftrag(p, B), jetzt = () => performance.now();
   let gesehen = jetzt(), wach = null;
   // Wer die Einstellungen verlässt, hält die Rechnung an; ein Neuaufbau der Seite dauert nur einen Augenblick
   const weg = () => { if (S.el && S.el.isConnected) gesehen = jetzt(); return jetzt() - gesehen > 3000; };
@@ -144,7 +152,7 @@ async function starte(p, S, ed) {
         if (t) { const n = laufText(l); if (t._n !== n) { t._n = n; t.innerHTML = n; } S.el.querySelector(".hbbal").value = l.anteil; }
       },
     });
-    B.sicht = "wand"; B.zeit = "tag"; B.angefangen = false;
+    B.sicht = "wand"; B.zeit = "tag"; B.lage = ""; B.angefangen = false;
   } catch (err) {
     if (!(err instanceof Abbruch)) { console.warn("Hausbaukasten:", err); B.fehler = `Die Rechnung ist abgebrochen: ${err.message || err} Fertige Bilder sind noch da, „Weiterrechnen“ macht dort weiter.`; }
   } finally { if (wach) wach.release().catch(() => {}); B.lauf = null; }
@@ -175,12 +183,14 @@ function klick(p, S, akt, v, ed) {
     case "halt": if (B.lauf) { B.lauf.stop = true; ed.neu(); } return true;
     case "sicht": B.sicht = v; ed.neu(); return true;
     case "ezeit": B.zeit = v; ed.neu(); return true;
+    case "elage": B.lage = v; ed.neu(); return true;
+    case "etonnen": B.raus = !B.raus; ed.neu(); return true;
     case "nimm": nimm(p, S, ed); return true;
     case "zip": zipSpeichern(S); return true;
     default: return false;
   }
 }
-function eingabe(S, t, ed) { const B = bilder(S); if (t.dataset.hbb === "nah") B.nah = t.checked; else B.stufe = t.value; B.erg = null; ed.neu(); }
+function eingabe(S, t, ed) { const B = bilder(S); const k = t.dataset.hbb; if (k === "stufe") B.stufe = t.value; else B[k] = t.checked; B.erg = null; ed.neu(); }
 
 const ABLAUF_CSS = `
 .hbtabs .ftab{display:inline-flex;align-items:center;gap:6px}.hbtabs .ftab:disabled{opacity:.45}.hbtabs{position:relative}

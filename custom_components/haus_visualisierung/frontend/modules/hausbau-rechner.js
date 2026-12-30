@@ -102,9 +102,11 @@ class Rechner {
     this.hilfsbilder(a.w, a.h);
     pt.updateMaterials(); pt.updateEnvironment(); pt.updateLights(); pt.updateCamera(); r.setClearColor(0, 0);
     const o = { minFilter: T.NearestFilter, magFilter: T.NearestFilter, type: T.FloatType, depthBuffer: false }, halb = new T.WebGLRenderTarget(a.w, a.h, o), N = max(2, a.proben), H = N >> 1;
+    // sehr kleine Ausschnitte nicht in Kacheln ohne Bildpunkte teilen
+    const grenze = max(1, min(12, min(a.w, a.h) >> 4));
     let zuletzt = performance.now(), halbDa = false, laengste = 0;
     try {
-      pt.tiles.set(this.kacheln, this.kacheln);
+      this.kacheln = min(this.kacheln, grenze); pt.tiles.set(this.kacheln, this.kacheln);
       while (pt.samples < N - 1e-3) {
         if (abbruch()) throw new Abbruch("abgebrochen");
         if (gl.isContextLost()) throw new Error("Die Grafikkarte hat abgebrochen.");
@@ -117,7 +119,7 @@ class Rechner {
         const jetzt = performance.now(); laengste = max(laengste, jetzt - t);
         if (Math.abs(pt.samples - round(pt.samples)) < 1e-4) {
           // rund 60 ms je Kachel, damit der Rechner bedienbar bleibt
-          const je = laengste, neu = round(min(12, max(1, this.kacheln * sqrt(je / 60)))); laengste = 0;
+          const je = laengste, neu = round(min(grenze, max(1, this.kacheln * sqrt(je / 60)))); laengste = 0;
           if (neu !== this.kacheln && (je > 110 || je < 28)) { this.kacheln = neu; pt.tiles.set(neu, neu); pt._pathTracer._task = null; }
           if (!halbDa && pt.samples >= H) { halbDa = true; this.q.kopie.material.uniforms.t.value = pt.target.texture; r.setRenderTarget(halb); this.q.kopie.render(r); r.setRenderTarget(null); }
           if (jetzt - zuletzt > 900) { zuletzt = jetzt; this.zeichne(pt.target.texture, true, a); zeige(r.domElement); }

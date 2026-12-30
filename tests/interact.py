@@ -6712,6 +6712,17 @@ def hausbau_bilder():
     pg.evaluate("import('/modules/hausbau-bilder.js').then((B) => { Object.assign(B.STUFEN.schnell, { b: 128, e: 96, p: 2, l: 2 }); })")
     knopf("tab", "bilder")
     check("Bilder: Qualität mit Dauer, noch kein Ergebnis", pg.locator(f"{E} input[name=hbstufe]").count() == 3 and "Minute" in pg.locator(f"{E} .hbstw").inner_text() and pg.locator(f"{E} [data-hbk=nimm]").count() == 0)
+    an = pg.locator(f"{E} input[type=checkbox][data-hbb]").evaluate_all("l => l.map((e) => [e.dataset.hbb, e.checked])"); anzahl = lambda: int(re.search(r"(\d+) Bilder\.", pg.locator(E).inner_text()).group(1)); mit = anzahl()
+    schalter = lambda k: (pg.locator(f"{E} [data-hbb={k}]").evaluate("e => e.click()"), pg.wait_for_timeout(200))
+    schalter("wetter"); ohne = anzahl(); schalter("wetter")
+    check(f"Bilder: Wetter und Mülltonnen von Anfang an eingeschaltet, ohne Wetter weniger Bilder ({an}, {mit}, {ohne})", dict(an) == {"wetter": True, "tonnen": True, "nah": False} and ohne < mit == anzahl())
+    # Zwei Ebenen übereinander: Das Pflaster im schwachen Schatten der zweiten darf den dunklen Schatten der ersten nicht übermalen
+    grau = pg.evaluate("""() => import('/modules/hausbau-bilder.js').then((B) => {
+      const c = (malen) => { const e = document.createElement('canvas'); e.width = 120; e.height = 60; malen(e.getContext('2d')); return e; }, boden = (g) => { g.fillStyle = 'rgb(200,180,140)'; g.fillRect(0, 0, 120, 60); };
+      const auto = (x, y, schatten, sx) => B.ebeneAus(c(boden), c((g) => { boden(g); g.fillStyle = schatten; g.fillRect(sx, 30, 42, 20); g.fillStyle = 'rgb(230,30,30)'; g.fillRect(x, y, 40, 10); }), c((g) => { g.fillStyle = '#fff'; g.fillRect(x, y, 40, 10); }));
+      const g = c((g) => { boden(g); g.drawImage(auto(20, 20, 'rgb(40,36,28)', 18), 0, 0); g.drawImage(auto(62, 20, 'rgb(150,135,105)', 40), 0, 0); }).getContext('2d'), an = (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3);
+      return [an(40, 25), an(30, 40), an(50, 40), an(72, 40), an(40, 57)]; })""")
+    check(f"Bilder: Schatten eines Autos bleibt unter der Ebene des anderen dunkel ({grau})", grau[0][0] > 220 and grau[0][1] < 40 and all(x[0] < 50 for x in grau[1:3]) and abs(grau[3][0] - 150) < 6 and abs(grau[4][0] - 200) < 4)
     # Ohne Grafikkarte übersetzt der Browser die Lichtberechnung auf dem Prozessor: hier rund 5 s, in der CI rund 50 s, nach dem Anhalten noch einmal
     knopf("start"); pg.wait_for_function("window.__panel._hb.B.merk.size >= 2", timeout=240000)
     check("Bilder: beim Rechnen sind die anderen Schritte gesperrt", pg.locator(f"{E} .hbtabs button:disabled").count() == 8 and pg.locator(f"{E} progress").count() == 1 and pg.locator(f"{E} .hbrc").is_visible())
@@ -6724,13 +6735,20 @@ def hausbau_bilder():
     def genannt(x):
         if isinstance(x, dict): return {v for k, w in x.items() for v in ((set(w.values()) if k == "bilder" else {w} if k == "boden" else genannt(w)))}
         return {v for w in x for v in genannt(w)} if isinstance(x, list) else set()
+    lagen = {"tag", "abend", "nacht", "morgen", "tag_bedeckt", "abend_bedeckt", *(f"{z}_{w}" for z in ("tag", "abend", "nacht") for w in ("regen", "schnee"))}
     check(f"Bilder: Paket vollständig ({len(namen)} Bilder)", genannt(h) == namen and [e["id"] for e in h["etagen"]] == ["eg"] and set(h["aussen"]) == {"wand", "handy", "sicherheit"}
-          and all(set(a["bilder"]) == {"tag", "abend", "nacht"} for a in [*h["etagen"], *h["aussen"].values()]) and [a["id"] for a in h["aussen"]["wand"]["autos"]] == ["auto1"])
+          and all(set(a["bilder"]) == {"tag", "abend", "nacht"} for a in h["etagen"]) and all(set(a["bilder"]) == lagen for a in h["aussen"].values()) and [a["id"] for a in h["aussen"]["wand"]["autos"]] == ["auto1"])
+    wand = h["aussen"]["wand"]; T = wand.get("tonnen", [])
+    check(f"Bilder: Mülltonnen stehen frei im Bild, Autos und Tonnen in jeder Lage ({[(t['art'], t['ebene']['x'], t['ebene']['y']) for t in T]})", {t["art"] for t in T} == {"rest", "bio", "gelb", "blau"}
+          and all(set(x["ebene"]["bilder"]) == lagen for x in [*T, *wand["autos"]]) and all(0 < t["ebene"]["x"] < wand["w"] - t["ebene"]["w"] and t["ebene"]["y"] < wand["h"] for t in T) and "tonnen" in h["aussen"]["handy"])
     check("Bilder: Räume, Licht und Rollo gehören zum Bereich", B("B.erg.raeume") == {"wohnzimmer": "wohnzimmer", "flur": "flur"} and all("licht" in r for r in h["etagen"][0]["raeume"])
           and sorted(r["raum"] for r in h["aussen"]["wand"]["rollos"]) == ["flur", "wohnzimmer"])
     check("Bilder: Fenster mit hoher Brüstung gehört zu seinem Raum", {x.get("raum") for x in h["aussen"]["sicherheit"]["punkte"] if x["art"] == "fenster"} == {"wohnzimmer", "flur"})
     hell = "(() => { const c = window.__panel.shadowRoot.querySelector('.hbrc'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / d.length * 4 / 3; })()"
-    tag = pg.evaluate(hell); knopf("ezeit", "nacht"); pg.wait_for_timeout(300); nacht = pg.evaluate(hell); knopf("sicht", "e:eg"); pg.wait_for_timeout(300); innen = pg.evaluate(hell); knopf("ezeit", "abend"); pg.wait_for_timeout(300)
+    tag = pg.evaluate(hell); knopf("elage", "schnee"); pg.wait_for_timeout(300); schnee = pg.evaluate(hell); knopf("elage", "regen"); pg.wait_for_timeout(300); regen = pg.evaluate(hell); knopf("etonnen"); pg.wait_for_timeout(300)
+    check(f"Bilder: Ergebnis mit Wetter und Tonnen ansehen, Schnee heller als Regen ({schnee:.0f}, {regen:.0f})", schnee > regen * 1.2 and pg.evaluate(hell) != regen)
+    knopf("elage", ""); knopf("ezeit", "nacht"); pg.wait_for_timeout(300); nacht = pg.evaluate(hell); knopf("sicht", "e:eg"); pg.wait_for_timeout(300)
+    check("Bilder: Etagen ohne Morgen und Wetter", pg.locator(f"{E} [data-hbk=elage]").count() == 0 and pg.locator(f"{E} [data-hbk=ezeit]").count() == 3); innen = pg.evaluate(hell); knopf("ezeit", "abend"); pg.wait_for_timeout(300)
     check(f"Bilder: Ergebnis ansehen, Tag heller als Nacht, abends brennt Licht ({tag:.0f}, {nacht:.0f}; {innen:.0f}, {pg.evaluate(hell):.0f})", tag > nacht * 1.5 and pg.evaluate(hell) > innen * 1.5)
     check("Bilder: Rechnen allein ändert den Entwurf nicht", "dirty" not in (pg.locator(f"{P} .savebar").get_attribute("class") or ""))
     knopf("nimm"); pg.wait_for_timeout(400); D = lambda k: pg.evaluate(f"{PP}._draft.{k}")

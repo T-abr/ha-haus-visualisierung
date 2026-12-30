@@ -1,14 +1,15 @@
 /* Haus Visualisierung – Hausbaukasten, Schritt „Bilder“: rechnet aus dem 3D-Modell alle Bilder eines Hauspakets (hausbau-rechner.js)
  * und schreibt die Beschreibung haus.json dazu (Aufbau: docs/hauspaket.md). Ergebnis ist dieselbe ZIP, die man auch hochladen könnte.
- * Ansichten: `wand` und `handy` von außen, jede Etage, auf Wunsch jeder Raum aus der Nähe; je Ansicht Tag, Abend, Nacht, dazu je Raum
- * ein Bild nur mit seinem Licht und je Auto eine eigene Ebene. Ebenen werden nur im nötigen Ausschnitt gerechnet.
+ * Ansichten: `wand` und `handy` von außen, jede Etage, auf Wunsch jeder Raum aus der Nähe; je Ansicht Tag, Abend, Nacht (außen auf Wunsch
+ * auch Morgen und Wetter, hausbau-wetter.js), dazu je Raum ein Bild nur mit seinem Licht und je Auto und Mülltonne eine eigene Ebene. Ebenen werden nur im nötigen Ausschnitt gerechnet.
  * Fertige Bilder merkt sich `merk`; nach einem Abbruch geht es mit denselben Angaben dort weiter. */
 
-import { ladeAnsicht } from "./hausbau-3d.js";
+import { autoMass, ladeAnsicht } from "./hausbau-3d.js";
 import { baueHaus, module } from "./hausbau-form.js";
 import { baueEtage, innenEtagen, raumBei, SCHNITT } from "./hausbau-innen.js";
 import { Abbruch, ladeRechner, takt } from "./hausbau-rechner.js";
 import { T } from "./hausbau-netz.js";
+import { LAGEN, naesse, schneedecke, tonne, TONNEN, tonnenPlatz, verlauf } from "./hausbau-wetter.js";
 import { inside } from "./grundriss.js";
 
 const { abs, ceil, cos, floor, hypot, max, min, PI, round, sin, tan } = Math;
@@ -42,11 +43,16 @@ const rauschen = (x, y) => { const i = floor(x), j = floor(y), f = x - i, g = y 
 const fbm = (x, y) => { let s = 0, k = 0.5; for (let i = 0; i < 5; i++) { s += k * rauschen(x, y); x *= 2.03; y *= 2.03; k *= 0.5; } return s; };
 /** Himmel als Lichtquelle; r = Richtung [x, z] des Abendrots */
 function himmel(art, r) {
-  const W = 1024, H = 512, d = new Float32Array(W * H * 4), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  // bedeckter Himmel ist weich, dafür reicht die halbe Größe
+  const J = LAGEN[art], farbe = J && verlauf(J), W = J ? 512 : 1024, H = W / 2, d = new Float32Array(W * H * 4), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const v = (0.5 - (y + 0.5) / H) * PI, u = ((x + 0.5) / W - 0.5) * 2 * PI, D = [cos(v) * cos(u), sin(v), cos(v) * sin(u)], hh = max(0, D[1]);
     let c;
-    if (art === "studio") c = mix([0.95, 0.97, 1], [0.8, 0.88, 1.05], hh);
+    if (J) {
+      const k = 1.3 / (hh + 0.22), w = J.wolken && 1 + J.wolken * (fbm(D[0] * k * 1.1 + 9, D[2] * k * 1.1 + 4) - 0.48) * 2.4 * min(1, hh * 6);
+      c = farbe(hh).map((q) => q * (w || 1));
+      if (D[1] < 0) c = c.map((q) => q * (1 - 0.65 * min(1, max(0, -D[1] * 6 - 0.6))));
+    } else if (art === "studio") c = mix([0.95, 0.97, 1], [0.8, 0.88, 1.05], hh);
     else {
       const wolken = () => { const k = 1.3 / (hh + 0.16); return min(1, max(0, (fbm(D[0] * k * 1.5 + 9, D[2] * k * 1.5 + 4) - 0.47) * 4.5)) * min(1, hh * 9); };
       if (art === "tag") c = mix(mix([0.72, 0.86, 1.05], [0.17, 0.36, 0.82], hh ** 0.55), [1.25, 1.25, 1.27], wolken() * 0.8);
@@ -138,18 +144,24 @@ function beschneide(c, r) {
   const w = x1 - x0 + 1, h = y1 - y0 + 1;
   return { c: leinwand(w, h, (g) => g.drawImage(c, -x0, -y0)), r: { x: r.x + x0, y: r.y + y0, w, h } };
 }
-/** Auto als Ebene: deckend, wo die Schablone das Auto zeigt, dazu sein Schatten aus dem Vergleich mit dem Bild ohne Auto */
-function autoEbene(ohne, mit, schablone) {
-  const A = daten(ohne), B = daten(mit), M = daten(schablone), W = A.width, H = A.height, hell = (d, i) => d[i] * 0.21 + d[i + 1] * 0.72 + d[i + 2] * 0.07, dunkel = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) dunkel[i] = (hell(A.data, i * 4) - hell(B.data, i * 4)) / (hell(A.data, i * 4) + 12);
-  // über 5 × 5 Bildpunkte mitteln, damit Rauschen keinen Schatten ergibt
+/** Auto oder Mülltonne als Ebene: deckend, wo die Schablone es zeigt. Daneben nur, was sich am Boden ändert (Schatten, auf nassem Boden die
+ *  Spiegelung), mit der kleinsten Deckkraft, die aus dem Bild ohne das Bild mit ihm macht. Das Pflaster selbst kommt nie mit: Sonst malte
+ *  ein Auto den Lampenschein über den Schatten des anderen, und das schien zu schweben. */
+function ebeneAus(ohne, mit, schablone) {
+  const A = daten(ohne).data, bild = daten(mit), B = bild.data, M = daten(schablone).data, { width: W, height: H } = bild, aus = new Uint8ClampedArray(B.length), d = [0, 0, 0];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let s = 0, n = 0;
-    for (let j = max(0, y - 2); j <= min(H - 1, y + 2); j++) for (let i = max(0, x - 2); i <= min(W - 1, x + 2); i++) if (!M.data[(j * W + i) * 4 + 3]) { s += dunkel[j * W + i]; n++; }
-    const i = (y * W + x) * 4, t = min(1, max(0, ((n ? s / n : 0) - 0.05) / 0.12)), rand = min(1, min(x, y, W - 1 - x, H - 1 - y) / 8);
-    B.data[i + 3] = max(M.data[i + 3], round(255 * t * t * (3 - 2 * t) * rand));
+    const i = (y * W + x) * 4, form = M[i + 3] / 255;
+    if (form === 1) { aus.set([B[i], B[i + 1], B[i + 2], 255], i); continue; }
+    // Unterschied über 5 × 5 Bildpunkte mitteln, damit Rauschen keinen Schatten ergibt
+    let n = 0; d[0] = d[1] = d[2] = 0;
+    for (let v = max(0, y - 2); v <= min(H - 1, y + 2); v++) for (let u = max(0, x - 2); u <= min(W - 1, x + 2); u++) { const q = (v * W + u) * 4; if (M[q + 3]) continue; n++; for (let c = 0; c < 3; c++) d[c] += B[q + c] - A[q + c]; }
+    const t = n ? min(1, max(0, (max(...d.map(abs)) / n - 1) / 3)) * min(1, min(x, y, W - 1 - x, H - 1 - y) / 12) : 0;
+    const ziel = d.map((v, c) => { const a = A[i + c], boden = n ? a + (v / n) * t : a; return min(255, max(0, boden + (B[i + c] - boden) * form)); });
+    const k = ceil(max(form, ...ziel.map((z, c) => { const a = A[i + c]; return z < a ? (a - z) / a : z > a ? (z - a) / (255 - a) : 0; })) * 255) / 255;
+    if (k > 0) { for (let c = 0; c < 3; c++) aus[i + c] = A[i + c] + (ziel[c] - A[i + c]) / k; aus[i + 3] = k * 255; }
   }
-  return leinwand(W, H, (g) => g.putImageData(B, 0, 0));
+  bild.data.set(aus);
+  return leinwand(W, H, (g) => g.putImageData(bild, 0, 0));
 }
 
 /* ------------------------------------------------------------------------ */
@@ -213,13 +225,13 @@ function planen(V, q, stufe) {
     const Q = r.pts.flatMap(([x, y]) => [0, SCHNITT].map((h) => roh.punkt([x, h, y]))), a = [0, 1].map((i) => [min(...Q.map((p) => p[i])), max(...Q.map((p) => p[i]))]), g = min((NAH[0] * 0.58) / (a[0][1] - a[0][0]), (NAH[1] * 0.82) / (a[1][1] - a[1][0]));
     return new Blickfeld(ek, ...NAH, s.b / NAH[0], [1360 * g, 1000 * g, ((a[0][0] + a[0][1]) / 2) * g - NAH[0] * 0.4, ((a[1][0] + a[1][1]) / 2) * g - NAH[1] * 0.5]);
   };
-  return { H, D, etagen, raeume, raumId, wand, handy, etage, nahFeld, s, blick, nah: !!q.nah };
+  return { H, D, etagen, raeume, raumId, wand, handy, etage, nahFeld, s, blick, nah: !!q.nah, wetter: !!q.wetter, tonnen: !!q.tonnen };
 }
 /** Aufwand in Bildpunkt-Durchläufen { aussen, innen, bilder }; Ausschnitte (Licht in Fenstern, Autos) sind geschätzt */
 function aufwand(X) {
   const f = (b) => b.px[0] * b.px[1], { s } = X, raeume = X.etagen.reduce((n, E) => n + E.raeume.filter((r) => r.area).length, 0), n = X.etagen.length, a = X.D.autos.length, nah = X.nah ? raeume : 0;
-  const g = f(X.wand) + f(X.handy);
-  return { aussen: g * s.p * 3 * (1 + a * 0.08) + g * s.l * raeume * 0.03, innen: f(X.etage) * (n * 3 * s.p + raeume * s.l) + nah * NAH[0] * NAH[1] * X.wand.k ** 2 * 0.58 * (3 * s.p + s.l), bilder: 6 * (1 + a) + n * 4 + raeume * 2 + nah * 4 };
+  const g = f(X.wand) + f(X.handy), lagen = ZEITEN.length + (X.wetter ? Object.keys(LAGEN).length : 0), t = X.tonnen ? Object.keys(TONNEN).length : 0;
+  return { aussen: g * s.p * lagen * (1 + a * 0.1 + t * 0.015) + g * s.l * raeume * 0.03, innen: f(X.etage) * (n * 3 * s.p + raeume * s.l) + nah * NAH[0] * NAH[1] * X.wand.k ** 2 * 0.58 * (3 * s.p + s.l), bilder: 2 * lagen * (1 + a + t) + n * 4 + raeume * 2 + nah * 4 };
 }
 /** Geschätzte Dauer in Sekunden auf einem Rechner mit guter Grafikkarte */
 const dauer = (X) => { const a = aufwand(X); return a.aussen / TEMPO.aussen + a.innen / TEMPO.innen + 20; };
@@ -260,10 +272,25 @@ function aussenSzene(V, X) {
   }
   const autos = dazu.children.filter((g) => g.userData.wahl.art === "autos");
   autos.forEach((g) => { g.visible = false; });
-  return { szene: S, sonne: gestirn(S), autos, licht,
+  // Schnee liegt nicht auf Autos und Tonnen; gebaut wird er erst, wenn eine Lage ihn braucht
+  let decke = null, trocken = null;
+  const boden = (art) => {
+    if (trocken) { trocken(); trocken = null; }
+    if (art === "nass") trocken = naesse(M);
+    if (art === "schnee" && !decke) {
+      S.updateMatrixWorld(true);
+      const mat = new T.MeshStandardMaterial({ color: "#e4e9f2", roughness: 0.75, vertexColors: true }); eigene.push(mat);
+      decke = schneedecke(M, [haus, ...dazu.children.filter((g) => !autos.includes(g)), umgebung], [haus, dazu], mat); S.add(decke);
+    }
+    if (decke) decke.visible = art === "schnee";
+  };
+  const plastik = new T.MeshStandardMaterial({ roughness: 0.45, vertexColors: true }); eigene.push(plastik);
+  /** Mülltonne an ihren Platz stellen, noch unsichtbar */
+  const stelleTonne = (t) => { const g = tonne(plastik, TONNEN[t.art]); g.position.set(t.x, 0.015, t.z); g.rotation.y = t.r; g.visible = false; S.add(g); return g; };
+  return { szene: S, sonne: gestirn(S), autos, licht, boden, stelleTonne,
     lampen: (k) => lampen.forEach((l) => { l.visible = k > 0; l.intensity = k * 60; }),
     fenster: (id) => licht.forEach((l, k) => { l.innen.emissiveIntensity = k === id ? 2.2 : 0; l.vorhang.emissiveIntensity = k === id ? 0.9 : 0; }),
-    ende: () => eigene.forEach((x) => x.dispose()) };
+    ende: () => { boden(""); if (decke) decke.children.forEach((o) => o.geometry.dispose()); eigene.forEach((x) => x.dispose()); } };
 }
 /** Szene einer Etage: Modell und je Raum eigene Leuchtflächen knapp über den Wänden */
 function etagenSzene(V, X, E) {
@@ -322,7 +349,7 @@ function aussenAngaben(X, b, szene, kameras) {
 /* ------------------------------------------------------------------------ */
 /*  Ablauf                                                                   */
 /* ------------------------------------------------------------------------ */
-/** Alle Bilder rechnen und packen. q: { m, L (Entwurf), floors, nah, name, kameras: [{ floor, e, x, y, name }] }, merk = Map für fertige Bilder.
+/** Alle Bilder rechnen und packen. q: { m, L (Entwurf), floors, nah, wetter, tonnen, name, kameras: [{ floor, e, x, y, name }] }, merk = Map für fertige Bilder.
  *  o: { zeige(Leinwand), stand({ text, anteil, rest }), abbruch() }. Antwort { zip, haus, dateien (Name → Blob), raeume (Raum → Bereich), abdruck }. */
 async function erzeuge(q, stufe, merk, o) {
   const V = await ladeAnsicht(), ab = abdruck(q.L);
@@ -351,10 +378,10 @@ async function erzeuge(q, stufe, merk, o) {
       gerechnet += l; weg += l;
       return kopie(c);
     };
-    /** Gemerktes Bild nehmen oder machen(); { c: Leinwand (nur wenn halten), b, e, r } oder null (nichts zu sehen) */
+    /** Gemerktes Bild nehmen oder machen(); { c: Ausschnitt `halten` als Leinwand, b, e, r } oder null (nichts zu sehen) */
     const bild = async (name, frei, machen, halten) => {
       const k = vor + name;
-      if (!merk.has(k)) { if (o.abbruch()) throw new Abbruch("abgebrochen"); const x = await machen(); merk.set(k, x && { ...(await kodiere(x.c, frei)), r: x.r, l: x.l || 0, ...(halten ? { c: x.c } : {}) }); } else if (merk.get(k)) weg += merk.get(k).l;
+      if (!merk.has(k)) { if (o.abbruch()) throw new Abbruch("abgebrochen"); const x = await machen(); merk.set(k, x && { ...(await kodiere(x.c, frei)), r: x.r, l: x.l || 0, ...(halten ? { c: leinwand(halten.w, halten.h, (g) => g.drawImage(x.c, -halten.x, -halten.y)) } : {}) }); } else if (merk.get(k)) weg += merk.get(k).l;
       const x = merk.get(k);
       if (!x) return null;
       dateien.set(`${name}.${x.e}`, x.b);
@@ -367,55 +394,75 @@ async function erzeuge(q, stufe, merk, o) {
     o.stand({ text: "3D-Modell wird für die Lichtberechnung vorbereitet …", anteil: 0 }); await takt();
     S = aussenSzene(V, X);
     const AUSSEN = {
-      tag: { umgebung: H("tag"), belichtung: 0.52, setzen: () => { S.lampen(0); S.sonne(9, "#ffe9cc", ziel - 0.95, 0.85, 0.03); } },
-      abend: { umgebung: H("abend"), belichtung: 1.3, setzen: () => { S.lampen(0.3); S.sonne(0); } },
-      nacht: { umgebung: H("nacht"), belichtung: 2.6, setzen: () => { S.lampen(0.14); S.sonne(0.07, "#a9c0ff", ziel + 0.5, 0.8, 0.05); } },
+      tag: { name: "Tag", umgebung: () => H("tag"), belichtung: 0.52, boden: "", setzen: () => { S.lampen(0); S.sonne(9, "#ffe9cc", ziel - 0.95, 0.85, 0.03); } },
+      abend: { name: "Abend", umgebung: () => H("abend"), belichtung: 1.3, boden: "", setzen: () => { S.lampen(0.3); S.sonne(0); } },
+      nacht: { name: "Nacht", umgebung: () => H("nacht"), belichtung: 2.6, boden: "", setzen: () => { S.lampen(0.14); S.sonne(0.07, "#a9c0ff", ziel + 0.5, 0.8, 0.05); } },
     };
+    // Morgen und Wetter; die Morgensonne kommt von der anderen Seite als die am Tag
+    if (X.wetter) for (const [z, J] of Object.entries(LAGEN)) AUSSEN[z] = { ...J, umgebung: () => H(z), setzen: () => { S.lampen(J.lampen); if (J.sonne) { const [k, f, az, ...rest] = J.sonne; S.sonne(k, f, ziel + az, ...rest); } else S.sonne(0); } };
     /** Szene und Kamera für die Lichtberechnung bereitstellen; neu sortiert wird nur eine andere Szene */
     let geladen = "", mitKamera = null;
     const laden = (id, szene, kamera) => {
       if (geladen !== id) R.lade(szene, kamera); else if (mitKamera !== kamera) R.pt.setCamera(kamera);
       R.szene = szene; R.kamera = mitKamera = kamera; geladen = id;
     };
+    /** Außenszene in einer Lage; Schnee ist ein eigenes Netz, also eine andere Szene. was = sichtbares Auto oder Tonne */
+    const lageLaden = (J, kamera, was = "") => { S.boden(J.boden); laden(`aussen|${was}|${J.boden === "schnee"}`, S.szene, kamera); S.fenster(null); J.setzen(); return { umgebung: J.umgebung(), belichtung: J.belichtung }; };
     const kameras = (q.kameras || []).flatMap((c) => { const E = X.etagen.find((e) => e.id === c.floor), h = X.H.etagen.find((e) => e.id === c.floor); return E && h ? [{ name: c.name, p: [(c.x - E.cx) / E.ppm, h.y0 + 2.3, (c.y - E.cy) / E.ppm] }] : []; });
     const sichten = [["wand", "Außen", X.wand], ["handy", "Außen fürs Handy", X.handy]];
+    S.szene.updateMatrixWorld(true);
+    // Was eine eigene Ebene bekommt: { g: Gruppe, id, name, art (nur Tonnen), kiste }
+    const dinge = S.autos.map((g) => { const a = X.D.autos[g.userData.wahl.i]; return { g, id: kennung(a.id), name: a.name }; });
+    for (const t of tonnenPlatz(X.H, X.D, X.D.autos.map((a) => ({ ...a, ...autoMass(a.typ) })), sichten.map(([, , b]) => { b.kamera.clearViewOffset(); return { b, sieht: sichtbar(S.szene, b) }; }))) dinge.push({ g: S.stelleTonne(t), id: `tonne_${t.art}`, name: "Mülltonne", art: t.art });
+    S.szene.updateMatrixWorld(true);
+    for (const d of dinge) d.kiste = new T.Box3().setFromObject(d.g);
+    /** Ausschnitt um ein Ding mit Schatten ringsum und Spiegelung davor */
+    const ausschnitt = (b, { kiste: k, art }) => { const r = art ? 0.8 : 1.5; return b.rahmen([...quader([k.min.x - r, k.min.z - r, k.max.x + r, k.max.z + r], 0, 0.02), ...quader([k.min.x, k.min.z, k.max.x, k.max.z], -0.7 * k.max.y, k.max.y)]); };
+    const grundR = {};
     for (const [key, name, b] of sichten) {
-      b.kamera.clearViewOffset(); S.szene.updateMatrixWorld(true);
-      const a = haus.aussen[key] = aussenAngaben(X, b, S.szene, kameras);
-      for (const z of ZEITEN) {
-        const J = AUSSEN[z], w = { ...J, hintergrund: true, proben: s.p };
-        const x = await bild(`${key}-${z}`, false, async () => { laden("aussen", S.szene, b.kamera); S.fenster(null); J.setzen(); return mitLast(await rechne(`${name}, ${ZEIT[z]}`, b, ganz(b), w), ganz(b), w); }, true);
-        a.bilder[z] = x.name;
-      }
+      const a = haus.aussen[key] = aussenAngaben(X, b, S.szene, kameras), R0 = dinge.map((d) => ausschnitt(b, d)).filter(Boolean);
+      // Von jedem Grundbild bleibt nur der Teil im Speicher, den die Ebenen zum Vergleich brauchen
+      if (R0.length) { const x = min(...R0.map((r) => r.x)), y = min(...R0.map((r) => r.y)); grundR[key] = { x, y, w: max(...R0.map((r) => r.x + r.w)) - x, h: max(...R0.map((r) => r.y + r.h)) - y }; }
+      const lagen = async (L) => { for (const z of L) a.bilder[z] = (await bild(`${key}-${z}`, false, async () => { const J = AUSSEN[z], w = { ...lageLaden(J, b.kamera), hintergrund: true, proben: s.p }; return mitLast(await rechne(`${name}, ${J.name}`, b, ganz(b), w), ganz(b), w); }, grundR[key])).name; };
+      await lagen(ZEITEN);
       // Licht je Raum: nur um seine Fenster herum
       for (const [id, l] of S.licht) {
         const P = l.netze.flatMap((n) => { n.geometry.computeBoundingBox(); const g = n.geometry.boundingBox; return quader([g.min.x, g.min.z, g.max.x, g.max.z], g.min.y, g.max.y); }), r = b.rahmen(P, 0.5), w = { belichtung: 1.1, proben: s.l };
-        const x = r && a.raeume.some((q) => q.id === id) && await bild(`${key}-licht-${id}`, false, async () => { laden("aussen", S.szene, b.kamera); S.lampen(0); S.sonne(0); S.fenster(id); const c = beschneide(await rechne(`${name}, Licht in den Fenstern`, b, r, w), r); return c && { ...c, l: last({ ...w, ...r }) }; });
+        const x = r && a.raeume.some((q) => q.id === id) && await bild(`${key}-licht-${id}`, false, async () => { lageLaden(AUSSEN.abend, b.kamera); S.lampen(0); S.sonne(0); S.fenster(id); const c = beschneide(await rechne(`${name}, Licht in den Fenstern`, b, r, w), r); return c && { ...c, l: last({ ...w, ...r }) }; });
         if (x) a.raeume.find((q) => q.id === id).licht = { bilder: { abend: x.name }, ...b.einheiten(x.r) };
       }
+      await lagen(Object.keys(AUSSEN).filter((z) => !ZEITEN.includes(z)));
     }
-    // Autos: je Auto eine eigene Szene, gerechnet nur der Ausschnitt um das Auto und seinen Schatten
-    for (const g of S.autos) {
-      const auto = X.D.autos[g.userData.wahl.i], id = kennung(auto.id);
-      S.autos.forEach((x) => { x.visible = x === g; }); S.szene.updateMatrixWorld(true);
-      const k = new T.Box3().setFromObject(g);
-      for (const [key, name, b] of sichten) {
-        const r = b.rahmen([...quader([k.min.x - 1.5, k.min.z - 1.5, k.max.x + 1.5, k.max.z + 1.5], 0, 0.02), ...quader([k.min.x, k.min.z, k.max.x, k.max.z], 0, k.max.y)]);
-        if (!r) continue;
+    // Autos und Mülltonnen: je Ding eine eigene Szene, gerechnet nur sein Ausschnitt. Was weiter weg steht, liegt im Bild weiter unten.
+    const weit = (b, d) => d.kiste.getCenter(new T.Vector3()).distanceTo(b.kamera.position);
+    for (const d of dinge) if (!d.art || X.tonnen) {
+      dinge.forEach((x) => { x.g.visible = x === d; });
+      const k = d.kiste, ebenen = {};
+      for (const schnee of [false, true]) for (const [key, name, b] of sichten) {
+        const r = ausschnitt(b, d), L = Object.keys(AUSSEN).filter((z) => (AUSSEN[z].boden === "schnee") === schnee);
+        if (!r || !L.length || (schnee && !ebenen[key])) continue;
         let M = null;
-        const schablone = () => { if (!M) { R.szene = S.szene; R.kamera = b.kamera; b.stelle(r); M = kopie(R.schablone(r.w, r.h, (n) => n.parent === g)); } return M; }, ebene = { bilder: {} };
-        const d = daten(schablone()).data; let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++;
-        if (n < 30) continue;                                       // in der Garage oder verdeckt
-        for (const z of ZEITEN) {
-          const J = AUSSEN[z], w = { ...J, hintergrund: true, proben: s.p }, grund = merk.get(`${vor}${key}-${z}`).c;
-          const x = await bild(`${key}-${id}-${z}`, true, async () => { laden(`auto|${id}`, S.szene, b.kamera); S.fenster(null); J.setzen(); const c = await rechne(`${name}, ${auto.name}, ${ZEIT[z]}`, b, r, w); return mitLast(autoEbene(leinwand(r.w, r.h, (q) => q.drawImage(grund, -r.x, -r.y)), c, schablone()), r, w); });
-          ebene.bilder[z] = x.name;
+        const schablone = () => { if (!M) { S.boden(schnee ? "schnee" : ""); S.szene.updateMatrixWorld(true); R.szene = S.szene; R.kamera = b.kamera; b.stelle(r); M = kopie(R.schablone(r.w, r.h, (n) => n.parent === d.g)); } return M; };
+        if (!schnee) {
+          const p = daten(schablone()).data; let n = 0;
+          for (let i = 3; i < p.length; i += 4) if (p[i] > 127) n++;
+          if (n < 30) continue;                                     // in der Garage oder verdeckt
+          ebenen[key] = { bilder: {}, ...b.einheiten(r) };
         }
+        for (const z of L) ebenen[key].bilder[z] = (await bild(`${key}-${d.id}-${z}`, true, async () => {
+          const J = AUSSEN[z], g = merk.get(`${vor}${key}-${z}`).c, G = grundR[key], form = schablone(), w = { ...lageLaden(J, b.kamera, d.id), hintergrund: true, proben: s.p }, c = await rechne(`${name}, ${d.name}, ${J.name}`, b, r, w);
+          return mitLast(ebeneAus(leinwand(r.w, r.h, (q) => q.drawImage(g, G.x - r.x, G.y - r.y)), c, form), r, w);
+        })).name;
+      }
+      for (const [key, , b] of sichten) if (ebenen[key]) {
+        const a = haus.aussen[key];
+        if (d.art) { (a.tonnen = a.tonnen || []).push({ art: d.art, ebene: ebenen[key], weit: weit(b, d) }); continue; }
+        b.kamera.clearViewOffset();
         const [x, y] = b.punkt([(k.min.x + k.max.x) / 2, k.max.y + 0.5, (k.min.z + k.max.z) / 2]);
-        haus.aussen[key].autos.push({ id, name: auto.name, x: round(max(0, min(b.w, x))), y: round(max(0, min(b.h, y))), ebene: { ...ebene, ...b.einheiten(r) } });
+        a.autos.push({ id: d.id, name: d.name, x: round(max(0, min(b.w, x))), y: round(max(0, min(b.h, y))), ebene: ebenen[key], weit: weit(b, d) });
       }
     }
+    for (const [key] of sichten) for (const l of [haus.aussen[key].autos, haus.aussen[key].tonnen || []]) l.sort((a, b) => b.weit - a.weit).forEach((x) => { delete x.weit; });
     // Sicherheit zeigt dieselben Bilder, Energie nimmt ohne eigene Ansicht ohnehin „wand“
     haus.aussen.sicherheit = haus.aussen.wand;
     S.ende(); S = null;
@@ -459,4 +506,4 @@ async function erzeuge(q, stufe, merk, o) {
   } finally { if (S) S.ende(); if (R) R.ende(); V.ende(); }
 }
 
-export { Abbruch, abdruck, aufwand, dauer, erzeuge, leuchtflaechen, planen, STUFEN, umfang, zip };
+export { Abbruch, abdruck, aufwand, dauer, ebeneAus, erzeuge, leuchtflaechen, planen, STUFEN, umfang, zip };
