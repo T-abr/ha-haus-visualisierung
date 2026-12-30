@@ -2,6 +2,62 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 6.1.0-beta.5 – 2026-12-30
+
+### Neu
+- **4"-Display im Design „Dunkel“** (braucht Firmware ab 0.16.0): Farben, Schrift und Karten wie in der Visualisierung.
+  Die Startseite ist je Display wählbar (Einstellungen → Wanddisplays → „Aufbau der Startseite“): vier Kacheln wie bisher oder
+  Regler für Licht und Rollos des Raums.
+- Raumseite des Displays mit bis zu vier Säulen für Licht und Rollos (ziehen stellt, tippen schaltet), Klima und Szenen.
+- Solltemperatur am Display: Die Seite „Klima“ zeigt Ist und Soll je Raum, ein Tipp öffnet einen Drehregler.
+- Seite „Laden“ für das Display: Ladestand, Abfahrt, günstige Stunden und Lademodus der Wallbox; das Auto steht auch im
+  Energiefluss.
+- Übersicht im Design „3D-Haus“: Unter den Räumen steht der Abschnitt „Heute“ im selben Aussehen, mit Termin und Regen in der Überschrift und
+  den Karten Wetter, Unterwegs und Saugroboter. Der Saugroboter fährt auf dem Bild der Etage, gesaugte Räume sind grün.
+- Musik, Haushaltsgeräte und Einkaufsliste erscheinen dort nur, wenn etwas läuft, fertig oder offen ist.
+- Zeile „Hinweise“ für schwache Batterien, Geräte offline, Beschattung und Hinweise des Alarmmanagers; ohne Hinweis entfällt sie.
+- Übersicht im Design „3D-Haus“: Unter dem Haus stehen die Räume je Etage nebeneinander, mit 3D-Bild der Etage, Licht, Temperatur und offenen
+  Fenstern, Türen und Toren. Symbol antippen schaltet das Licht, die Zeile öffnet den Raum. Am Handy eine Etage mit Auswahl.
+- 3D-Haus: Vor der Abfuhr stehen die passenden Mülltonnen auch auf der Übersicht vor dem Haus, am Computer, Tablet und Handy.
+  Es gelten dieselben Zeiten wie im Kalender (Vorabend ab der eingestellten Stunde, am Abfuhrtag bis 10 Uhr). Dafür braucht
+  das Hauspaket `tonnen` in den Ansichten `wand` und `handy`.
+- Karte „Unterwegs“ im Design „3D-Haus“ zeigt zusätzlich alle Personen, die nicht zuhause sind, mit der Fahrzeit von ihrem Standort nach
+  Hause (Waze). Wer schon heimfährt, ist hervorgehoben und hat eine Ankunftszeit. Voraussetzung: Heimkommen ist eingeschaltet.
+
+### Behoben
+- **Beschattung im 3D-Haus:** Die Rollosäulen liefen aus der Karte heraus, sobald vorher die Übersicht offen war (zwei
+  Module nutzten denselben Klassennamen). Am iPad quer stehen mehr als fünf Räume jetzt in zwei Reihen, damit die
+  Raumnamen lesbar bleiben.
+- **Einstellungen → Darstellung → Design:** Die drei Kacheln „3D-Haus“, „Dunkel“ und „Bisheriges Design“ lagen
+  bildschirmhoch über der Seite und ließen sich nicht antippen, sobald vorher ein Hausbild zu sehen war (zwei Module
+  nutzten denselben Klassennamen). Sie stehen wieder in der Karte über den Reglern.
+- 3D-Haus: Das Haus hinter „Alarme“ war immer bei Nacht zu sehen. Es folgt jetzt wie die Übersicht der Tageszeit und dem Wetter.
+- 3D-Haus: Auch das Haus hinter „Kalender“ zeigt Morgen, Wolken, Regen und Schnee, sobald das Hauspaket solche Bilder für die
+  Ansicht `kalender` enthält; die Mülltonnen vor der Abfuhr wechseln mit.
+- 3D-Haus: Hoch sitzende Fenster (Brüstung ab 1,15 m) aus dem Hausbaukasten standen auf „Sicherheit“ als offen da, sobald irgendein
+  Fenster offen war. Punkte ohne Raum und Namen bleiben jetzt unsichtbar.
+- Hausbaukasten: Hoch sitzende Fenster gehören jetzt zu ihrem Raum, mit Kontakt, Rollo und Licht am Abend. Bei Hauspaketen aus 6.0.0
+  mit solchen Fenstern dafür die Bilder einmal neu rechnen und übernehmen.
+
+### Geändert
+- Schnellzugriff, Badges und Glocke entfallen im Design „3D-Haus“ unter den Räumen.
+- 3D-Haus: Das Haus hinter „Automationen“ folgt jetzt wie die Übersicht der Tageszeit und dem Wetter, mit Licht, Rollos und Autos.
+  Bisher zeigte es immer Tag, Abend und Nacht nebeneinander.
+- README für Version 6 überarbeitet: neue Bilder mit einem erfundenen Musterhaus, Neuerungen und der Weg zum eigenen 3D-Haus.
+- Hausschnitt und Raumkacheln entfallen dort. Der Hintergrund der Übersicht passt sich am
+  Tag, am Abend und in der Nacht dem Hausbild an.
+- Heimkommen fragt Waze nicht mehr nur während einer Heimfahrt, sondern für alle Abwesenden: in Bewegung höchstens alle drei Minuten, am
+  selben Ort alle 15 Minuten.
+
+### Tests
+- Bedienprüfung: neun Rollosäulen bleiben am iPad quer in der Karte, auch nach dem Wechsel von der Übersicht.
+- Bedienprüfung: Die Design-Auswahl steht auch nach dem Wechsel von der Übersicht in ihrer Karte und lässt sich antippen.
+- Backend: Raumregler, Solltemperatur, Seite „Laden“ und Auto im Energiefluss; Bedienprüfung für den Aufbau der Startseite.
+- Bedienprüfungen für „Heute“ (Tablet und Handy), Backend-Prüfung für die gesaugten Räume.
+- Bedienprüfungen für ein hoch sitzendes Fenster im Hausbaukasten und einen Punkt ohne Raum und Namen auf „Sicherheit“.
+- Bedienprüfungen für die Räume unter dem 3D-Haus (Wandpanel und Handy).
+- Backend- und Bedienprüfungen für die Personen in der Karte „Unterwegs“.
+
 ## 6.0.0 – 2026-12-29
 
 ### Neu
