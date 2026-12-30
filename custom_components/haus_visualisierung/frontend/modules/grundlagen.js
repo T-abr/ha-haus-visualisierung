@@ -59,7 +59,7 @@ const DEFAULT_LAYOUT = {
   standort: { enabled: true, stale_h: 3, ask_min: 60, check_away: true, ask_push: true, off: [] },
   heim: { enabled: false, minutes: 10, notify: true, only_empty: true, waze: true, persons: {} },
   verkehr: { enabled: false, ziele: [], von: "06:00", bis: "09:00", tage: "werktags", every: 10, card: true, saver: true, zoom: 12, gkey: "" },
-  sauger: { enabled: true, off: [], card: true, saver: true, fertig: true, still: true, tueren: true, nachbarn: {}, nachlauf: 3, alarmo: false,
+  sauger: { enabled: true, off: [], card: true, saver: true, fertig: true, still: true, tueren: true, nachbarn: {}, immer: [], nachlauf: 3, alarmo: false,
     auto: false, auto_modes: ["abwesend"], auto_warten: 15, auto_von: "09:00", auto_bis: "18:00", auto_tage: 1, auto_raeume: [] },
   presence_sim: { enabled: false, modes: ["urlaub"], switch: "", entities: [], weeks: 2, jitter: 15,
     only_dark: true, behind_covers: true, visible: [], safe: true, away_h: 2, cleanup: true, tv_light: "", tv_from: "20:00", tv_to: "22:30" },

@@ -345,6 +345,7 @@ def _sauger(raw: dict) -> dict:
         v = raw.get(key)
         if isinstance(v, str) and (v == "" or _HHMM.match(v)):
             out[key] = v
+    out["immer"] = [a for a in _str_list(raw.get("immer")) if _AREA_ID.match(a)][:40]
     out["auto_raeume"] = [a for a in _str_list(raw.get("auto_raeume")) if _AREA_ID.match(a)][:40]
     nb = raw.get("nachbarn") if isinstance(raw.get("nachbarn"), dict) else {}
     out["nachbarn"] = {a: lst for a, v in list(nb.items())[:60] if isinstance(a, str) and _AREA_ID.match(a)

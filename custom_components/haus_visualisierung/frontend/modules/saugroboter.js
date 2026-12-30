@@ -208,6 +208,7 @@ function sgSettingsHTML(p, D, ruleRow = "") {
   const panel = Object.keys(h.states).find((e) => e.startsWith("alarm_control_panel.") && e.includes("alarmo"));
   const custom = panel && Number(h.states[panel].attributes.supported_features) & 16;
   const modeChip = (m, t) => { const on = (S.auto_modes || ["abwesend"]).includes(m); return `<button class="sgchip${on ? " on" : ""}" data-act="s-sg-mode" data-m="${m}" aria-pressed="${on}">${esc(t)}</button>`; };
+  const immerChips = areas.map((a) => { const on = (S.immer || []).includes(a.area_id); return `<button class="sgchip${on ? " on" : ""}" data-act="s-sg-immer" data-area="${esc(a.area_id)}" aria-pressed="${on}">${esc(a.name)}</button>`; }).join("");
   const roomChips = karte.map((a) => { const on = (S.auto_raeume || []).includes(a); return `<button class="sgchip${on ? " on" : ""}" data-act="s-sg-room" data-area="${esc(a)}" aria-pressed="${on}">${esc(areaName(h, a))}</button>`; }).join("");
   return `<div class="set glass" data-sec="saugroboter"><h2>${icon("mdi:robot-vacuum")}Saugroboter</h2>
     <p class="hint">Status und Bedienung auf der Übersicht, „Raum saugen“ auf der Raumseite. Einzelne Räume saugt die Visu über die Bereiche, die du in Home Assistant der Karte des Saugers zuordnest (Saugroboter öffnen → Menü → „Bereiche zuordnen“).</p>
@@ -223,6 +224,7 @@ function sgSettingsHTML(p, D, ruleRow = "") {
     ${manual}
     <div class="sgnb"><select class="inp" data-sg-nb="a" aria-label="Raum">${opts}</select><span class="rl">–</span><select class="inp" data-sg-nb="b" aria-label="Nachbarraum">${opts}</select>
       <button class="pbtn sm" data-act="s-sg-nbadd">${icon("mdi:plus")}Tür eintragen</button></div>
+    <div class="srow"><span class="lbl">Immer still beim Saugen<small>während jeder Fahrt, egal in welchem Raum er gerade ist (z. B. Treppenhaus)</small></span><span class="sgchips">${immerChips}</span></div>
     <div class="srow"><span class="lbl">Nachlauf<small>so lange nach dem Andocken weiter still</small></span><input class="inp s" type="number" min="0" max="30" data-set="sauger.nachlauf" data-num="1" value="${S.nachlauf ?? 3}"><span class="rl">min</span></div>
     <div class="fl-title">Alarmanlage</div>
     <div class="srow"><span class="lbl">Beim Saugen nur Türen und Fenster scharf<small>Ist die Anlage „Abwesend“ oder „Urlaub“, schaltet die Visu vor dem Losfahren auf den Alarmo-Modus „Benutzerdefiniert“ und nach dem Andocken (plus Nachlauf) zurück. In Alarmo „Benutzerdefiniert“ aktivieren und dort nur Tür- und Fensterkontakte eintragen.</small>${panel ? (custom ? "" : '<small class="st">„Benutzerdefiniert“ ist in Alarmo noch nicht aktiviert</small>') : '<small class="st">Alarmo nicht gefunden</small>'}</span>${tg("sauger.alarmo", !!S.alarmo)}</div>
@@ -277,6 +279,9 @@ function sgAction(p, act, t) {
   } else if (act === "s-sg-room") {
     const cur = S.auto_raeume || [], a = t.dataset.area;
     S.auto_raeume = cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a];
+  } else if (act === "s-sg-immer") {
+    const cur = S.immer || [], a = t.dataset.area;
+    S.immer = cur.includes(a) ? cur.filter((x) => x !== a) : [...cur, a];
   } else if (act === "s-sg-nbadd") {
     const a = (p.shadowRoot.querySelector('[data-sg-nb="a"]') || {}).value, b = (p.shadowRoot.querySelector('[data-sg-nb="b"]') || {}).value;
     if (!a || !b || a === b) { p._toast("Zwei verschiedene Räume wählen"); return true; }

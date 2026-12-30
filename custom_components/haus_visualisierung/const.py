@@ -240,6 +240,7 @@ DEFAULT_LAYOUT: dict = {
         "still": True,                 # Bewegung bei Abwesenheit in den Räumen, in denen er fährt, nur still ins Alarmbuch
         "tueren": True,                # … auch in den Nachbarräumen mit Tür (Türen im Grundriss)
         "nachbarn": {},                # von Hand: {Bereich: [Bereiche mit Tür dazwischen]}
+        "immer": [],                   # Bereiche, die während jeder Fahrt still sind, egal wo er ist (z. B. Treppenhaus)
         "nachlauf": 3,                 # Minuten nach dem Andocken weiter still
         "alarmo": False,               # Alarmanlage beim Saugen auf Alarmo „Benutzerdefiniert“ (nur Türen/Fenster) und zurück
         "auto": False,                 # Saugen bei Abwesenheit
