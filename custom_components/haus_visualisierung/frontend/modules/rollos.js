@@ -4,7 +4,7 @@
  * Werte wie in Home Assistant: 100 = offen, 0 = zu. Die Seite Beschattung steht in design-rollos.js. */
 
 import { dc, esc } from "./grundlagen.js";
-import { bildZu, raumBereich } from "./hauspaket.js";
+import { bildZu, paketBild, paketBildDa, raumBereich } from "./hauspaket.js";
 import { wxAuto } from "./wetterwarnung.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -12,6 +12,7 @@ const STIL = defCss("rollos", `
 .dzro{position:absolute;pointer-events:none;filter:drop-shadow(0 2px 1px rgba(0,0,0,.4))}
 .dzro[hidden]{display:none}
 .dzro>*{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transition:clip-path .8s linear}
+.dzro>canvas{mix-blend-mode:screen;opacity:0;transition:clip-path .8s linear,opacity .35s}
 .dzro.zieht>*{transition:none}
 .dzro>i{background:repeating-linear-gradient(#a7adb4 0 9%,#7b8188 9% 10%)}
 .dzst[data-zeit=abend] .dzro>i{filter:brightness(.62)}.dzst[data-zeit=nacht] .dzro>i{filter:brightness(.32)}
@@ -82,7 +83,7 @@ const pz = (v, g) => `${((v / g) * 100).toFixed(2)}%`;
 function rolloEbenen(p, a) {
   const l = (a.rollos || []).filter((r) => paketRollo(p, r).length);
   if (l.length) useCss(STIL);
-  return l.map((r) => { const b = rahmen(r); return `<span class="dzro" data-rollo="${esc(r.id)}" style="left:${pz(b.x, a.w)};top:${pz(b.y, a.h)};width:${pz(b.w, a.w)};height:${pz(b.h, a.h)}" hidden>${r.ebene ? '<img alt="">' : "<i></i>"}</span>`; }).join("");
+  return l.map((r) => { const b = rahmen(r); return `<span class="dzro" data-rollo="${esc(r.id)}" style="left:${pz(b.x, a.w)};top:${pz(b.y, a.h)};width:${pz(b.w, a.w)};height:${pz(b.h, a.h)}" hidden>${r.ebene ? '<img alt="">' : "<i></i>"}${a.weihnacht ? "<canvas></canvas>" : ""}</span>`; }).join("");
 }
 /** Tippflächen über den Fenstern: öffnen die Seite Beschattung */
 function rolloTippHTML(p, a) {
@@ -91,6 +92,8 @@ function rolloTippHTML(p, a) {
     return `<button class="dzrt" data-act="go" data-to="beschattung" title="Rollo ${esc(r.name)}" aria-label="Rollo ${esc(r.name)}: zur Beschattung" style="left:${pz((x0 + x1) / 2, a.w)};top:${pz((y0 + y1) / 2, a.h)};width:${pz(x1 - x0, a.w)};height:${pz(y1 - y0, a.h)}"></button>`;
   }).join("");
 }
+/** Schneidet das Rollo samt dem Licht darauf (lichtAufRollos) auf seine Stellung zu */
+const stelle = (s, r, v) => { const c = ausschnitt(r, v); for (const x of s.children) x.style.clipPath = c; };
 const rolloWatch = (p, a) => ((a && a.rollos) || []).flatMap((r) => paketRollo(p, r));
 /** Rollos der Bühne nachführen; bild(img, name) setzt ein Bild ein (buehne.js) */
 function updateRollos(el, p, a, zeit, bild) {
@@ -101,7 +104,57 @@ function updateRollos(el, p, a, zeit, bild) {
     s.hidden = v === null;
     if (v === null) continue;
     if (r.ebene && v < 100) bild(s.firstElementChild, bildZu(r.ebene.bilder, zeit));
-    s.firstElementChild.style.clipPath = ausschnitt(r, v);
+    stelle(s, r, v);
+  }
+}
+
+/* ---------- Weihnachtsbeleuchtung auf den Rollos ---------- */
+/* Die Lichtebene ist mit offenen Fenstern gerechnet: Läge sie über den Rollos, schienen Vorhang und Rahmen hindurch. Deshalb liegen
+ * die Rollos darüber und bekommen ihr eigenes Licht: weich verteilt, was dort ankommt, dazu die Lichtpunkte, die vor dem Fenster hängen. */
+const RASTER = 3, ANTEIL = 0.5;            // Felder je Seite für das weiche Licht; so viel davon wirft das graue Rollo zurück
+const lichter = new Map();                 // Bildadresse und Rollo → fertiges Licht (Canvas)
+function rolloLicht(img, W, r) {
+  const b = rahmen(r), f = img.naturalWidth / W.w, w = Math.max(RASTER, Math.round(b.w * f)), h = Math.max(RASTER, Math.round(b.h * f));
+  const neu = (bw, bh) => { const c = document.createElement("canvas"); c.width = bw; c.height = bh; return c; };
+  const c = neu(w, h), x = c.getContext("2d", { willReadFrequently: true });
+  x.fillStyle = "#000"; x.fillRect(0, 0, w, h);
+  x.drawImage(img, (W.x - b.x) * f, (W.y - b.y) * f, W.w * f, W.h * f);
+  const bild = x.getImageData(0, 0, w, h), d = bild.data, felder = Array.from({ length: RASTER * RASTER }, () => [0, 0, 0, 0]);
+  for (let i = 0, n = 0; i < d.length; i += 4, n++) {
+    // Lichtpunkte sind fast weiß, angeleuchtete Flächen gelb: Der Blauanteil trennt sie
+    const t = Math.min(1, Math.max(0, (d[i + 2] / 255 - 0.45) / 0.3)), punkt = t * t * (3 - 2 * t);
+    const F = felder[Math.floor((Math.floor(n / w) * RASTER) / h) * RASTER + Math.floor(((n % w) * RASTER) / w)];
+    for (let k = 0; k < 3; k++) { F[k] += d[i + k] * (1 - punkt); d[i + k] *= punkt; }
+    F[3] += 1 - punkt;
+  }
+  const klein = neu(RASTER, RASTER), kx = klein.getContext("2d");
+  felder.forEach((F, i) => { kx.fillStyle = `rgb(${F.slice(0, 3).map((s) => Math.round((s / Math.max(F[3], 1)) * ANTEIL)).join(",")})`; kx.fillRect(i % RASTER, Math.floor(i / RASTER), 1, 1); });
+  const punkte = neu(w, h);
+  punkte.getContext("2d").putImageData(bild, 0, 0);
+  x.imageSmoothingQuality = "high";
+  x.drawImage(klein, 0, 0, w, h);
+  x.globalCompositeOperation = "lighten";
+  x.drawImage(punkte, 0, 0);
+  return c;
+}
+/** Licht der Weihnachtsbeleuchtung auf die Rollos der Bühne legen; name = Bild der Lichtebene, staerke 0 = aus */
+function lichtAufRollos(el, p, a, name, staerke) {
+  for (const c of el.querySelectorAll(".dzro>canvas")) {
+    c.style.opacity = staerke;
+    if (!staerke || !name || c._name === name) continue;
+    c._name = name;
+    const r = a.rollos.find((x) => x.id === c.parentElement.dataset.rollo);
+    const male = (l) => { c.width = l.width; c.height = l.height; c.getContext("2d").drawImage(l, 0, 0); };
+    const key = (u) => `${u}|${el.dataset.ansicht}|${r.id}`, da = lichter.get(key(paketBildDa(p._layout, name)));
+    if (da) { male(da); continue; }  // schon gerechnet: gleich malen, sonst flackert es bei jedem Neuaufbau der Seite
+    paketBild(p._hass, p._layout, name).then(async (u) => {
+      const img = new Image();
+      img.src = u;
+      await img.decode();
+      if (lichter.size > 100) lichter.clear();
+      if (!lichter.has(key(u))) lichter.set(key(u), rolloLicht(img, a.weihnacht, r));
+      if (c._name === name) male(lichter.get(key(u)));
+    }).catch((err) => { if (c._name === name) c._name = ""; console.warn("Haus Visualisierung:", err); });
   }
 }
 /** So viel vom Licht eines Raums bleibt draußen zu sehen: Rollos zu = nichts */
@@ -119,9 +172,9 @@ function rolloVorschau(p, ansicht, eids, v) {
       const s = el.querySelector(`.dzro[data-rollo="${r.id}"]`);
       if (!s || !paketRollo(p, r).some((e) => eids.includes(e))) continue;
       s.classList.toggle("zieht", v !== null);
-      if (v !== null) s.firstElementChild.style.clipPath = ausschnitt(r, v);
+      if (v !== null) stelle(s, r, v);
     }
   });
 }
 
-export { fahreRollos, lichtRest, position, rolloEbenen, rolloRaeume, rolloStand, rolloTippHTML, rolloVorschau, rolloWatch, standText, updateRollos };
+export { fahreRollos, lichtAufRollos, lichtRest, position, rolloEbenen, rolloRaeume, rolloStand, rolloTippHTML, rolloVorschau, rolloWatch, standText, updateRollos };
