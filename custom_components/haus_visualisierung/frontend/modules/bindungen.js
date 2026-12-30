@@ -43,6 +43,7 @@ import { DE_UPD } from "./design-raeume.js";
 import { DN_RAUM_UPD } from "./design-raum.js";
 import { DR_UPD } from "./design-rollos.js";
 import { DP_UPD } from "./design-personen.js";
+import { AM_HAUS, blick, DT_UPD } from "./design-tag.js";
 import { DZ_UPD, updateModusFeld, updateWarnPille } from "./design-seiten.js";
 import { mountHausbau } from "./hausbau.js";
 import { mountHauspaket } from "./hauspaket.js";
@@ -56,6 +57,7 @@ Object.assign(UPD, {
   ...DP_UPD,
   ...DF_UPD,
   ...DR_UPD,
+  ...DT_UPD,
   ...DN_RAUM_UPD,
   ...DN_ALLTAG_UPD,
   ...DN_HAUS_UPD,
@@ -152,3 +154,6 @@ Object.assign(UPD, {
   autosum: { watch: autoWatch, run: updateAutoSum },
   trend: { watch: (el, c) => { const a = c._model.areas.get(el.dataset.area); return a ? [a.tempId, a.humId].filter(Boolean) : []; }, run: updateTrend },
 });
+
+// Tagesrückblick: Haus, Raumschilder und Strom zeigen den gewählten Zeitpunkt, solange die Leiste offen ist
+for (const u of AM_HAUS) { const { run } = UPD[u]; UPD[u].run = (el, c) => run(el, blick(c, el)); }

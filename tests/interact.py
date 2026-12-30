@@ -2241,6 +2241,85 @@ def fachseite(d, view, extra="", paket=True):
 
 
 @gruppe("designseiten")
+def design_tagesrueckblick():
+    # ---------- 3D-Haus: Tagesrückblick auf der Übersicht (design-tag.js) ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    pg.goto(dense + "?wandpanel=0&echo=0"); pg.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); pg.wait_for_timeout(300)
+    pg.evaluate("""() => { window.__api.hpId = '0123456789ab';
+        window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: 'cockpit', hauspaket: { id: '0123456789ab', autos: { auto1: { da: 'person.tobias' } },
+          raeume: { wohnen: 'wohnzimmer', kueche: 'kuche', schlafen: 'schlafzimmer' } } } });
+        window.__api.set('sun.sun', 'above_horizon', { elevation: 30 });
+        window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: 'haus3d' } } }); }""")
+    pg.wait_for_timeout(600)
+    # Verlauf mit Attributen: [Uhrzeit, Zustand, Attribute], an jedem Tag gleich; PV von 8 bis 17 Uhr
+    pg.evaluate("""() => { const h = window.__panel._hass, alt = h.callWS, um = (s, z) => { const [a, b] = z.split(':'); return s / 1000 + a * 3600 + b * 60; };
+        const ROLLO = [['0:00', 'closed', 0], ['7:31', 'opening', 20], ['7:32', 'open', 100], ['20:01', 'closing', 60], ['20:02', 'closed', 0]].map(([z, s, v]) => [z, s, { current_position: v }]);
+        const plan = (e) => e === 'light.kuche_arbeitsplatte' ? [['0:00', 'off'], ['7:02', 'on', { brightness: 26 }], ['8:01', 'off'], ['18:01', 'on', { brightness: 255 }], ['22:31', 'off']]
+          : e.startsWith('light.') ? [['0:00', 'off']] : e.startsWith('cover.') ? ROLLO : e === 'person.tobias' ? [['0:00', 'home'], ['8:11', 'not_home'], ['17:21', 'home']] : [['0:00', h.states[e].state]];
+        window.__tagAbfragen = [];
+        window.__api.hass.callWS = h.callWS = async (m) => {
+          const s = Date.parse(m.start_time), out = {};
+          if (m.type === 'history/history_during_period' && m.end_time) { window.__tagAbfragen.push(m);
+            for (const e of m.entity_ids) out[e] = window.__leer ? [] : plan(e).map(([z, st, a]) => ({ s: st, a: a || {}, lu: um(s, z) })).filter((x) => x.lu * 1000 <= Date.parse(m.end_time)); return out; }
+          if (m.type === 'recorder/statistics_during_period' && m.end_time) {
+            for (const e of m.statistic_ids) { out[e] = []; for (let t = s; !window.__leer && t < Date.parse(m.end_time); t += 300000) { const std = (t - s) / 3600000;
+              out[e].push({ start: t, end: t + 300000, mean: /pv_power|solar_total/.test(e) ? (std >= 8 && std < 17 ? 4000 : 0) : /soc/.test(e) ? 55 : 21 }); } } return out; }
+          return alt.call(h, m); }; }""")
+    deck = lambda: float(pg.evaluate(f"{R}.querySelector('.dzh .licht[data-id=kueche]').style.opacity || 0"))
+    auto = lambda: "weg" not in pg.locator(f"{P} .dzh img.auto[data-id=auto1]").get_attribute("class").split()
+    rollo = lambda: pg.evaluate(f"{R}.querySelector('.dzh .dzro[data-rollo=wohnen]').firstElementChild.style.clipPath")
+    zeit = lambda: pg.evaluate(f"{R}.querySelector('.dzh .dzst').dataset.zeit")
+    text = lambda s: pg.locator(f"{P} {s}").inner_text()
+    lichter = lambda: len([x for x in pg.evaluate("window.__api.log") if x[0] == "light"])
+    def stelle(std, minute=0):
+        pg.evaluate(f"(v) => {{ const r = {R}.querySelector('.dzq input'); r.value = v; r.dispatchEvent(new Event('input')); }}", std * 12 + minute // 5); pg.wait_for_timeout(250)
+        return text(".dzqz")
+    jetzt = (deck(), auto(), zeit())
+    check("DT: ohne Knopfdruck keine Leiste", pg.locator(f"{P} .dzq").count() == 0)
+    pg.locator(f"{P} [data-act=dt-auf]").click(); pg.wait_for_timeout(400)
+    check("DT: Leiste öffnet mit dem heutigen Tag und dem Stand von jetzt", text(".dzqd") == "Heute" and (deck(), auto(), zeit()) == jetzt and pg.locator(f"{P} .dzh.damals").count() == 0
+          and pg.locator(f"{P} .dzh > .dzschnell").is_hidden() and pg.locator(f"{P} [data-act=dt-tag][data-v='1']").is_disabled())
+    pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").click(); pg.wait_for_timeout(400)
+    a = pg.evaluate("window.__tagAbfragen.slice(-3)"); mit = next(m for m in a if not m["no_attributes"])
+    check("DT: Gestern lädt genau einen Tag, Helligkeit und Stellung mit Attributen", text(".dzqd") == "Gestern" and pg.evaluate("(m) => (Date.parse(m.end_time) - Date.parse(m.start_time)) / 3600000", mit) in (23, 24, 25)
+          and "light.kuche_arbeitsplatte" in mit["entity_ids"] and any(e.startswith("cover.") for e in mit["entity_ids"]))
+    nacht = (stelle(3), deck(), auto(), rollo(), zeit())
+    frueh = (stelle(7, 30), deck(), auto()); mittag = (stelle(12), deck(), auto(), rollo(), zeit(), text(".dzh [data-u=dzpv]")); abend = (stelle(19), deck(), auto())
+    check("DT: Uhrzeit folgt dem Regler", [nacht[0], frueh[0], mittag[0], abend[0]] == ["03:00", "07:30", "12:00", "19:00"])
+    check("DT: Licht mit der Helligkeit von damals", nacht[1] == mittag[1] == 0 and 0 < frueh[1] < abend[1])
+    check("DT: Auto ist mittags weg, sonst da", (nacht[2], frueh[2], mittag[2], abend[2]) == (True, True, False, True))
+    check("DT: Rollos nachts zu, mittags offen", nacht[3] != mittag[3] and nacht[4] == "nacht" and mittag[4] != "nacht")
+    check("DT: PV von damals", "kW" in mittag[5] and "ruht" in text(".dzh [data-u=dzpv]"))
+    check("DT: Energie-Karte nennt den Zeitpunkt", "um 19:00" in text(".dzen") and "Erzeugt" in text(".dzen"))
+    check("DT: Text zur letzten Änderung", text(".dzqe") == "18:01 Licht Küche an")
+    n = lichter(); pg.locator(f"{P} .dzst .dzr[data-area=kuche]").click(); pg.wait_for_timeout(200)
+    check("DT: im Rückblick wird nichts geschaltet", lichter() == n)
+    pg.evaluate("window.__api.set('person.tobias', 'not_home')"); pg.wait_for_timeout(200)
+    check("DT: neue Zustände ändern das Bild von damals nicht", auto())
+    stelle(12); pg.locator(f"{P} [data-act=dt-sprung][data-v='1']").click(); pg.wait_for_timeout(200)
+    check("DT: Sprung zur nächsten Änderung", text(".dzqz") == "17:25" and "17:21 Kombi ist da" == text(".dzqe"))
+    pg.locator(f"{P} [data-act=dt-sprung][data-v='-1']").click(); pg.wait_for_timeout(200)
+    check("DT: Sprung zur vorigen Änderung", text(".dzqz") == "08:15" and "Kombi fährt weg" in text(".dzqe"))
+    pg.locator(f"{P} .dzqp").click(); pg.wait_for_timeout(700); lauf = text(".dzqz"); pg.locator(f"{P} .dzqp").click(); pg.wait_for_timeout(150); steht = text(".dzqz"); pg.wait_for_timeout(350)
+    check("DT: Abspielen läuft weiter und hält an", "08:15" < lauf <= steht == text(".dzqz"))
+    for _ in range(6): pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").click()
+    pg.wait_for_timeout(300)
+    check("DT: höchstens 7 Tage zurück", pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").is_disabled() and text(".dzqz") == steht)
+    pg.evaluate("window.__leer = true"); pg.locator(f"{P} [data-act=dt-zu]").click(); pg.wait_for_timeout(300)
+    check("DT: Schließen zeigt wieder jetzt", pg.locator(f"{P} .dzq").count() == 0 and not auto() and zeit() == jetzt[2] and pg.locator(f"{P} .dzh > .dzschnell").is_visible())
+    pg.locator(f"{P} [data-act=dt-auf]").click(); pg.wait_for_timeout(300); pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").click(); pg.wait_for_timeout(300)
+    check("DT: Tag ohne Verlauf", "Kein Verlauf" in text(".dzqe") and pg.locator(f"{P} .dzqp").is_disabled())
+    pg.evaluate(f"{PP}._go('licht')"); pg.wait_for_timeout(300); pg.evaluate(f"{PP}._go('')"); pg.wait_for_timeout(400)
+    check("DT: Seitenwechsel beendet den Rückblick", pg.locator(f"{P} .dzq").count() == 0)
+    for w, h in ((390, 844), (834, 1112), (1112, 834)):
+        pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(400)
+        pg.locator(f"{P} [data-act=dt-auf]").click(); pg.wait_for_timeout(300); b = pg.locator(f"{P} .dzq").bounding_box()
+        check(f"DT: Leiste passt bei {w}×{h}", b["x"] >= 0 and b["x"] + b["width"] <= w and pg.evaluate(f"[...{R}.querySelectorAll('.dzq button')].every((k) => {{ const a = k.getBoundingClientRect(), l = {R}.querySelector('.dzq').getBoundingClientRect(); return a.left >= l.left && a.right <= l.right; }})"))
+        pg.locator(f"{P} [data-act=dt-zu]").click(); pg.wait_for_timeout(200)
+    pg.set_viewport_size({"width": 1280, "height": 800})
+
+
+@gruppe("designseiten")
 def design_fachseiten():
     # ---------- Neues Design: Klima, Energie und Sicherheit (3D-Haus, Dunkel), darunter die bisherige Seite ----------
     pg.set_viewport_size({"width": 1280, "height": 800})

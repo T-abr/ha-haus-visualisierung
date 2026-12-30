@@ -11,6 +11,7 @@ import { anBtnHTML, anMain } from "./alarmanlage.js";
 import { ansicht, buehneHTML, buehneVorschau, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht, zeigeTonnen } from "./buehne.js";
 import { aussenWahl, designOf, formIst } from "./design.js";
 import { felderHTML, pilleHTML } from "./design-personen.js";
+import { tagKnopf, tagLeiste } from "./design-tag.js";
 import { heuteHTML } from "./design-heute.js";
 import { raeumeHTML } from "./design-raeume.js";
 import { areaPath, energyNow, energyToday, energyWatch, kwhTxt, kwTxt } from "./energie.js";
@@ -190,10 +191,10 @@ function wetterHTML(p, lang = false) {
   return w ? `<button class="${lang ? "" : "weather"}" data-u="weather" data-eid="${esc(w)}" data-act="more">${lang ? "" : icon("mdi:weather-partly-cloudy")}<span class="wt"></span>${lang ? ' <span class="wc"></span>' : ""}</button>` : "";
 }
 
-function schnellHTML(p) {
+function schnellHTML(p, mehr = "") {
   const m = p._model, k = (act, ic, t, attr = "") => `<button data-act="${act}" ${attr}>${icon(ic)}<span>${t}</span></button>`;
   const html = (m.agg.lights.length ? k("lights-off", "mdi:lightbulb-outline", "Alles aus", `data-confirm="1" data-eids="${esc(m.agg.lights.join(","))}"`) : "")
-    + (m.agg.covers.length ? k("list-covers", "mdi:window-shutter", "Rollos runter", `data-svc="close_cover" data-confirm="1" data-eids="${esc(m.agg.covers.join(","))}"`) : "") + nachtHTML(p, k);
+    + (m.agg.covers.length ? k("list-covers", "mdi:window-shutter", "Rollos runter", `data-svc="close_cover" data-confirm="1" data-eids="${esc(m.agg.covers.join(","))}"`) : "") + nachtHTML(p, k) + mehr;
   return html ? `<div class="dzschnell">${html}</div>` : "";
 }
 /** „Gute Nacht“: Check, sonst gleich der Hausmodus; leer, wenn beides aus ist */
@@ -224,9 +225,9 @@ function ueber3d(p, key) {
   const frei = gross(p) && rechtsFrei(p, key);
   p._dzFrei = { key, frei };
   const rechts = frei ? `<div class="dzgr">${sollHTML(p)}<div class="dzpaar">${paarHTML(p)}</div>${msCardHTML(p._hass, p._layout, "side")}</div>` : "";
-  if (!eng) return `<section class="dzh d3 ueber${p._wallIsOn() ? "" : " viele"}">${bild}${kopf}${hoch ? warnHTML() : ""}${en}${rechts}${schnellHTML(p)}${mehrHTML(p)}</section>`;
+  if (!eng) return `<section class="dzh d3 ueber${p._wallIsOn() ? "" : " viele"}">${bild}${kopf}${hoch ? tagLeiste(p) + warnHTML() : ""}${en}${rechts}${hoch ? "" : tagLeiste(p)}${schnellHTML(p, tagKnopf())}${mehrHTML(p)}</section>`;
   const raeume = beleuchtetZuerst(p).slice(0, 4);
-  return `<section class="dzh d3 ueber">${kopf}${bild}${felderHTML(p)}${warnHTML()}${raeume.length ? `<div class="dzraeume">${raeume.map((a) => raumSchild(p, a)).join("")}</div>` : ""}${en}${schnellHTML(p)}</section>`;
+  return `<section class="dzh d3 ueber">${kopf}${bild}${tagLeiste(p)}${felderHTML(p)}${warnHTML()}${raeume.length ? `<div class="dzraeume">${raeume.map((a) => raumSchild(p, a)).join("")}</div>` : ""}${en}${schnellHTML(p, tagKnopf())}</section>`;
 }
 /** Schild an der PV-Anlage: erste Stelle der Art „pv“ */
 function pvSchild(p, key) {
@@ -395,10 +396,10 @@ function energieLage(h, c) {
 function updateEnergieKarte(el, p) {
   const h = p._hass, c = p._model.energy;
   if (!c) return;
-  const E = energieLage(h, c), T = energyToday(el, p), z = (ic, f, t, w) => `<div class="z">${icon(ic)}<span>${t}</span><b>${w}</b></div>`.replace("<ha-icon", `<ha-icon style="color:${f}"`);
+  const D = p._damals, E = energieLage(h, c), T = D ? { day: { pv: D.pv } } : energyToday(el, p), z = (ic, f, t, w) => `<div class="z">${icon(ic)}<span>${t}</span><b>${w}</b></div>`.replace("<ha-icon", `<ha-icon style="color:${f}"`);
   const F = E.F, netz = F.grid === null ? "–" : kwTxt(Math.abs(F.grid));
-  setHtml(el, `<div class="oben">${E.ring === null ? "" : ringHTML({ v: E.ring, name: E.name })}<div><b class="t">${esc(E.titel)}</b><span class="u">${esc(E.sub)}</span></div></div>
-    <div class="zeilen">${c.pvs.length && !p.shadowRoot.querySelector(".dzh [data-u=dzpv]") ? z("mdi:white-balance-sunny", "var(--hv-warm)", "Solar jetzt", F.pv === null ? "–" : kwTxt(F.pv)) : ""}${z("mdi:home", "#8CC8FF", "Verbrauch", kwTxt(F.home))}${c.pvs.length ? z("mdi:solar-power-variant", "var(--hv-warm)", "Heute erzeugt", T ? kwhTxt(T.day.pv) : "–") : ""}${c.grid ? z("mdi:transmission-tower", "#B9A4FF", F.grid < -STILL_W ? "Einspeisung" : "Netz", netz) : ""}</div>`);
+  setHtml(el, `<div class="oben">${E.ring === null ? "" : ringHTML({ v: E.ring, name: E.name })}<div><b class="t">${esc(E.titel)}</b><span class="u">${esc(D ? `um ${HHMM.format(D.wann)}` : E.sub)}</span></div></div>
+    <div class="zeilen">${c.pvs.length && !p.shadowRoot.querySelector(".dzh [data-u=dzpv]") ? z("mdi:white-balance-sunny", "var(--hv-warm)", D ? "Solar" : "Solar jetzt", F.pv === null ? "–" : kwTxt(F.pv)) : ""}${z("mdi:home", "#8CC8FF", "Verbrauch", kwTxt(F.home))}${c.pvs.length ? z("mdi:solar-power-variant", "var(--hv-warm)", D ? "Erzeugt" : "Heute erzeugt", T ? kwhTxt(T.day.pv) : "–") : ""}${c.grid ? z("mdi:transmission-tower", "#B9A4FF", F.grid < -STILL_W ? "Einspeisung" : "Netz", netz) : ""}</div>`);
 }
 function updatePvSchild(el, p) {
   const F = energyNow(p._hass, p._model.energy), an = (F.pv || 0) > 5;

@@ -40,6 +40,7 @@ import { designAnwenden, formKlassen } from "./design.js";
 import { bilderUebernehmen, buehnenBilder } from "./buehne.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
 import { rolloSeite } from "./design-rollos.js";
+import { schliesse } from "./design-tag.js";
 import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
@@ -567,6 +568,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
 
   _go(sub) {
     sub = sub || "";
+    if (this._tag) schliesse(this);  // Tagesrückblick endet beim Verlassen der Seite
     const toSettings = sub.split("/")[0] === "einstellungen";
     if (this._view === "einstellungen" && !toSettings && this._dirtySettings) {
       this._toast("Ungespeicherte Änderungen verworfen");

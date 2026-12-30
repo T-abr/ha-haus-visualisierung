@@ -509,6 +509,7 @@ class HvBase extends HTMLElement {
         break;
       }
       case "area-lights": {
+        if (t.closest(".damals")) { this._toast("Im Rückblick wird nichts geschaltet"); break; }  // design-tag.js
         const a = this._model.areas.get(t.dataset.area);
         if (a && a.lights.length) this._toggleList(a.lights, t);
         break;
