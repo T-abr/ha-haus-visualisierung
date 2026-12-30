@@ -381,6 +381,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   (Panel angemeldet, Home Assistant gestartet) und das Panel nicht binnen weniger Sekunden zu sehen ist; ein Tab im
   Hintergrund wird geprüft, sobald er wieder sichtbar ist. Höchstens einmal
   pro Minute, damit keine Schleife entsteht.
+- **Zurück aus dem Hintergrund** (jeder Browser): Home Assistant trennt eine Seite im Hintergrund nach einigen Minuten. Bleibt
+  die Verbindung nach der Rückkehr weg, stößt die Visualisierung das Neuverbinden binnen etwa 2 s an. Hängt es weiter, obwohl
+  Home Assistant antwortet, lädt sie die Seite nach etwa 20 s neu, höchstens einmal pro Minute und nicht bei
+  ungespeicherten Einstellungen oder während es klingelt.
 - **Große Schrift** fürs Wandpanel (Einstellungen → Wandpanel, auch je Gerät): Seiten etwa 15 % größer zum Ablesen aus
   der Entfernung.
 - **Bildschirmschoner** mit Uhr, Wetter, Hausmodus, Meldungen, Müllabfuhr und Haushaltsgeräten (Elemente,

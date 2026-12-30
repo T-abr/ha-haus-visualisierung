@@ -74,13 +74,13 @@ function silentWav() {
 /** Liegt die Uhrzeit im Fenster fürs nächtliche Neuladen? */
 const inNightReload = (d) => { const t = d.getHours() * 60 + d.getMinutes(); return t >= NIGHT[0] && t < NIGHT[1]; };
 
-/** Antwortet Home Assistant? Jede HTTP-Antwort unter 500 zählt (/api/ ohne Anmeldung gibt 401), Netzfehler
- *  oder 5xx (Proxy vor dem noch startenden Home Assistant) nicht. */
+/** Antwortet Home Assistant? Jede HTTP-Antwort unter 500 zählt (Adresse ohne Anmeldung; /api/ würde Home Assistant
+ *  als fehlgeschlagenen Anmeldeversuch melden), Netzfehler oder 5xx (Proxy vor dem noch startenden Home Assistant) nicht. */
 async function haErreichbar() {
   const ctl = typeof AbortController === "function" ? new AbortController() : null;
   const t = ctl && setTimeout(() => ctl.abort(), PROBE_TIMEOUT_MS);
   try {
-    const r = await fetch(`/api/?hv=${Date.now()}`, { cache: "no-store", credentials: "omit", signal: ctl ? ctl.signal : undefined });
+    const r = await fetch(`/auth/providers?hv=${Date.now()}`, { cache: "no-store", credentials: "omit", signal: ctl ? ctl.signal : undefined });
     return r.status < 500;
   } catch (err) { return false; } finally { clearTimeout(t); }
 }

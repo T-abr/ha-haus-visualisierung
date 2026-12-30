@@ -104,7 +104,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
 
   connectedCallback() {
     super.connectedCallback();
-    window.__HAUS_VIS_PANEL__ = this;  // Wächter im karten-loader.js: Panel steht
+    window.__HAUS_VIS_PANEL__ = this;  // modules/waechter.js: Panel steht
     this._echoAttached();
     if (this._hass && !this._sub) this._subscribe();
     this._clockT = setInterval(() => { if (!document.hidden) this._tickClock(); }, 15000);

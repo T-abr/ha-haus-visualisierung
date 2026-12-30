@@ -118,6 +118,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   `firmware.py` Firmware aus GitHub-Releases (prüfen, laden, zwischenspeichern, ausliefern; je `Art`: Haus Display `v*`, NSPanel `nspanel-v*`)
 
 Frontend (`frontend/`):
+- `modules/waechter.js` Wächter über die Verbindung (jeder Browser, mit dem Panel geladen): weckt Home Assistant nach dem Hintergrund,
+  lädt bei Hängern neu; am Wandpanel zusätzlich `_reconnectTick` in `echo.js`. Erreichbarkeit nie über `/api/` prüfen (gilt als Fehlanmeldung).
 - `karten-loader.js` läuft auf jeder HA-Seite (klein halten!), meldet `haus-raum-card`/`haus-hausschnitt-card` an
   und lädt `modules/karten.js` erst bei Bedarf. Neue Dashboard-Karten dort anmelden, nicht im Panel.
 - Einstellungsseite: `panel-einstellungen.js` (Bereiche `SET_TABS`, Formulare je Bereich in `_setBody`) plus `einstellungen.js`
