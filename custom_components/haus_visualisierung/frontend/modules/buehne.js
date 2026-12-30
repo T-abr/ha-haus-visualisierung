@@ -170,12 +170,14 @@ function buehneHTML(p, key, o = {}) {
     return key.startsWith("etage:") && !o.raum ? `<span class="dzr ohne" style="${lage(r, a)}">${esc(r.name)}</span>` : "";
   };
   const autos = a.autos || [];
+  // Autos und Tonnen über allen Lichtebenen: Diese sind ohne sie gerechnet, sonst scheint das angeleuchtete Pflaster durch die Karosserie
   return `<div class="dzst"${o.ohneBindung ? "" : ' data-u="dzst"'} data-ansicht="${esc(key)}" style="--ar:${a.w}/${a.h}"><img class="grund" alt="">
-    ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
-    ${(a.tonnen || []).map((x) => ebene("auto tonne weg", x.ebene, x.art)).join("")}
     ${o.tonnen && (a.tonnen || []).length ? '<i data-u="dzton" data-neu="termine takt" hidden></i>' : ""}${a.effekt ? ebene("licht effekt", a.effekt, "effekt") : ""}
     ${a.raeume.filter((r) => r.licht && bereich(r) && bereich(r).lights.length).map((r) => ebene("licht", r.licht, r.id, bereich(r).id)).join("")}
-    ${rolloEbenen(p, a)}${a.weihnacht ? ebene("licht weihnacht", a.weihnacht, "weihnacht") : ""}${mitWetter(a) ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
+    ${rolloEbenen(p, a)}${a.weihnacht ? ebene("licht weihnacht", a.weihnacht, "weihnacht") : ""}
+    ${autos.filter((x) => x.ebene).map((x) => ebene("auto weg", x.ebene, x.id)).join("")}
+    ${(a.tonnen || []).map((x) => ebene("auto tonne weg", x.ebene, x.art)).join("")}
+    ${mitWetter(a) ? '<div class="dzw" aria-hidden="true"><i class="wr"></i><i class="wr wr2"></i><i class="ws"></i><i class="ws ws2"></i><i class="wn"></i><i class="wb"></i></div>' : ""}${o.unter || ""}${o.rolloTipp ? `<div class="dzsch">${rolloTippHTML(p, a)}</div>` : ""}${o.schilder ? `<div class="dzsch">${a.raeume.map(schild).join("")}${autos.map((x) => `<button class="dzl auto" data-auto="${esc(x.id)}" data-act="more" style="left:min(${pz(x.x, a.w)},var(--dzmax,100%));top:min(${pz(x.y, a.h)},var(--dzunten,100%))" hidden></button>`).join("")}${o.dazu || ""}</div>` : ""}</div>`;
 }
 
 /** Lage der Ansicht: { zeit, bild (Schlüssel im Paket, z. B. „tag_regen“), ebenen (Regen, Schnee … darüber) } */
