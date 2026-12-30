@@ -5256,7 +5256,7 @@ def karten_bei_bedarf():
     # Wächter nach HA-Neustart: Visualisierung war offen, nach dem Wiederverbinden fehlt das Panel → einmal neu laden
     pg.goto(f"{ORIGIN}/mock-hass.js"); pg.wait_for_timeout(100)
     pg.evaluate("sessionStorage.clear()")
-    wache = """(opts) => import('/karten-loader.js').then((m) => {
+    wache = """(opts) => import('/modules/waechter.js').then((m) => {
       Object.assign(m.WACHE, { takt: 40, gnade: 2 });
       // Panel: 'zu sehen' = hängt im Dokument mit Höhe, 'leer' = hängt, aber ohne Höhe (Ladekreis davor), sonst keins
       document.querySelectorAll('.testpanel').forEach((e) => e.remove());
@@ -5283,6 +5283,40 @@ def karten_bei_bedarf():
     check("K: Panel nicht zu sehen nach dem Neustart → Seite neu geladen", pg.evaluate(neu) == "reload" and bool(pg.evaluate("sessionStorage.getItem('haus_vis_neu')")))
     pg.evaluate(wache, {"panel": None, "state": "RUNNING"})
     check("K: kein zweites Neuladen innerhalb einer Minute", pg.evaluate(neu) == "reload" and pg.evaluate("!!document.querySelector('home-assistant')"))
+    # Aus dem Hintergrund zurück, Verbindung bleibt weg: Ereignis nachreichen, sonst (HA antwortet, hängt aber) neu laden
+    weg = """(opts) => import('/modules/waechter.js').then((m) => {
+      Object.assign(m.WACHE, { takt: 40, gnade: 2 });
+      sessionStorage.clear();
+      window.__vis = 0; window.__fragen = [];
+      window.fetch = async (u) => { window.__fragen.push(String(u)); if (!opts.antwortet) throw new Error('Netz weg'); return { status: 200 }; };
+      window.__HAUS_VIS_PANEL__ = Object.assign(document.body.appendChild(document.createElement('div')), { _reloadOk: () => !opts.offen });
+      window.__HAUS_VIS_PANEL__.style.height = '50px';
+      const ha = document.querySelector('home-assistant') || document.body.appendChild(document.createElement('home-assistant'));
+      ha.hass = { connected: false, config: { state: 'RUNNING' },
+        panels: { 'mock-hass.js': { config: { _panel_custom: { name: 'haus-visualisierung-panel' } } } } };
+      Object.defineProperty(document, 'hidden', { configurable: true, value: !!opts.verdeckt });
+      // Fehler in Home Assistant nachgestellt: verbindet erst nach „visibilitychange“
+      document.addEventListener('visibilitychange', () => { window.__vis += 1; if (opts.wartet) ha.hass = { ...ha.hass, connected: true }; });
+      window.dispatchEvent(new CustomEvent('connection-status', { detail: 'disconnected' }));
+      return new Promise((r) => setTimeout(() => r({ vis: window.__vis, fragen: window.__fragen, da: ha.hass.connected }), 900));
+    })"""
+    def getrennt(**opts):
+        pg.goto(f"{ORIGIN}/mock-hass.js?{len(opts)}{'-'.join(opts)}"); pg.wait_for_timeout(100)
+        try:
+            return pg.evaluate(weg, opts)
+        except Exception:
+            pg.wait_for_load_state(); pg.wait_for_timeout(100)
+            return None  # Seite neu geladen
+    r = getrennt(wartet=True, antwortet=True)
+    check("K: zurück aus dem Hintergrund → Home Assistant geweckt, ohne Neuladen", r and r["da"] and r["vis"] == 1 and not r["fragen"])
+    r = getrennt(verdeckt=True, antwortet=True)
+    check("K: im Hintergrund passiert nichts", r and r["vis"] == 0 and not r["fragen"])
+    r = getrennt(antwortet=False)
+    check("K: Home Assistant antwortet nicht → kein Neuladen", r and not r["da"] and len(r["fragen"]) > 0 and all("/auth/providers" in u for u in r["fragen"]))
+    r = getrennt(offen=True, antwortet=True)
+    check("K: ungespeicherte Einstellungen → kein Neuladen", r is not None and len(r["fragen"]) >= 3)
+    r = getrennt(antwortet=True)
+    check("K: Verbindungsaufbau hängt → Seite neu geladen", r is None and pg.evaluate(neu) == "reload")
 
 
 

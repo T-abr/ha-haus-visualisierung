@@ -19,6 +19,7 @@ import { modeKind, pinNeeded } from "./modules/pin.js";
 import { setupChecks } from "./modules/system.js";
 import { withDefaults } from "./modules/grundlagen.js";
 import "./karten-loader.js";
+import "./modules/waechter.js";
 
 if (!customElements.get("haus-visualisierung-panel")) customElements.define("haus-visualisierung-panel", HausVisualisierungPanel);
 
