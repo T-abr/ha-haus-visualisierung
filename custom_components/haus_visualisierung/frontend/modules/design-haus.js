@@ -1,11 +1,11 @@
 /* Haus Visualisierung – Pflege, Alarme, Automationen und Einstellungen im Design „3D-Haus“, jede Seite mit einem Bild aus dem
  * Hauspaket: Pflege = Technikraum bzw. Etage mit Schildern an Geräten und schwachen Batterien; Alarme = Haus nach Tageszeit und Wetter, das
- * betroffene Fenster leuchtet; Automationen = Haus im Tageslauf (links Tag, rechts Nacht) mit Zeitleiste; Einstellungen =
+ * betroffene Fenster leuchtet; Automationen = ebenso das Haus nach Tageszeit und Wetter, mit Zeitleiste; Einstellungen =
  * gestapelte Etagen über „Etagen & Bereiche“ und eine Suche. Aktionen und Daten wie auf den bisherigen Seiten darunter. */
 
 import { entName, esc, HOUSE_MODES, icon, MODE_NAME, NF0, num, setHtml, setText } from "./grundlagen.js";
 import { autoItems } from "./automationen.js";
-import { ansicht, buehneHTML, setzeBild } from "./buehne.js";
+import { ansicht, buehneHTML } from "./buehne.js";
 import { designOf } from "./design.js";
 import { alltagAktion } from "./design-alltag.js";
 import { fachStil, punktEntitaeten } from "./design-fachseiten.js";
@@ -37,9 +37,8 @@ const STIL = defCss("design-haus", `
 /* Doppelt: Hausmodus, Reiter und „Neue Automation“ stehen oben */
 .dnalarm~.dzrest .ptitle .altabs,.dnalarm:has([data-u=dnmodus])~.dzrest .hmcard,.dnauto~.dzrest .ptitle [data-act=auto-form]{display:none}
 /* Automationen */
-.app .dzst>.dnzeit{left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .5s}.app .dzst>.dnzeit.da{opacity:1}.dnzeit.abend{-webkit-mask-image:linear-gradient(100deg,transparent 28%,#000 42%);mask-image:linear-gradient(100deg,transparent 28%,#000 42%)}.dnzeit.nacht{-webkit-mask-image:linear-gradient(100deg,transparent 56%,#000 70%);mask-image:linear-gradient(100deg,transparent 56%,#000 70%)}
-.narrow .dnzeit.abend{-webkit-mask-image:linear-gradient(100deg,transparent 36%,#000 48%);mask-image:linear-gradient(100deg,transparent 36%,#000 48%)}.narrow .dnzeit.nacht{-webkit-mask-image:linear-gradient(100deg,transparent 56%,#000 68%);mask-image:linear-gradient(100deg,transparent 56%,#000 68%)}
-.app .dnauto .auto,.app .dnauto .dzro,.app .dnauto .licht{display:none}
+/* Unten liegt die Zeitleiste: keine Schilder an den Autos */
+.app .dnauto .dzl.auto{display:none}
 .dnzl{position:relative;height:86px;padding:0!important;overflow:visible!important}.dnzl .bahn{position:absolute;left:28px;right:28px;top:36px;height:6px;border-radius:9px;background:linear-gradient(90deg,#2E3A78,#8A6BC8 24%,#FFB37A 31%,#BFE3FF 40%,#8CC8FF 60%,#FFB37A 72%,#8A6BC8 80%,#2E3A78)}.dnzl .bahn>*{position:absolute;left:var(--x)}
 .dnzl button{top:3px;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#15162A;box-shadow:0 6px 16px rgba(5,6,18,.4)}.dnzl button ha-icon{--mdc-icon-size:21px}.dnzl button.aus{opacity:.5}.dnzl small{top:26px;transform:translateX(-50%);font-size:14px;font-weight:600;white-space:nowrap}
 .dnzl .jetzt{top:-48px;height:66px;width:3px;margin-left:-1px;border-radius:3px;background:var(--hv-alert)}.dnzl .jetzt b{position:absolute;left:50%;top:-22px;transform:translateX(-50%);padding:3px 10px;border-radius:99px;background:var(--hv-alert);color:#2A0B05;font-size:14px;font-weight:600;white-space:nowrap}
@@ -236,15 +235,10 @@ function auto3d(p) {
       ${items.length ? "" : '<section class="glass dzk"><h2>Noch keine Automation</h2><p class="dnleer">Mit „Neue Automation“ legst du die erste an.</p></section>'}`;
   const neu = `<button class="dnb hell" data-act="auto-form" data-open="1">${icon("mdi:plus")}Neue Automation</button>`;
   return rahmenHTML(p, { cls: "dnauto", breite: [330, 372], hoehe: 270, fok: { x: 0.5, y: 0.5, zh: 1.7 }, kopf: kopfHTML(p, "Automationen", '<div data-u="dnauk" data-neu="takt"></div>', neu),
-    bild: buehneHTML(p, key, { schilder: true, raum: () => "", zeit: "tag", unter: `<span data-u="dntz" hidden></span><img class="dnzeit abend" alt=""><img class="dnzeit nacht" alt="">`, dazu: schilder }),
+    bild: buehneHTML(p, key, { schilder: true, raum: () => "", dazu: schilder }),
     oben: leiste, rechts: karte + (eng ? neu : "") });
 }
 const automationenSeite = (p, bisher) => buehnenSeite(p, "Automationen", "Alle Automationen", bisher, () => auto3d(p));
-/** Abend und Nacht über dem Tagesbild, nur wenn das Paket sie hat */
-function updateZeiten(el, p) {
-  const st = el.closest(".dzst"), b = ansicht(p._layout, st.dataset.ansicht).bilder;
-  for (const z of ["abend", "nacht"]) if (b[z] && b.tag) setzeBild(p, st.querySelector(`.dnzeit.${z}`), b[z]);
-}
 function updateAutoKopf(el, p) {
   const h = p._hass, l = autoItems();
   if (!l) { setText(el, null, "Lade …"); return; }
@@ -347,7 +341,6 @@ const DN_HAUS_UPD = {
   dnalo: { watch: alarme, run: updateAlarmOrt },
   dnalk: { watch: alarme, run: updateAlarmKarte },
   dnmodus: { watch: () => [], run: updateModus },
-  dntz: { watch: () => [], run: updateZeiten },
   dnauk: { watch: autoIds, run: updateAutoKopf },
   dnzl: { watch: () => [], run: updateLeiste },
   dnaz: { watch: (el) => [el.dataset.eid], run: updateAutoZeile },

@@ -519,7 +519,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Pflege*, 3D-Haus: Technikraum mit Schildern an Heizung, Speicher, Lüftung und Hausakku, auf den anderen Etagen die Räume mit schwachen
     Batterien. Daneben die nächsten Aufgaben zum Abhaken und die Batterien; ein Knopf setzt die schwachen auf die Einkaufsliste.
   - *Alarme*, 3D-Haus: das Haus nach Tageszeit und Wetter, das betroffene Fenster leuchtet. Daneben Quittieren, 1 Stunde stumm, Hausmodus und die letzten Ereignisse.
-  - *Automationen*, 3D-Haus: das Haus von Tag bis Nacht mit einer Zeitleiste der Automationen, die zu einer Uhrzeit oder zum Sonnenauf- und
+  - *Automationen*, 3D-Haus: das Haus nach Tageszeit und Wetter mit einer Zeitleiste der Automationen, die zu einer Uhrzeit oder zum Sonnenauf- und
     -untergang laufen; daneben alle zum Ein- und Ausschalten. Dafür liest die Integration die Auslöser der Automationen.
   - *Einstellungen*, 3D-Haus: oben eine Suche über alle Abschnitte, bei „Etagen & Bereiche“ die Etagen gestapelt mit den Räumen der gewählten.
   - *Große Monitore* (Inhalt ab etwa 1500 px breit): 3D-Haus zeigt rechts zwei Spalten: bei Licht zusätzlich die Räume der anderen

@@ -2702,7 +2702,10 @@ def design_alltagsseiten():
 
     fachseite("haus3d", "listen", autos)
     check("DN: Automationen: Zeitleiste, Liste nach Uhrzeit, Rest darunter", da(".dnzl button") == 2 and [t.split("\n")[0] for t in pg.locator(f"{P} .dnauz").all_inner_texts()] == ["wecker", "licht", "klingel"] and "jetzt" in tx(".dnzl .jetzt"))
-    check("DN: Automationen: Abend und Nacht über dem Tagesbild", pg.locator(f"{P} .dnzeit.da").count() == 2)
+    zeiten = []
+    for wetter, hoehe in (("sunny", 30), ("rainy", 30), ("sunny", -20)):
+        lage(wetter, hoehe); zeiten.append(bild(".grund"))
+    check(f"DN: Automationen: Haus folgt Tageszeit und Wetter {zeiten}", zeiten == ["haus-tag.png", "haus-tag-regen.png", "haus-nacht.png"])
     pg.locator(f"{P} .dnauz label").first.click(); pg.wait_for_timeout(300)
     check("DN: Automationen: Schalter wirkt", pg.evaluate("window.__api.hass.states['automation.wecker'].state") == "off" and da(".dnauz.aus") == 1)
 
