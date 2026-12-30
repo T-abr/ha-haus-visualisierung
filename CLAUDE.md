@@ -153,7 +153,7 @@ Frontend (`frontend/`):
   `f-hoch` (Bild oben, Karten darunter), `f-mittel` (eng), `f-breit` (Handy-Aufbau auf breiter Fläche). Was oben vollständig steht, per CSS in `.dzrest` ausblenden. Alltagsseiten nur im 3D-Haus: `design-rahmen.js` (Bühne `rahmenHTML`, Schilder `schildHTML`, `buehnenSeite` = Bühne + bisherige Seite),
   `design-raum.js` (Raum, Nahansicht `nah:<raum>`), `design-alltag.js` (Musik, Kalender, Listen), `design-haus.js` (Pflege, Alarme, Automationen, Stapel und Suche der
   Einstellungen); Bindungen `DN_*_UPD`, Aktionen `dn-*` über `dnAction`. Aussehen aller übrigen Seiten, Schoner und Klingel: `design-weitere.js` (nur CSS). Bild mit
-  Ebenen `buehne.js` (Tageszeit nach Sonnenstand, Licht je Raum, Autos aus `hauspaket.autos`, Raumschilder; Rollos am Fenster `rollos.js`, 100 = offen, eigene Wahl `hauspaket.rollos`).
+  Ebenen `buehne.js` (Tageszeit nach Sonnenstand, Herbst/Winter/Weihnachtsbeleuchtung `jahreszeit.js`, Licht je Raum, Autos aus `hauspaket.autos`, Raumschilder; Rollos am Fenster `rollos.js`, 100 = offen, eigene Wahl `hauspaket.rollos`).
 - Frontend-Version: `modules/version.js` (setzt `bump_version.py` mit). Das Release-ZIP enthält das Frontend
   zusammengefasst (`scripts/buendeln.py`) mit `.js.gz` daneben; eigene Dateien über `FRONTEND` aus `version.js` ansprechen, nicht relativ zu `import.meta.url`.
 - Lange Seiten am Handy: Reiter über `ptabsHTML` (`bausteine.js`; Energie, Klima), gebaut wird nur der gewählte. Speichern-Leiste

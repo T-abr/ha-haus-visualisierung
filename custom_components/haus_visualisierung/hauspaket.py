@@ -14,7 +14,8 @@ Ein Hauspaket ist eine ZIP-Datei mit ``haus.json`` (Etagen, Räume, Ansichten, P
 - Aufräumen: Pakete, die das Layout nicht nennt, werden nach einem Tag beim Start gelöscht (wie beim Grundriss).
 
 Layout ``hauspaket``: {id: <kennung> oder "", raeume: {<Raum im Paket>: <Bereich>}, autos: {<Auto>: {soc, da}},
-rollos: {<Rollo im Paket>: <cover-Entität>}}.
+rollos: {<Rollo im Paket>: <cover-Entität>}}, dazu nur bei Abweichung vom Üblichen (Vorgaben in modules/jahreszeit.js):
+jahr: {an, herbst, winter, ende} und weihnacht: {an, von, bis, schalter}, Tage als „MM-TT“.
 """
 
 from __future__ import annotations
@@ -55,6 +56,8 @@ KEY_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 ZEITEN = ("tag", "abend", "nacht")
 WETTER = ("bedeckt", "regen", "schnee")
 # Schlüssel in „bilder“: Tageszeit, Morgen (tiefe Sonne von der anderen Seite) und Tageszeit mit Wetter, z. B. „tag_regen“
+JAHRESZEITEN = ("herbst", "winter")  # eigene Grundbilder je Außenansicht, sonst gilt „bilder“ (grün)
+TAG_RE = re.compile(r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 LAGEN = (*ZEITEN, "morgen", *(f"{z}_{w}" for z in ZEITEN for w in WETTER))
 ANSICHTEN = ("wand", "handy", "energie", "sicherheit", "kalender", "musik", "listen", "pflege")
 PUNKTE = ("fenster", "tuer", "tor", "kamera", "pv", "akku", "wallbox", "speicher", "haus", "licht",
@@ -188,6 +191,12 @@ def _ansicht(v: Any) -> dict | None:
     # aufhellendes Bild, das nur zeitweise zu sehen ist (leuchtender Bildschirm, solange Musik läuft)
     if effekt := _ebene(v.get("effekt"), w, h):
         out["effekt"] = effekt
+    # Grundbilder für Herbst und Winter, dazu die Weihnachtsbeleuchtung als aufhellendes Bild
+    roh = v.get("jahr") if isinstance(v.get("jahr"), dict) else {}
+    if jahr := {z: b for z in JAHRESZEITEN if (b := _bilder(roh.get(z)))}:
+        out["jahr"] = jahr
+    if weihnacht := _ebene(v.get("weihnacht"), w, h):
+        out["weihnacht"] = weihnacht
     return out
 
 
@@ -222,7 +231,7 @@ def bildnamen(haus: dict) -> set[str]:
     namen: set[str] = set()
     for teil in (*haus["etagen"], *haus["aussen"].values(), *haus["nah"].values()):
         ebenen = [r["licht"] for r in teil["raeume"] if "licht" in r] + [x["ebene"] for x in (*teil.get("autos", []), *teil.get("rollos", []), *teil.get("tonnen", [])) if "ebene" in x]
-        ebenen += [teil["effekt"]] if "effekt" in teil else []
+        ebenen += [teil[k] for k in ("effekt", "weihnacht") if k in teil] + [{"bilder": b} for b in teil.get("jahr", {}).values()]
         for b in (teil, *ebenen):
             namen.update(b["bilder"].values())
         if "boden" in teil:
@@ -339,6 +348,15 @@ def sanitize_hauspaket(raw: Any) -> dict:
     for rid, eid in list(rollos.items())[:MAX_ROLLOS]:
         if isinstance(rid, str) and KEY_RE.match(rid) and isinstance(eid, str) and eid.startswith("cover.") and valid_entity_id(eid):
             out["rollos"][rid] = eid
+    for teil, tage in (("jahr", ("herbst", "winter", "ende")), ("weihnacht", ("von", "bis"))):
+        roh = raw.get(teil) if isinstance(raw.get(teil), dict) else {}
+        werte: dict = {k: roh[k] for k in tage if isinstance(roh.get(k), str) and TAG_RE.match(roh[k])}
+        if isinstance(roh.get("an"), bool):
+            werte["an"] = roh["an"]
+        if teil == "weihnacht" and isinstance(roh.get("schalter"), str) and valid_entity_id(roh["schalter"]):
+            werte["schalter"] = roh["schalter"]
+        if werte:
+            out[teil] = werte
     return out
 
 

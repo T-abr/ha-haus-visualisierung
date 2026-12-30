@@ -62,6 +62,7 @@ GRUPPEN_FUER = {
     "modules/design.js": {"design", "verbunden"},  # Design je Gerät: Schalter, Farben, Navigation
     "modules/regler.js": {"design"},  # Drehregler, Lichtsäule, Ring
     "modules/buehne.js": {"design", "designseiten", "grundriss"},  # Bild mit Licht, Autos, Schildern
+    "modules/jahreszeit.js": {"design", "designseiten"},  # Herbst, Winter, Weihnachtsbeleuchtung am Haus
     "modules/design-personen.js": {"designseiten"},  # Personen und Hausmodus auf der Übersicht
     "modules/design-raeume.js": {"designseiten"},  # Räume je Etage unter dem 3D-Haus der Übersicht
     "modules/design-heute.js": {"designseiten"},  # Abschnitt „Heute“ unter den Räumen

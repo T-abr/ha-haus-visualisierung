@@ -488,6 +488,9 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Wetter am Haus*, 3D-Haus: Übersicht, Energie, Sicherheit und Beschattung folgen der Wetter-Entität, wenn das Hauspaket Bilder dafür hat: trüber
     Himmel, nasser Boden bei Regen, Schnee, solange es schneit. Darüber fallen Regen und Flocken, dazu Nebelschwaden und Blitze bei Gewitter. Geladen wird
     nur das gerade gezeigte Bild. Ist im Gerät „Bewegung reduzieren“ eingestellt, bewegt sich nichts.
+  - *Jahreszeiten am Haus*, 3D-Haus, wenn das Hauspaket Bilder dafür hat: Herbstlaub vom 1. Oktober bis 20. November, kahle Bäume bis 20. März,
+    sonst grün, jeweils mit Tageszeit und Wetter. Die Weihnachtsbeleuchtung leuchtet vom 1. Advent bis 6. Januar, sobald es dämmert; ist ein Schalter
+    gewählt (z. B. die Steckdose der echten Lichterkette), zeigt das Bild stattdessen, ob er an ist. Tage und Schalter unter Einstellungen → Haus → Hauspaket.
   - *Licht*: 3D-Haus zeigt die gewählte Etage mit dem Licht der Räume, daneben Lichtsäulen und Szenen; Dunkel alle Räume als Lichtsäulen.
   - *Klima*: 3D-Haus färbt die Räume der gewählten Etage nach der Abweichung vom Soll (Farben wie im Grundriss), mit Temperatur und
     Abweichung am Raum. Antippen stellt den Drehregler auf diesen Raum (ohne Thermostat öffnet sich der Raum), lange tippen öffnet den
