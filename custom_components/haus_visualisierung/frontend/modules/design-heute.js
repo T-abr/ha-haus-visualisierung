@@ -190,7 +190,7 @@ function wegHTML(p, w, max) {
   const wo = w.arrive ? "fährt heim" : st && !["not_home", "home"].includes(st.state) ? st.state : "";
   const strecke = S && (S.stale || S.unknown) ? ortText(w.eid) : [km, km && w.luft ? "Luftlinie" : "", w.route ? `über ${w.route}` : ""].filter(Boolean).join(" ");
   const sub = [wo, strecke].filter(Boolean).join(", ");
-  return `<button class="dhziel ${w.arrive ? "heim" : da ? "weg0" : "leer"}" data-act="more" data-eid="${esc(w.eid)}" title="${esc(`${w.name}: ${da ? `${w.min} min bis nach Hause` : "keine Fahrzeit nach Hause"}`)}"><span><span class="n"><span>${esc(w.name)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="m">${da ? `<b>${NF0.format(w.min)}</b> min` : "<b>–</b>"}</span></span>
+  return `<button class="dhziel ${w.arrive ? "heim" : da ? "weg0" : "leer"}" data-act="vk-heim" data-eid="${esc(w.eid)}" title="${esc(`${w.name}: ${da ? `${w.min} min bis nach Hause` : "keine Fahrzeit nach Hause"}`)}"><span><span class="n"><span>${esc(w.name)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="m">${da ? `<b>${NF0.format(w.min)}</b> min` : "<b>–</b>"}</span></span>
       <span class="weg">${icon("mdi:account")}<span class="bahn"><i style="--w:${da ? Math.min(1, w.min / max).toFixed(3) : 1}"></i>${icon("mdi:home")}</span><em>${w.arrive ? `an ${clockOf(w.arrive)}` : ""}</em></span></button>`;
 }
 function updateVerkehrKarte(el, p) {

@@ -98,7 +98,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "saver": navSheet(this.shadowRoot, false); this._saverShow(); return;
       case "nav-mehr": navSheet(this.shadowRoot); return;
       case "post-clear": postClear(this, t); return;
-      case "vk-map": case "vk-route": case "vk-close": case "vk-refresh": vkAction(this, act, t); return;
+      case "vk-map": case "vk-route": case "vk-heim": case "vk-close": case "vk-refresh": vkAction(this, act, t); return;
       case "sg-start": case "sg-pause": case "sg-home": case "sg-raeume": case "sg-close": case "sg-raum": case "sg-pick": case "sg-go": sgAction(this, act, t); return;
       case "lp-auf": case "lp-zu": case "lp-save": case "lp-weg": case "lp-akku": lpAction(this, act, t); return;
       case "nav-mehr-zu": navSheet(this.shadowRoot, false); return;

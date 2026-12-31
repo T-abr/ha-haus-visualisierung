@@ -495,7 +495,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     dort Hausschnitt und Raumkacheln; ist der Grundriss als Übersicht gewählt oder noch kein Raum zugeordnet, bleibt der bisherige Aufbau.
   - *„Heute“ unter den Räumen*: Überschrift mit nächstem Termin und Regen, darunter Karten im selben Aussehen: Wetter (fünf Tage mit Spanne
     der Temperatur, Solarprognose), Unterwegs (Fahrzeiten je Ziel, Verzögerung; mit Heimkommen auch alle, die nicht zuhause sind,
-    mit Fahrzeit nach Hause und bei einer Heimfahrt mit Ankunftszeit) und Saugroboter (Etage des Hauspakets, gesaugte Räume grün, der
+    mit Fahrzeit nach Hause und bei einer Heimfahrt mit Ankunftszeit; ein Tipp auf die Person zeigt mit Google-Schlüssel aus „Verkehr“ die
+    Route von ihrem Handy-Standort nach Hause, der dabei an Google geht, sonst das Fenster der Person) und Saugroboter (Etage des Hauspakets, gesaugte Räume grün, der
     aktuelle blau, wenn der Sauger seinen Raum meldet). Musik, Haushaltsgeräte und Einkaufsliste erscheinen nur, wenn etwas läuft, fertig oder offen
     ist; Heizung, Lüftung und Favoriten, wenn sie eingerichtet sind. Die Zeile „Hinweise“ nennt schwache Batterien, Geräte offline (antippen zeigt
     sie), Beschattung und Hinweise des Alarmmanagers und entfällt, wenn nichts ansteht. Schnellzugriff, Badges und Glocke gibt es dort nicht mehr.
