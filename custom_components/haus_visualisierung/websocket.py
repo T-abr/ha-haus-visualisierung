@@ -64,6 +64,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_sauger)
     websocket_api.async_register_command(hass, ws_standort)
     websocket_api.async_register_command(hass, ws_wallbox)
+    websocket_api.async_register_command(hass, ws_wecken)
     display_setup.async_register(hass)
     automations.async_register(hass)
     websocket_api.async_register_command(hass, hausbau.ws_hausbau_ki)
@@ -704,3 +705,19 @@ def ws_wallbox(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
     connection.send_result(msg["id"], monitor.wallbox.command(msg["action"], msg.get("at"), msg.get("soc"), msg.get("kwh")))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/wecken",
+    vol.Required("area"): str,
+    vol.Required("action"): vol.In(["set", "skip", "reset", "awake", "snooze"]),
+    vol.Optional("at"): str,
+})
+@callback
+def ws_wecken(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Sanft aufwachen (aufwachen.py): nächste Weckzeit ändern/auslassen, „Bin wach“, „Noch 10 Minuten“. Ergebnis {ok, text?}."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], monitor.wecken.command(msg["area"], msg["action"], msg.get("at")))

@@ -20,6 +20,7 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
 )
+from .aufwachen import sanitize_wecken
 from .display import sanitize_displays
 from .maintenance import MODES as MAINT_MODES, UNITS as MAINT_UNITS
 from .grundriss import sanitize_grundriss
@@ -888,6 +889,8 @@ def sanitize(raw: Any) -> dict:
         result["heating"] = _heating(raw["heating"])
     if isinstance(raw.get("wallpanel"), dict):
         result["wallpanel"] = _wallpanel(raw["wallpanel"])
+    if isinstance(raw.get("wecken"), dict):
+        result["wecken"] = sanitize_wecken(raw["wecken"])
     if isinstance(raw.get("wallbox"), dict):
         result["wallbox"] = _wallbox(raw["wallbox"])
     if isinstance(raw.get("shading"), dict):

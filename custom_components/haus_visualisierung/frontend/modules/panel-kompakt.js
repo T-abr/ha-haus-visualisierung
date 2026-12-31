@@ -15,6 +15,7 @@ import { zlCard } from "./zeitleiste.js";
 import { haCardHTML } from "./heizanalyse.js";
 import { findLink } from "./erkennung.js";
 import { anCardHTML } from "./alarmanlage.js";
+import { weckCardHTML } from "./aufwachen.js";
 import { sgRoomChip } from "./saugroboter.js";
 import { bellHTML, CLIM_JUMPS, jumpBtnsHTML } from "./navigation.js";
 
@@ -60,7 +61,7 @@ const KompaktMixin = (Base) => class extends Base {
         ${next ? `<button class="iconbtn pn" data-act="go" data-to="raum/${esc(next.id)}" aria-label="${esc(next.name)}" title="${esc(next.name)}">${icon("mdi:chevron-right")}</button>` : ""}
         ${bellHTML(false)}
       </div></div>
-      ${values.length ? `<div class="vstrip">${values.map((e) => vchipHTML(h, e, a)).join("")}</div>` : ""}
+      ${weckCardHTML(this, a.id)}${values.length ? `<div class="vstrip">${values.map((e) => vchipHTML(h, e, a)).join("")}</div>` : ""}
       ${p2HTML([  // große Monitore: Verlauf und Technik rechts neben den Gerätegruppen
     { html: this._techCards(a) + (this._layout.show_trends !== false ? trendCardHTML(a) : ""), r: true },
     { html: sec.length ? `<div class="sections">${sec.join("")}</div>` : (values.length ? "" : `<div class="glass empty">${icon("mdi:package-variant")}In diesem Bereich sind noch keine Geräte.</div>`), x: true },

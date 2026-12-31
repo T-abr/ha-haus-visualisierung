@@ -41,6 +41,7 @@ const DEFAULT_LAYOUT = {
   appliances: { enabled: true, auto: true, items: [] },
   maintenance: { enabled: true, lead_days: 14, cw300: true, tasks: [] },
   displays: [],
+  wecken: { rooms: {} },
   wallbox: { enabled: true, area: "", power: "", mode: "", soc: "", limit: "", energy: "", connected: "", charging: "", range: "", mode_names: {},
     plan: { week_on: false, pause: true, remind: true, remind_at: "20:00", done: true, week: Array.from({ length: 7 }, (_, d) => ({ on: d < 5, time: "07:00", soc: 80, kwh: 20 })) } },
   /* Einrichtungsassistent: ohne Angabe vom Server gilt er als erledigt (kein Assistent, bevor das Layout geladen ist) */
@@ -92,6 +93,7 @@ const withDefaults = (l) => {
       parts: { ...DEFAULT_LAYOUT.heating.parts, ...((l && l.heating && l.heating.parts) || {}) } },
     hauspaket: { ...DEFAULT_LAYOUT.hauspaket, ...((l && l.hauspaket) || {}), raeume: { ...((l && l.hauspaket && l.hauspaket.raeume) || {}) }, autos: { ...((l && l.hauspaket && l.hauspaket.autos) || {}) }, rollos: { ...((l && l.hauspaket && l.hauspaket.rollos) || {}) } },
     setup: { ...DEFAULT_LAYOUT.setup, ...((l && l.setup) || {}) },
+    wecken: { rooms: { ...((l && l.wecken && l.wecken.rooms) || {}) } },
     wallbox: { ...DEFAULT_LAYOUT.wallbox, ...((l && l.wallbox) || {}), mode_names: { ...((l && l.wallbox && l.wallbox.mode_names) || {}) },
       plan: { ...structuredClone(DEFAULT_LAYOUT.wallbox.plan), ...((l && l.wallbox && l.wallbox.plan) || {}) } },
     energy: { ...DEFAULT_LAYOUT.energy, ...((l && l.energy) || {}) },

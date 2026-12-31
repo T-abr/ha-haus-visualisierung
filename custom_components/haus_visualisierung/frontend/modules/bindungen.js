@@ -4,6 +4,7 @@ import { MODE_ICON, MODE_NAME, setIcon, setText, UPD } from "./grundlagen.js";
 import { chipWatch, updateChip, updateFloor, updateFocus, updateGroupCount, updateHero, updateKChip, updateKpi, updatePerson, updateRoof, updateRoom, updateSatz, updateSecSum, updateTile, updateWeather } from "./aktualisierer.js";
 import { alertWatch, curMode, navBadge, updateAlerts } from "./warnungen.js";
 import { updateTrend } from "./verlauf.js";
+import { updateWeck, updateWeckFav } from "./aufwachen.js";
 import { updateLadeplan } from "./ladeplan.js";
 import { techWatch, updateHeat, updateWallbox } from "./technik.js";
 import { climRooms, humRooms, outdoorTempId, updateClimTrend, updateSpark } from "./klima.js";
@@ -110,6 +111,9 @@ Object.assign(UPD, {
   gcount: { watch: (el) => (el._eids = (el.dataset.eids || "").split(",").filter(Boolean)), run: updateGroupCount },
   heat: { watch: (el, c) => techWatch(c._model.tech && c._model.tech.heat), run: updateHeat },
   // Ladeplan (evcc): nur über den Alarm-Schnappschuss aktualisiert (_alRefresh)
+  // Sanft aufwachen: nur über den Alarm-Schnappschuss; Favoriten-Auswahl in den Einstellungen über die Musik-Daten
+  weck: { watch: () => [], run: updateWeck },
+  wkfav: { watch: () => [], run: updateWeckFav },
   lplan: { watch: () => [], run: updateLadeplan },
   wallbox: { watch: (el, c) => techWatch(c._model.tech && c._model.tech.wb), run: updateWallbox },
   energy: { watch: (el, c) => energyWatch(c._model.energy), run: updateEnergy },

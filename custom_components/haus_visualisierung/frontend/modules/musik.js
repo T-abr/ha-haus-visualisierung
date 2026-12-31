@@ -245,6 +245,8 @@ function msPlayers(h, L, load = true) {
   }
   return localPlayers(h, L);
 }
+/** Favoriten vom Backend (leer, bis sie geladen sind) */
+const msFavs = () => [...((DATA && DATA.favs) || [])];
 const msMusic = (h, L, load = true) => msPlayers(h, L, load).filter((r) => r.kind === "musik");
 const msOn = (h, L) => mc(L).enabled !== false && mc(L).page !== false && msPlayers(h, L).length > 0;
 
@@ -786,4 +788,4 @@ const msWatch = (el, c) => msMusic(c._hass, c._layout, false).map((r) => r.eid);
 const msAllWatch = (el, c) => msPlayers(c._hass, c._layout, false).map((r) => r.eid);
 const playerWatch = (el) => [el.dataset.eid];
 
-export { activePlayer, F as MS_F, localPlayers, msAction, msAllWatch, msCardHTML, msHeadHTML, msListen, msLoad, msMusic, msOn, msPageHTML, msPick, msPlayers, msUnlisten, msWatch, partnersOf, playerWatch, saverMusikHTML, stageHTML, stageOf, updateCard, updateCount, updateFavs, updateFloorMs, updateHead, updatePlayer, updateStage };
+export { activePlayer, F as MS_F, localPlayers, msAction, msAllWatch, msCardHTML, msFavs, msHeadHTML, msListen, msLoad, msMusic, msOn, msPageHTML, msPick, msPlayers, msUnlisten, msWatch, partnersOf, playerWatch, saverMusikHTML, stageHTML, stageOf, updateCard, updateCount, updateFavs, updateFloorMs, updateHead, updatePlayer, updateStage };

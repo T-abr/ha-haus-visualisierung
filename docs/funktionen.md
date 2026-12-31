@@ -249,6 +249,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Alarmanlage nie unscharf. Vor „Abwesend“ werden veraltete Handys abgefragt, der Hausmodus wartet darauf höchstens
   5 Minuten; ein unbekannter Ort zählt nicht als weg. Sieht ein Router-Tracker die Person zuhause, gilt das als sicher. Grenzen,
   ausgenommene Personen und „Jetzt abfragen“ in den Einstellungen unter Sicherheit.
+- **Sanft aufwachen:** Licht, Rollos und Musik gehen je Schlafzimmer langsam an. Wochenplan je Raum, dazu auf Wunsch ein Kalender:
+  Liegt der erste Termin früh, wird entsprechend früher geweckt, nie später (nicht vor 4 Uhr; Tage ohne Weckzeit und ganztägige
+  Termine zählen nicht). Das Licht wird vor der Weckzeit warm heller, die Rollos öffnen in vier Schritten, frühestens ab
+  Sonnenaufgang, die Musik startet leise zur Weckzeit. Die nächste Weckzeit steht auf der Raumseite und ab 14 Stunden vorher auf der
+  Übersicht, dort lässt sie sich einmalig ändern oder auslassen. Beim Wecken erscheinen „Bin wach“ (Musik aus, Licht bleibt an) und
+  „Noch 10 Minuten“; wer das Licht von Hand ausschaltet, beendet das Wecken. Bei „Abwesend“ und „Urlaub“ wird nicht geweckt, an
+  Feiertagen nicht mit der Integration „Arbeitstag“ (Workday). Der Hausmodus bleibt unverändert. Einstellungen → Alltag → Sanft aufwachen.
 - **Heimkommen:** erkennt aus dem GPS-Standort, wer nach Hause kommt, und holt die Fahrzeit über die Straße mit
   Live-Verkehr von Waze (Integration „Waze Travel Time“ einmal einrichten; kostenlos, ohne API-Schlüssel; abgefragt
   je Person, die nicht zuhause ist: in Bewegung höchstens alle drei Minuten, am selben Ort alle 15 Minuten). Ohne Waze Schätzung aus Luftlinie und Annäherungstempo,
