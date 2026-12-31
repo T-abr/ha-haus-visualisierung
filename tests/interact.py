@@ -4641,10 +4641,12 @@ def rueckblick():
     n1 = len(stats())
     rb.locator('[data-act="rb-month"][data-d="-1"]').click(); pg.wait_for_timeout(400)
     prev = pg.evaluate("(() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return [d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), d.toLocaleDateString('de-DE', { month: 'long' }), d.getFullYear()]; })()")
+    # Am 29. bis 31. kann der Vormonat kürzer sein als heute der Tag: Dann ist er als Vergleich schon ganz geladen
+    neu = pg.evaluate("(() => { const d = new Date(); return d.getDate() > new Date(d.getFullYear(), d.getMonth(), 0).getDate() ? 2 : 3; })()")
     q = stats()[n1:]
     hd = rb.locator(".rbhd").inner_text()
-    check("RB: zurückblättern – Vormonat ganz, drei neue Stundenabfragen", rb.locator(".rbm").inner_text() == prev[0] and "Monat" in hd and prev[1] in hd
-          and "Dieser Monat" not in hd and [x["period"] for x in q].count("hour") == 3)
+    check("RB: zurückblättern – Vormonat ganz, nur neue Zeiträume abgefragt", rb.locator(".rbm").inner_text() == prev[0] and "Monat" in hd and prev[1] in hd
+          and "Dieser Monat" not in hd and [x["period"] for x in q].count("hour") == neu)
     check("RB: vergangener Monat – kein Hinweis auf Abschnitte, vorblättern möglich", "gleich lange" not in rb.locator(".rbnote").inner_text()
           and not rb.locator('[data-act="rb-month"][data-d="1"]').is_disabled())
     n2 = len(stats())
