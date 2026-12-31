@@ -220,4 +220,4 @@ function updateWater(el, ctx) {
   }).join(""));
 }
 
-export { valveFor, valveService, waterCardHTML, waterCfg, waterMeters, waterWatch, updateWater };
+export { VALVE_SHUT, valveFor, valveService, waterCardHTML, waterCfg, waterMeters, waterWatch, updateWater };

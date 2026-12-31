@@ -35,6 +35,7 @@ import { valveService } from "./wasser.js";
 import { postClear } from "./briefkasten.js";
 import { anAction } from "./alarmanlage.js";
 import { dpAction } from "./design-personen.js";
+import { nfAction } from "./design-notfall.js";
 import { dtAction } from "./design-tag.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
 import { adoptDevice, customAction, displaysForSave, newDisplay, togglePage, testBell, updateDevice, checkFirmware } from "./wanddisplay.js";
@@ -93,6 +94,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "dh-offline": this._dhOffline = !this._dhOffline; this.shadowRoot.querySelectorAll("[data-u=dhhinweise]").forEach((el) => UPD.dhhinweise.run(el, this)); return;
       case "dz-runter": { const r = this.shadowRoot.querySelector(".dzrest"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       case "menu": this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); return;
+      case "nf-auf": case "nf-zu": case "nf-etage": case "nf-raum": case "nf-quittieren": case "nf-licht": case "nf-rollos": nfAction(this, act, t); return;
       case "bell-close": case "bell-live": case "bell-protect": case "bell-unlock": this._bellAction(act, t); return;
       case "s-bell-test": this._closeBell(); this._showBell(true, this._draft ? this._draft.doorbell : null); return;
       case "saver": navSheet(this.shadowRoot, false); this._saverShow(); return;

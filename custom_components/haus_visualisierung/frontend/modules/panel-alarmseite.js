@@ -7,6 +7,7 @@ import { valveFor } from "./wasser.js";
 import { ALARMO_TXT, ALARMS, clockOf, dayOf, durTxt, evalAlertsAll, LEVEL_ICON, LEVEL_TXT, logRow, setAlarms, sinceTs, statusTxt } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
 import { gpAlarmJump } from "./grundriss.js";
+import { istNotfall, nfZeigen } from "./design-notfall.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
 const STIL = defCss("panel-alarmseite", `
@@ -188,7 +189,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
         ${a.escalated ? `<div class="alstat esc">${icon("mdi:alarm-light-outline")}<span>eskaliert um ${clockOf(a.escalated)}</span></div>` : ""}
         <div class="alstat st-${a.status}">${icon(a.status === "neu" ? "mdi:bell-ring-outline" : a.status === "quittiert" ? "mdi:check-circle-outline" : "mdi:bell-off-outline")}<span>${esc(a.status === "neu" ? "Noch nicht quittiert" : statusTxt(a))}</span></div></div>
       <div class="albtns">${btns}</div>
-      <div class="albtns sec">${target ? `<button class="pbtn" ${target}>${icon("mdi:open-in-app")}<span>${a.to && a.to.startsWith("raum/") ? "Raum öffnen" : a.to ? "Seite öffnen" : "Details"}</span></button>` : ""}
+      <div class="albtns sec">${istNotfall(this, a) ? `<button class="pbtn" data-act="nf-auf">${icon("mdi:home-alert")}<span>Notfall-Ansicht</span></button>` : ""}${target ? `<button class="pbtn" ${target}>${icon("mdi:open-in-app")}<span>${a.to && a.to.startsWith("raum/") ? "Raum öffnen" : a.to ? "Seite öffnen" : "Details"}</span></button>` : ""}
         ${isLock ? `<button class="pbtn" data-act="al-lock" data-eid="${esc(a.eid)}">${icon("mdi:lock")}<span>Verriegeln</span></button>` : ""}
         ${valve ? `<button class="pbtn" data-act="valve-close" data-eid="${esc(valve)}" data-confirm="always">${icon("mdi:valve-closed")}<span>Hauptventil schließen</span></button>` : ""}</div>
       ${hist.length ? `<div class="alsub">Verlauf dieser Meldung</div><div class="lglist">${hist.map((e) => logRow(e, false)).join("")}</div>` : ""}
@@ -291,6 +292,7 @@ const AlarmseiteMixin = (Base) => class extends Base {
     const mutedKeys = (s) => Object.values((s && s.alarms) || {}).filter((a) => a.status === "stumm").map((a) => a.key).sort().join("|");
     const before = mutedKeys(ALARMS);
     setAlarms(snap);
+    nfZeigen(this);  // Rauch, Gas, Wasser: Notfall-Ansicht über der Seite
     if (jump) { this._dirty = true; this._schedule(); return; }
     // Stumm geschaltet/aufgehoben ändert, welche Räume im Aktiv-Fokus erscheinen → einmal neu aufbauen
     if (before !== mutedKeys(snap) && this._model) { this._dirty = true; this._schedule(); return; }

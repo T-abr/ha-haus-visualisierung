@@ -10,6 +10,7 @@ import { dom, entName, esc, icon, NF0, NF1, num, setHidden, setHtml, setText } f
 import { anBtnHTML, anMain } from "./alarmanlage.js";
 import { ansicht, buehneHTML, buehneVorschau, ladeText, lichtAnzahl, raumLicht, raumSchild, setzeRaumLicht, zeigeTonnen } from "./buehne.js";
 import { aussenWahl, designOf, formIst } from "./design.js";
+import { istNotfall } from "./design-notfall.js";
 import { felderHTML, pilleHTML } from "./design-personen.js";
 import { tagKnopf, tagLeiste } from "./design-tag.js";
 import { heuteHTML } from "./design-heute.js";
@@ -352,6 +353,7 @@ function updateWarnPille(el, p) {
   if (!a) return;
   el.classList.toggle("alarm", a.level === "alarm");
   el.dataset.key = a.key;
+  el.dataset.act = istNotfall(p, a) ? "nf-auf" : "al-open-page";
   setHtml(el, `${icon(a.icon || "mdi:alert")}<span>${esc(a.title)}</span>${l.length > 1 ? `<i>+${l.length - 1}</i>` : ""}`);
 }
 
