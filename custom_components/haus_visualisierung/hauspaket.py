@@ -95,6 +95,12 @@ def _bilder(v: Any) -> dict[str, str]:
     return {z: v[z] for z in LAGEN if isinstance(v.get(z), str) and BILD_RE.match(v[z])}
 
 
+def _jahr(v: Any) -> dict[str, dict[str, str]]:
+    """Eigene Bilder für Herbst und Winter, je Tageszeit und Wetter."""
+    v = v if isinstance(v, dict) else {}
+    return {z: b for z in JAHRESZEITEN if (b := _bilder(v.get(z)))}
+
+
 def _ort(v: dict, w: float, h: float) -> dict | None:
     x, y = _zahl(v.get("x"), 0, w), _zahl(v.get("y"), 0, h)
     return None if x is None or y is None else {"x": x, "y": y}
@@ -148,6 +154,9 @@ def _rollos(v: Any, w: float, h: float) -> list[dict]:
         if isinstance(raum, str) and KEY_RE.match(raum):
             rollo["raum"] = raum
         if ebene := _ebene(r.get("ebene"), w, h):
+            # Steht vor dem Fenster etwas, das sich mit der Jahreszeit ändert (Strauch), braucht das Rollo eigene Bilder
+            if jahr := _jahr(r["ebene"].get("jahr")):
+                ebene["jahr"] = jahr
             rollo["ebene"] = ebene
         out.append(rollo)
     return out
@@ -192,8 +201,7 @@ def _ansicht(v: Any) -> dict | None:
     if effekt := _ebene(v.get("effekt"), w, h):
         out["effekt"] = effekt
     # Grundbilder für Herbst und Winter, dazu die Weihnachtsbeleuchtung als aufhellendes Bild
-    roh = v.get("jahr") if isinstance(v.get("jahr"), dict) else {}
-    if jahr := {z: b for z in JAHRESZEITEN if (b := _bilder(roh.get(z)))}:
+    if jahr := _jahr(v.get("jahr")):
         out["jahr"] = jahr
     if weihnacht := _ebene(v.get("weihnacht"), w, h):
         out["weihnacht"] = weihnacht
@@ -231,7 +239,8 @@ def bildnamen(haus: dict) -> set[str]:
     namen: set[str] = set()
     for teil in (*haus["etagen"], *haus["aussen"].values(), *haus["nah"].values()):
         ebenen = [r["licht"] for r in teil["raeume"] if "licht" in r] + [x["ebene"] for x in (*teil.get("autos", []), *teil.get("rollos", []), *teil.get("tonnen", [])) if "ebene" in x]
-        ebenen += [teil[k] for k in ("effekt", "weihnacht") if k in teil] + [{"bilder": b} for b in teil.get("jahr", {}).values()]
+        ebenen += [teil[k] for k in ("effekt", "weihnacht") if k in teil]
+        ebenen += [{"bilder": b} for x in (teil, *ebenen) for b in x.get("jahr", {}).values()]
         for b in (teil, *ebenen):
             namen.update(b["bilder"].values())
         if "boden" in teil:

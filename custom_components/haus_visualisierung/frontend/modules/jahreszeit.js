@@ -27,7 +27,7 @@ function jahreszeit(L, wann = null) {
   if (zwischen(t, J.winter, J.ende)) return "winter";
   return zwischen(t, J.herbst, J.winter) ? "herbst" : "";
 }
-/** Grundbild einer Ansicht für Jahreszeit und Lage („tag_regen“). Schnee im Herbst: Winterbild. "" = keins, dann gilt das grüne Bild. */
+/** Grundbild einer Ansicht (oder Ebene eines Rollos) für Jahreszeit und Lage („tag_regen“). Schnee im Herbst: Winterbild. "" = keins, dann gilt das grüne Bild. */
 function grundBild(a, zeit, lage) {
   const J = a.jahr || {}, tag = lage.split("_")[0], schnee = lage.endsWith("_schnee");
   const B = (schnee && zeit && !(J[zeit] || {})[lage] ? J.winter : J[zeit]) || {};

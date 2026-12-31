@@ -269,7 +269,7 @@ function updateBuehne(el, p, h = p._hass, wann = p._damals ? p._damals.wann : nu
   });
   // Mülltonnen vor der Abfuhr: welche zu sehen sind, bestimmt der Kalender (setzeEbene), das Bild folgt hier der Lage
   for (const t of a.tonnen || []) { const img = el.querySelector(`.tonne[data-id="${t.art}"]`); if (img && !img.classList.contains("weg")) setzeBild(p, img, bildZu(t.ebene.bilder, bild)); }
-  updateRollos(el, p, a, bild, (img, name) => setzeBild(p, img, name));
+  updateRollos(el, p, a, bild, wann, (img, name) => setzeBild(p, img, name));
   for (const x of a.autos || []) {
     const S = autoStand(p, x), img = el.querySelector(`img.auto[data-id="${x.id}"]`), sch = el.querySelector(`[data-auto="${x.id}"]`);
     if (img) { if (S.da) setzeBild(p, img, bildZu(x.ebene.bilder, bild)); img.classList.toggle("weg", !S.da); }

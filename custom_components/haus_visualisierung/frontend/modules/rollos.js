@@ -5,6 +5,7 @@
 
 import { dc, esc } from "./grundlagen.js";
 import { bildZu, paketBild, paketBildDa, raumBereich } from "./hauspaket.js";
+import { grundBild, jahreszeit } from "./jahreszeit.js";
 import { wxAuto } from "./wetterwarnung.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -95,15 +96,15 @@ function rolloTippHTML(p, a) {
 /** Schneidet das Rollo samt dem Licht darauf (lichtAufRollos) auf seine Stellung zu */
 const stelle = (s, r, v) => { const c = ausschnitt(r, v); for (const x of s.children) x.style.clipPath = c; };
 const rolloWatch = (p, a) => ((a && a.rollos) || []).flatMap((r) => paketRollo(p, r));
-/** Rollos der Bühne nachführen; bild(img, name) setzt ein Bild ein (buehne.js) */
-function updateRollos(el, p, a, zeit, bild) {
+/** Rollos der Bühne nachführen; wann = früherer Zeitpunkt (Zeitreise), bild(img, name) setzt ein Bild ein (buehne.js) */
+function updateRollos(el, p, a, zeit, wann, bild) {
   for (const r of a.rollos || []) {
     const s = el.querySelector(`.dzro[data-rollo="${r.id}"]`);
     if (!s || s.classList.contains("zieht")) continue;
     const { v } = rolloStand(p._hass, paketRollo(p, r));
     s.hidden = v === null;
     if (v === null) continue;
-    if (r.ebene && v < 100) bild(s.firstElementChild, bildZu(r.ebene.bilder, zeit));
+    if (r.ebene && v < 100) bild(s.firstElementChild, grundBild(r.ebene, jahreszeit(p._layout, wann), zeit) || bildZu(r.ebene.bilder, zeit));
     stelle(s, r, v);
   }
 }

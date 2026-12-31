@@ -109,7 +109,9 @@ def test_jahreszeiten() -> None:
     roh = copy.deepcopy(HAUS)
     roh["aussen"]["wand"] |= {"jahr": {"herbst": {"tag": "h.webp", "tag_regen": "hr.webp", "mittag": "x.webp"}, "winter": {"tag": "../w.webp"}, "sommer": {"tag": "s.webp"}},
                               "weihnacht": {"bilder": {"abend": "kette.webp"}, "x": 1, "y": 2, "w": 30, "h": 40}}
+    roh["aussen"]["wand"]["rollos"][0]["ebene"]["jahr"] = {"winter": {"tag": "rw.webp", "nacht": "../n.webp"}, "sommer": {"tag": "s.webp"}}
     haus = pruefe_haus(roh)
+    assert haus["aussen"]["wand"]["rollos"][0]["ebene"]["jahr"] == {"winter": {"tag": "rw.webp"}} and "rw.webp" in bildnamen(haus)
     assert haus["aussen"]["wand"]["jahr"] == {"herbst": {"tag": "h.webp", "tag_regen": "hr.webp"}} and haus["aussen"]["wand"]["weihnacht"]["w"] == 30
     assert {"h.webp", "hr.webp", "kette.webp"} <= bildnamen(haus) and not {"s.webp", "x.webp"} & bildnamen(haus)
     raw = {"id": "", "jahr": {"an": False, "herbst": "09-25", "winter": "13-01", "ende": 5}, "weihnacht": {"von": "12-01", "an": "ja", "schalter": "switch.kette"}}
