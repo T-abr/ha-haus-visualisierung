@@ -42,6 +42,7 @@ import { DH_UPD } from "./design-heute.js";
 import { DE_UPD } from "./design-raeume.js";
 import { DN_RAUM_UPD } from "./design-raum.js";
 import { DR_UPD } from "./design-rollos.js";
+import { NF_UPD } from "./design-notfall.js";
 import { DP_UPD } from "./design-personen.js";
 import { AM_HAUS, blick, DT_UPD } from "./design-tag.js";
 import { DZ_UPD, updateModusFeld, updateWarnPille } from "./design-seiten.js";
@@ -58,6 +59,7 @@ Object.assign(UPD, {
   ...DF_UPD,
   ...DR_UPD,
   ...DT_UPD,
+  ...NF_UPD,
   ...DN_RAUM_UPD,
   ...DN_ALLTAG_UPD,
   ...DN_HAUS_UPD,

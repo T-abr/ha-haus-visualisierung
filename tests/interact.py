@@ -2282,6 +2282,75 @@ def fachseite(d, view, extra="", paket=True):
 
 
 @gruppe("designseiten")
+def design_notfall():
+    # ---------- Notfall-Ansicht: Rauch, Wasser, Gas (design-notfall.js) ----------
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    def auf(design="haus3d", q="wandpanel=0", paket=True):
+        pg.goto(dense + f"?{q}&echo=0&wasser&view=musik"); pg.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); pg.wait_for_timeout(300)
+        pg.evaluate("""([d, paket]) => { window.__api.hpId = '0123456789ab';
+            window.__api.layoutCb({ layout: { ...window.__panel._layout, water: { ...window.__panel._layout.water, valve: 'valve.hauptventil' }, hauspaket: paket ? { id: '0123456789ab',
+              raeume: { wohnen: 'wohnzimmer', kueche: 'kuche', schlafen: 'schlafzimmer', bad: 'bad', lager: 'heizungsraum' } } : {} } });
+            window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: d } } }); }""", [design, paket])
+        pg.wait_for_timeout(500)
+    def melder(e, an=True): pg.evaluate("([e, s]) => window.__api.set(e, s)", [f"binary_sensor.{e}", "on" if an else "off"]); pg.wait_for_timeout(500)
+    nf = pg.locator(f"{P} .nfbg"); knopf = lambda k: pg.locator(f"{P} .nfk[data-k={k}]"); letzter = lambda: pg.evaluate("window.__api.log.filter((x) => ['light', 'cover', 'valve'].includes(x[0])).at(-1)")
+    rot = lambda: pg.evaluate(f"[...{R}.querySelectorAll('.nfbild .nfr')].map((e) => e.dataset.area)")
+    etage = lambda: pg.evaluate(f"{R}.querySelector('.nfbild .dzst').dataset.ansicht")
+    auf()
+    check("DS-Notfall: ohne Alarm nichts zu sehen", nf.count() == 0)
+    melder("wohnzimmer_rauchmelder")
+    check("DS-Notfall: Rauch öffnet die Ansicht auf jeder Seite, Raum rot in seiner Etage", nf.is_visible() and pg.evaluate(f"{PP}._view") == "musik"
+          and pg.locator(f"{P} .nfkopf h1").inner_text() == "Rauch: Wohnzimmer" and rot() == ["wohnzimmer"] and etage() == "etage:eg" and pg.locator(f"{P} .nfrot.rand polygon").count() == 1)
+    check("DS-Notfall: Rauch mit Licht und Rollos, ohne Hauptventil", [knopf(k).count() for k in ("licht", "rollos", "ventil", "quittieren")] == [1, 1, 0, 1])
+    check("DS-Notfall: alles passt auf den Bildschirm", pg.evaluate(f"(() => {{ const n = {R}.querySelector('.nfbg'); return n.scrollHeight <= n.clientHeight && n.scrollWidth <= n.clientWidth && [...n.querySelectorAll('.nfk')].every((k) => k.getBoundingClientRect().bottom <= innerHeight); }})()"))
+    knopf("licht").click(); pg.wait_for_timeout(300); a = letzter()
+    check("DS-Notfall: „Alle Lichter an“ schaltet ohne Rückfrage", a[:2] == ["light", "turn_on"] and len(a[2]["entity_id"]) > 3 and pg.locator(f"{P} .mbg").count() == 0
+          and "fertig" in knopf("licht").get_attribute("class"))
+    knopf("rollos").click(); pg.wait_for_timeout(200)
+    check("DS-Notfall: „Rollos hoch“ öffnet alle Rollos", letzter()[:2] == ["cover", "open_cover"])
+    # Neuaufbau der Seite: bleibt offen, dasselbe Element
+    pg.evaluate(f"(() => {{ {R}.querySelector('.nfbg')._probe = 1; const p = {PP}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(200)
+    check("DS-Notfall: übersteht den Neuaufbau der Seite", nf.count() == 1 and pg.evaluate(f"{R}.querySelector('.nfbg')._probe") == 1)
+    # Wasser im Keller dazu: beide Räume rot, Hauptventil mit Rückfrage
+    melder("heizungsraum_wasser")
+    check("DS-Notfall: zweiter Notfall, beide Räume rot, Hauptventil dabei", sorted(rot()) == ["heizungsraum", "wohnzimmer"] and knopf("ventil").count() == 1)
+    knopf("ventil").click(); pg.wait_for_timeout(200)
+    check("DS-Notfall: Hauptventil fragt nach", pg.locator(f"{P} .mbg").is_visible() and letzter()[0] != "valve")
+    pg.locator(f"{P} [data-act=confirm-ok]").click(); pg.wait_for_timeout(300)
+    check("DS-Notfall: Hauptventil geschlossen", letzter()[:2] == ["valve", "close_valve"] and "ist zu" in knopf("ventil").inner_text())
+    # Schließen gilt bis zum nächsten Notfall; behoben schließt von selbst
+    pg.locator(f"{P} .nfx").click(); pg.wait_for_timeout(200)
+    check("DS-Notfall: Schließen auf diesem Gerät", nf.count() == 0)
+    melder("wohnzimmer_rauchmelder", False); melder("wohnzimmer_rauchmelder")
+    check("DS-Notfall: neuer Alarm öffnet sie wieder", nf.count() == 1)
+    knopf("quittieren").click(); pg.wait_for_timeout(500)
+    check("DS-Notfall: Quittieren schließt sie überall", nf.count() == 0)
+    pg.evaluate(f"{PP}._go('')"); pg.wait_for_timeout(400)
+    pg.locator(f"{P} .dzwarn").first.click(); pg.wait_for_timeout(400)
+    check("DS-Notfall: Warnung in der Kopfzeile öffnet sie wieder, ohne „Quittieren“", nf.count() == 1 and knopf("quittieren").count() == 0)
+    melder("wohnzimmer_rauchmelder", False); melder("heizungsraum_wasser", False)
+    check("DS-Notfall: behoben schließt sie", nf.count() == 0)
+    # Gas: keine Schalter; Raum ohne Zuordnung: Haus von außen
+    auf(); pg.evaluate("window.__api.set('binary_sensor.wassermelder_keller', 'on', { device_class: 'gas' })"); pg.wait_for_timeout(500)
+    check("DS-Notfall: Gas ohne Knöpfe für Strom, mit Hinweis", knopf("licht").count() == 0 and knopf("rollos").count() == 0 and "Keine Schalter" in pg.locator(f"{P} .nfrat").inner_text())
+    check("DS-Notfall: Raum fehlt im Hauspaket, dann das Haus von außen", etage() == "wand")
+    # Handy und iPad hochkant, Dunkel mit Paket; ohne Paket und im bisherigen Design nichts
+    for w, hoehe in ((390, 844), (834, 1112)):
+        pg.set_viewport_size({"width": w, "height": hoehe}); auf(); melder("wohnzimmer_rauchmelder")
+        check(f"DS-Notfall: {w} px, Knöpfe ohne Scrollen erreichbar", pg.evaluate(f"(() => {{ const n = {R}.querySelector('.nfbg'); return n.scrollWidth <= n.clientWidth && ['licht', 'rollos', 'quittieren'].every((k) => n.querySelector(`[data-k=${{k}}]`).getBoundingClientRect().bottom <= innerHeight); }})()"))
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    auf("dunkel"); melder("wohnzimmer_rauchmelder")
+    check("DS-Notfall: Dunkel zeigt sie auch, wenn ein Hauspaket da ist", nf.count() == 1 and rot() == ["wohnzimmer"])
+    auf("bisher"); melder("wohnzimmer_rauchmelder"); alt = nf.count()
+    auf("dunkel", paket=False); melder("wohnzimmer_rauchmelder")
+    check("DS-Notfall: nicht im bisherigen Design und nicht ohne Hauspaket", alt == 0 and nf.count() == 0)
+    # Wandpanel: weckt den Schoner, keine Rückkehr und kein Schoner, solange sie offen ist
+    auf(q="wandpanel=1"); pg.evaluate(f"{PP}._saverShow()"); melder("wohnzimmer_rauchmelder")
+    check("DS-Notfall: weckt das Wandpanel und bleibt offen", nf.is_visible() and pg.locator(f"{P} .saver").count() == 0
+          and pg.evaluate(f"(() => {{ const p = {PP}; p._wallActive = Date.now() - 3600000; p._wallReturned = false; const v = p._view; p._wallTick(); return p._view === v && !p._saverOn; }})()"))
+
+
+@gruppe("designseiten")
 def design_tagesrueckblick():
     # ---------- 3D-Haus: Tagesrückblick auf der Übersicht (design-tag.js) ----------
     pg.set_viewport_size({"width": 1280, "height": 800})

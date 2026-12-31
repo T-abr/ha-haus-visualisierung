@@ -542,6 +542,11 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   - *Pflege*, 3D-Haus: Technikraum mit Schildern an Heizung, Speicher, Lüftung und Hausakku, auf den anderen Etagen die Räume mit schwachen
     Batterien. Daneben die nächsten Aufgaben zum Abhaken und die Batterien; ein Knopf setzt die schwachen auf die Einkaufsliste.
   - *Alarme*, 3D-Haus: das Haus nach Tageszeit und Wetter, das betroffene Fenster leuchtet. Daneben Quittieren, 1 Stunde stumm, Hausmodus und die letzten Ereignisse.
+  - *Notfall-Ansicht*, 3D-Haus und Dunkel mit Hauspaket: Löst ein Melder für Rauch, Hitze, Kohlenmonoxid, Gas oder Wasser aus, legt sie sich sofort über
+    jede Seite. Die Etage zeigt den betroffenen Raum rot, daneben stehen „Alle Lichter an“ und bei Rauch „Rollos hoch“ (schalten ohne Rückfrage), bei
+    Wasser „Hauptventil zu“ (mit Rückfrage). Bei Gas gibt es statt der Schalter einen Hinweis, weil Schalter Funken schlagen können. „Schließen“ gilt
+    nur für das Gerät, „Quittieren“ schließt sie überall; ein Tipp auf die Warnung in der Kopfzeile der Übersicht oder „Notfall-Ansicht“ auf der Seite Alarme öffnet sie wieder.
+    Fehlt der Raum im Hauspaket, erscheint das Haus von außen. Am Wandpanel hält sie den Bildschirmschoner auf und weckt es, wenn „Bei neuem Alarm aufwecken“ an ist.
   - *Automationen*, 3D-Haus: das Haus nach Tageszeit und Wetter mit einer Zeitleiste der Automationen, die zu einer Uhrzeit oder zum Sonnenauf- und
     -untergang laufen; daneben alle zum Ein- und Ausschalten. Dafür liest die Integration die Auslöser der Automationen.
   - *Einstellungen*, 3D-Haus: oben eine Suche über alle Abschnitte, bei „Etagen & Bereiche“ die Etagen gestapelt mit den Räumen der gewählten.

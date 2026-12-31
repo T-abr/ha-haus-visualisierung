@@ -40,6 +40,7 @@ import { designAnwenden, formKlassen } from "./design.js";
 import { bilderUebernehmen, buehnenBilder } from "./buehne.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
 import { rolloSeite } from "./design-rollos.js";
+import { nfWeg, nfZeigen } from "./design-notfall.js";
 import { schliesse } from "./design-tag.js";
 import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
 
@@ -235,6 +236,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       this._wallWired = false;
     }
     this._closeBell();
+    nfWeg(this);
     if (this._ro) this._ro.disconnect();
     if (this._restObs) this._restObs.disconnect();
     window.removeEventListener("resize", this._onWinResize);
@@ -430,6 +432,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (keepScroll) main.scrollTop = keepScroll;
     this._saverMount();
     this._wire(this.shadowRoot);
+    nfZeigen(this);
     this._restRuhe();
     this._tickClock();
     // Misst (und berechnet damit das Layout) genau einmal, nach allen Änderungen; schaltet auch „w2“ um

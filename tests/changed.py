@@ -66,6 +66,7 @@ GRUPPEN_FUER = {
     "modules/design-personen.js": {"designseiten"},  # Personen und Hausmodus auf der Übersicht
     "modules/design-raeume.js": {"designseiten"},  # Räume je Etage unter dem 3D-Haus der Übersicht
     "modules/design-tag.js": {"designseiten"},  # Tagesrückblick am 3D-Haus der Übersicht
+    "modules/design-notfall.js": {"designseiten", "wandpanel"},  # Notfall-Ansicht bei Rauch, Gas und Wasser
     "modules/design-heute.js": {"designseiten"},  # Abschnitt „Heute“ unter den Räumen
     "modules/design-seiten.js": {"designseiten"},  # Übersicht und Licht im neuen Design
     "modules/design-fachseiten.js": {"designseiten"},  # Klima, Energie und Sicherheit im neuen Design
