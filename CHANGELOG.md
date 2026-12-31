@@ -2,6 +2,85 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 6.2.0 – 2026-12-31
+
+### Neu
+- Hausbaukasten: Der Schritt „Bilder“ rechnet das eigene Haus jetzt auch am Morgen, bei bedecktem Himmel, im Regen (nasser Boden
+  mit Pfützen) und im Schnee, dazu die vier Mülltonnen vor der Abfuhr. Beides ist eingeschaltet und lässt sich abschalten; die Außenbilder dauern
+  mit Wetter etwa viermal so lange. Für ein vorhandenes Paket aus dem Baukasten die Bilder einmal neu rechnen und übernehmen.
+- Hausbaukasten: Das Ergebnis lässt sich vor dem Übernehmen je Tageszeit und Wetter und mit Mülltonnen ansehen.
+- 3D-Haus: Jahreszeiten am Haus, wenn das Hauspaket Bilder dafür hat: Herbstlaub vom 1. Oktober bis 20. November, kahle Bäume bis
+  20. März, dazu Weihnachtsbeleuchtung vom 1. Advent bis 6. Januar bei Dunkelheit. Die Tage sind einstellbar; mit gewähltem Schalter
+  zeigt das Bild, ob die echte Beleuchtung an ist (Einstellungen → Haus → Hauspaket).
+- Notfall-Ansicht: Bei Rauch, Hitze, Kohlenmonoxid, Gas oder Wasser erscheint auf jeder Seite sofort die Etage mit dem
+  betroffenen Raum in Rot, daneben die passenden Knöpfe: „Alle Lichter an“, „Rollos hoch“ oder „Hauptventil zu“. In den
+  Designs „3D-Haus“ und „Dunkel“, wenn ein Hauspaket da ist; ein neues Hauspaket ist nicht nötig.
+- Unterwegs (Design „3D-Haus“): Ein Tipp auf eine Person zeigt die Route von ihrem Handy-Standort nach Hause auf einer
+  Google-Karte. Braucht den Google-Schlüssel aus Einstellungen → Alltag → Verkehr; ohne Schlüssel oder Standort öffnet
+  sich wie bisher das Fenster der Person.
+- Sanft aufwachen je Schlafzimmer: Das Licht wird vor der Weckzeit langsam heller, die Rollos öffnen schrittweise (frühestens
+  ab Sonnenaufgang), zur Weckzeit startet leise Musik. Wochenplan je Raum, auf Wunsch früher passend zum ersten Termin im
+  Kalender, Feiertage über die Integration „Arbeitstag“ (Workday). Die nächste Weckzeit lässt sich einmalig ändern oder
+  auslassen, beim Wecken gibt es „Bin wach“ und „Noch 10 Minuten“. Einstellungen → Alltag → Sanft aufwachen.
+- Saugroboter: „Immer still beim Saugen“ (Einstellungen → Saugroboter). Gewählte Räume, z. B. das Treppenhaus, melden Bewegung
+  während jeder Fahrt und im Nachlauf nur still ins Alarmbuch, egal in welchem Raum der Sauger gerade ist.
+- 3D-Haus: Tagesrückblick auf der Übersicht. „Rückblick“ blendet am Haus eine Leiste ein; mit dem Regler oder per Abspielen
+  zeigt das Haus Licht, Rollos, Autos, Wetter, Sonnenstand und Strom zu jeder Uhrzeit, tageweise bis zu 7 Tage zurück. Tasten
+  springen zur vorigen und nächsten Änderung. Die Daten kommen aus dem Verlauf von Home Assistant, ein neues Hauspaket ist nicht nötig.
+- Ladeplan der Wallbox: Abfahrten aus dem Kalender. Termine mit Uhrzeit und Ort aus den gewählten Kalendern werden zu
+  Abfahrten (Beginn minus Fahrzeit über Waze minus Puffer), kurz vorher mit Live-Verkehr. Es gilt die früheste Abfahrt aus
+  Wochenplan und Kalender; einzelne Termine lassen sich in der Karte auslassen (Einstellungen → Energie → Wallbox, Vorgabe aus).
+- Wallbox: „Hausakku schonen“ schaltet die Entladesperre von evcc direkt in der Karte und zeigt, wann sie gerade wirkt.
+- Wallbox: geladene Energie, Sonnenanteil und Kosten des laufenden Monats; ein Tipp zeigt die letzten zwölf Monate.
+
+### Behoben
+- 3D-Haus: Autos und Mülltonnen wirkten bei eingeschalteter Weihnachtsbeleuchtung durchsichtig, weil das Licht auf dem Pflaster
+  über ihnen lag. Sie stehen jetzt vor dem Licht der Lichterketten und Räume.
+- Hausbaukasten: Stehen zwei Autos nah beieinander, übermalt das eine nicht mehr den Schatten des anderen. Das hintere Auto liegt jetzt
+  immer hinter dem vorderen.
+- Sanft aufwachen: Waren zwei gewählte Kalender (oder ein Kalender und der Arbeitstag-Sensor) nicht erreichbar, z. B. weil sie gelöscht
+  wurden, fragte Home Assistant sie pausenlos ab und schrieb das Protokoll voll. Jetzt wird einmal je Minute neu versucht und nur
+  einmal gewarnt.
+- Tagesrückblick: Hängt die Weihnachtsbeleuchtung an einem Schalter, zeigt das Haus sie so, wie sie damals war. Bisher galt auch
+  im Rückblick der Schalter von jetzt.
+- 3D-Haus: Bei eingeschalteter Weihnachtsbeleuchtung sahen geschlossene Rollos wie offene Fenster aus, weil das Licht über ihnen
+  lag. Die Rollos sind jetzt wieder in ihrer Stellung zu sehen und werden von den Lichterketten angeleuchtet.
+- **Tagesrückblick am Wandpanel (z. B. iPad quer):** Die Leiste mit dem Zeitregler lag im 3D-Haus hinter der Navigation. Sie steht jetzt immer darüber, die Energie-Karte rückt mit nach oben.
+- Saugroboter: Meldet der Sauger seinen aktuellen Raum, blieben nur dieser Raum und seine direkten Nachbarn still. Bewegung
+  im Raum der Station oder auf dem Weg dorthin (z. B. Treppenhaus) löste dann trotzdem einen Alarm aus. Beides ist jetzt
+  bis zum Ende der Fahrt und im Nachlauf still.
+- Nach längerer Zeit im Hintergrund (iPad, Handy, Tab) blieb der rote Balken „Verbindung getrennt“ manchmal stehen, bis
+  man die Seite von Hand neu lud. Jetzt stößt die Visualisierung das Neuverbinden selbst an. Hängt es trotzdem, obwohl Home
+  Assistant antwortet, lädt sie die Seite einmal neu (nicht bei ungespeicherten Einstellungen oder während es klingelt).
+- Wandpanels ohne Verbindung lösten in Home Assistant die Meldung „Anmeldung fehlgeschlagen“ aus, weil sie eine
+  Adresse mit Anmeldung abfragten.
+
+### Verbessert
+- 3D-Haus: Rollos am Hausbild können im Hauspaket eigene Bilder für Herbst und Winter haben. Steht ein Strauch vor dem Fenster,
+  passt er damit auch bei geschlossenem Rollo zur Jahreszeit (gebraucht für die Rollos hinter dem Kalender).
+
+### Performance
+- Gemessen mit `tests/perf/measure.py` gegen 6.1.0 (großes Haus, Design „Dunkel“): Alle Seiten bauen im Rahmen der Messschwankung so
+  schnell auf wie bisher, z. B. Übersicht 16–18 ms, Licht 27 ms, Klima 27 ms, Energie 16 ms. Weiterhin keine Neuaufbauten im Betrieb.
+- 3D-Haus: Bei leuchtender Weihnachtsbeleuchtung bauten Beschattung und Sicherheit 3 bis 7 ms langsamer auf, weil das Licht auf den
+  Rollos jedes Mal neu gemalt wurde. Es wird jetzt weiterverwendet, beide Seiten sind wieder so schnell wie in 6.1.0.
+
+### Tests
+- Bedienprüfung „hausbau“: Wetterbilder, Mülltonnen, Schalter und Schatten übereinanderliegender Ebenen.
+- Hauspaket: Bilder für Herbst, Winter und Weihnachtsbeleuchtung, feste Tage, 1. Advent und Schalter.
+- Nicht erreichbare Kalender beim Wecken, Schalter der Weihnachtsbeleuchtung im Tagesrückblick, Licht auf den Rollos beim Neuaufbau.
+- Hauspaket: Jahreszeitenbilder der Rollos werden geprüft, ausgepackt und angezeigt.
+- Tipp auf eine Person unter „Unterwegs“ mit und ohne Google-Schlüssel und ohne Standort.
+- Rückblick: Die Prüfung „zurückblättern“ schlug an Tagen fehl, die der Vormonat nicht hat (z. B. am 31. Dezember).
+  Der volle Vormonat ist dann schon geladen und wird zu Recht nicht noch einmal abgefragt. Die Anzeige war immer richtig;
+  Monatsmitte und Monatsende werden jetzt mit gestelltem Datum geprüft.
+- Bedienprüfung: Leiste des Tagesrückblicks überdeckt an Tablet-Größen weder Navigation noch Energie-Karte, mit und ohne Wandpanel.
+- Neue Backend-Tests `test_aufwachen.py` und Bedienprüfung „aufwachen“.
+- Fest stille Räume: Speichern, Wirkung nur während der Fahrt, Auswahl in den Einstellungen.
+- Weg zur Station über mehrere Räume bei gemeldetem Raum.
+- Bedienprüfungen für getrennte Verbindung nach dem Hintergrund (Gruppe `karten`).
+- Fahrten aus dem Kalender (Ort, Entfernung, Ausfall, Stau, Auslassen), Entladesperre, Monatssummen aus den Ladevorgängen.
+
 ## 6.1.0 – 2026-12-30
 
 ### Neu
