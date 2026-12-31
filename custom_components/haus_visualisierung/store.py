@@ -419,6 +419,13 @@ def _wallbox(raw: dict) -> dict:
             cur["time"] = _hhmm(day.get("time"), cur["time"])
             cur["soc"] = _int(day.get("soc"), 10, 100, cur["soc"])
             cur["kwh"] = _int(day.get("kwh"), 1, 200, cur["kwh"])
+    cal, cur = plan.get("cal") if isinstance(plan.get("cal"), dict) else {}, out["plan"]["cal"]
+    if isinstance(cal.get("on"), bool):
+        cur["on"] = cal["on"]
+    ids = [_entity(e) for e in cal["cals"][:20]] if isinstance(cal.get("cals"), list) else []
+    cur["cals"] = list(dict.fromkeys(e for e in ids if e.startswith("calendar.")))
+    for key, lo, hi in (("buffer", 0, 120), ("min_km", 0, 200), ("soc", 10, 100), ("kwh", 1, 200)):
+        cur[key] = _int(cal.get(key), lo, hi, cur[key])
     names = raw.get("mode_names") if isinstance(raw.get("mode_names"), dict) else {}
     out["mode_names"] = {str(k)[:60]: v.strip()[:30] for k, v in list(names.items())[:20] if isinstance(v, str) and v.strip()}
     return out

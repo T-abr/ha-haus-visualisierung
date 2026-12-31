@@ -5,7 +5,7 @@ import { chipWatch, updateChip, updateFloor, updateFocus, updateGroupCount, upda
 import { alertWatch, curMode, navBadge, updateAlerts } from "./warnungen.js";
 import { updateTrend } from "./verlauf.js";
 import { updateWeck, updateWeckFav } from "./aufwachen.js";
-import { updateLadeplan } from "./ladeplan.js";
+import { updateLadeMonate, updateLadeplan } from "./ladeplan.js";
 import { techWatch, updateHeat, updateWallbox } from "./technik.js";
 import { climRooms, humRooms, outdoorTempId, updateClimTrend, updateSpark } from "./klima.js";
 import { shadeWatch, updateShade } from "./wetter.js";
@@ -115,6 +115,7 @@ Object.assign(UPD, {
   weck: { watch: () => [], run: updateWeck },
   wkfav: { watch: () => [], run: updateWeckFav },
   lplan: { watch: () => [], run: updateLadeplan },
+  lmon: { watch: () => [], run: updateLadeMonate },
   wallbox: { watch: (el, c) => techWatch(c._model.tech && c._model.tech.wb), run: updateWallbox },
   energy: { watch: (el, c) => energyWatch(c._model.energy), run: updateEnergy },
   enday: { watch: (el, c) => energyIds(c._model.energy), run: updateEnDay },
