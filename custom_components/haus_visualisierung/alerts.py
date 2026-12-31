@@ -41,6 +41,7 @@ from .heizanalyse import HeizAnalyse
 from homeassistant.util import dt as dt_util
 
 from .akku import AkkuLader
+from .aufwachen import Aufwachen
 from .const import BUILTIN_MODES, DOMAIN, HOUSE_MODE_NAMES, HOUSE_MODES, PANEL_URL_PATH
 from .erkennung import labelled
 from .kameras import cam_alerts, cam_entities, cam_watch
@@ -298,6 +299,7 @@ class AlertMonitor:
         self.heim = Heimkommen(hass, self)
         self.standort = Standorte(hass, self)
         self.wallbox = Ladeplan(hass, self)
+        self.wecken = Aufwachen(hass, self)
         self.verkehr = Verkehr(hass, self)
         self.air = AirWatch()
 
@@ -311,11 +313,13 @@ class AlertMonitor:
         await self.sim.async_load()
         await self.standort.async_load()
         await self.wallbox.async_load()
+        await self.wecken.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
         self.book.wege_info = self.heim.wege
         self.book.standort_info = self.standort.snapshot
         self.book.wallbox_info = self.wallbox.snapshot
+        self.book.wecken_info = self.wecken.snapshot
         self.book.verkehr_info = self.verkehr.snapshot
         self.book.sauger_info = self.sauger.snapshot
         self.house.async_start()
@@ -325,6 +329,7 @@ class AlertMonitor:
         self.heim.async_start()
         self.standort.async_start()
         self.wallbox.async_start()
+        self.wecken.async_start()
         self.verkehr.async_start()
         self.akku.async_start()
         self._rebuild()
@@ -350,6 +355,7 @@ class AlertMonitor:
         self.heim.async_stop()
         self.standort.async_stop()
         self.wallbox.async_stop()
+        self.wecken.async_stop()
         self.verkehr.async_stop()
         self.akku.async_stop()
         for unsub in self._unsubs:

@@ -4,6 +4,7 @@
 
 import { dom, entName, esc, icon, isOn, NF0, NF1, num, setHidden, setHtml, setText } from "./grundlagen.js";
 import { ansicht, buehneHTML, buehneVorschau, raumLicht, setzeRaumLicht } from "./buehne.js";
+import { weckCardHTML } from "./aufwachen.js";
 import { istOffen } from "./design-fachseiten.js";
 import { buehnenSeite, kopfHTML, raeumeVon, rahmenHTML, raumAusschnitt, schildHTML, setzeSchild, zurueckKnopf } from "./design-rahmen.js";
 import { sollKarte, sollRaeume } from "./design-seiten.js";
@@ -80,7 +81,7 @@ function raum3d(p, haus, a) {
     kopf: kopfHTML(p, a.name, `<div data-u="dnrkl" data-area="${id}"></div>${eng ? "" : `<div>${esc(etageName(p, a))}</div>`}`, knoepfe, { vorn: zurueckKnopf() }),
     bild: buehneHTML(p, bild.key, { schilder: true, raum: () => "", dazu: schilder(p, a, bild) }),
     oben: eng && knoepfe ? `<div class="dnraumk">${knoepfe}</div>` : "",
-    rechts: `${eng ? saeulen : ""}${heiz ? sollKarte(p, heiz, "Heizung") : ""}${eng ? "" : saeulen}${musik}${verlauf}` });
+    rechts: `${weckCardHTML(p, a.id)}${eng ? saeulen : ""}${heiz ? sollKarte(p, heiz, "Heizung") : ""}${eng ? "" : saeulen}${musik}${verlauf}` });
 }
 /** Raumseite; bisher() baut die bisherige Seite */
 function raumSeite(p, id, bisher) {

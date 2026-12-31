@@ -1467,7 +1467,7 @@ def einstellungen_reiter():
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Saugroboter, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "saugroboter", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
-          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "heimkommen", "verkehr"]
+          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "sanft-aufwachen", "heimkommen", "verkehr"]
           and sec_of("darstellung") == ["design", "startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -1853,6 +1853,76 @@ def ladeplan():
     check("LP: Wochenplan gespeichert", pl["week_on"] is True and pl["week"][5] == {"on": True, "time": "09:30", "soc": 80, "kwh": 12} and pl["week"][0]["on"] is True)
     check("LP: Kalender gespeichert", pl["cal"]["on"] is True and pl["cal"]["cals"] == ["calendar.familie"] and pl["cal"]["buffer"] == 10)
     pg.evaluate("window.__api.alarmSnap.wallbox = {}; window.__api.alarmPush()")
+
+@gruppe("aufwachen")
+def aufwachen():
+    # ---------- Sanft aufwachen: Karte auf Raumseite und Übersicht, Knöpfe beim Wecken, Einstellungen ----------
+    raum = """(neu = {}) => { const L = window.__panel._layout, w = Array.from({ length: 7 }, (_, d) => ({ on: d < 5, time: '06:30' }));
+      window.__api.layoutCb({ layout: { ...L, wecken: { rooms: { schlafzimmer: { on: true, week: w, holiday: true, cal: '', lead: 60, light: true, light_min: 30, light_to: 60,
+        cover: true, cover_min: 15, cover_to: 100, sun: true, music: true, player: '', fav: {}, vol_from: 5, vol_to: 20, vol_min: 5, off: [] } } }, ...neu } }); }"""
+    snap = lambda js: (pg.evaluate(f"window.__api.alarmSnap.wecken = {{ schlafzimmer: {{ next: null, run: null, skip: [], once: false, away: '', ...{js} }} }}; window.__api.alarmPush()"), pg.wait_for_timeout(250))
+    in_h = lambda n: f"(Math.floor(Date.now() / 60000) * 60 + {n} * 3600)"
+    letzte = lambda: pg.evaluate("window.__api.log.filter((l) => l[1] === 'wecken').at(-1)[2]")
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    pg.goto(dense + "?wandpanel=0&echo=0&view=raum/schlafzimmer"); pg.wait_for_function("window.__panel && window.__panel._model"); pg.wait_for_timeout(300)
+    k = pg.locator(f"{P} .wkk")
+    check("AW: ohne eingerichtetes Wecken keine Karte", k.count() == 0)
+    pg.evaluate(raum); pg.wait_for_timeout(300)
+    snap(f"{{ next: {{ at: {in_h(30)}, src: 'kalender', title: 'Zug <b>' }} }}")
+    t = k.inner_text()
+    check("AW: Raumseite zeigt die nächste Weckzeit mit Termin", "Wecken " in t and "vor „Zug <b>“" in t and "Auslassen" in t and "Zurücknehmen" not in t)
+    k.locator("[data-act=wk-skip]").click(); pg.wait_for_timeout(100)
+    check("AW: Auslassen", letzte()["action"] == "skip" and letzte()["area"] == "schlafzimmer")
+    k.locator("[data-act=wk-auf]").click(); pg.wait_for_timeout(100)
+    k.locator('[data-wk="zeit"]').fill("07:15")
+    snap(f"{{ next: {{ at: {in_h(31)}, src: 'plan' }} }}")
+    check("AW: Eingaben bleiben beim Auffrischen", k.locator('[data-wk="zeit"]').input_value() == "07:15")
+    k.locator("[data-act=wk-save]").click(); pg.wait_for_timeout(150)
+    check("AW: einmalig stellen", letzte()["action"] == "set" and letzte()["at"].endswith("T07:15:00") and k.locator("[data-wk]").count() == 0)
+    snap(f"{{ next: {{ at: {in_h(31)}, src: 'einmal' }}, once: true, away: 'urlaub' }}")
+    check("AW: einmalig und pausiert", "einmalig geändert" in k.inner_text() and "pausiert bei „Urlaub“" in k.inner_text() and "Zurücknehmen" in k.inner_text())
+    # Übersicht: erst ab 14 Stunden vorher, beim Wecken als feste Leiste
+    pg.evaluate(f"{PP}._go('')"); pg.wait_for_timeout(500)
+    check("AW: Übersicht zeigt weit entfernte Weckzeit nicht", k.count() == 1 and not k.is_visible())
+    snap(f"{{ next: {{ at: {in_h(9)}, src: 'plan' }} }}")
+    check("AW: Übersicht zeigt sie am Abend mit Raum", k.is_visible() and "Schlafzimmer" in k.inner_text())
+    im_bild = f"(() => {{ const r = {R}.querySelector('.wkk').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }})()"
+    snap(f"{{ run: {{ at: {in_h(0)} - 60, snooze: false }} }}")
+    check("AW: beim Wecken Leiste mit Knöpfen im Bild", "Guten Morgen" in k.inner_text() and pg.evaluate(im_bild))
+    k.locator("[data-act=wk-snooze]").click(); pg.wait_for_timeout(100)
+    a = letzte()["action"]
+    k.locator("[data-act=wk-wach]").click(); pg.wait_for_timeout(100)
+    check("AW: „Noch 10 Minuten“ und „Bin wach“", a == "snooze" and letzte()["action"] == "awake")
+    # 3D-Haus: unter „Heute“, auch am Handy im Bild; Raumseite nur einmal sichtbar
+    pg.evaluate("window.__api.hpId = '0123456789ab'"); pg.evaluate(raum, {"hauspaket": {"id": "0123456789ab", "autos": {}, "rollos": {}, "raeume": {"wohnen": "wohnzimmer", "schlafen": "schlafzimmer"}}})
+    pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: 'haus3d' } } })"); pg.wait_for_timeout(900)
+    check("AW: 3D-Haus zeigt die Leiste im Bild", pg.locator(f"{P} .dzhe .wkk.lauf").count() == 1 and pg.evaluate(im_bild))
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(700)
+    unten = pg.evaluate(f"(() => {{ const w = {R}.querySelector('.wkk').getBoundingClientRect(), e = {R}.elementFromPoint(w.left + w.width / 2, w.bottom - 4); return !!e && !!e.closest('.wkk'); }})()")
+    check("AW: am Handy über der Navigation", pg.evaluate(im_bild) and unten)
+    snap(f"{{ next: {{ at: {in_h(30)}, src: 'plan' }} }}")
+    pg.set_viewport_size({"width": 1280, "height": 800}); pg.evaluate(f"{PP}._go('raum/schlafzimmer')"); pg.wait_for_timeout(700)
+    check("AW: Raum im 3D-Haus zeigt die Weckzeit einmal", pg.locator(f"{P} .wkk:visible").count() == 1)
+    pg.evaluate("window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: 'bisher' } } })")
+    # Einstellungen
+    pg.goto(dense + "?wandpanel=0&echo=0&view=einstellungen/sanft-aufwachen"); pg.wait_for_timeout(700)
+    pg.evaluate("""async () => { window.__api.musikFavs = [{ n: 'Radio Bob', id: 'http://bob', t: 'music', q: 'ha', bild: '' }];
+        const m = await import(performance.getEntriesByType('resource').find((r) => /modules\\/musik\\.js/.test(r.name)).name); m.msLoad(window.__api.hass, true); }"""); pg.wait_for_timeout(200)
+    s = pg.locator(f"{P} [data-sec=wecken]")
+    check("AW: Schlafzimmer steht vorne in der Auswahl", s.locator("[data-wk-neu]").input_value() in ("schlafzimmer", "gastezimmer"))
+    s.locator("[data-wk-neu]").select_option("schlafzimmer"); s.locator("[data-act=s-wk-add]").click(); pg.wait_for_timeout(300)
+    s.locator('[data-act=s-wk-tag][data-i="5"]').click(); pg.wait_for_timeout(150)
+    z = s.locator('[data-set="wecken.rooms.schlafzimmer.week.5.time"]'); z.fill("08:30"); z.blur()
+    s.locator('[data-act=s-wk-ent][data-eid="light.schlafzimmer_decke"]').click(); pg.wait_for_timeout(150)
+    s.locator('[data-set="wecken.rooms.schlafzimmer.cover"]').evaluate("e => e.click()"); pg.wait_for_timeout(200)
+    check("AW: ausgeschaltete Rollos klappen ihre Zeilen ein", s.locator('[data-set="wecken.rooms.schlafzimmer.cover_min"]').count() == 0)
+    f = s.locator("[data-wk-fav]")
+    f.select_option(label="Radio Bob"); pg.wait_for_timeout(100)
+    pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
+    r = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.wecken.rooms.schlafzimmer)")
+    check("AW: Einstellungen gespeichert", r["on"] is True and r["week"][5] == {"on": True, "time": "08:30"} and r["off"] == ["light.schlafzimmer_decke"] and r["cover"] is False
+          and r["fav"] == {"id": "http://bob", "n": "Radio Bob", "t": "music", "q": "ha"})
+    pg.evaluate("window.__api.alarmSnap.wecken = {}; window.__api.alarmPush()")
 
 @gruppe("technik")
 def technik_einstellungen():

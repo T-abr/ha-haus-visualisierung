@@ -9,6 +9,7 @@ import { techCfg, WB_MODES } from "./technik.js";
 import { FACES, guessFace, homeLoc, weatherIdOf } from "./wetter.js";
 import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
+import { weckInput, weckSettingsHTML } from "./aufwachen.js";
 import { heimSettingsHTML } from "./heimkommen.js";
 import { lpSettingsHTML } from "./ladeplan.js";
 import { ortSettingsHTML } from "./standorte.js";
@@ -146,7 +147,7 @@ const SET_TAB_KEYS = {
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "sauger", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
-  alltag: ["termine", "listen", "musik", "heim", "verkehr"],
+  alltag: ["termine", "listen", "musik", "wecken", "heim", "verkehr"],
   displays: ["displays", "wallpanel"],
   system: [],
 };
@@ -361,6 +362,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setTermine(D)}
       ${this._setListen(D)}
       ${this._setMusik(D)}
+      ${weckSettingsHTML(this, D)}
       ${heimSettingsHTML(this, D)}
       ${vkSettingsHTML(this, D)}`;
     else if (tab === "darstellung") body = `
@@ -1209,6 +1211,11 @@ const EinstellungenMixin = (Base) => class extends Base {
       this._rerenderSettings();
       return;
     }
+    if (t.dataset && t.dataset.wkFav && e.type === "change" && weckInput(this, t)) {
+      this._dirtySettings = true;
+      markDirty(this, (k) => this._tabDirty(k));
+      return;
+    }
     if (t.dataset && t.dataset.lsKind && e.type === "change" && this._draft) {
       const S = this._draft.listen = { ...(this._draft.listen || {}) }, M = S.lists = { ...(S.lists || {}) };
       if (t.value) M[t.dataset.lsKind] = t.value; else delete M[t.dataset.lsKind];
@@ -1306,6 +1313,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         this._rerenderSettings(); return;
       }
     }
+    if (/^wecken\.rooms\.[^.]+\.(on|light|cover|music|cal|player)$/.test(t.dataset.set) && e.type === "change") { this._rerenderSettings(); return; }
     if ((/^(heating|wallbox)\./.test(t.dataset.set) && e.type === "change" && !/\.manual\./.test(t.dataset.set)) || (/^displays\.\d+\.(saver|start|area)$/.test(t.dataset.set) && e.type === "change") || (/^displays\.\d+\.custom\.\d+\.(icon|tiles\.\d+\.(icon|entity))$/.test(t.dataset.set) && e.type === "change") || /^alerts\.rules\.\d+\.op$/.test(t.dataset.set) || /^alarm_actions\.\d+\.type$/.test(t.dataset.set) || (/^presence_sim\.(tv_light|behind_covers)$/.test(t.dataset.set) && e.type === "change") || (t.dataset.set === "doorbell.lock" && e.type === "change") || (/^maintenance\.tasks\.\d+\.(mode|sensor)$/.test(t.dataset.set) && e.type === "change")) { this._rerenderSettings(); return; }
     markDirty(this, (k) => this._tabDirty(k));
   }

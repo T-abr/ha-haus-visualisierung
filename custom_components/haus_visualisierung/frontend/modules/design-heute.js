@@ -19,6 +19,7 @@ import { applList, GERAETE, remainMin } from "./geraete.js";
 import { activePlayer, msCardHTML, msWatch, updateHead as musikKopf } from "./musik.js";
 import { lsCardHTML, lsItems, openOf, shopList } from "./listen.js";
 import { terminBtnHTML, termWatch, updateTermin } from "./termine.js";
+import { weckCardHTML } from "./aufwachen.js";
 import { postBtnHTML } from "./briefkasten.js";
 import { simBtnHTML } from "./anwesenheit.js";
 import { heatSideHTML } from "./heizung.js";
@@ -134,7 +135,7 @@ function heuteHTML(p) {
   const h = p._hass, L = p._layout, m = p._model;
   const termin = terminBtnHTML(h, L).replace('data-u="termin"', 'data-u="dhtermin" data-neu="termine takt"');
   return `<section class="dzhe" aria-label="Heute"><header><h2>Heute</h2><div class="summe">${termin}<div data-u="dhaussicht" data-neu="wetter takt"></div></div>${simBtnHTML(L)}${postBtnHTML(h, L)}</header>
-    ${aktivHTML(p)}<div class="dhg">${wetterHTML(p)}${verkehrHTML(p)}${saugerHTML(p)}</div>
+    ${weckCardHTML(p)}${aktivHTML(p)}<div class="dhg">${wetterHTML(p)}${verkehrHTML(p)}${saugerHTML(p)}</div>
     <div class="dhg">${heatSideHTML(m.heizung)}${ventSideHTML(m.lueftung, h)}${favoritenHTML(p)}</div>
     <section class="glass dhh" data-u="dhhinweise" data-neu="alarme wetter takt" aria-label="Hinweise" hidden></section></section>`;
 }

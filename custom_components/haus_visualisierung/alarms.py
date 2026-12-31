@@ -61,6 +61,7 @@ class AlarmBook:
         self.heim_info: Callable[[], dict] | None = None  # Heimkommen (heimkommen.py): wer ist unterwegs nach Hause
         self.standort_info: Callable[[], dict] | None = None  # Standorte (standort.py): Alter je Person
         self.wallbox_info: Callable[[], dict] | None = None  # Ladeplan der Wallbox (wallbox.py)
+        self.wecken_info: Callable[[], dict] | None = None  # Sanft aufwachen (aufwachen.py): nächste Weckzeit je Raum
         self.wege_info: Callable[[], list] | None = None  # Heimkommen: Fahrzeit nach Hause für alle Abwesenden
         self.verkehr_info: Callable[[], dict] | None = None  # Verkehr (verkehr.py): Fahrzeiten zu den Zielen
         self.sauger_info: Callable[[], dict] | None = None  # Saugroboter (saugroboter.py): Räume, stille Räume, Teile
@@ -294,6 +295,7 @@ class AlarmBook:
             "heim": self.heim_info() if self.heim_info else {},
             "standort": self.standort_info() if self.standort_info else {},
             "wallbox": self.wallbox_info() if self.wallbox_info else {},
+            "wecken": self.wecken_info() if self.wecken_info else {},
             "wege": self.wege_info() if self.wege_info else [],
             "verkehr": self.verkehr_info() if self.verkehr_info else {},
             "sauger": self.sauger_info() if self.sauger_info else {},

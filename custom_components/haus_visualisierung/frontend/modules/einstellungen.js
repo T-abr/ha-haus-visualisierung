@@ -94,6 +94,7 @@ const SEC_DATA = {
   hausmodus: (D) => omit(D.house_mode, ["check", "check_devices"]),
   "gute-nacht-und-verlassen-check": (D) => [(D.house_mode || {}).check, (D.house_mode || {}).check_devices],
   "standorte-der-personen": (D) => [D.standort, ruleOf(D, "standort")],
+  "sanft-aufwachen": (D) => D.wecken,
   heimkommen: (D) => D.heim,
   verkehr: (D) => D.verkehr,
   saugroboter: (D) => D.sauger,

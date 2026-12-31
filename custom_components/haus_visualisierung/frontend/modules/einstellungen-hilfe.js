@@ -35,6 +35,23 @@ const HILFE = {
   "standort.ask_push": "Kommt einmal, bis sich das Handy wieder meldet. Nachts und in der Ruhezeit nur, wenn „Abwesend“ gerade davon abhängt.",
   "alerts.builtin.standort": "Hinweis im Alarmmanager, wenn ein Standort trotz Abfrage veraltet oder unbekannt bleibt, z. B. weil der App die Standortfreigabe fehlt.",
 
+  /* Sanft aufwachen */
+  "wecken.rooms.*.holiday": "Feiertage kommen vom Arbeitstag-Sensor (Integration „Arbeitstag“/Workday). Er zählt nur an Wochentagen, die dort als Arbeitstag eingestellt sind.",
+  "wecken.rooms.*.cal": "Liegt der erste Termin des Tages früh, wird entsprechend früher geweckt (nie vor 4 Uhr). Ganztägige Termine und Tage ohne Weckzeit zählen nicht.",
+  "wecken.rooms.*.lead": "So viele Minuten vor dem ersten Termin wird geweckt, wenn das früher ist als die Weckzeit des Wochenplans.",
+  "wecken.rooms.*.light": "Dimmbare Lampen werden von 1 % an warm heller, andere gehen erst zur Weckzeit an. Wer das Licht von Hand ausschaltet, beendet das Wecken.",
+  "wecken.rooms.*.light_min": "So viele Minuten vor der Weckzeit beginnt das Licht.",
+  "wecken.rooms.*.light_to": "Helligkeit, die zur Weckzeit erreicht ist. Lampen, die schon heller sind, bleiben so.",
+  "wecken.rooms.*.cover": "In vier Schritten bis zur Weckzeit. Rollos ohne Position öffnen erst zur Weckzeit; Garagentore, Türen und Markisen machen nie mit.",
+  "wecken.rooms.*.cover_min": "So lange dauert das Öffnen vom ersten bis zum letzten Schritt.",
+  "wecken.rooms.*.cover_to": "100 % = ganz offen.",
+  "wecken.rooms.*.sun": "Ist es zur Weckzeit noch dunkel, öffnen die Rollos erst ab Sonnenaufgang, damit niemand ins beleuchtete Zimmer sieht.",
+  "wecken.rooms.*.music": "Startet leise zur Weckzeit und wird langsam lauter. Läuft im Raum schon etwas, bleibt es unverändert.",
+  "wecken.rooms.*.player": "Leer = der erste Musik-Lautsprecher, der dem Raum zugeordnet ist.",
+  "wecken.rooms.*.vol_from": "Mit dieser Lautstärke beginnt die Musik.",
+  "wecken.rooms.*.vol_to": "So laut wird die Musik höchstens. Wer die Lautstärke selbst ändert, behält seine.",
+  "wecken.rooms.*.vol_min": "So lange dauert es von der ersten bis zur letzten Lautstärke.",
+
   /* Heimkommen */
   "heim.enabled": "Erkennt aus GPS-Annäherung oder Fahrzeit, wann jemand heimkommt, zeigt in der Karte „Unterwegs“ (Design „3D-Haus“) alle Abwesenden mit der Fahrzeit nach Hause, meldet Heimfahrten den Anwesenden und schaltet gewählte Szenen oder Geräte vorab ein (z. B. Licht im Flur).",
   "heim.minutes": "So viele Minuten vor der geschätzten Ankunft wird gemeldet und geschaltet. Kleine Werte sind genauer, große geben dem Haus Zeit (z. B. zum Heizen).",
@@ -342,7 +359,7 @@ const INTRO = {
 /** Erklärtext zu einer Zeile: zuerst über die Pfade der Eingaben, sonst über den Namen der Zeile. */
 function hilfe(keys, label) {
   for (const k of keys) {
-    const n = k.replace(/\.persons\.[^.]+\./, ".persons.*.").replace(/\.pv_strings\.\d+\./, ".pv_strings.*.").replace(/^links\.\d+\./, "links.*.").replace(/^energy\.(pvs|bats)\.\d+\./, "energy.$1.*.");
+    const n = k.replace(/\.persons\.[^.]+\./, ".persons.*.").replace(/\.pv_strings\.\d+\./, ".pv_strings.*.").replace(/^wecken\.rooms\.[^.]+\./, "wecken.rooms.*.").replace(/^links\.\d+\./, "links.*.").replace(/^energy\.(pvs|bats)\.\d+\./, "energy.$1.*.");
     if (HILFE[n]) return HILFE[n];
   }
   return HILFE[`@${label}`] || "";

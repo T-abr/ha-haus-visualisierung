@@ -46,6 +46,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `wallbox.py` Ladeplan der Wallbox über evcc (`evcc_intg`; evcc regelt selbst, hier nur Plan eintragen: % per `set_vehicle_plan`, sonst kWh
   per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`; `fahrten.py` Abfahrten aus dem Kalender mit Waze, `ladebilanz.py` Kosten/Sonnenanteil je Monat,
   Befehl `wallbox_monate`); Frontend `modules/ladeplan.js`, Erkennung `evccParts`
+- `aufwachen.py` Sanft aufwachen je Schlafzimmer (Layout `wecken.rooms`, Felder in `ROOM`; Weckzeit aus Wochenplan, Kalender, Workday; Ablauf
+  Licht/Rollos/Musik, Stand übersteht Neustarts, Befehl `wecken`); Frontend `modules/aufwachen.js` (Karte Raumseite/Übersicht, Leiste beim Wecken, Einstellungen)
 - `heimkommen.py` Heimkommen (GPS-Annäherung/Fahrzeit-Sensor, Meldung an Anwesende, Aktionen; Schnappschuss `heim` im
   Alarmbuch, Popup am Wanddisplay); Frontend `modules/heimkommen.js` (Schild am Personenbild, Schoner, Einstellungen)
 - `alarmanlage.py` Alarmanlage/Alarmo (Schalten mit hinterlegtem Code über Befehl `anlage`, Fehler `alarmo_failed_to_arm` → Warnung
