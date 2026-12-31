@@ -134,6 +134,7 @@ class Aufwachen:
         self._events: dict[str, dict[str, tuple[float, str]]] = {}  # Kalender → {Tag: (erster Termin, Titel)}
         self._free: set[str] = set()          # Feiertage laut Arbeitstag-Sensor
         self._read = 0.0
+        self._bad: set[str] = set()           # beim letzten Lesen nicht erreichbar
         self._reading = False
         self._key: tuple = ()
         self._shown: dict = {}
@@ -196,22 +197,29 @@ class Aufwachen:
         self.hass.async_create_background_task(self._async_read(list(cals), key[1], _local(now).date()), "haus_aufwachen_lesen")
 
     async def _async_read(self, cals: list[str], holidays: bool, today: date) -> None:
+        bad: set[str] = set()
         try:
             for eid in cals:
                 try:
                     self._events[eid] = await self._async_events(eid, today)
                 except Exception as err:  # noqa: BLE001 – Kalender weg: letzten Stand behalten
-                    _LOGGER.warning("Aufwachen: Kalender %s nicht lesbar: %s", eid, err)
-                    self._read -= CAL_S - 60
+                    self._unreadable(bad, eid, f"Kalender {eid}", err)
             if holidays:
                 try:
                     self._free = await self._async_free(today)
                 except Exception as err:  # noqa: BLE001
-                    _LOGGER.warning("Aufwachen: Arbeitstag-Sensor nicht lesbar: %s", err)
-                    self._read -= CAL_S - 60
+                    self._unreadable(bad, "workday", "Arbeitstag-Sensor", err)
         finally:
+            self._bad = bad
+            if bad:
+                self._read -= CAL_S - 60  # in einer Minute noch einmal, egal wie viele fehlen
             self._reading = False
         self.step()
+
+    def _unreadable(self, bad: set[str], key: str, name: str, err: Exception) -> None:
+        """Merken und nur beim ersten Mal warnen; ein gelöschter Kalender fehlt sonst jede Minute im Protokoll."""
+        bad.add(key)
+        _LOGGER.log(logging.DEBUG if key in self._bad else logging.WARNING, "Aufwachen: %s nicht lesbar: %s", name, err)
 
     async def _async_events(self, eid: str, today: date) -> dict[str, tuple[float, str]]:
         start = dt_util.start_of_local_day(today)

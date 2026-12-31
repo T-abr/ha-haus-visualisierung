@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -256,3 +257,24 @@ async def test_neustart(hass: HomeAssistant, zimmer, freezer) -> None:
     w = hass.data[DOMAIN]["monitor"].wecken
     assert w is not monitor.wecken
     assert w.runs[zimmer.area]["at"] == _ts("2026-06-10T06:30")
+
+
+async def test_kalender_weg_keine_schleife(hass: HomeAssistant, zimmer, freezer, caplog) -> None:
+    """Zwei gelöschte Kalender: höchstens einmal je Minute erneut lesen, nicht pausenlos."""
+    gelesen = []
+
+    async def get(call):
+        gelesen.append(call.data["entity_id"])
+        if len(gelesen) > 20:
+            return {}  # Notbremse für den Test
+        raise HomeAssistantError("Kalender fehlt")
+
+    hass.services.async_register("calendar", "get_events", get, supports_response=SupportsResponse.ONLY)
+    monitor = await _setup(hass)
+    raum = {"on": True, "holiday": False}
+    await monitor.store.async_save({**monitor.layout, "wecken": {"rooms": {zimmer.area: {**raum, "cal": "calendar.a"}, "gast": {**raum, "cal": "calendar.b"}}}})
+    await _ruhe(hass)
+    assert gelesen == ["calendar.a", "calendar.b"]
+    await _bis(hass, freezer, "2026-06-10T05:02")
+    assert len(gelesen) == 6  # nach einer und nach zwei Minuten noch einmal
+    assert len([r for r in caplog.records if r.levelname == "WARNING" and "nicht lesbar" in r.getMessage()]) == 2  # je Kalender nur einmal warnen
