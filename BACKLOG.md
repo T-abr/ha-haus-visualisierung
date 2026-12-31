@@ -23,7 +23,7 @@ Wenn ein Punkt umgesetzt wird: hier streichen und in `changelog.d/` beschreiben 
 | 12 | Geräte-Warnungen (offline, Updates) | später | S | vorgemerkt |
 | 13 | Kamera-Raster auf Sicherheit | später | M | vorgemerkt |
 | 14 | Täglicher bzw. wöchentlicher Push-Bericht | später | M | vorgemerkt |
-| 15 | Intelligentes Laden der Wallbox: Ladeplan, Wochenplan, Meldungen umgesetzt (evcc); offen: Abfahrt aus dem Kalender, Hausakku schonen, Kosten je Monat | später | L | teilweise umgesetzt |
+| 15 | ~~Intelligentes Laden der Wallbox: Ladeplan, Wochenplan, Meldungen, Abfahrt aus dem Kalender, Hausakku schonen, Kosten je Monat (evcc)~~ | später | L | umgesetzt |
 | 16 | ~~Musik- und Medienseite~~ | später | L | umgesetzt |
 | 17 | ~~Display-Firmware aus GitHub-Releases statt mitgeliefert~~ | mittel | M | umgesetzt |
 | 18 | ~~Unwetter und „Regen kommt, Fenster offen“~~ | hoch | M | umgesetzt |
@@ -243,5 +243,5 @@ nur während `cleaning`).
 - **Geräte-Warnungen:** Geräte offline/unavailable, verfügbare Updates, leere Batterien gesammelt als Meldung.
 - **Kamera-Raster:** alle Kameras als Kacheln auf der Seite Sicherheit, Tipp für Vollbild und Live.
 - **Push-Bericht:** täglich oder wöchentlich eine Zusammenfassung (Energie, Kosten, Alarme, Klima) aufs Handy.
-- **Intelligentes Wallbox-Laden:** Laden nach PV-Überschuss, günstigstem Strompreis und Abfahrtszeit planen.
+- ~~**Intelligentes Wallbox-Laden:**~~ umgesetzt: Ladeplan über evcc, Abfahrten aus Wochenplan und Kalender, Hausakku schonen, Kosten je Monat.
 - ~~**Musik und Medien:**~~ umgesetzt (Tobias, 2026-12-15): Seite „Musik“ mit Music Assistant und allen Mediaplayern, Gruppen, Lautstärke, Favoriten, Mini-Player, Klingel/Hausmodus, Schoner, Display-Seite.

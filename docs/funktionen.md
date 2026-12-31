@@ -194,6 +194,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   „Smart“ bzw. „PV“. Der **Wochenplan** (Einstellungen → Energie → Wallbox) trägt immer die nächste Abfahrt ein und ersetzt dabei
   den ersten Plan des Autos in evcc; einzelne Fahrten gehen vor, im Hausmodus „Urlaub“ ruht er. **Meldungen:** Auto ab 20 Uhr vor der Abfahrt nicht angesteckt
   (nur wenn jemand zuhause ist), Ladeziel nicht zu schaffen oder Lademodus „Aus“, Laden fertig.
+- **Abfahrten aus dem Kalender** (Einstellungen → Energie → Wallbox): Termine mit Uhrzeit und Ort aus den gewählten Kalendern
+  werden zu Abfahrten, Beginn minus Fahrzeit ab zuhause (Integration „Waze Travel Time“; der Ort geht dafür an Waze) minus Puffer.
+  Termine in der Nähe, ganztägige und Online-Termine zählen nicht. Wochenplan und Kalender gelten nebeneinander, eingetragen wird die früheste Abfahrt.
+- **Hausakku schonen:** Schalter in der Wallbox-Karte für die Entladesperre von evcc: Beim schnellen und geplanten Laden
+  kommt kein Strom aus dem Hausakku. Voraussetzung ist, dass evcc den Speicher steuern kann; sonst fehlt der Schalter.
+- **Kosten und Sonnenanteil je Monat** in der Wallbox-Karte, für die letzten zwölf Monate, aus den Ladevorgängen von evcc
+  (eigener Strom zählt dort mit der entgangenen Einspeisevergütung; eine laufende Ladung kommt nach ihrem Ende dazu).
 - **„Fertig“-Meldungen für Haushaltsgeräte:** Waschmaschine, Trockner und Spülmaschine werden über die Leistung oder
   einen Programmstatus erkannt. Die Karte „Geräte“ zeigt Laufzeit, Restzeit, Energie und Kosten je Durchgang (mit
   Anteil eigenem Strom), „Waschmaschine fertig“ kommt auch per Push, und ein Tipp nennt die beste Startzeit nach
