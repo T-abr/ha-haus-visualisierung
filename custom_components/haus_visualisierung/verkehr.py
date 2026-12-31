@@ -136,7 +136,7 @@ class Verkehr:
         self._tick(force=True)
         return True
 
-    async def _ask(self, dest: str, realtime: bool) -> dict | None:
+    async def ask(self, dest: str, realtime: bool) -> dict | None:
         """Schnellste Route von zuhause zum Ziel: {min, km, route} oder None."""
         args = {**waze_args(self.hass), "realtime": realtime}
         data = {"origin": "zone.home", "destination": dest, **args}
@@ -157,10 +157,10 @@ class Verkehr:
         return {"min": minutes, "km": float(best.get("distance") or 0) or None, "route": str(best.get("name") or "")[:60]}
 
     async def _fetch(self, dest: str, r: dict) -> None:
-        now_r = await self._ask(dest, True)
+        now_r = await self.ask(dest, True)
         usual = None
         if now_r is not None and time.time() - r.get("usual_at", 0) >= USUAL_EVERY_S:
-            usual = await self._ask(dest, False)
+            usual = await self.ask(dest, False)
         r["busy"] = False
         if self._res.get(dest) is not r:
             return  # Ziel inzwischen entfernt

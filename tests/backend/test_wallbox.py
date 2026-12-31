@@ -268,3 +268,143 @@ async def test_befehl(hass: HomeAssistant, evcc, hass_ws_client) -> None:
     assert monitor.book.snapshot()["wallbox"]["plan"]["soc"] == 70
     await ws.send_json({"id": 2, "type": "haus_visualisierung/wallbox", "action": "set", "soc": 700})
     assert (await ws.receive_json())["success"] is False
+
+
+def _termin(start, ort, titel="Zahnarzt"):
+    return {"start": start, "end": start, "summary": titel, **({"location": ort} if ort else {})}
+
+
+@pytest.fixture
+def kalender(hass: HomeAssistant):
+    """Kalender und Waze zum Einstellen: {events, wege (Ort → (min, km)), fragen, kaputt}."""
+    k = {"events": [], "wege": {}, "fragen": [], "kaputt": False}
+
+    async def events(call):
+        if k["kaputt"]:
+            raise RuntimeError("offline")
+        return {call.data["entity_id"]: {"events": k["events"]}}
+
+    async def waze(call):
+        k["fragen"].append((call.data["destination"], call.data["realtime"]))
+        weg = k["wege"].get(call.data["destination"])
+        return {"routes": [{"duration": weg[0], "distance": weg[1], "name": "B8"}] if weg else []}
+
+    hass.services.async_register("calendar", "get_events", events, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register("waze_travel_time", "get_travel_times", waze, supports_response=SupportsResponse.ONLY)
+    return k
+
+
+async def _kalender_an(hass, monitor, **kw):
+    monitor.layout["wallbox"]["plan"]["cal"].update({"on": True, "cals": ["calendar.familie"], **kw})
+    monitor.wallbox.rebuild()
+    await hass.async_block_till_done()
+
+
+def test_sanitize_kalender() -> None:
+    c = sanitize({"wallbox": {"plan": {"cal": {"on": True, "cals": ["calendar.a", "sensor.b", "calendar.a", 3], "buffer": 500, "soc": 90}}}})["wallbox"]["plan"]["cal"]
+    assert c == {"on": True, "cals": ["calendar.a"], "buffer": 120, "min_km": 5, "soc": 90, "kwh": 20}
+    assert sanitize({"wallbox": {"plan": {"cal": "x"}}})["wallbox"]["plan"]["cal"]["on"] is False
+
+
+async def test_abfahrt_aus_kalender(hass: HomeAssistant, evcc, kalender) -> None:
+    kalender["wege"] = {"Praxis, Hauptstr. 1": (23.4, 31.0), "Bäcker": (4, 1.2)}
+    kalender["events"] = [
+        _termin("2026-03-04", "Praxis, Hauptstr. 1", "ganztägig"), _termin("2026-03-04T18:00:00+01:00", "", "ohne Ort"),
+        _termin("2026-03-04T19:00:00+01:00", "https://meet.example/x", "online"), _termin("2026-03-04T20:00:00+01:00", "Bäcker", "zu nah"),
+        _termin("2026-03-05T09:00:00+01:00", "Praxis\nHauptstr. 1"), _termin("2026-03-05T12:00:00+01:00", "Nirgendwo", "Oper")]
+    monitor = await _setup(hass)
+    wb = monitor.wallbox
+    assert not kalender["fragen"]  # aus: weder Kalender noch Waze
+    await _kalender_an(hass, monitor)
+    # 9:00 − 24 min − 10 min Puffer = 8:26, auf fünf Minuten abgerundet
+    assert evcc.calls == [("set_vehicle_plan", {"vehicle": "db:7", "startdate": "2026-03-05 08:25:00", "soc": 80})]
+    snap = wb.snapshot()
+    assert snap["plan"]["src"] == "kalender" and snap["plan"]["title"] == "Zahnarzt" and (snap["plan"]["min"], snap["plan"]["km"]) == (24, 31)
+    assert snap["unknown"] == "Oper"
+    n = len(kalender["fragen"])
+    wb.fahrten.refresh()
+    await hass.async_block_till_done()
+    assert len(kalender["fragen"]) == n and len(evcc.calls) == 1  # Fahrzeiten gemerkt, Plan unverändert
+    # Die frühere Abfahrt gilt: Wochenplan 7 Uhr vor dem Termin
+    await _plan(hass, monitor, week_on=True)
+    assert wb.desired(dt_util.utcnow().timestamp())["src"] == "woche"
+    await _plan(hass, monitor, week_on=False)
+    monitor.house.set_mode("urlaub", "Tobias")
+    assert wb.desired(dt_util.utcnow().timestamp()) is None
+    monitor.house.set_mode("zuhause", "Tobias")
+    # Auslassen gilt nur für diesen Termin und bleibt nach dem nächsten Lesen
+    wb.command("clear", None, None, None)
+    await hass.async_block_till_done()
+    wb.fahrten.refresh()
+    await hass.async_block_till_done()
+    assert wb.snapshot()["plan"] is None and evcc.calls[-1][0] == "del_vehicle_plan"
+
+
+async def test_kalender_ausfall_und_stau(hass: HomeAssistant, evcc, kalender, freezer) -> None:
+    kalender["wege"] = {"Praxis": (20, 31.0)}
+    kalender["events"] = [_termin("2026-03-04T17:00:00+01:00", "Praxis")]
+    monitor = await _setup(hass)
+    wb = monitor.wallbox
+    await _kalender_an(hass, monitor, buffer=0)
+    assert kalender["fragen"] == [("Praxis", False)] and evcc.calls[-1][1]["startdate"] == "2026-03-04 16:40:00"
+    # Neustart: gespeicherte Fahrten gelten, auch wenn der Kalender noch nicht antwortet
+    data = wb.fahrten.data()
+    wb.fahrten.trips = []
+    wb.fahrten.load(data)
+    kalender["kaputt"] = True
+    wb.fahrten.refresh()
+    await hass.async_block_till_done()
+    assert wb.snapshot()["plan"]["min"] == 20 and len(evcc.calls) == 1
+    # kurz vorher mit Live-Verkehr
+    kalender.update(kaputt=False, wege={"Praxis": (45, 31.0)})
+    freezer.move_to(datetime(2026, 3, 4, 15, 0, tzinfo=dt_util.get_time_zone("Europe/Berlin")))
+    wb.fahrten.refresh()
+    await hass.async_block_till_done()
+    assert kalender["fragen"][-1] == ("Praxis", True) and evcc.calls[-1][1]["startdate"] == "2026-03-04 16:15:00"
+
+
+async def test_hausakku_schonen(hass: HomeAssistant, evcc) -> None:
+    reg = er.async_get(hass)
+    ids = {k: reg.async_get_or_create(d, EVCC, f"site_{k}", config_entry=evcc.entry, translation_key=k).entity_id
+           for d, k in (("switch", "batterydischargecontrol"), ("select", "batterymode"))}
+    monitor = await _setup(hass)
+    wb = monitor.wallbox
+    assert wb.snapshot()["akku"] is None  # evcc bietet den Schalter gerade nicht an
+    hass.states.async_set(ids["batterydischargecontrol"], "on")
+    hass.states.async_set(ids["batterymode"], "holddischarge")
+    assert wb.snapshot()["akku"] == {"eid": ids["batterydischargecontrol"], "on": True, "hold": True, "ctl": None}
+
+    class Koordinator:
+        data = {"battery": {"devices": [{"soc": 50, "controllable": False}]}}
+
+    hass.data[EVCC] = {evcc.entry.entry_id: Koordinator()}
+    assert wb.snapshot()["akku"]["ctl"] is False
+    Koordinator.data["battery"] = [{"controllable": True}]  # ältere Fassung: Liste
+    assert wb.snapshot()["akku"]["ctl"] is True
+
+
+async def test_monate(hass: HomeAssistant, evcc, hass_ws_client) -> None:
+    def s(created, kwh, sun=None, price=None, lp="Garage"):
+        return {"created": created, "chargedEnergy": kwh, "solarPercentage": sun, "price": price, "loadpoint": lp}
+
+    monitor = await _setup(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json({"id": 1, "type": "haus_visualisierung/wallbox_monate"})
+    assert (await ws.receive_json())["result"] == {"monate": [], "cur": "€"}  # Integration liefert nichts
+
+    class Bruecke:
+        async def evcc_card_read_sessions_raw(self):
+            return [s("2026-02-28T23:30:00Z", 10, 100, 0.8),  # Ortszeit: 1. März
+                    s("2026-03-03T10:00:00+01:00", 30, 20, 7.2), s("2026-03-03T10:00:00+01:00", 99, 0, 30, "Heizstab"),
+                    s("2026-01-10T10:00:00+01:00", 5, lp="Früherer Name"), s("2025-03-10T10:00:00+01:00", 50), s("kaputt", 5), "x"]
+
+    class Koordinator:
+        _loadpoint = {"1": {"id": "heizstab", "name": "Heizstab"}, "2": {"id": "garage", "name": "Garage"}}
+        bridge, currency = Bruecke(), "€"
+
+    hass.data[EVCC] = {evcc.entry.entry_id: Koordinator()}
+    monitor.wallbox.rebuild()
+    await ws.send_json({"id": 2, "type": "haus_visualisierung/wallbox_monate"})
+    assert (await ws.receive_json())["result"]["monate"] == [
+        {"m": "2026-03", "n": 2, "kwh": 40.0, "sun": 40, "cost": 8.0, "ct": 20.0},
+        {"m": "2026-01", "n": 1, "kwh": 5.0, "sun": None, "cost": None, "ct": None}]

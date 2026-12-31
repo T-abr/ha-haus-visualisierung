@@ -1,8 +1,9 @@
 /* Haus Visualisierung – Ladeplan der Wallbox: Abfahrt und Ziel in der Wallbox-Karte, Wochenplan in den Einstellungen.
  * Geplant und in evcc eingetragen wird im Backend (wallbox.py); hier nur Anzeige aus dem Schnappschuss des Alarmmanagers
- * (`wallbox`), das Formular und der Befehl `wallbox`. Ziel in %, wenn evcc Auto und Ladestand kennt, sonst in kWh. */
+ * (`wallbox`), das Formular und der Befehl `wallbox`. Ziel in %, wenn evcc Auto und Ladestand kennt, sonst in kWh.
+ * Dazu „Hausakku schonen“ (Entladesperre von evcc) und Kosten/Sonnenanteil je Monat (Befehl `wallbox_monate`, `data-u="lmon"`). */
 
-import { esc, icon, setHtml } from "./grundlagen.js";
+import { entName, esc, icon, NF0, NF1, setHtml } from "./grundlagen.js";
 import { DOMAIN } from "./version.js";
 import { ALARMS } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
@@ -26,6 +27,17 @@ const STIL = defCss("ladeplan", `
 .lpz .inp.xs{width:62px}
 .narrow .lpz{margin-left:64px}
 .lpwd.off .inp,.lpwd.off .rl{opacity:.45}
+.lpr+.lpr{margin-top:10px}
+.lpmon:empty{display:none}
+.lpmon{margin-top:10px;padding-top:10px;border-top:1px solid var(--hv-line);font-size:13px}
+.lpmon summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
+.lpmon summary::-webkit-details-marker{display:none}
+.lpmon summary ha-icon:last-child{margin-left:auto;transition:transform .2s}
+.lpmon details[open] summary ha-icon:last-child{transform:rotate(180deg)}
+.lpmt{width:100%;margin-top:8px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.lpmt th{font-weight:400;font-size:12px;color:var(--hv-dim)}
+.lpmt th,.lpmt td{padding:4px 0 4px 8px;text-align:right;white-space:nowrap}
+.lpmt th:first-child,.lpmt td:first-child{padding-left:0;text-align:left}
 `);
 
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
@@ -37,6 +49,7 @@ function tag(ts) {
   const k = Math.round((d - n) / 86400000);
   return k === 0 ? "heute" : k === 1 ? "morgen" : DAYS[(d.getDay() + 6) % 7];
 }
+const herkunft = (P) => (P.src === "woche" ? "Wochenplan" : P.src === "kalender" ? `Kalender: ${P.title}, ${uhr(P.start)} Uhr · ${P.min} min Fahrt${P.km ? `, ${P.km} km` : ""}` : "einmalig");
 const ziel = (S, p) => (S.kind === "soc" ? `${p.soc} %` : S.kind === "kwh" ? `${p.kwh} kWh` : `${p.soc} % (sonst ${p.kwh} kWh)`);
 
 /** Voraussichtliche Ladezeit {s, e} in ms für den Strompreis-Verlauf; null = kein Plan oder nichts bekannt. */
@@ -76,11 +89,43 @@ function updateLadeplan(el) {
     else if (S.off) warn = "Lademodus „Aus“: Der Plan wirkt so nicht";
     else if (P && !S.connected) sub.push(S.sent ? "wartet auf das Anstecken" : "wird beim Anstecken eingetragen");
     else if (S.start && S.end) sub.push(`lädt voraussichtlich ${tag(S.start)} ${uhr(S.start)} bis ${uhr(S.end)} Uhr`);
-    sub.push(E ? "in evcc geplant" : P.src === "woche" ? "Wochenplan" : "einmalig");
+    sub.push(E ? "in evcc geplant" : herkunft(P));
   } else sub.push("evcc lädt nach Lademodus");
+  if (S.unknown && !warn) warn = `Fahrzeit zu „${S.unknown}“ unbekannt, dafür ist nichts geplant`;
+  const A = S.akku && S.akku.ctl !== false ? S.akku : null;
   setHtml(el, `<div class="lpr"><span class="lpt">${icon("mdi:calendar-clock")}<span><b>${esc(head)}</b>${warn ? `<small class="warn">${esc(warn)}</small>` : ""}<small>${esc(sub.join(" · "))}</small></span></span>
     <button class="pbtn sm" data-act="lp-auf">${icon("mdi:pencil-outline")}${P ? "Ändern" : "Planen"}</button>
-    ${P ? `<button class="pbtn sm" data-act="lp-weg">${icon("mdi:close")}${P.src === "woche" ? "Auslassen" : "Löschen"}</button>` : ""}</div>`);
+    ${P ? `<button class="pbtn sm" data-act="lp-weg">${icon("mdi:close")}${P.src === "einmal" ? "Löschen" : "Auslassen"}</button>` : ""}</div>
+    ${A ? `<div class="lpr"><span class="lpt">${icon("mdi:home-battery-outline")}<span><b>Hausakku schonen</b><small>${A.on && A.hold ? "Entladen ist gerade gesperrt" : "kein Akkustrom beim schnellen und geplanten Laden"}</small></span></span>
+      <button class="altab sm${A.on ? " on" : ""}" data-act="lp-akku" aria-pressed="${!!A.on}" aria-label="Hausakku schonen"><span>${A.on ? "An" : "Aus"}</span></button></div>` : ""}`);
+}
+
+/* ---------- Kosten und Sonnenanteil je Monat ---------- */
+const MON_TTL = 10 * 60000;
+const NF2 = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let MON = { at: 0, data: null, busy: false };
+const ladeMonateHTML = () => '<div class="lpmon" data-u="lmon"></div>';
+const monat = (m, kurz) => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString("de-DE", kurz ? { month: "short", year: "2-digit" } : { month: "long" });
+
+function updateLadeMonate(el, p) {
+  useCss(STIL);
+  if (!wbSnap().ready) { setHtml(el, ""); return; }
+  if (!MON.busy && Date.now() - MON.at > MON_TTL) {
+    MON.busy = true;
+    p._hass.callWS({ type: `${DOMAIN}/wallbox_monate` }).then((r) => { MON.data = r; }, () => { /* alter Stand bleibt */ }).finally(() => {
+      MON.busy = false; MON.at = Date.now();
+      p.shadowRoot.querySelectorAll('[data-u="lmon"]').forEach((e) => updateLadeMonate(e, p));
+    });
+  }
+  const L = (MON.data && MON.data.monate) || [], cur = (MON.data && MON.data.cur) || "€";
+  if (!L.length) { setHtml(el, ""); return; }
+  const eur = (v) => (v === null ? "–" : `${NF2.format(v)} ${cur}`), pct = (v) => (v === null ? "–" : `${NF0.format(v)} %`);
+  const n = new Date(), jetzt = `${n.getFullYear()}-${pad(n.getMonth() + 1)}`;
+  const M = L.find((x) => x.m === jetzt);
+  const text = M ? [`${NF1.format(M.kwh)} kWh`, M.sun === null ? "" : `${pct(M.sun)} Sonne`, M.cost === null ? "" : eur(M.cost)].filter(Boolean).join(" · ") : "noch nichts geladen";
+  const auf = !!el.querySelector("details[open]");
+  setHtml(el, `<details${auf ? " open" : ""}><summary><span class="lpt">${icon("mdi:chart-bar")}<span><b>${esc(text)}</b><small>geladen im ${esc(monat(jetzt))}</small></span></span>${icon("mdi:chevron-down")}</summary>
+    <table class="lpmt"><thead><tr><th>Monat</th><th>kWh</th><th>Sonne</th><th>Kosten</th><th>je kWh</th></tr></thead><tbody>${L.map((x) => `<tr><td>${esc(monat(x.m, true))}</td><td>${NF0.format(x.kwh)}</td><td>${pct(x.sun)}</td><td>${esc(eur(x.cost))}</td><td>${x.ct === null ? "–" : `${NF1.format(x.ct)} ct`}</td></tr>`).join("")}</tbody></table></details>`);
 }
 
 async function send(p, msg, text) {
@@ -96,6 +141,13 @@ async function lpAction(p, act, t) {
   const el = t.closest(".lplan");
   if (!el) return;
   if (act === "lp-auf") { el._offen = true; setHtml(el, formHTML(wbSnap())); return; }
+  if (act === "lp-akku") {
+    const A = wbSnap().akku;
+    if (!A) return;
+    try { await p._hass.callService("switch", A.on ? "turn_off" : "turn_on", { entity_id: A.eid }); p._toast(A.on ? "Hausakku darf das Auto wieder laden" : "Hausakku wird geschont"); }
+    catch (err) { p._toast(`Nicht geschaltet: ${err && err.message ? err.message : err}`); }
+    return;
+  }
   if (act === "lp-weg") { await send(p, { action: "clear" }, "Fahrt gestrichen"); return; }
   if (act === "lp-save") {
     const v = (k) => { const i = el.querySelector(`[data-lp="${k}"]`); return i ? i.value : ""; };
@@ -111,7 +163,26 @@ async function lpAction(p, act, t) {
   updateLadeplan(el);
 }
 
-/** Einstellungen → Energie → Wallbox: Wochenplan und Meldungen. */
+/** Abfahrten aus dem Kalender: Kalender wählen, Puffer, Mindestentfernung, Ziel. */
+function calHTML(p, C, row) {
+  const h = p._hass, ids = Object.keys(h.states).filter((e) => e.startsWith("calendar.")).sort((a, b) => entName(h, a).localeCompare(entName(h, b), "de"));
+  const num = (key, lbl, unit, min, max) => `<div class="srow"><span class="lbl">${lbl}</span><input class="inp s" type="number" min="${min}" max="${max}" data-set="wallbox.plan.cal.${key}" data-num="1" value="${C[key]}" aria-label="${lbl}"><span class="rl">${unit}</span></div>`;
+  return `<div class="fl-title">Abfahrten aus dem Kalender</div>
+    ${row("Termine mit Ort einplanen", "cal.on", C.on)}
+    ${C.on ? `${h.services && !h.services.waze_travel_time ? '<p class="hint">Dafür fehlt die Integration „Waze Travel Time“ in Home Assistant; ohne Fahrzeit entsteht keine Abfahrt.</p>' : ""}
+    ${ids.map((e) => `<div class="srow"><span class="lbl">${esc(entName(h, e))}<small class="st">${esc(e)}</small></span><label class="tgl"><input type="checkbox" data-act="s-lp-cal" data-eid="${esc(e)}" ${C.cals.includes(e) ? "checked" : ""}><span></span></label></div>`).join("") || '<p class="hint">Keine Kalender gefunden.</p>'}
+    ${num("buffer", "Puffer vor dem Termin", "min", 0, 120)}${num("min_km", "Erst ab Entfernung", "km", 0, 200)}
+    ${num("soc", "Ziel", "%", 10, 100)}${num("kwh", "Ziel, wenn evcc das Auto nicht kennt", "kWh", 1, 200)}` : ""}`;
+}
+
+/** Hinweis zum Hausakku in den Einstellungen (geschaltet wird in der Karte). */
+function akkuHint(A) {
+  if (!A) return "Hausakku schonen: evcc bietet die Entladesperre gerade nicht an (kein Speicher in evcc oder der Optimizer steuert ihn).";
+  if (A.ctl === false) return "Hausakku schonen: evcc kann den Speicher nicht steuern, darum fehlt der Schalter in der Karte. In evcc muss der Speicher mit aktiver Batteriesteuerung eingerichtet sein.";
+  return "Hausakku schonen schaltest du in der Wallbox-Karte. evcc sperrt dann das Entladen beim schnellen und geplanten Laden.";
+}
+
+/** Einstellungen → Energie → Wallbox: Wochenplan, Kalender und Meldungen. */
 function lpSettingsHTML(p, D, ruleRow) {
   useCss(STIL);
   const P = D.wallbox.plan, S = wbSnap();
@@ -123,7 +194,9 @@ function lpSettingsHTML(p, D, ruleRow) {
     ${row("Wochenplan verwenden", "week_on", P.week_on)}
     <div class="lpw">${P.week.map((d, i) => `<div class="lpwd${d.on ? "" : " off"}"><button class="altab sm${d.on ? " on" : ""}" data-act="s-lp-tag" data-i="${i}" aria-pressed="${!!d.on}" aria-label="${DAYS[i]}"><span>${DAYS[i].slice(0, 2)}</span></button>
       <input class="inp" type="time" data-set="wallbox.plan.week.${i}.time" value="${esc(d.time)}" aria-label="${DAYS[i]}: Abfahrt"><span class="lpz">${num(i, "soc", d.soc, 10, 100)}<span class="rl">% bzw.</span>${num(i, "kwh", d.kwh, 1, 200)}<span class="rl">kWh</span></span></div>`).join("")}</div>
+    ${P.cal ? calHTML(p, P.cal, row) : ""}
     ${row("Im Urlaub aussetzen", "pause", P.pause)}
+    ${S.ready === undefined ? "" : `<p class="hint">${akkuHint(S.akku)}</p>`}
     ${ruleRow}
     <div class="srow"><span class="lbl">Erinnern, wenn nicht angesteckt</span><input class="inp" type="time" data-set="wallbox.plan.remind_at" value="${esc(P.remind_at)}" aria-label="Erinnern ab"><label class="tgl"><input type="checkbox" data-set="wallbox.plan.remind" data-bool="1" ${P.remind ? "checked" : ""}><span></span></label></div>
     ${row("„Laden fertig“ melden", "done", P.done)}`;
@@ -131,6 +204,13 @@ function lpSettingsHTML(p, D, ruleRow) {
 
 function lpSetAction(p, act, t) {
   const D = p._draft;
+  if (act === "s-lp-cal" && D) {
+    const C = D.wallbox.plan.cal, e = t.dataset.eid;
+    C.cals = t.checked ? [...new Set([...C.cals, e])] : C.cals.filter((x) => x !== e);
+    p._dirtySettings = true;
+    p._rerenderSettings();
+    return true;
+  }
   if (act !== "s-lp-tag" || !D) return false;
   const d = D.wallbox.plan.week[Number(t.dataset.i)];
   d.on = !d.on;
@@ -139,4 +219,4 @@ function lpSetAction(p, act, t) {
   return true;
 }
 
-export { ladeplanHTML, lpAction, lpSetAction, lpSettingsHTML, planWindow, updateLadeplan };
+export { ladeMonateHTML, ladeplanHTML, lpAction, lpSetAction, lpSettingsHTML, planWindow, updateLadeMonate, updateLadeplan };
