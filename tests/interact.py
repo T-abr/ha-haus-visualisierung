@@ -2649,8 +2649,23 @@ def design_heute():
         { eid: 'person.zweite_person', name: 'Zweite Person', min: null, km: 12.3, route: '', luft: true, at: null, arrive: null }];
       a.alarmPush();
       a.layoutCb({ layout: { ...window.__panel._layout, heim: { ...(window.__panel._layout.heim || {}), enabled: true } } }); })()"""); pg.wait_for_timeout(900)
-    w = [" ".join(t.split()) for t in he(".dhziel[data-act=more]").all_inner_texts()]
+    w = [" ".join(t.split()) for t in he(".dhziel[data-act=vk-heim]").all_inner_texts()]
     check("DH: Unterwegs: Personen mit Weg nach Hause unter den Zielen", he(".dhziel").count() == 4 and len(w) == 2 and "20 min" in w[0] and "fährt heim, 14 km über B3" in w[0] and "an " in w[0] and "–" in w[1] and "12 km Luftlinie" in w[1] and he(".dhziel.heim").count() == 1)
+    # Tipp auf die Person: mit Google-Schlüssel und Standort die Route nach Hause, sonst das Fenster der Person
+    pg.context.route("**/www.google.com/maps/embed/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Google</p>"))
+    pg.evaluate("""(() => { const p = window.__panel, a = window.__api; window.__mehr = []; p.addEventListener('hass-more-info', (e) => window.__mehr.push(e.detail.entityId));
+      a.set('zone.home', '0', { friendly_name: 'Zuhause', latitude: 50.01234, longitude: 8.98765 }); a.set('person.tobias', 'not_home', { friendly_name: 'Tobias', latitude: 50.1, longitude: 8.6 }); })()"""); pg.wait_for_timeout(300)
+    karte = pg.locator(f"{P} .vkbg"); person = he(".dhziel[data-act=vk-heim]")
+    person.nth(0).click(); pg.wait_for_timeout(300)
+    check("DH: Person ohne Google-Schlüssel öffnet ihr Fenster", karte.count() == 0 and pg.evaluate("window.__mehr") == ["person.tobias"])
+    pg.evaluate("window.__panel._layout.verkehr.gkey = 'AIzaTestSchluessel_1234567890'")
+    person.nth(1).click(); pg.wait_for_timeout(300)
+    check("DH: Person ohne Standort öffnet ihr Fenster", karte.count() == 0 and pg.evaluate("window.__mehr") == ["person.tobias", "person.zweite_person"])
+    person.nth(0).click(); pg.wait_for_timeout(300)
+    check("DH: Tipp auf die Person zeigt die Google-Route nach Hause", karte.count() == 1 and "origin=50.10000%2C8.60000&destination=50.01234%2C8.98765" in karte.locator("iframe").get_attribute("src")
+          and "Tobias: Route nach Hause" in karte.locator(".vkhd").inner_text())
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+    pg.evaluate("(() => { delete window.__panel._layout.verkehr.gkey; window.__api.set('person.tobias', 'home', { friendly_name: 'Tobias' }); })()"); pg.wait_for_timeout(300)
     pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, verkehr: { ...window.__panel._layout.verkehr, enabled: false } } })"); pg.wait_for_timeout(600)
     ohne = he(".dhziel").count() == 2 and he("[data-u=dhverkehr] [data-act=vk-refresh]").count() == 0
     pg.evaluate("(() => { window.__api.alarmSnap.wege = []; window.__api.alarmPush(); })()"); pg.wait_for_timeout(300)
