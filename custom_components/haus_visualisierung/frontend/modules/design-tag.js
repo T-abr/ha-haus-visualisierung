@@ -42,11 +42,12 @@ const STIL = defCss("design-tag", `
 .dzqs input{position:absolute;inset:-6px -8px;width:calc(100% + 16px);height:calc(100% + 12px);margin:0;opacity:0;cursor:pointer}
 .dzqa{display:flex;justify-content:space-between;margin-top:3px;font-size:12px;line-height:1.1;color:var(--hv-dim);font-variant-numeric:tabular-nums}
 .dzql{display:none;flex-wrap:wrap;gap:2px 14px;margin-top:6px;font-size:13px;color:var(--hv-dim)}.dzql span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--f)}
-.app:not(.narrow):not(.f-hoch) .dzh.d3>.dzq{position:absolute;z-index:3;left:36px;right:36px;bottom:22px}.app:not(.narrow):not(.f-hoch) .dzh.d3.viele>.dzq{bottom:96px}
+/* Über der Navigation: sie schwebt unten links, auch am Wandpanel */
+.app:not(.narrow):not(.f-hoch) .dzh.d3>.dzq{position:absolute;z-index:3;left:36px;right:36px;bottom:96px}
 /* Das Haus rückt etwas nach oben, damit die Autos vor der Leiste stehen; die Energie-Karte ebenso */
 .app:not(.narrow):not(.f-hoch) main .dzh.d3.ueber:has(>.dzq)>.dzbild{-webkit-mask-image:linear-gradient(#000 calc(100% - 180px),transparent calc(100% - 24px));mask-image:linear-gradient(#000 calc(100% - 180px),transparent calc(100% - 24px))}
 .app:not(.narrow):not(.f-hoch) .dzh.d3:has(>.dzq)>.dzbild .dzst{transform:translateY(-20px)}
-.app:not(.narrow):not(.f-hoch) .dzh.d3.viele:has(>.dzq)>.dzen{bottom:196px}
+.app:not(.narrow):not(.f-hoch) .dzh.d3:has(>.dzq)>.dzen{bottom:196px}
 /* Solange die Leiste offen ist, weichen Knöpfe und Karten, die nur jetzt gelten */
 .app .dzh.d3:has(>.dzq)>:is(.dzschnell,.dzgr,.dzmehr){display:none}
 .dzh.damals .tonne{opacity:0}

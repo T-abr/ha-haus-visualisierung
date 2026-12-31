@@ -2329,6 +2329,16 @@ def design_tagesrueckblick():
         pg.locator(f"{P} [data-act=dt-auf]").click(); pg.wait_for_timeout(300); b = pg.locator(f"{P} .dzq").bounding_box()
         check(f"DT: Leiste passt bei {w}×{h}", b["x"] >= 0 and b["x"] + b["width"] <= w and pg.evaluate(f"[...{R}.querySelectorAll('.dzq button')].every((k) => {{ const a = k.getBoundingClientRect(), l = {R}.querySelector('.dzq').getBoundingClientRect(); return a.left >= l.left && a.right <= l.right; }})"))
         pg.locator(f"{P} [data-act=dt-zu]").click(); pg.wait_for_timeout(200)
+    # Tablet: Navigation (schwebt unten links) und Energie-Karte bleiben frei, auch als Wandpanel
+    for wand in (False, True):
+        pg.evaluate(f"(an) => {{ const p = {PP}; p._wallIsOn = () => an; p._render(); }}", wand)
+        for w, h in ((1024, 768), (1180, 820), (1366, 1024), (820, 1180)):
+            pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(400)
+            pg.locator(f"{P} [data-act=dt-auf]").click(); pg.wait_for_timeout(300)
+            frei = pg.evaluate(f"""() => {{ const k = (s) => {R}.querySelector(s).getBoundingClientRect(), q = k('.dzq');
+                return ['.rail', '.dzen'].filter((s) => {{ const a = k(s); return a.width && a.left < q.right && a.right > q.left && a.top < q.bottom && a.bottom > q.top; }}); }}""")
+            check(f"DT: Leiste frei von Navigation und Energie bei {w}×{h}{' (Wandpanel)' if wand else ''}: {frei}", not frei)
+            pg.locator(f"{P} [data-act=dt-zu]").click(); pg.wait_for_timeout(200)
     pg.set_viewport_size({"width": 1280, "height": 800})
 
 
