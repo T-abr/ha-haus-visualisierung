@@ -390,6 +390,8 @@ DEFAULT_LAYOUT: dict = {
             "done": True,                  # melden, wenn das Laden fertig ist
             # je Wochentag (Montag zuerst): Abfahrt, Ziel in % (Auto erkannt) bzw. kWh (sonst)
             "week": [{"on": d < 5, "time": "07:00", "soc": 80, "kwh": 20} for d in range(7)],
+            # Abfahrten aus dem Kalender (fahrten.py): Termine mit Ort, Beginn − Fahrzeit (Waze) − Puffer
+            "cal": {"on": False, "cals": [], "buffer": 10, "min_km": 5, "soc": 80, "kwh": 20},
         },
         "mode_names": {},              # {Option des Lademodus: Anzeigename | "-" (ausblenden)}; fehlt = EVCC-Namen bzw. Option
     },

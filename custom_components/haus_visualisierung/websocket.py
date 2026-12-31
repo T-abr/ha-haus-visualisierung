@@ -64,6 +64,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_sauger)
     websocket_api.async_register_command(hass, ws_standort)
     websocket_api.async_register_command(hass, ws_wallbox)
+    websocket_api.async_register_command(hass, ws_wallbox_monate)
     display_setup.async_register(hass)
     automations.async_register(hass)
     websocket_api.async_register_command(hass, hausbau.ws_hausbau_ki)
@@ -704,3 +705,14 @@ def ws_wallbox(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
     connection.send_result(msg["id"], monitor.wallbox.command(msg["action"], msg.get("at"), msg.get("soc"), msg.get("kwh")))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/wallbox_monate"})
+@websocket_api.async_response
+async def ws_wallbox_monate(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Kosten und Sonnenanteil der Ladungen je Monat (ladebilanz.py). Ergebnis {monate: […], cur}."""
+    monitor = _monitor(hass)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
+        return
+    connection.send_result(msg["id"], await monitor.wallbox.async_months())

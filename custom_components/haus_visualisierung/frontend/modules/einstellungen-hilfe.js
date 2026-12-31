@@ -68,7 +68,7 @@ const HILFE = {
   "verkehr.every": "Abstand zwischen zwei Abfragen im Zeitfenster. Je Ziel sind es zwei Anfragen (jetzt und üblich), die übliche Zeit aber höchstens stündlich.",
   "verkehr.card": "Karte „Verkehr“ auf der Übersicht: je Ziel Fahrzeit, Strecke und wie viel länger als üblich (grün frei, gelb zäh, rot Stau). Ein Tipp öffnet die Waze-Live-Karte.",
   "verkehr.saver": "Im Zeitfenster zeigt der Bildschirmschoner am Wandpanel die Fahrzeiten, z. B. „Arbeit 25 min (+8 min)“.",
-  "verkehr.gkey": "Kostenloser Schlüssel für die „Maps Embed API“ von Google (unbegrenzt, ohne Kosten). Anlegen: console.cloud.google.com → Projekt anlegen → APIs & Dienste → „Maps Embed API“ aktivieren → Anmeldedaten → API-Schlüssel erstellen. Den Schlüssel unbedingt einschränken: Anwendung „Websites“ mit der Adresse deines Home Assistant und API nur „Maps Embed API“. Er steht im Browser sichtbar in der Karte, die Einschränkung verhindert Missbrauch.",
+  "verkehr.gkey": "Kostenloser Schlüssel für die „Maps Embed API“ von Google (unbegrenzt, ohne Kosten). Anlegen: console.cloud.google.com → Projekt anlegen → APIs & Dienste → „Maps Embed API“ aktivieren → Anmeldedaten → API-Schlüssel erstellen. Den Schlüssel unbedingt einschränken: Anwendung „Websites“ mit der Adresse deines Home Assistant und API nur „Maps Embed API“. Er steht im Browser sichtbar in der Karte, die Einschränkung verhindert Missbrauch. Für die Route einer Person nach Hause geht beim Antippen ihr Handy-Standort an Google.",
   "verkehr.zoom": "Ausschnitt der Waze-Live-Karte rund um dein Zuhause beim Öffnen; 12 zeigt etwa die Stadt, 10 die Region. In der Karte lässt sich weiter zoomen und verschieben.",
 
   /* PIN */
@@ -195,7 +195,12 @@ const HILFE = {
   "wallbox.energy": "In der aktuellen Ladesitzung geladene Energie.",
   "wallbox.range": "Reichweite laut Auto.",
   "wallbox.plan.week_on": "Trägt immer die nächste Abfahrt in evcc ein und ersetzt dort den ersten Plan des Autos. Aus = nur einzelne Fahrten aus der Wallbox-Karte.",
-  "wallbox.plan.pause": "Im Hausmodus „Urlaub“ gilt der Wochenplan nicht; einzeln geplante Fahrten bleiben.",
+  "wallbox.plan.cal.on": "Plant Abfahrten für Termine mit Uhrzeit und Ort: Beginn minus Fahrzeit ab zuhause (Waze) minus Puffer. Der Ort des Termins geht dafür an Waze. Es gilt immer die früheste Abfahrt aus Wochenplan und Kalender.",
+  "wallbox.plan.cal.buffer": "So viele Minuten vor dem Termin willst du ankommen.",
+  "wallbox.plan.cal.min_km": "Termine in der Nähe, zu denen du nicht mit dem Auto fährst, lösen keine Abfahrt aus.",
+  "wallbox.plan.cal.soc": "Ladestand bei der Abfahrt für Fahrten aus dem Kalender.",
+  "wallbox.plan.cal.kwh": "Lademenge für Fahrten aus dem Kalender, wenn evcc Auto und Ladestand nicht kennt.",
+  "wallbox.plan.pause": "Im Hausmodus „Urlaub“ gelten Wochenplan und Kalender nicht; einzeln geplante Fahrten bleiben.",
   "alerts.builtin.wallbox": "Warnt, wenn das Auto vor einer geplanten Abfahrt nicht angesteckt ist oder das Ziel bis dahin nicht mehr zu schaffen ist, und meldet, wenn das Laden fertig ist.",
   "wallbox.plan.remind_at": "Ab dieser Uhrzeit am Abend vor der Abfahrt kommt die Erinnerung, aber nur, wenn jemand zuhause ist (Hausmodus „Zuhause“ oder „Nacht“).",
   "wallbox.plan.done": "Hinweis, sobald das Ziel erreicht ist und das Laden steht, einmal je Anstecken. Pausen wegen Wolken oder teurer Stunden zählen nicht.",

@@ -194,6 +194,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   „Smart“ bzw. „PV“. Der **Wochenplan** (Einstellungen → Energie → Wallbox) trägt immer die nächste Abfahrt ein und ersetzt dabei
   den ersten Plan des Autos in evcc; einzelne Fahrten gehen vor, im Hausmodus „Urlaub“ ruht er. **Meldungen:** Auto ab 20 Uhr vor der Abfahrt nicht angesteckt
   (nur wenn jemand zuhause ist), Ladeziel nicht zu schaffen oder Lademodus „Aus“, Laden fertig.
+- **Abfahrten aus dem Kalender** (Einstellungen → Energie → Wallbox): Termine mit Uhrzeit und Ort aus den gewählten Kalendern
+  werden zu Abfahrten, Beginn minus Fahrzeit ab zuhause (Integration „Waze Travel Time“; der Ort geht dafür an Waze) minus Puffer.
+  Termine in der Nähe, ganztägige und Online-Termine zählen nicht. Wochenplan und Kalender gelten nebeneinander, eingetragen wird die früheste Abfahrt.
+- **Hausakku schonen:** Schalter in der Wallbox-Karte für die Entladesperre von evcc: Beim schnellen und geplanten Laden
+  kommt kein Strom aus dem Hausakku. Voraussetzung ist, dass evcc den Speicher steuern kann; sonst fehlt der Schalter.
+- **Kosten und Sonnenanteil je Monat** in der Wallbox-Karte, für die letzten zwölf Monate, aus den Ladevorgängen von evcc
+  (eigener Strom zählt dort mit der entgangenen Einspeisevergütung; eine laufende Ladung kommt nach ihrem Ende dazu).
 - **„Fertig“-Meldungen für Haushaltsgeräte:** Waschmaschine, Trockner und Spülmaschine werden über die Leistung oder
   einen Programmstatus erkannt. Die Karte „Geräte“ zeigt Laufzeit, Restzeit, Energie und Kosten je Durchgang (mit
   Anteil eigenem Strom), „Waschmaschine fertig“ kommt auch per Push, und ein Tipp nennt die beste Startzeit nach
@@ -488,7 +495,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
     dort Hausschnitt und Raumkacheln; ist der Grundriss als Übersicht gewählt oder noch kein Raum zugeordnet, bleibt der bisherige Aufbau.
   - *„Heute“ unter den Räumen*: Überschrift mit nächstem Termin und Regen, darunter Karten im selben Aussehen: Wetter (fünf Tage mit Spanne
     der Temperatur, Solarprognose), Unterwegs (Fahrzeiten je Ziel, Verzögerung; mit Heimkommen auch alle, die nicht zuhause sind,
-    mit Fahrzeit nach Hause und bei einer Heimfahrt mit Ankunftszeit) und Saugroboter (Etage des Hauspakets, gesaugte Räume grün, der
+    mit Fahrzeit nach Hause und bei einer Heimfahrt mit Ankunftszeit; ein Tipp auf die Person zeigt mit Google-Schlüssel aus „Verkehr“ die
+    Route von ihrem Handy-Standort nach Hause, der dabei an Google geht, sonst das Fenster der Person) und Saugroboter (Etage des Hauspakets, gesaugte Räume grün, der
     aktuelle blau, wenn der Sauger seinen Raum meldet). Musik, Haushaltsgeräte und Einkaufsliste erscheinen nur, wenn etwas läuft, fertig oder offen
     ist; Heizung, Lüftung und Favoriten, wenn sie eingerichtet sind. Die Zeile „Hinweise“ nennt schwache Batterien, Geräte offline (antippen zeigt
     sie), Beschattung und Hinweise des Alarmmanagers und entfällt, wenn nichts ansteht. Schnellzugriff, Badges und Glocke gibt es dort nicht mehr.

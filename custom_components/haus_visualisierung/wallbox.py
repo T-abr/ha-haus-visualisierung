@@ -2,11 +2,14 @@
 
 evcc regelt das Laden selbst (Überschuss, günstige Stunden, Abfahrt). Hier wird nur geplant, angezeigt und gemeldet:
 - Ladeplan: einmalige Abfahrt mit Ziel aus der Wallbox-Karte, sonst die nächste Abfahrt aus dem Wochenplan
-  (``wallbox.plan.week``, Montag = 0; im Hausmodus „Urlaub“ pausiert er). Die einmalige Fahrt hat Vorrang.
+  (``wallbox.plan.week``, Montag = 0) oder dem Kalender (``wallbox.plan.cal``, fahrten.py), je nachdem, was früher ist; im
+  Hausmodus „Urlaub“ pausieren beide. Die einmalige Fahrt hat Vorrang.
 - Einheit: Kennt evcc das Auto und seinen Ladestand, gilt das Ziel in % (Dienst ``set_vehicle_plan``), sonst in kWh für den
   Ladepunkt (``set_loadpoint_plan``). Einen kWh-Plan vergisst evcc beim Abstecken, darum wird er erst beim Anstecken eingetragen.
 - Geschrieben wird nur, wenn sich der eigene Plan ändert oder das Auto neu angesteckt wird; gelöscht wird nur ein selbst
   eingetragener Plan. In evcc angelegte Pläne bleiben unberührt, solange hier nichts geplant ist.
+- Hausakku schonen: nur der Schalter „Entladesperre“ von evcc; gesperrt wird dort (beim schnellen und geplanten Laden).
+- Kosten und Sonnenanteil je Monat aus den Ladevorgängen von evcc (ladebilanz.py).
 - Warnregel „wallbox“ (alerts.py): nicht angesteckt, Ziel nicht zu schaffen, fertig geladen.
 
 Die Entitäten kommen vom Gerät des Ladepunkts über den ``translation_key`` (unabhängig von Sprache und Entitäts-ID).
@@ -28,6 +31,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .fahrten import Fahrten
+from .ladebilanz import bilanz
 from .takt import takt
 
 if TYPE_CHECKING:
@@ -44,6 +49,8 @@ KEYS = {
 }
 # nur für die Anzeige am Wanddisplay (display_regler.py), ohne Einfluss auf den Ladeplan
 MEHR = {"chargepower": "power", "sessionsolarpercentage": "sun"}
+# Hausakku in evcc (Gerät der Anlage, nicht des Ladepunkts): Schalter „Entladesperre“ und aktueller Modus
+AKKU = {("switch", "batterydischargecontrol"): "sperre", ("select", "batterymode"): "modus"}
 UNAV = ("unavailable", "unknown", "none", "null", "")
 SOC_WAIT_S = 180        # so lange nach dem Anstecken auf Auto und Ladestand warten, bevor in kWh geplant wird
 RETRY_S = 300           # nach einem Fehler frühestens dann erneut an evcc schicken
@@ -97,6 +104,8 @@ class Ladeplan:
         self._track: Callable[[], None] | None = None
         self.ids: dict[str, str] = {}         # Rolle → Entität des Ladepunkts
         self.mehr: dict[str, str] = {}        # weitere Werte (MEHR)
+        self.akku: dict[str, str] = {}        # Hausakku in evcc (AKKU)
+        self.fahrten = Fahrten(hass, monitor, self._on_trips)
         self.entry_id = ""                    # Config-Entry von evcc (bei mehreren Instanzen nötig)
         self.lp: int | None = None            # Nummer des Ladepunkts (nur für Pläne in kWh)
         self.manual: dict | None = None       # einmalige Fahrt {at, soc, kwh}
@@ -105,6 +114,7 @@ class Ladeplan:
         self.charged = False                  # seit dem Anstecken geladen
         self.done: dict | None = None         # fertig geladen {ts, soc, kwh}, bis das Auto abgesteckt wird
         self._resend = False
+        self._watch: set[str] = set()
         self._was: bool | None = None         # zuletzt angesteckt?
         self._blind = 0.0                     # angesteckt, aber Auto oder Ladestand unbekannt seit
         self._late = 0.0                      # Ziel nicht zu schaffen seit
@@ -118,14 +128,16 @@ class Ladeplan:
         d = await self._store.async_load() or {}
         self.manual, self.skip, self.applied = d.get("manual"), d.get("skip") or 0, d.get("applied")
         self.charged, self.done = bool(d.get("charged")), d.get("done")
+        self.fahrten.load(d)
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"manual": self.manual, "skip": self.skip, "applied": self.applied,
-                                              "charged": self.charged, "done": self.done}, 5)
+                                              "charged": self.charged, "done": self.done, **self.fahrten.data()}, 5)
 
     @callback
     def async_start(self) -> None:
         self._unsubs.append(takt(self.hass).anmelden(self._tick))
+        self._unsubs.append(self.fahrten.start())
 
     @callback
     def async_stop(self) -> None:
@@ -164,12 +176,20 @@ class Ladeplan:
         if found:
             mode = found["mode"]
             self.entry_id = mode.config_entry_id or ""
+            self.akku = {role: e.entity_id for e in reg.entities.values()
+                         if e.platform == EVCC and e.config_entry_id == self.entry_id and not e.disabled_by
+                         and (role := AKKU.get((e.domain, e.translation_key or "")))}
             self.lp = self._number(mode, sum(1 for p in points.values() if p["mode"].config_entry_id == mode.config_entry_id))
-        if ids != self.ids:
-            self.ids = ids
+        else:
+            self.akku = {}
+        watch = {*ids.values(), *self.akku.values()}
+        if ids != self.ids or watch != self._watch:
+            self.ids, self._watch = ids, watch
             if self._track:
                 self._track()
-            self._track = async_track_state_change_event(self.hass, sorted(ids.values()), self._on_state) if ids else None
+            self._track = async_track_state_change_event(self.hass, sorted(watch), self._on_state) if ids else None
+        if ids:
+            self.fahrten.rebuild()
         self.step()
 
     def _number(self, mode: er.RegistryEntry, count: int) -> int | None:
@@ -218,7 +238,7 @@ class Ladeplan:
     # ---------- Was soll gelten ----------
     def _week(self, now: float) -> dict | None:
         P = self.plan
-        if not P.get("week_on") or (P.get("pause", True) and self.monitor.house.mode == "urlaub"):
+        if not P.get("week_on"):
             return None
         today = _local(now)
         for n in range(9):
@@ -232,12 +252,23 @@ class Ladeplan:
     def desired(self, now: float) -> dict | None:
         if self.manual and self.manual["at"] > now:
             return {**self.manual, "src": "einmal"}
-        return self._week(now)
+        if self.plan.get("pause", True) and self.monitor.house.mode == "urlaub":
+            return None
+        return min((p for p in (self._week(now), self.fahrten.next(now)) if p), key=lambda p: p["at"], default=None)
 
     # ---------- Ablauf ----------
     @callback
     def _tick(self, _now: Any = None) -> None:
+        if self.ids:
+            self.fahrten.rebuild()
         self.step()
+
+    @callback
+    def _on_trips(self) -> None:
+        """Kalender neu gelesen."""
+        self._save()
+        self.step()
+        self.monitor._schedule()  # noqa: SLF001
 
     @callback
     def _on_state(self, _event: Event) -> None:
@@ -382,6 +413,8 @@ class Ladeplan:
             des = self.desired(now)
             if des and des["src"] == "einmal":
                 self.manual = None
+            elif des and des["src"] == "kalender":
+                self.fahrten.drop(des)
             elif des:
                 self.skip = des["at"]
         else:
@@ -428,6 +461,40 @@ class Ladeplan:
             parts = [f"{round(self.done['soc'])} %" if self.done.get("soc") else "", f"{_de(self.done['kwh'])} kWh geladen" if self.done.get("kwh") else ""]
             yield "wallbox:fertig", "info", f"{name}: Laden fertig", " · ".join(p for p in parts if p), "mdi:battery-check-outline"
 
+    # ---------- Hausakku und Monate ----------
+    def _coordinator(self) -> Any:
+        """Daten der evcc-Integration (nicht in Entitäten): None, wenn sie anders aufgebaut ist als erwartet."""
+        data = self.hass.data.get(EVCC)
+        return data.get(self.entry_id) if isinstance(data, dict) else None
+
+    def _steuerbar(self) -> bool | None:
+        """Kann evcc den Hausakku steuern? None = unbekannt."""
+        with contextlib.suppress(Exception):
+            bat = self._coordinator().data["battery"]
+            devs = bat["devices"] if isinstance(bat, dict) else bat
+            return any(d.get("controllable") for d in devs)
+        return None
+
+    def _battery(self) -> dict | None:
+        """Schalter „Hausakku schonen“: {eid, on, hold, ctl}; None ohne Schalter oder solange evcc ihn nicht anbietet."""
+        st = self.hass.states.get(self.akku.get("sperre", ""))
+        if _val(st) is None:
+            return None
+        hold = _val(self.hass.states.get(self.akku.get("modus", ""))) == "holddischarge"
+        return {"eid": st.entity_id, "on": st.state == "on", "hold": hold, "ctl": self._steuerbar()}  # type: ignore[union-attr]
+
+    async def async_months(self) -> dict:
+        """Kosten und Sonnenanteil je Monat; leer, wenn die Integration keine Ladevorgänge liefert."""
+        try:
+            co = self._coordinator()
+            sessions = await co.bridge.evcc_card_read_sessions_raw()
+            others = {p["name"] for n, p in co._loadpoint.items() if self.lp is not None and str(n) != str(self.lp)}  # noqa: SLF001
+            own = {p["name"] for n, p in co._loadpoint.items() if str(n) == str(self.lp)}  # noqa: SLF001
+            return {"monate": bilanz(sessions, dt_util.now(), others - own), "cur": str(getattr(co, "currency", None) or "€")}
+        except Exception as err:  # noqa: BLE001 – ältere oder umgebaute Integration: Zeile bleibt einfach weg
+            _LOGGER.debug("Ladevorgänge von evcc nicht lesbar: %s", err)
+            return {"monate": [], "cur": "€"}
+
     @staticmethod
     def _day(at: float, now: float) -> str:
         n = (_local(at).date() - _local(now).date()).days
@@ -452,7 +519,8 @@ class Ladeplan:
             # nur in evcc geplant (dort angelegt): anzeigen, aber nicht anfassen
             "evcc": {"at": ext, "soc": _num(self._st("plan_soc")) or None} if ext and ext > now and not des else None,
             "start": rough(_ts(self._st("start"))), "end": rough(_ts(self._st("end"))),
-            "off": _val(self._st("mode")) == "off",
+            "off": _val(self._st("mode")) == "off", "akku": self._battery(),
+            "unknown": self.fahrten.unknown(now),  # Termin ohne Fahrzeit
         }
 
     @callback

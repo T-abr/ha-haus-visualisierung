@@ -4,7 +4,7 @@ import { dc, dom, entName, esc, fmtState, icon, isOn, isUnav, NF0, NF1, num, out
 import { finite } from "./verlauf.js";
 import { wbPriceHTML } from "./strompreis.js";
 import { evccParts, isWallboxPlatform, labelled, labelledAreas, sameDevice } from "./erkennung.js";
-import { ladeplanHTML } from "./ladeplan.js";
+import { ladeMonateHTML, ladeplanHTML } from "./ladeplan.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -366,7 +366,7 @@ function heatHover(c, frac) {
 
 /* ---------- Wallbox ---------- */
 function wbCardHTML(a) {
-  return `<div class="glass tech wb" data-u="wallbox" data-area="${esc(a.id)}"><div class="techh">${icon("mdi:ev-station")}<span>Wallbox</span><span class="techs"></span></div><div class="wbbody"></div>${ladeplanHTML()}${wbPriceHTML()}</div>`;
+  return `<div class="glass tech wb" data-u="wallbox" data-area="${esc(a.id)}"><div class="techh">${icon("mdi:ev-station")}<span>Wallbox</span><span class="techs"></span></div><div class="wbbody"></div>${ladeplanHTML()}${wbPriceHTML()}${ladeMonateHTML()}</div>`;
 }
 
 function updateWallbox(el, ctx) {

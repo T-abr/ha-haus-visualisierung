@@ -1814,9 +1814,36 @@ def ladeplan():
     lp.locator("[data-act=lp-zu]").click(); pg.wait_for_timeout(100)
     snap(f"{{{basis}, kind: 'kwh', off: true, plan: {{at: {morgen}, soc: 80, kwh: 25, src: 'einmal'}}}}")
     check("LP: Hinweis bei Lademodus „Aus“", "wirkt so nicht" in lp.inner_text())
+    # Abfahrt aus dem Kalender, Hausakku schonen
+    snap(f"{{{basis}, kind: 'soc', unknown: 'Oper', akku: {{eid: 'switch.xy_sperre', on: false, hold: false, ctl: true}}, plan: {{at: {morgen}, soc: 80, kwh: 25, src: 'kalender', title: 'Zahnarzt', start: {morgen} + 2400, min: 28, km: 31}}}}")
+    t = lp.inner_text()
+    check("LP: Abfahrt aus dem Kalender mit Termin und Fahrzeit", "Kalender: Zahnarzt, 07:40 Uhr · 28 min Fahrt, 31 km" in t and "Auslassen" in t and "Fahrzeit zu „Oper“ unbekannt" in t)
+    lp.locator("[data-act=lp-akku]").click(); pg.wait_for_timeout(150)
+    last = pg.evaluate("window.__api.log.filter((l) => l[0] === 'switch').at(-1)")
+    check("LP: Hausakku schonen schaltet die Entladesperre von evcc", last[1] == "turn_on" and last[2]["entity_id"] == "switch.xy_sperre")
+    snap(f"{{{basis}, kind: 'soc', plan: null, akku: {{eid: 'switch.xy_sperre', on: true, hold: true, ctl: true}}}}")
+    check("LP: Sperre aktiv", "gerade gesperrt" in lp.inner_text() and lp.locator("[data-act=lp-akku].on").count() == 1)
+    snap(f"{{{basis}, kind: 'soc', plan: null, akku: {{eid: 'switch.xy_sperre', on: true, hold: false, ctl: false}}}}")
+    check("LP: kein Schalter, wenn evcc den Speicher nicht steuern kann", lp.locator("[data-act=lp-akku]").count() == 0)
+    # Kosten und Sonnenanteil je Monat (neu laden: sonst gilt die zuvor geholte leere Liste noch zehn Minuten)
+    snap("{}")
+    pg.goto(dense + "?view=raum/einfahrt"); pg.wait_for_timeout(500)
+    pg.evaluate("""(() => { const n = new Date(), m = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}`;
+      window.__api.ladeMonate = [{ m, n: 6, kwh: 182.4, sun: 61, cost: 21.4, ct: 11.7 }, { m: "2025-01", n: 3, kwh: 90, sun: null, cost: null, ct: null }]; })()""")
+    pg.evaluate(evcc); pg.wait_for_timeout(300)
+    snap(f"{{{basis}, kind: 'soc', plan: null}}")
+    mon = pg.locator(f"{P} .tech.wb .lpmon")
+    check("LP: laufender Monat mit Energie, Sonnenanteil und Kosten", "182,4 kWh · 61 % Sonne · 21,40 €" in mon.inner_text() and not mon.locator("table").is_visible())
+    mon.locator("summary").click(); pg.wait_for_timeout(150)
+    snap(f"{{{basis}, kind: 'soc', plan: null, connected: false}}")
+    check("LP: Monate bleiben beim Auffrischen aufgeklappt, Fehlendes als –", mon.locator("tbody tr").count() == 2 and mon.locator("table").is_visible() and "–" in mon.locator("tbody tr").nth(1).inner_text())
     # Einstellungen
     pg.evaluate(f"document.querySelector('{P}')._go('einstellungen/energie')"); pg.wait_for_timeout(500)
     stab(pg, "energie", "wallbox")
+    pg.evaluate("""(() => { const a = window.__api; a.hass.states["calendar.familie"] = { entity_id: "calendar.familie", state: "off", attributes: { friendly_name: "Familie" } }; })()""")
+    pg.locator(f'{P} input[data-set="wallbox.plan.cal.on"]').evaluate("e => e.click()"); pg.wait_for_timeout(200)
+    pg.locator(f'{P} [data-act=s-lp-cal][data-eid="calendar.familie"]').evaluate("e => e.click()"); pg.wait_for_timeout(200)
+    check("LP: Kalender gewählt", pg.locator(f'{P} [data-act=s-lp-cal][data-eid="calendar.familie"]').is_checked())
     pg.locator(f'{P} input[data-set="wallbox.plan.week_on"]').evaluate("e => e.click()"); pg.wait_for_timeout(100)
     pg.locator(f'{P} [data-act=s-lp-tag][data-i="5"]').click(); pg.wait_for_timeout(200)
     inp = pg.locator(f'{P} input[data-set="wallbox.plan.week.5.time"]'); inp.fill("09:30"); inp.blur(); pg.wait_for_timeout(100)
@@ -1824,6 +1851,7 @@ def ladeplan():
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     pl = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.wallbox.plan)")
     check("LP: Wochenplan gespeichert", pl["week_on"] is True and pl["week"][5] == {"on": True, "time": "09:30", "soc": 80, "kwh": 12} and pl["week"][0]["on"] is True)
+    check("LP: Kalender gespeichert", pl["cal"]["on"] is True and pl["cal"]["cals"] == ["calendar.familie"] and pl["cal"]["buffer"] == 10)
     pg.evaluate("window.__api.alarmSnap.wallbox = {}; window.__api.alarmPush()")
 
 @gruppe("technik")
@@ -2718,8 +2746,23 @@ def design_heute():
         { eid: 'person.zweite_person', name: 'Zweite Person', min: null, km: 12.3, route: '', luft: true, at: null, arrive: null }];
       a.alarmPush();
       a.layoutCb({ layout: { ...window.__panel._layout, heim: { ...(window.__panel._layout.heim || {}), enabled: true } } }); })()"""); pg.wait_for_timeout(900)
-    w = [" ".join(t.split()) for t in he(".dhziel[data-act=more]").all_inner_texts()]
+    w = [" ".join(t.split()) for t in he(".dhziel[data-act=vk-heim]").all_inner_texts()]
     check("DH: Unterwegs: Personen mit Weg nach Hause unter den Zielen", he(".dhziel").count() == 4 and len(w) == 2 and "20 min" in w[0] and "fährt heim, 14 km über B3" in w[0] and "an " in w[0] and "–" in w[1] and "12 km Luftlinie" in w[1] and he(".dhziel.heim").count() == 1)
+    # Tipp auf die Person: mit Google-Schlüssel und Standort die Route nach Hause, sonst das Fenster der Person
+    pg.context.route("**/www.google.com/maps/embed/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>Google</p>"))
+    pg.evaluate("""(() => { const p = window.__panel, a = window.__api; window.__mehr = []; p.addEventListener('hass-more-info', (e) => window.__mehr.push(e.detail.entityId));
+      a.set('zone.home', '0', { friendly_name: 'Zuhause', latitude: 50.01234, longitude: 8.98765 }); a.set('person.tobias', 'not_home', { friendly_name: 'Tobias', latitude: 50.1, longitude: 8.6 }); })()"""); pg.wait_for_timeout(300)
+    karte = pg.locator(f"{P} .vkbg"); person = he(".dhziel[data-act=vk-heim]")
+    person.nth(0).click(); pg.wait_for_timeout(300)
+    check("DH: Person ohne Google-Schlüssel öffnet ihr Fenster", karte.count() == 0 and pg.evaluate("window.__mehr") == ["person.tobias"])
+    pg.evaluate("window.__panel._layout.verkehr.gkey = 'AIzaTestSchluessel_1234567890'")
+    person.nth(1).click(); pg.wait_for_timeout(300)
+    check("DH: Person ohne Standort öffnet ihr Fenster", karte.count() == 0 and pg.evaluate("window.__mehr") == ["person.tobias", "person.zweite_person"])
+    person.nth(0).click(); pg.wait_for_timeout(300)
+    check("DH: Tipp auf die Person zeigt die Google-Route nach Hause", karte.count() == 1 and "origin=50.10000%2C8.60000&destination=50.01234%2C8.98765" in karte.locator("iframe").get_attribute("src")
+          and "Tobias: Route nach Hause" in karte.locator(".vkhd").inner_text())
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+    pg.evaluate("(() => { delete window.__panel._layout.verkehr.gkey; window.__api.set('person.tobias', 'home', { friendly_name: 'Tobias' }); })()"); pg.wait_for_timeout(300)
     pg.evaluate("window.__api.layoutCb({ layout: { ...window.__panel._layout, verkehr: { ...window.__panel._layout.verkehr, enabled: false } } })"); pg.wait_for_timeout(600)
     ohne = he(".dhziel").count() == 2 and he("[data-u=dhverkehr] [data-act=vk-refresh]").count() == 0
     pg.evaluate("(() => { window.__api.alarmSnap.wege = []; window.__api.alarmPush(); })()"); pg.wait_for_timeout(300)
@@ -4641,11 +4684,11 @@ def rueckblick():
     n1 = len(stats())
     rb.locator('[data-act="rb-month"][data-d="-1"]').click(); pg.wait_for_timeout(400)
     prev = pg.evaluate("(() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return [d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), d.toLocaleDateString('de-DE', { month: 'long' }), d.getFullYear()]; })()")
-    # Am 29. bis 31. kann der Vormonat kürzer sein als heute der Tag: Dann ist er als Vergleich schon ganz geladen
-    neu = pg.evaluate("(() => { const d = new Date(); return d.getDate() > new Date(d.getFullYear(), d.getMonth(), 0).getDate() ? 2 : 3; })()")
     q = stats()[n1:]
     hd = rb.locator(".rbhd").inner_text()
-    check("RB: zurückblättern – Vormonat ganz, nur neue Zeiträume abgefragt", rb.locator(".rbm").inner_text() == prev[0] and "Monat" in hd and prev[1] in hd
+    # ist heute ein Tag, den der Vormonat nicht hat (z. B. der 31.), war er schon ganz geladen und kommt aus dem Speicher
+    neu = pg.evaluate("(() => { const d = new Date(); return d.getDate() > new Date(d.getFullYear(), d.getMonth(), 0).getDate() ? 2 : 3; })()")
+    check(f"RB: zurückblättern – Vormonat ganz, nur fehlende Zeiträume neu abgefragt ({neu})", rb.locator(".rbm").inner_text() == prev[0] and "Monat" in hd and prev[1] in hd
           and "Dieser Monat" not in hd and [x["period"] for x in q].count("hour") == neu)
     check("RB: vergangener Monat – kein Hinweis auf Abschnitte, vorblättern möglich", "gleich lange" not in rb.locator(".rbnote").inner_text()
           and not rb.locator('[data-act="rb-month"][data-d="1"]').is_disabled())
@@ -4663,6 +4706,30 @@ def rueckblick():
       return [m.scrollWidth - m.clientWidth, c.right <= 390, cells, R.querySelectorAll('.rback .rbr[data-k]').length]; }})()""")
     check("RB: Handy 390 px – Tabelle ohne seitliches Scrollen und ohne abgeschnittene Werte", geo[0] <= 0 and geo[1] and geo[2] == 0 and geo[3] == 10)
     mp.close()
+
+
+@gruppe("rueckblick")
+def rueckblick_datum():
+    from datetime import datetime
+    # ---------- Rückblick: Zurückblättern mit gestelltem Datum (Monatsmitte und 31., den der Vormonat nicht hat) ----------
+    for tag, neu in ((15, 3), (31, 2)):
+        dp = b.new_page(viewport={"width": 1440, "height": 1000})
+        dp.clock.set_fixed_time(datetime(2026, 12, tag, 12, 30))
+        dp.goto(dense + "?view=energie"); dp.wait_for_timeout(900)
+        rb = dp.locator(f"{P} .rback")
+        # Zeiträume der Stundenabfragen als [Beginn, Ende] in Ortszeit
+        zeiten = lambda: dp.evaluate("""window.__api.log.filter(x => x[0] === 'ws' && x[1] === 'statistics' && x[2].period === 'hour'
+          && x[2].ids.includes('sensor.growatt_modbus_pv_power') && x[2].ids.includes('sensor.aussen_temperatur'))
+          .map(x => [x[2].start, x[2].end].map(t => new Date(t).toLocaleString('sv-SE').slice(0, 13)))""")
+        vor = zeiten()
+        ende = "2026-12-01 00" if tag == 31 else f"2026-11-{tag} 12"
+        check(f"RB: {tag}.12. – Vormonat bis zum gleichen Tag, höchstens bis Monatsende", ["2026-11-01 00", ende] in vor and len(vor) == 3)
+        rb.locator('[data-act="rb-month"][data-d="-1"]').click(); dp.wait_for_timeout(400)
+        alle = zeiten()
+        check(f"RB: {tag}.12. – zurückblättern zeigt den ganzen November, {neu} neue Abfragen", rb.locator(".rbm").inner_text() == "November 2026" and len(alle) - len(vor) == neu
+              and all(z in alle for z in (["2026-11-01 00", "2026-12-01 00"], ["2026-10-01 00", "2026-11-01 00"], ["2025-11-01 00", "2025-12-01 00"]))
+              and rb.locator('.rbr[data-k="pv"] .rbc b').count() == 3 and "gleich lange" not in rb.locator(".rbnote").inner_text())
+        dp.close()
 
 
 @gruppe("rueckblick")
