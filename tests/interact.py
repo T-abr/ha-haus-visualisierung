@@ -2435,7 +2435,7 @@ def design_tagesrueckblick():
     pg.evaluate("""() => { const h = window.__panel._hass, alt = h.callWS, um = (s, z) => { const [a, b] = z.split(':'); return s / 1000 + a * 3600 + b * 60; };
         const ROLLO = [['0:00', 'closed', 0], ['7:31', 'opening', 20], ['7:32', 'open', 100], ['20:01', 'closing', 60], ['20:02', 'closed', 0]].map(([z, s, v]) => [z, s, { current_position: v }]);
         const plan = (e) => e === 'light.kuche_arbeitsplatte' ? [['0:00', 'off'], ['7:02', 'on', { brightness: 26 }], ['8:01', 'off'], ['18:01', 'on', { brightness: 255 }], ['22:31', 'off']]
-          : e.startsWith('light.') ? [['0:00', 'off']] : e.startsWith('cover.') ? ROLLO : e === 'person.tobias' ? [['0:00', 'home'], ['8:11', 'not_home'], ['17:21', 'home']] : [['0:00', h.states[e].state]];
+          : e.startsWith('light.') ? [['0:00', 'off']] : e.startsWith('cover.') ? ROLLO : e === 'person.tobias' ? [['0:00', 'home'], ['8:11', 'not_home'], ['17:21', 'home']] : e === 'automation.wecker' ? [['0:00', 'on']] : [['0:00', h.states[e].state]];
         window.__tagAbfragen = [];
         window.__api.hass.callWS = h.callWS = async (m) => {
           const s = Date.parse(m.start_time), out = {};
@@ -2485,6 +2485,16 @@ def design_tagesrueckblick():
     for _ in range(6): pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").click()
     pg.wait_for_timeout(300)
     check("DT: höchstens 7 Tage zurück", pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").is_disabled() and text(".dzqz") == steht)
+    # Weihnachtsbeleuchtung mit Schalter: gilt der Stand von damals, nicht der von jetzt
+    pg.locator(f"{P} [data-act=dt-zu]").click(); pg.wait_for_timeout(300)
+    pg.evaluate("""async () => { const { paketHaus } = await import('/modules/hauspaket.js'), p = window.__panel, H = paketHaus(p._layout);
+        H.aussen[p.shadowRoot.querySelector('.dzh .dzst').dataset.ansicht].weihnacht = { bilder: { abend: 'effekt.png' }, x: 0, y: 0, w: 1280, h: 800 };
+        window.__api.set('automation.wecker', 'on');
+        window.__api.layoutCb({ layout: { ...p._layout, hauspaket: { ...p._layout.hauspaket, weihnacht: { schalter: 'automation.wecker' } } } }); }"""); pg.wait_for_timeout(400)
+    pg.locator(f"{P} [data-act=dt-auf]").click(); pg.wait_for_timeout(300); pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").click(); pg.wait_for_timeout(300)
+    stelle(20); kette = lambda: pg.evaluate(f"{R}.querySelector('.dzh .weihnacht').style.opacity")
+    vorher = kette(); pg.evaluate("window.__api.set('automation.wecker', 'off')"); pg.wait_for_timeout(300)
+    check(f"DT: Weihnachtsbeleuchtung nach dem Schalter von damals {vorher} {kette()}", vorher == kette() == "1")
     pg.evaluate("window.__leer = true"); pg.locator(f"{P} [data-act=dt-zu]").click(); pg.wait_for_timeout(300)
     check("DT: Schließen zeigt wieder jetzt", pg.locator(f"{P} .dzq").count() == 0 and not auto() and zeit() == jetzt[2] and pg.locator(f"{P} .dzh > .dzschnell").is_visible())
     pg.locator(f"{P} [data-act=dt-auf]").click(); pg.wait_for_timeout(300); pg.locator(f"{P} [data-act=dt-tag][data-v='-1']").click(); pg.wait_for_timeout(300)
@@ -2663,6 +2673,9 @@ def design_rollos():
     w = pg.evaluate(f"""(() => {{ const st = {R}.querySelector('.dzh .dzst'), k = [...st.children], c = st.querySelector('[data-rollo=schlafen] canvas'), i = c.parentElement.firstElementChild;
         return {{ oben: k.findIndex((x) => x.matches('.dzro')) > k.findIndex((x) => x.matches('.weihnacht')), an: c.style.opacity, gemalt: !!c._name && c.width !== 300, clip: c.style.clipPath === i.style.clipPath && c.style.clipPath !== '' }}; }})()""")
     check(f"DR: Rollos bleiben bei Weihnachtsbeleuchtung zu sehen {w}", w == {"oben": True, "an": "1", "gemalt": True, "clip": True})
+    w = pg.evaluate(f"""(() => {{ const p = window.__panel, alt = [...{R}.querySelectorAll('.dzro canvas')]; p._dirty = true; p._flush(); const neu = [...{R}.querySelectorAll('.dzro canvas')];
+        return {{ dieselben: neu.length > 0 && neu.every((c) => alt.includes(c)), an: neu.every((c) => c.style.opacity === '1' && c.style.clipPath === c.parentElement.firstElementChild.style.clipPath) }}; }})()""")
+    check(f"DR: Licht auf den Rollos zieht beim Neuaufbau um {w}", w == {"dieselben": True, "an": True})
     # Eigene Bilder des Rollos je Jahreszeit (Strauch vor dem Fenster); Tage so gesetzt, dass heute immer Winter ist
     rbild = lambda: pg.evaluate(f"{R}.querySelector('.dzh .dzro[data-rollo=wohnen]').firstElementChild._name")
     b = [rbild()]

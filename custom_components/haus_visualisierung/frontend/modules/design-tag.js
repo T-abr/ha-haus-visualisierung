@@ -8,6 +8,7 @@
 import { ansicht, autoWatch, autoWeg } from "./buehne.js";
 import { areaPath, energyIds, energyNow, energyWatch } from "./energie.js";
 import { esc, icon, isOn, setHtml, setIcon, setText, UPD } from "./grundlagen.js";
+import { weihnachtWatch } from "./jahreszeit.js";
 import { position, rolloRaeume, rolloStand, rolloWatch, standText } from "./rollos.js";
 import { energySoc } from "./solar.js";
 import { defCss, useCss } from "./stile.js";
@@ -76,7 +77,7 @@ function entitaeten(p) {
   const h = p._hass, m = p._model, da = (l) => [...new Set(l)].filter((e) => e && h.states[e]);
   const buehnen = [...p.shadowRoot.querySelectorAll(".dzh .dzst")].map((el) => ansicht(p._layout, el.dataset.ansicht)).filter(Boolean);
   const mit = da([...m.agg.lights, ...rolloRaeume(p).flatMap((x) => x.eids), ...buehnen.flatMap((a) => rolloWatch(p, a))]);
-  const rest = da([...m.visibleAreas.flatMap((a) => [a.tempId, ...a.contacts]), ...autoWatch(p), ...energyWatch(m.energy), weatherIdOf(h, p._layout)]).filter((e) => !mit.includes(e));
+  const rest = da([...m.visibleAreas.flatMap((a) => [a.tempId, ...a.contacts]), ...autoWatch(p), ...(buehnen.some((a) => a.weihnacht) ? weihnachtWatch(p._layout) : []), ...energyWatch(m.energy), weatherIdOf(h, p._layout)]).filter((e) => !mit.includes(e));
   const zahl = (e) => !!h.states[e].attributes.state_class;
   return { mit, ohne: rest.filter((e) => !zahl(e)), zahlen: rest.filter(zahl) };
 }

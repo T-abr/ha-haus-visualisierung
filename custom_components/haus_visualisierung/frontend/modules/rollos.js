@@ -138,6 +138,16 @@ function rolloLicht(img, W, r) {
   x.drawImage(punkte, 0, 0);
   return c;
 }
+/** Fertiges Licht statt der Leinwand c einsetzen. Es ist selbst eine Leinwand und zieht beim Neuaufbau einer Seite um, neu zu malen kostet
+ * je Aufbau mehrere Millisekunden; nur wenn es gerade woanders zu sehen ist, wird es abgemalt. */
+function setzeLicht(c, licht, name) {
+  let l = licht;
+  if (l === c) return;
+  if (l.isConnected) { l = document.createElement("canvas"); l.width = licht.width; l.height = licht.height; l.getContext("2d").drawImage(licht, 0, 0); }
+  l._name = name;
+  l.style.cssText = c.style.cssText;  // Stellung und Stärke
+  c.replaceWith(l);
+}
 /** Licht der Weihnachtsbeleuchtung auf die Rollos der Bühne legen; name = Bild der Lichtebene, staerke 0 = aus */
 function lichtAufRollos(el, p, a, name, staerke) {
   for (const c of el.querySelectorAll(".dzro>canvas")) {
@@ -145,16 +155,15 @@ function lichtAufRollos(el, p, a, name, staerke) {
     if (!staerke || !name || c._name === name) continue;
     c._name = name;
     const r = a.rollos.find((x) => x.id === c.parentElement.dataset.rollo);
-    const male = (l) => { c.width = l.width; c.height = l.height; c.getContext("2d").drawImage(l, 0, 0); };
     const key = (u) => `${u}|${el.dataset.ansicht}|${r.id}`, da = lichter.get(key(paketBildDa(p._layout, name)));
-    if (da) { male(da); continue; }  // schon gerechnet: gleich malen, sonst flackert es bei jedem Neuaufbau der Seite
+    if (da) { setzeLicht(c, da, name); continue; }  // schon gerechnet: gleich einsetzen, sonst flackert es bei jedem Neuaufbau der Seite
     paketBild(p._hass, p._layout, name).then(async (u) => {
       const img = new Image();
       img.src = u;
       await img.decode();
       if (lichter.size > 100) lichter.clear();
       if (!lichter.has(key(u))) lichter.set(key(u), rolloLicht(img, a.weihnacht, r));
-      if (c._name === name) male(lichter.get(key(u)));
+      if (c._name === name && c.isConnected) setzeLicht(c, lichter.get(key(u)), name);
     }).catch((err) => { if (c._name === name) c._name = ""; console.warn("Haus Visualisierung:", err); });
   }
 }
