@@ -4602,8 +4602,10 @@ def rueckblick():
     prev = pg.evaluate("(() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return [d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), d.toLocaleDateString('de-DE', { month: 'long' }), d.getFullYear()]; })()")
     q = stats()[n1:]
     hd = rb.locator(".rbhd").inner_text()
-    check("RB: zurückblättern – Vormonat ganz, drei neue Stundenabfragen", rb.locator(".rbm").inner_text() == prev[0] and "Monat" in hd and prev[1] in hd
-          and "Dieser Monat" not in hd and [x["period"] for x in q].count("hour") == 3)
+    # ist heute ein Tag, den der Vormonat nicht hat (z. B. der 31.), war er schon ganz geladen und kommt aus dem Speicher
+    neu = pg.evaluate("(() => { const d = new Date(); return d.getDate() > new Date(d.getFullYear(), d.getMonth(), 0).getDate() ? 2 : 3; })()")
+    check(f"RB: zurückblättern – Vormonat ganz, nur fehlende Zeiträume neu abgefragt ({neu})", rb.locator(".rbm").inner_text() == prev[0] and "Monat" in hd and prev[1] in hd
+          and "Dieser Monat" not in hd and [x["period"] for x in q].count("hour") == neu)
     check("RB: vergangener Monat – kein Hinweis auf Abschnitte, vorblättern möglich", "gleich lange" not in rb.locator(".rbnote").inner_text()
           and not rb.locator('[data-act="rb-month"][data-d="1"]').is_disabled())
     n2 = len(stats())
@@ -4620,6 +4622,30 @@ def rueckblick():
       return [m.scrollWidth - m.clientWidth, c.right <= 390, cells, R.querySelectorAll('.rback .rbr[data-k]').length]; }})()""")
     check("RB: Handy 390 px – Tabelle ohne seitliches Scrollen und ohne abgeschnittene Werte", geo[0] <= 0 and geo[1] and geo[2] == 0 and geo[3] == 10)
     mp.close()
+
+
+@gruppe("rueckblick")
+def rueckblick_datum():
+    from datetime import datetime
+    # ---------- Rückblick: Zurückblättern mit gestelltem Datum (Monatsmitte und 31., den der Vormonat nicht hat) ----------
+    for tag, neu in ((15, 3), (31, 2)):
+        dp = b.new_page(viewport={"width": 1440, "height": 1000})
+        dp.clock.set_fixed_time(datetime(2026, 12, tag, 12, 30))
+        dp.goto(dense + "?view=energie"); dp.wait_for_timeout(900)
+        rb = dp.locator(f"{P} .rback")
+        # Zeiträume der Stundenabfragen als [Beginn, Ende] in Ortszeit
+        zeiten = lambda: dp.evaluate("""window.__api.log.filter(x => x[0] === 'ws' && x[1] === 'statistics' && x[2].period === 'hour'
+          && x[2].ids.includes('sensor.growatt_modbus_pv_power') && x[2].ids.includes('sensor.aussen_temperatur'))
+          .map(x => [x[2].start, x[2].end].map(t => new Date(t).toLocaleString('sv-SE').slice(0, 13)))""")
+        vor = zeiten()
+        ende = "2026-12-01 00" if tag == 31 else f"2026-11-{tag} 12"
+        check(f"RB: {tag}.12. – Vormonat bis zum gleichen Tag, höchstens bis Monatsende", ["2026-11-01 00", ende] in vor and len(vor) == 3)
+        rb.locator('[data-act="rb-month"][data-d="-1"]').click(); dp.wait_for_timeout(400)
+        alle = zeiten()
+        check(f"RB: {tag}.12. – zurückblättern zeigt den ganzen November, {neu} neue Abfragen", rb.locator(".rbm").inner_text() == "November 2026" and len(alle) - len(vor) == neu
+              and all(z in alle for z in (["2026-11-01 00", "2026-12-01 00"], ["2026-10-01 00", "2026-11-01 00"], ["2025-11-01 00", "2025-12-01 00"]))
+              and rb.locator('.rbr[data-k="pv"] .rbc b').count() == 3 and "gleich lange" not in rb.locator(".rbnote").inner_text())
+        dp.close()
 
 
 @gruppe("rueckblick")
