@@ -89,7 +89,7 @@ und `_`; bleiben sie in einem neuen Paket gleich, bleibt auch die Zuordnung zu d
 | `aussen.musik.effekt` | freiwillig: Ebene (Bild, `x`, `y`, `w`, `h`), die aufhellend erscheint, solange Musik läuft, z. B. leuchtende Lautsprecher |
 | `aussen.*.raeume` | wie bei den Etagen, z. B. Fenster eines Raums mit seinem Licht |
 | `aussen.*.autos` | Autos als eigene, durchsichtige Ebene (`ebene`), damit sie nur zu sehen sind, wenn sie da sind |
-| `aussen.*.rollos` | Fenster mit Rollo, freiwillig: `ecken` der Fensteröffnung in der Reihenfolge oben links, oben rechts, unten rechts, unten links; `raum` ist ein Raum des Pakets. `ebene` ist das Bild mit ganz geschlossenem Rollo (deckend), gezeigt wird davon von oben so viel, wie das Rollo unten ist. Ohne `ebene` zeichnet die Visualisierung Lamellen. Im Grundbild sollten die Rollos ganz offen sein |
+| `aussen.*.rollos` | Fenster mit Rollo, freiwillig: `ecken` der Fensteröffnung in der Reihenfolge oben links, oben rechts, unten rechts, unten links; `raum` ist ein Raum des Pakets. `ebene` ist das Bild mit ganz geschlossenem Rollo (deckend), gezeigt wird davon von oben so viel, wie das Rollo unten ist. Steht vor dem Fenster ein Strauch, der sich mit der Jahreszeit ändert, darf `ebene` unter `jahr` eigene Bilder für `herbst` und `winter` haben (aufgebaut wie `aussen.*.jahr`). Ohne `ebene` zeichnet die Visualisierung Lamellen. Im Grundbild sollten die Rollos ganz offen sein |
 | `aussen.*.punkte` | Stellen am Haus: `art` ist `fenster`, `tuer`, `tor`, `kamera`, `pv`, `akku`, `wallbox`, `speicher`, `haus`, `licht`, `lautsprecher`, `melder`, `heizung`, `lueftung` oder `korb`; `raum` freiwillig |
 | `aussen.*.punkte[].blick` | nur bei `kamera`, freiwillig: Blickfeld als Vieleck |
 

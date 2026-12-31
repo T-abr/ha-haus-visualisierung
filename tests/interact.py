@@ -2663,6 +2663,14 @@ def design_rollos():
     w = pg.evaluate(f"""(() => {{ const st = {R}.querySelector('.dzh .dzst'), k = [...st.children], c = st.querySelector('[data-rollo=schlafen] canvas'), i = c.parentElement.firstElementChild;
         return {{ oben: k.findIndex((x) => x.matches('.dzro')) > k.findIndex((x) => x.matches('.weihnacht')), an: c.style.opacity, gemalt: !!c._name && c.width !== 300, clip: c.style.clipPath === i.style.clipPath && c.style.clipPath !== '' }}; }})()""")
     check(f"DR: Rollos bleiben bei Weihnachtsbeleuchtung zu sehen {w}", w == {"oben": True, "an": "1", "gemalt": True, "clip": True})
+    # Eigene Bilder des Rollos je Jahreszeit (Strauch vor dem Fenster); Tage so gesetzt, dass heute immer Winter ist
+    rbild = lambda: pg.evaluate(f"{R}.querySelector('.dzh .dzro[data-rollo=wohnen]').firstElementChild._name")
+    b = [rbild()]
+    pg.evaluate("""async () => { const { paketHaus } = await import('/modules/hauspaket.js'), p = window.__panel, H = paketHaus(p._layout);
+        H.aussen[p.shadowRoot.querySelector('.dzh .dzst').dataset.ansicht].rollos.find((r) => r.id === 'wohnen').ebene.jahr = { winter: { nacht: 'rollo-wohnen-winter.png' } };
+        window.__api.layoutCb({ layout: { ...p._layout, hauspaket: { ...p._layout.hauspaket, jahr: { winter: '01-01', ende: '12-31' } } } }); }"""); pg.wait_for_timeout(400)
+    b.append(rbild())
+    check(f"DR: Rollo zeigt im Winter sein eigenes Bild, sonst das übliche {b}", b == ["rollo-wohnen.png", "rollo-wohnen-winter.png"])
     s.locator(".k").nth(1).click(); pg.wait_for_timeout(200)
     check("DR: Runter am Schild schließt den Raum", calls()[-1][1] == "close_cover" and len(calls()[-1][2]["entity_id"]) == 2)
     setz("cover.schlafzimmer_rollo", "closed", 0)
