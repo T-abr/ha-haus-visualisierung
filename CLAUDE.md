@@ -95,6 +95,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `musik.py` Mediaplayer (Erkennung Musik/TV, Zwillinge von Music Assistant, Favoriten über `music_assistant.get_library`,
   Klingel leiser/Pause, Hausmodus, Cover 120 px für die Displays `CoverView`, Befehl `musik`); Frontend `modules/musik.js`
   (Seite „Musik“, Mini-Player Kopfzeile, Karte Übersicht, Schoner; Einstellungen `_setMusik` in `panel-einstellungen.js`)
+- `durchsage.py` Durchsage auf Lautsprechern (Text per TTS oder Aufnahme als WAV, Gong, Lautstärke nur dafür; Datei kurz im temporären Ordner,
+  Auslieferung über `media_source.py`; Befehle `durchsage_ziele`, `durchsage`); Frontend `modules/durchsage.js` (Megafon, Blatt `p._ds`, Einstellungen)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
   Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante; bei Bedarf per `import()` nachgeladen:

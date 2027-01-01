@@ -19,6 +19,7 @@ import { areaPath, energyNow, energyToday, energyWatch, kwhTxt, kwTxt } from "./
 import { checkOn } from "./gutenacht.js";
 import { paketDa, paketHaus, paketLaden } from "./hauspaket.js";
 import { roomTarget } from "./klima.js";
+import { dsBtnHTML } from "./durchsage.js";
 import { msCardHTML } from "./musik.js";
 import { dialHTML, reglerAn, reglerSetzen, ringHTML, saeuleHTML } from "./regler.js";
 import { energySoc } from "./solar.js";
@@ -219,7 +220,7 @@ function szenenHTML(p, areas, n = 3, lang = false) {
 const uhrHTML = (unter) => `<div class="clock"></div><div class="dzunter">${unter}</div>`;
 
 function ueber3d(p, key) {
-  const eng = p._isNarrow, hoch = formIst(p, "f-hoch"), rest = wetterHTML(p) + anBtnHTML(p._hass);
+  const eng = p._isNarrow, hoch = formIst(p, "f-hoch"), rest = wetterHTML(p) + anBtnHTML(p._hass) + dsBtnHTML(p._hass, p._layout);
   const bild = `<div class="dzbild" style="${bildFokus(p, key)}">${buehneHTML(p, key, { schilder: !eng, rolloTipp: true, tonnen: true, dazu: eng ? "" : pvSchild(p, key) })}</div>`;
   const kopf = `<header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${lichtSumme()}`)}<span class="sp"></span>${eng || hoch ? "" : warnHTML()}${eng ? (rest ? `<div class="dzpille">${rest}</div>` : "") : pilleHTML(p, rest)}</header>`;
   const en = p._model.energy ? '<section class="glass dzk dzen" data-u="dzen" aria-label="Energie"></section>' : "";
@@ -271,7 +272,7 @@ function ueberDunkel(p) {
   const h = p._hass, eng = p._isNarrow, m = p._model, raeume = beleuchtetZuerst(p).slice(0, eng ? 4 : 6), x = eng ? sollRaum(p) : null;
   const k = (act, ic, t, attr = "") => `<button class="glass dzf quer" data-act="${act}" ${attr}>${icon(ic)}<b>${t}</b>${icon("mdi:chevron-right")}</button>`;
   const licht = raeume.length ? `<section class="glass dzk dzlicht"><h2>Licht<small data-u="dzsum" data-kurz="1"></small></h2>${saeulenHTML(p, raeume)}</section>` : "";
-  return `<section class="dzh dd ueber"><header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${wetterHTML(p, true)}`)}<span class="sp"></span>${eng ? "" : warnHTML() + pilleHTML(p)}</header>${eng ? felderHTML(p) + warnHTML() : ""}
+  return `<section class="dzh dd ueber"><header class="dzkopf">${menuKnopf()}${uhrHTML(`<div class="date"></div>${wetterHTML(p, true)}`)}<span class="sp"></span>${eng ? dsBtnHTML(h, p._layout) : warnHTML() + pilleHTML(p, dsBtnHTML(h, p._layout))}</header>${eng ? felderHTML(p) + warnHTML() : ""}
     <div class="dzgitter${gross(p) ? " zwei" : ""}"><div>${m.energy ? '<section class="glass dzk dztag" data-u="dztag" tabindex="0" role="button" data-act="roof" aria-label="Energie heute"></section>' : ""}${licht}</div>
     ${spalten(p, `${eng ? "" : sollHTML(p)}<div class="dzpaar">${paarHTML(p, x)}</div>${nachtHTML(p, k)}`, msCardHTML(h, p._layout, "side") + (gross(p) ? szenenKarte(p, m.visibleAreas, 5) : ""))}</div>${mehrHTML(p)}</section>`;
 }

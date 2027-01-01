@@ -18,6 +18,7 @@ import { sgSettingsHTML } from "./saugroboter.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
+import { dsSettingsHTML } from "./durchsage.js";
 import { localPlayers } from "./musik.js";
 import { kalCals } from "./kalender.js";
 import { applList } from "./geraete.js";
@@ -147,7 +148,7 @@ const SET_TAB_KEYS = {
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "sauger", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
-  alltag: ["termine", "listen", "musik", "wecken", "heim", "verkehr"],
+  alltag: ["termine", "listen", "musik", "durchsage", "wecken", "heim", "verkehr"],
   displays: ["displays", "wallpanel"],
   system: [],
 };
@@ -362,6 +363,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setTermine(D)}
       ${this._setListen(D)}
       ${this._setMusik(D)}
+      ${dsSettingsHTML(this, D)}
       ${weckSettingsHTML(this, D)}
       ${heimSettingsHTML(this, D)}
       ${vkSettingsHTML(this, D)}`;

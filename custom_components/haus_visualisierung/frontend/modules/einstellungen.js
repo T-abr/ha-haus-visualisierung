@@ -116,6 +116,7 @@ const SEC_DATA = {
   "muellabfuhr-und-termine": (D) => D.termine,
   "einkauf-und-pinnwand": (D) => D.listen,
   "musik-und-medien": (D) => D.musik,
+  durchsage: (D) => D.durchsage,
   verknuepfungen: (D) => D.links,
 };
 function secDirty(p, k) {

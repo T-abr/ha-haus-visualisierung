@@ -557,6 +557,20 @@ def _musik(raw: dict) -> dict:
     return out
 
 
+def _durchsage(raw: dict) -> dict:
+    """Durchsage: Schalter, Sprachausgabe, Lautstärke, Schnelltexte."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["durchsage"])
+    for key in ("enabled", "gong", "nacht"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    tts = _entity(raw.get("tts"))
+    out["tts"] = tts if tts.startswith("tts.") else ""
+    out["vol"] = _int(raw.get("vol"), 5, 100, out["vol"])
+    if isinstance(raw.get("texte"), list):
+        out["texte"] = [t.strip()[:120] for t in raw["texte"] if isinstance(t, str) and t.strip()][:8]
+    return out
+
+
 def _termine(raw: dict) -> dict:
     """Müllabfuhr und Termine: Schalter, Vorlauf, Vorabend-Stunde, Art, Farbe und Name je Kalender."""
     out = copy.deepcopy(DEFAULT_LAYOUT["termine"])
@@ -930,6 +944,8 @@ def sanitize(raw: Any) -> dict:
         result["listen"] = _listen(raw["listen"])
     if isinstance(raw.get("musik"), dict):
         result["musik"] = _musik(raw["musik"])
+    if isinstance(raw.get("durchsage"), dict):
+        result["durchsage"] = _durchsage(raw["durchsage"])
     if isinstance(raw.get("appliances"), dict):
         result["appliances"] = _appliances(raw["appliances"])
     if isinstance(raw.get("maintenance"), dict):

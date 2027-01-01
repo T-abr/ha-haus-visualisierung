@@ -252,6 +252,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       const method = opts.method || "GET";
       api.log.push(["fetch", method, url]);
       api.gpFiles = api.gpFiles || {};
+      if (method === "POST" && String(url).endsWith("/durchsage")) { api.dsWav = new Uint8Array(await opts.body.arrayBuffer()); return new Response(JSON.stringify({ clip: "aufnahme.wav" }), { status: 200 }); }
       const up = String(url).match(/\/grundriss_upload\/([^/?]+)$/);
       if (method === "POST" && up) {
         const body = opts.body, txt = await body.text();
@@ -472,6 +473,9 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { devices: api.dispDevices.map((x) => ({ ...x, display: own[x.name] || null })), firmware: api.dispFirmware, firmware_nspanel: api.dispFirmwareNs, service: "haus_daten" };
       }
       // Musik (musik.py): Player (null = Erkennung im Panel) und Favoriten, gesetzt von den Tests
+      // Durchsage (durchsage.py): Räume mit Lautsprechern, Senden; api.dsAntwort überschreibt das Ergebnis
+      if (msg.type.endsWith("/durchsage_ziele")) return { ziele: api.dsZiele || [], tts: api.dsTts !== false };
+      if (msg.type.endsWith("/durchsage")) { api.log.push(["ws", "durchsage", msg]); return api.dsAntwort || { ok: msg.eids.length, fehler: [] }; }
       if (msg.type.endsWith("/musik")) { api.log.push(["ws", "musik", msg]); return { players: api.musikPlayers || null, favs: api.musikFavs || [], fav_info: api.musikInfo || {} }; }
       if (msg.type.endsWith("/display_bell_test")) { api.log.push(["ws", "display_bell_test", msg]); return { ok: true }; }
       if (msg.type.endsWith("/display_firmware_check")) {

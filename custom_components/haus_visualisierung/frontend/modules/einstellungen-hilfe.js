@@ -343,6 +343,9 @@ const HILFE = {
   "musik.ma_user": "Benutzername in Music Assistant, dessen Favoriten (♥) die Visualisierung zeigt. Seit Music Assistant 2.7 hat jeder Benutzer eine eigene Bibliothek; Home Assistant ist dort als eigener Benutzer angemeldet und sieht deine Favoriten sonst nicht.",
   "musik.bell": "Was laufende Musik beim Klingeln tut: weiterspielen, leiser stellen oder pausieren.",
   "musik.bell_vol": "Lautstärke in %, auf die beim Klingeln gesenkt wird.",
+  "durchsage.enabled": "Alle, die die Visualisierung öffnen können, dürfen Durchsagen senden, auch am Wandpanel.",
+  "durchsage.tts": "Sprachausgaben (TTS) richtest du in Home Assistant unter Geräte & Dienste ein, z. B. Piper, Google Translate oder Home Assistant Cloud. Die eigene Stimme braucht keine.",
+  "durchsage.vol": "Music Assistant und Sonos stellen die Lautstärke selbst zurück und spielen danach weiter. Bei anderen Lautsprechern setzt die Visualisierung sie zurück, laufende Musik kann dort enden.",
   "@Alles pausieren bei": "Hausmodi, bei denen alle Player pausieren, z. B. „Abwesend“ und „Nacht“.",
 };
 
