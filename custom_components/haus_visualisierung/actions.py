@@ -35,7 +35,7 @@ _LOGGER = logging.getLogger(__name__)
 BUILTIN_PREFIX = {
     "contacts": "contact:", "window_heating": "heat:", "safety": "safety:", "alarm_panel": "alarmpanel:",
     "presence_away": "presence:", "locks": "lock:", "garage": "garage:", "battery": "battery", "offline": "offline", "mold": "mold:",
-    "water_flow": "water_flow:", "lueftung": "lueftung:", "kameras": "kameras:", "luft": "luft:", "grundlast": "grundlast", "pv_ertrag": "pv_ertrag:", "heizanalyse": "heizanalyse:",
+    "water_flow": "water_flow:", "lueftung": "lueftung:", "kameras": "kameras:", "luft": "luft:", "grundlast": "grundlast", "pv_ertrag": "pv_ertrag:", "heizanalyse": "heizanalyse:", "kamin": "kamin",
     "fridge": "fridge:", "frost": "frost:", "heat": "hot:", "post": "post", "sauger": "sauger:", "standort": "standort:", "wallbox": "wallbox:",
 }
 LEVEL_NAME = {"alarm": "Alarm", "warn": "Warnung", "info": "Hinweis"}

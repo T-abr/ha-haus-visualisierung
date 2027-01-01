@@ -185,6 +185,15 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   mit Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“, rechnet sonst selbst), Heizkreis
   (Vorlauf, Rücklauf, Spreizung, Heizungspumpe; ohne Heizkurve als eigener Baustein) und „Werte“
   für beliebige Entitäten, z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
+- **Warmwasser-Reichweite und Kamin-Hinweis** in der Heizungskarte (Übersicht und Heizungsraum): Aus den Speicherfühlern
+  wird „etwa 3 Duschen“ (ohne Nachheizen gerechnet, für Rohrschlange oder Frischwasserstation im Speicher).
+  Fehlt ein Fühler oben, wird dort mindestens die Temperatur der Nachheizung angenommen und das angezeigt. Mit Kamin steht darunter
+  „Vorrat reicht bis morgen Abend“, „Morgen reicht die Sonne“ oder „Kamin lohnt sich heute“. Den Verbrauch samt Heizung
+  schätzt die Integration aus der Abkühlung des Speichers der letzten 10 Tage, die Solarwärme aus der Solarstrom-Prognose und dem
+  Verhältnis von Solarwärme zu Solarstrom der letzten 21 Tage (braucht Langzeitstatistik von Speicherfühlern, Solarleistung und
+  Solarstrom). Als Vorrat zählt nur Wärme über der Temperatur, ab der die Therme nachheizt. Speichergröße, Liter je Dusche,
+  Mindesttemperatur, Nachheizung und Bedarf stehen unter Einstellungen → Haustechnik → Heizung, dort lässt sich auch eine
+  Meldung am Nachmittag einschalten (Vorgabe aus).
 - **Wallbox** in der Einfahrt: Ladeleistung, Ladestand, Reichweite, Lademodus und Ziel (EVCC, go-e, Easee, KEBA,
   openWB, OCPP und andere, erkannt über die Integration), dazu „Günstig laden“ und was das Laden gerade kostet.
 - **Ladeplan der Wallbox** (mit der Integration „evcc☀🚘“): In der Karte Abfahrt und Ziel wählen; evcc regelt das Laden
@@ -197,6 +206,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Abfahrten aus dem Kalender** (Einstellungen → Energie → Wallbox): Termine mit Uhrzeit und Ort aus den gewählten Kalendern
   werden zu Abfahrten, Beginn minus Fahrzeit ab zuhause (Integration „Waze Travel Time“; der Ort geht dafür an Waze) minus Puffer.
   Termine in der Nähe, ganztägige und Online-Termine zählen nicht. Wochenplan und Kalender gelten nebeneinander, eingetragen wird die früheste Abfahrt.
+- **Auto startklar bei Frost** (Einstellungen → Energie → Wallbox): Ist es 20 Minuten vor einer Abfahrt des Ladeplans draußen kälter
+  als 3 °C (beides einstellbar), heizt das Auto am Kabel von selbst vor; sonst kommt eine Meldung mit dem Knopf „Jetzt vorheizen“,
+  auch in der Wallbox-Karte. Dafür je Auto (bis zu zwei) die Entität hinterlegen, die das Vorheizen startet (Klima, Schalter, Taste, Skript oder
+  Szene), und bei zwei Autos den Namen wie in evcc. Ohne Entität kommt nur der Hinweis. Gilt einmal je Abfahrt und nur, wenn jemand zuhause ist.
 - **Hausakku schonen:** Schalter in der Wallbox-Karte für die Entladesperre von evcc: Beim schnellen und geplanten Laden
   kommt kein Strom aus dem Hausakku. Voraussetzung ist, dass evcc den Speicher steuern kann; sonst fehlt der Schalter.
 - **Kosten und Sonnenanteil je Monat** in der Wallbox-Karte, für die letzten zwölf Monate, aus den Ladevorgängen von evcc
@@ -393,6 +406,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Kopplung:** Beim Klingeln wird Musik leiser (einstellbar, z. B. auf 10 % für 60 s, danach wie vorher) oder pausiert;
   in gewählten Hausmodi (z. B. Abwesend, Urlaub) pausieren alle Player. Gute Nacht und Abwesend schalten wie bisher.
 - **Bildschirmschoner** des Wandpanels zeigt Titel und Cover der laufenden Musik (abschaltbar).
+- **Durchsage:** Das Megafon auf der Übersicht und der Seite „Musik“ öffnet ein Blatt: Räume antippen oder „Alle“ (die Auswahl
+  merkt sich das Gerät), Text tippen oder einen Schnelltext wählen und senden. Vorgelesen wird mit der Sprachausgabe (TTS) von Home
+  Assistant. „Stimme aufnehmen“ schickt stattdessen die eigene Stimme (bis 60 s, vorher anhören); das Mikrofon geben Browser und App
+  nur über https frei. Davor kommt ein Gong. Music Assistant und Sonos spielen die Durchsage mit eigener Lautstärke und setzen
+  laufende Musik danach fort, bei anderen Lautsprechern stellt die Visualisierung nur die Lautstärke zurück. Im Hausmodus „Nacht“ fragt
+  sie vor dem Senden nach. Fernseher und Echo-Geräte sind nicht dabei. Aufnahmen werden nach 10 Minuten gelöscht. Senden darf jeder, der
+  die Visualisierung öffnen kann. Einstellungen → Alltag → Durchsage: Stimme, Lautstärke (40 %), Gong, Rückfrage und Schnelltexte.
 
 ## Wandpanels und Displays
 

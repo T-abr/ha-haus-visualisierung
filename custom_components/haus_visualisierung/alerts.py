@@ -53,6 +53,7 @@ from .verkehr import Verkehr
 from .mode import HouseMode
 from .alarmanlage import Alarmanlage
 from .saugroboter import Saugroboter
+from .startklar import ACT_HEAT, KEY_ASK, KEY_FAIL
 from .standort import ACT_AWAY, ACT_HOME, Standorte
 from .wallbox import Ladeplan
 from .personen import Empfaenger, quiet_payload
@@ -60,6 +61,7 @@ from .takt import takt
 from .gewohnheiten import Gewohnheiten
 from .presence import PresenceSimulator
 from .temperaturen import FROST_RE, TempWatch, fridge_sensors
+from .warmwasser import Warmwasser
 from .wasser import FlowWatch, water_meters
 from .weather import WeatherWatch
 
@@ -296,6 +298,7 @@ class AlertMonitor:
         self._post_clear: list[str] = []
         self.energie = EnergieWacht(hass, lambda: self.layout, self._schedule)
         self.heizung = HeizAnalyse(hass, self, self._schedule)
+        self.warmwasser = Warmwasser(hass, self, self._schedule)
         self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
         self.heim = Heimkommen(hass, self)
         self.standort = Standorte(hass, self)
@@ -387,6 +390,7 @@ class AlertMonitor:
         self.weather.refresh(force=True)
         self.energie.refresh()
         self.heizung.refresh()
+        self.warmwasser.refresh()
         current = {a.key: a for a in self.evaluate()}
         self.book.sync(current, silent_new=True, ruht=self._ruht)
         for alert in current.values():
@@ -835,6 +839,8 @@ class AlertMonitor:
         # Ruht die Regel nur wegen des Hausmodus, bleiben die Empfehlungen bestehen: Zustand im Alarmbuch merken
         self._ruht = ({k for k, *_ in self.heizung.evaluate(True)}
                       if heiz_an and not mode_ok("heizanalyse") else set())
+        out.extend(Alert(key, "info", title, detail, "klima", icon=icon, to="klima")
+                   for key, title, detail, icon in self.warmwasser.evaluate(b.get("kamin", False) and mode_ok("kamin")))
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)
@@ -937,6 +943,7 @@ class AlertMonitor:
             self.weather.refresh()
             self.energie.refresh()
         self.heizung.refresh()
+        self.warmwasser.refresh()
         self._schedule(0)
 
     @callback
@@ -1048,6 +1055,9 @@ class AlertMonitor:
                        {"action": ACT_MUTE + alert.key, "title": "1 h stumm"}]
             if alert.key.startswith("lock:"):
                 actions.append({"action": ACT_LOCK + alert.key[5:], "title": "Verriegeln"})
+            if alert.key in (KEY_ASK, KEY_FAIL) and (heat := self.wallbox.startklar.buttons()):
+                # Android zeigt höchstens drei Knöpfe
+                actions = [{"action": f"{ACT_HEAT}{b['no']}", "title": b["text"]} for b in heat] + actions[:1]
             data["actions"] = actions
         message = alert.detail or ("behoben" if resolved else LEVEL_NAME.get(alert.level, ""))
         return {"title": f"🏠 {title}", "message": message, "data": data}
@@ -1139,6 +1149,8 @@ class AlertMonitor:
             self.async_action(act[len(ACT_MUTE):], "mute", user or "Push", minutes=60)
         elif act.startswith((ACT_HOME, ACT_AWAY)):
             self.standort.on_action(act)
+        elif act.startswith(ACT_HEAT) and act[len(ACT_HEAT):].isdecimal():
+            self.wallbox.command("heat", None, None, None, int(act[len(ACT_HEAT):]))
         elif act.startswith(ACT_LOCK):
             eid = act[len(ACT_LOCK):]
             if eid.startswith("lock.") and self.hass.states.get(eid):

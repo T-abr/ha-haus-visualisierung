@@ -19,6 +19,7 @@ import { sgSettingsHTML } from "./saugroboter.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
+import { dsSettingsHTML } from "./durchsage.js";
 import { localPlayers } from "./musik.js";
 import { kalCals } from "./kalender.js";
 import { applList } from "./geraete.js";
@@ -129,10 +130,10 @@ const BUILTIN_RULES = [["contacts", "Fenster oder Tür offen", "Warnung"], ["win
   ["fridge", "Kühlschrank oder Gefriergerät zu warm", "Warnung"], ["frost", "Frostgefahr (Garage, Keller …)", "Warnung"],
   ["heat", "Hitze im Raum", "Hinweis"], ["post", "Briefkasten: Post ist da", "Hinweis"],
   ["grundlast", "Grundlast gestiegen melden", "Hinweis"], ["pv_ertrag", "PV-Ertrag zu niedrig, PV liefert nichts", "Warnung"],
-  ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"], ["sauger", "Saugroboter: Störung, Station, steht herum, fertig", "Warnung · Hinweis"],
+  ["heizanalyse", "Heizungs-Empfehlungen melden", "Hinweis"], ["kamin", "Kamin lohnt sich heute", "Hinweis"], ["sauger", "Saugroboter: Störung, Station, steht herum, fertig", "Warnung · Hinweis"],
   ["standort", "Veraltete Standorte melden", "Hinweis"], ["wallbox", "Auto nicht angesteckt, Ladeziel nicht zu schaffen, fertig", "Warnung · Hinweis"]];
 /* Regeln mit eigener Funktion: Haustechnik (Geräte, Wartung, Wetter, Wasser, Lüftung) bzw. Energie (Grundlast, PV-Ertrag) */
-const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "heizanalyse", "sauger"];
+const RULE_ELSEWHERE = ["appliances", "maintenance", "weather", "water_flow", "lueftung", "luft", "heizanalyse", "kamin", "sauger"];
 const RULE_ENERGY = ["grundlast", "pv_ertrag", "wallbox"];
 const RULE_ORT = ["standort"];  // steht bei „Standorte der Personen“, ebenfalls im Bereich Sicherheit
 /* Welche Daten zu welchem Reiter gehören (für den Punkt „ungespeichert“). Ein Eintrag ist ein Schlüssel, ein Pfad
@@ -148,7 +149,7 @@ const SET_TAB_KEYS = {
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "sauger", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
-  alltag: ["termine", "listen", "musik", "wecken", "heim", "verkehr", "gewohnheiten"],
+  alltag: ["termine", "listen", "musik", "durchsage", "wecken", "heim", "verkehr", "gewohnheiten"],
   displays: ["displays", "wallpanel"],
   system: [],
 };
@@ -363,6 +364,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${this._setTermine(D)}
       ${this._setListen(D)}
       ${this._setMusik(D)}
+      ${dsSettingsHTML(this, D)}
       ${weckSettingsHTML(this, D)}
       ${heimSettingsHTML(this, D)}
       ${vkSettingsHTML(this, D)}
@@ -697,7 +699,7 @@ const EinstellungenMixin = (Base) => class extends Base {
       <p class="hint techfound">${esc(found(eh, [eh && `Raum ${areaName(eh.area)}`, tank.length && `${tank.length} Speicherfühler`, eh && eh.stove && "Kamin", eh && eh.curve && `Heizkurve ${eh.curve}`, eh && eh.mixer && "Mischer", eh && eh.ret && "Rücklauf", eh && eh.hpump && "Heizungspumpe"]))}</p>
       ${tg("heating.enabled", H.enabled !== false, "Heizungs-Karte anzeigen")}
       <div class="srow"><span class="lbl">Raum<small>auf dessen Raumseite die Karte steht</small></span>${areaSel("heating.area", H.area, AH.area)}</div>
-      <div class="srow"><span class="lbl">Bausteine<small>was die Karte zeigt – z. B. ohne Kamin oder ohne Schichtspeicher</small></span><div class="tchips">${[["tank", "Speicher", "mdi:storage-tank-outline"], ["stove", "Kamin", "mdi:fireplace"], ["curve", "Heizkurve", "mdi:chart-bell-curve-cumulative"], ["circuit", "Heizkreis", "mdi:pipe"]]
+      <div class="srow"><span class="lbl">Bausteine<small>was die Karte zeigt – z. B. ohne Kamin oder ohne Schichtspeicher</small></span><div class="tchips">${[["tank", "Speicher", "mdi:storage-tank-outline"], ["stove", "Kamin", "mdi:fireplace"], ["curve", "Heizkurve", "mdi:chart-bell-curve-cumulative"], ["circuit", "Heizkreis", "mdi:pipe"], ["ww", "Warmwasser", "mdi:shower-head"]]
         .map(([k, t, i]) => `<label class="tchip${(H.parts || {})[k] !== false ? " on" : ""}"><input type="checkbox" data-set="heating.parts.${k}" data-bool="1" ${(H.parts || {})[k] !== false ? "checked" : ""}>${icon(i)}${t}</label>`).join("")}</div></div>
       <div class="srow"><span class="lbl">Weitere Werte<small>Baustein „Werte“ für Wärmepumpe, Gastherme, Leistung …; leer = Entitäten mit dem Label „Haus Heizung“${eh && eh.extra && eh.extra.length && !(H.extra || []).length ? ` (${eh.extra.length} erkannt)` : ""}</small></span>
         <input class="inp w" list="dl-all" data-set="heating.extra" data-csv="1" value="${esc((H.extra || []).join(", "))}" placeholder="sensor.waermepumpe_leistung, sensor.gastherme_status"></div>
@@ -709,6 +711,12 @@ const EinstellungenMixin = (Base) => class extends Base {
       <div class="srow"><span class="lbl">Speicher kalt / heiß<small>°C für Farbe und Ladung: kalt = 0 %, heiß = 100 %</small></span>
         <input class="inp s" type="number" min="0" max="90" data-set="heating.tank_min" data-num="1" value="${H.tank_min}"><span class="rl">bis</span>
         <input class="inp s" type="number" min="10" max="99" data-set="heating.tank_max" data-num="1" value="${H.tank_max}"></div>
+      <div class="fl-title">Warmwasser und Kamin-Hinweis</div>
+      <p class="hint">Die Karte „Heizung“ zeigt, für wie viele Duschen der Speicher noch reicht, und mit Kamin, ob er sich heute lohnt oder Vorrat und Sonne bis morgen Abend genügen. Verbrauch und Solarertrag lernt die Visualisierung aus der Langzeitstatistik.</p>
+      ${[["liter", "Speichergröße", "Liter", 50, 5000], ["dusche", "Eine Dusche", "Liter mit 40 °C", 10, 200], ["min", "Mindesttemperatur oben", "°C; darunter reicht es nicht mehr zum Duschen", 41, 65],
+        ["gas", "Nachheizung ab", "°C, z. B. Gastherme; 0 = keine", 0, 80], ["bedarf", "Bedarf am Tag", "Duschen", 0, 20]]
+        .map(([k, t, u, mn, mx]) => numf(`heating.ww.${k}`, (H.ww || {})[k], t, u, mn, mx)).join("")}
+      ${this._ruleRow(D, "kamin", "Nachmittags melden, wenn sich der Kamin lohnt", "Hinweis")}
       <div class="fl-title">Kamin</div>
       ${fld("heating", "stove", "Kamin-Temperatur", "", AH.stove)}
       ${fld("heating", "stove_pump", "Kamin-Pumpe", "Drehzahl in % oder Schalter", AH.pump)}
@@ -909,7 +917,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     const whens = [["neu", "sofort bei neuer Meldung"], ["eskalation", "bei Eskalation"]];
     const bi = [["contacts", "Fenster oder Tür offen"], ["window_heating", "Fenster beim Heizen"], ["safety", "Melder ausgelöst"], ["alarm_panel", "Alarmanlage ausgelöst"],
       ["presence_away", "Bewegung bei Abwesenheit"], ["locks", "Schloss entriegelt"], ["garage", "Garagentor offen"], ["battery", "Batterien kritisch"], ["offline", "Geräte nicht erreichbar"], ["mold", "Schimmelrisiko"], ["appliances", "Haushaltsgerät fertig"], ["weather", "Wetterwarnung"], ["water_flow", "Dauerfluss nachts"], ["lueftung", "Lüftung: Störung, Filter"], ["luft", "Luftqualität"], ["kameras", "Kameras: offline, Festplatte"],
-      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"], ["sauger", "Saugroboter"], ["standort", "Standort veraltet"], ["wallbox", "Wallbox: Ladeplan, fertig"]];
+      ["fridge", "Kühlgerät zu warm"], ["frost", "Frostgefahr"], ["heat", "Hitze im Raum"], ["post", "Post ist da"], ["grundlast", "Grundlast gestiegen"], ["pv_ertrag", "PV-Ertrag zu niedrig"], ["heizanalyse", "Heizungs-Empfehlung"], ["kamin", "Kamin lohnt sich"], ["sauger", "Saugroboter"], ["standort", "Standort veraltet"], ["wallbox", "Wallbox: Ladeplan, fertig"]];
     const scopes = [["alarm", "alle Alarme"], ["warn", "Alarme und Warnungen"], ["all", "alle Meldungen"], ...bi.map(([k, t]) => [`b:${k}`, `Regel: ${t}`]),
       ...D.alerts.rules.map((r, i) => [`r:${i}`, `Eigene Regel: ${r.title || r.entity || i + 1}`])];
     const sel = (path, opts, cur, cls = "") => `<select class="inp ${cls}" data-set="${path}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${cur === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>`;

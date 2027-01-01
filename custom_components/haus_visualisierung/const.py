@@ -149,6 +149,7 @@ DEFAULT_LAYOUT: dict = {
             "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
             "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
             "heizanalyse": True,       # Heizungs-Empfehlungen: Heizkurve, Pause, Abgleich (heizanalyse.py, Hinweis)
+            "kamin": False,            # Kamin lohnt sich heute, nachmittags (warmwasser.py, Hinweis)
             "wallbox": True,           # Auto nicht angesteckt, Ladeziel nicht zu schaffen, fertig (wallbox.py)
             "standort": True,          # Standort einer Person trotz Abfrage veraltet (standort.py, Hinweis)
             "sauger": True,            # Saugroboter: Störung, Station, steht herum, fertig (saugroboter.py)
@@ -300,8 +301,10 @@ DEFAULT_LAYOUT: dict = {
         "solar_status": "", "solar_power": "", "solar_fault": "",  # Übersichtskarte; leer = Integration „Solarthermie“
         "manual_curve": False,
         "manual": {"slope": 0.3, "level": 0, "room": 20, "min": 22, "max": 40, "limit": 16},
-        "parts": {"tank": True, "stove": True, "curve": True, "circuit": True},  # Bausteine der Karte
+        "parts": {"tank": True, "stove": True, "curve": True, "circuit": True, "ww": True},  # Bausteine der Karte
         "extra": [],                   # Baustein „Werte“: weitere Entitäten (Wärmepumpe, Rücklauf …); leer = Label „Haus Heizung“
+        # Warmwasser-Reichweite (warmwasser.py): Speicher l, Liter je Dusche, mindestens °C, Nachheizung ab °C (0 = keine), Duschen/Tag
+        "ww": {"liter": 800, "dusche": 50, "min": 45, "gas": 50, "bedarf": 4},
         "pause_from": 22, "pause_to": 5,  # Heizungs-Analyse: Heizpause nachts (Uhr; gleich = keine Pause), heizanalyse.py
         "system": "fbh",               # Heizungsart für die Heizungs-Analyse: "fbh" Fußbodenheizung | "hk" Heizkörper
     },
@@ -366,6 +369,14 @@ DEFAULT_LAYOUT: dict = {
         "bell_s": 60,                  # so lange (s) bleibt es leiser bzw. pausiert, dann wie vorher
         "pause_modes": [],             # Hausmodi, in denen alle laufenden Player pausieren (z. B. ["abwesend", "urlaub"])
     },
+    "durchsage": {                 # Durchsage auf Lautsprechern (durchsage.py, modules/durchsage.js)
+        "enabled": True,
+        "tts": "",                     # Sprachausgabe (tts.*) für getippten Text; leer = Standard von Home Assistant
+        "vol": 40,                     # Lautstärke in %, nur für die Durchsage
+        "gong": True,                  # Zweiklang vor jeder Durchsage
+        "nacht": True,                 # im Hausmodus „Nacht“ vor dem Senden nachfragen
+        "texte": ["Essen ist fertig", "Wir müssen los", "Kommt bitte mal runter"],  # Schnelltexte
+    },
     "appliances": {                # Haushaltsgeräte: „läuft“/„fertig“, Energie und Kosten je Durchgang (appliances.py)
         "enabled": True,
         "auto": True,                  # ohne Einträge: Leistungssensoren nach Namen (Waschmaschine, Trockner, Spülmaschine)
@@ -394,6 +405,8 @@ DEFAULT_LAYOUT: dict = {
             "week": [{"on": d < 5, "time": "07:00", "soc": 80, "kwh": 20} for d in range(7)],
             # Abfahrten aus dem Kalender (fahrten.py): Termine mit Ort, Beginn − Fahrzeit (Waze) − Puffer
             "cal": {"on": False, "cals": [], "buffer": 10, "min_km": 5, "soc": 80, "kwh": 20},
+            # Auto startklar (startklar.py): unter temp °C lead Minuten vor der Abfahrt vorheizen (cars: Name wie in evcc, Entität) oder erinnern
+            "heat": {"on": True, "temp": 3, "lead": 20, "cars": [{"name": "", "entity": ""} for _ in range(2)]},
         },
         "mode_names": {},              # {Option des Lademodus: Anzeigename | "-" (ausblenden)}; fehlt = EVCC-Namen bzw. Option
     },

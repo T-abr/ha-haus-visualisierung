@@ -1467,7 +1467,7 @@ def einstellungen_reiter():
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Saugroboter, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "saugroboter", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
-          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "sanft-aufwachen", "heimkommen", "verkehr", "gewohnheiten"]
+          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "durchsage", "sanft-aufwachen", "heimkommen", "verkehr", "gewohnheiten"]
           and sec_of("darstellung") == ["design", "startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -1715,7 +1715,7 @@ def heizung():
     pg.set_viewport_size({"width": 1440, "height": 1000})
     pg.goto(dense + "?view=raum/heizungsraum"); pg.wait_for_timeout(600)
     hc = pg.locator(f"{P} .tech.heat")
-    check("HZ: Heizungs-Karte im Heizungsraum", hc.count() == 1 and hc.locator(".hpanel").count() == 3)
+    check("HZ: Heizungs-Karte im Heizungsraum", hc.count() == 1 and hc.locator(".hpanel:not(.wwpanel)").count() == 3)
     tl = pg.evaluate(f"[...{R}.querySelectorAll('.heat .tkl')].map(e => e.dataset.eid)")
     check("HZ: Speicherfühler von oben nach unten", tl == ["sensor.speicher_oben", "sensor.speicher_mitte", "sensor.speicher_unten"])
     check("HZ: Ladung aus den Schichten (30–65 °C)", "Ladung 52 %" in hc.locator(".tank .hpf").inner_text() and "61,3°" in hc.locator(".tank").inner_text())
@@ -1825,6 +1825,14 @@ def ladeplan():
     check("LP: Sperre aktiv", "gerade gesperrt" in lp.inner_text() and lp.locator("[data-act=lp-akku].on").count() == 1)
     snap(f"{{{basis}, kind: 'soc', plan: null, akku: {{eid: 'switch.xy_sperre', on: true, hold: false, ctl: false}}}}")
     check("LP: kein Schalter, wenn evcc den Speicher nicht steuern kann", lp.locator("[data-act=lp-akku]").count() == 0)
+    # Auto startklar bei Frost
+    snap(f"{{{basis}, kind: 'soc', plan: {{at: {morgen}, soc: 80, kwh: 25, src: 'woche'}}, frost: {{mode: 'frage', temp: -4, name: '', error: '', buttons: [{{no: 1, text: 'Jetzt vorheizen'}}]}}}}")
+    check("LP: Frost vor der Abfahrt mit Knopf", "Frost vor der Abfahrt" in lp.inner_text() and "-4 °C" in lp.inner_text().replace("−", "-"))
+    lp.locator("[data-act=lp-heiz]").click(); pg.wait_for_timeout(150)
+    msg = pg.evaluate("window.__api.log.filter((l) => l[1] === 'wallbox').at(-1)[2]")
+    check("LP: Knopf startet das Vorheizen", msg["action"] == "heat" and msg["car"] == 1)
+    snap(f"{{{basis}, kind: 'soc', plan: {{at: {morgen}, soc: 80, kwh: 25, src: 'woche'}}, frost: {{mode: 'heizt', temp: -4, name: 'Ioniq', error: '', buttons: []}}}}")
+    check("LP: heizt vor, kein Knopf mehr", "Ioniq heizt vor" in lp.inner_text() and lp.locator("[data-act=lp-heiz]").count() == 0)
     # Kosten und Sonnenanteil je Monat (neu laden: sonst gilt die zuvor geholte leere Liste noch zehn Minuten)
     snap("{}")
     pg.goto(dense + "?view=raum/einfahrt"); pg.wait_for_timeout(500)
@@ -1848,8 +1856,11 @@ def ladeplan():
     pg.locator(f'{P} [data-act=s-lp-tag][data-i="5"]').click(); pg.wait_for_timeout(200)
     inp = pg.locator(f'{P} input[data-set="wallbox.plan.week.5.time"]'); inp.fill("09:30"); inp.blur(); pg.wait_for_timeout(100)
     inp = pg.locator(f'{P} input[data-set="wallbox.plan.week.5.kwh"]'); inp.fill("12"); inp.blur(); pg.wait_for_timeout(100)
+    inp = pg.locator(f'{P} input[data-set="wallbox.plan.heat.cars.0.entity"]'); inp.fill("switch.auto_klima"); inp.blur(); pg.wait_for_timeout(150)
+    inp = pg.locator(f'{P} input[data-set="wallbox.plan.heat.lead"]'); inp.fill("25"); inp.blur(); pg.wait_for_timeout(150)
     pg.locator(f"{P} [data-act=s-save]").click(); pg.wait_for_timeout(300)
     pl = pg.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.wallbox.plan)")
+    check("LP: Vorheizen gespeichert", pl["heat"]["cars"][0]["entity"] == "switch.auto_klima" and pl["heat"]["lead"] == 25 and pl["heat"]["on"] is True)
     check("LP: Wochenplan gespeichert", pl["week_on"] is True and pl["week"][5] == {"on": True, "time": "09:30", "soc": 80, "kwh": 12} and pl["week"][0]["on"] is True)
     check("LP: Kalender gespeichert", pl["cal"]["on"] is True and pl["cal"]["cals"] == ["calendar.familie"] and pl["cal"]["buffer"] == 10)
     pg.evaluate("window.__api.alarmSnap.wallbox = {}; window.__api.alarmPush()")
@@ -2100,6 +2111,9 @@ def design_je_geraet():
     check("HP: Räume nach Namen zugeordnet, Unbekanntes bleibt offen", pg.evaluate(f"{D}") == {"id": "0123456789ab",
           "raeume": {"wohnen": "wohnzimmer", "kueche": "kuche", "wc": "gaste_wc", "bad": "bad", "schlafen": "schlafzimmer"}, "autos": {}, "rollos": {}}
           and "5 von 6 Räumen" in pg.locator(f"{P} .hpst").inner_text() and pg.locator(f"{P} .hpr.leer").count() == 1)
+    fehlt = lambda n: pg.evaluate("""async (n) => { const { paketHaus } = await import('/modules/hauspaket.js'), p = document.querySelector('haus-visualisierung-panel');
+        paketHaus(p._draft).fehlt = n; p._rerenderSettings(); await new Promise((r) => setTimeout(r, 300)); return p.shadowRoot.querySelector('.hpst').textContent; }""", n)
+    check("HP: fehlende Bilder auf dem Server: Hinweis, erneut hochzuladen", "21 Bilder fehlen" in fehlt(21) and "erneut hochladen" not in fehlt(0))
     pg.locator(f"{P} [data-hp=raum][data-raum=lager]").select_option("hauswirtschaftsraum"); pg.wait_for_timeout(300)
     check("HP: Zuordnung von Hand", pg.evaluate(f"{D}.raeume.lager") == "hauswirtschaftsraum" and pg.locator(f"{P} .hpr.leer").count() == 0)
     pg.locator(f"{P} [data-hp=rollo][data-rollo=wohnen]").select_option("cover.wohnzimmer_fenster"); pg.wait_for_timeout(300)
@@ -2676,6 +2690,9 @@ def design_rollos():
     w = pg.evaluate(f"""(() => {{ const p = window.__panel, alt = [...{R}.querySelectorAll('.dzro canvas')]; p._dirty = true; p._flush(); const neu = [...{R}.querySelectorAll('.dzro canvas')];
         return {{ dieselben: neu.length > 0 && neu.every((c) => alt.includes(c)), an: neu.every((c) => c.style.opacity === '1' && c.style.clipPath === c.parentElement.firstElementChild.style.clipPath) }}; }})()""")
     check(f"DR: Licht auf den Rollos zieht beim Neuaufbau um {w}", w == {"dieselben": True, "an": True})
+    w = pg.evaluate(f"""(() => {{ const i = {R}.querySelector('.dzh [data-rollo=wohnen] img'), s = () => getComputedStyle(i.nextElementSibling).visibility, mit = s();
+        i.classList.remove('da'); const ohne = s(); i.classList.add('da'); return [mit, ohne]; }})()""")
+    check(f"DR: ohne Rollobild kein Licht darauf, sonst stünde dort eine dunkle Fläche {w}", w == ["visible", "hidden"])
     # Eigene Bilder des Rollos je Jahreszeit (Strauch vor dem Fenster); Tage so gesetzt, dass heute immer Winter ist
     rbild = lambda: pg.evaluate(f"{R}.querySelector('.dzh .dzro[data-rollo=wohnen]').firstElementChild._name")
     b = [rbild()]
@@ -4080,6 +4097,78 @@ def listen():
     check("LS: Handy – kein waagrechter Überstand", lp.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
     ctx.close()
 
+@gruppe("durchsage")
+def durchsage():
+    # ---------- Durchsage: Megafon, Räume, Text, Schnelltexte, Aufnahme, Nacht-Rückfrage, Einstellungen (durchsage.js) ----------
+    ctx = b.new_context(viewport={"width": 1440, "height": 1000}, locale="de-DE", permissions=["microphone"])
+    dp = ctx.new_page(); dp.on("pageerror", lambda e: errs.append(str(e)))
+    LP = "document.querySelector('haus-visualisierung-panel')"
+    ziele = """window.__api.dsZiele = [{ id: 'garten', name: 'Garten', eids: ['media_player.garten'], ok: false }, { id: 'kuche', name: 'Küche', eids: ['media_player.kuche', 'media_player.box'], ok: true },
+        { id: 'wohnzimmer', name: 'Wohnzimmer', eids: ['media_player.wohnzimmer_sonos'], ok: true }];"""
+    log = lambda: dp.evaluate("window.__api.log.filter((x) => x[1] === 'durchsage').map((x) => { const { type, ...r } = x[2]; return r; })")
+    dp.goto(dense); dp.wait_for_timeout(500); dp.evaluate(f"(() => {{ {ziele} }})()")
+    auf_knopf = dp.locator(f"{P} .dtop .dsg-btn"); blatt = dp.locator(f"{P} .dsg-blatt"); raum = lambda n: blatt.locator(f".dsg-raeume button:text-is('{n}')")
+    los = blatt.locator("[data-act=ds-senden]")
+    check("DU: Megafon in der Kopfzeile", auf_knopf.is_visible())
+    auf_knopf.click(); dp.wait_for_timeout(200)
+    check("DU: Blatt: Räume, „Alle“ vorgewählt, nicht erreichbare gesperrt, ohne Text kein Senden", raum("Alle").get_attribute("aria-pressed") == "true" and raum("Garten").is_disabled()
+          and blatt.locator("[data-act=ds-text]").count() == 3 and los.is_disabled())
+    raum("Küche").click(); blatt.locator("[data-act=ds-text]").first.click()
+    check("DU: Schnelltext füllt das Feld", blatt.locator("textarea").input_value() == "Essen ist fertig" and los.is_enabled())
+    dp.evaluate(f"(() => {{ const p = {LP}; p._dirty = true; p._flush(); }})()"); dp.wait_for_timeout(200)
+    check("DU: Blatt und Text überstehen den Neuaufbau der Seite", blatt.is_visible() and blatt.locator("textarea").input_value() == "Essen ist fertig" and raum("Küche").get_attribute("aria-pressed") == "true")
+    los.click(); dp.wait_for_timeout(200)
+    check("DU: Senden an alle Lautsprecher des Raums, Blatt zu", log() == [{"eids": ["media_player.kuche", "media_player.box"], "text": "Essen ist fertig"}] and blatt.count() == 0)
+    # Auswahl gemerkt, Enter sendet, Fehler lässt das Blatt offen
+    dp.evaluate("window.__api.dsAntwort = { ok: 0, fehler: ['Küche'] }")
+    dp.evaluate(f"{LP}._go('musik')"); dp.wait_for_timeout(400)
+    dp.locator(f"{P} .ptitle [data-act=ds-open]").click(); dp.wait_for_timeout(200)
+    check("DU: Auswahl gemerkt (Seite Musik)", raum("Küche").get_attribute("aria-pressed") == "true" and raum("Alle").get_attribute("aria-pressed") == "false")
+    blatt.locator("textarea").fill("Hallo"); blatt.locator("textarea").press("Enter"); dp.wait_for_timeout(200)
+    check("DU: Enter sendet; schlägt alles fehl, bleibt das Blatt mit Text offen", log()[-1]["text"] == "Hallo" and blatt.locator("textarea").input_value() == "Hallo" and los.is_enabled())
+    dp.evaluate("window.__api.dsAntwort = null")
+    # Nacht: Rückfrage, auch ohne „Schnellzugriff bestätigen“
+    dp.evaluate("window.__api.hass.callWS({ type: 'x/set_mode', mode: 'nacht' })"); dp.wait_for_timeout(200)
+    raum("Wohnzimmer").click(); n = len(log()); los.click(); dp.wait_for_timeout(200)
+    frage = dp.locator(f"{P} .mbg")
+    check("DU: nachts Rückfrage mit Räumen", len(log()) == n and "Nacht" in frage.inner_text() and "Küche, Wohnzimmer" in frage.inner_text())
+    frage.locator("[data-act=confirm-ok]").click(); dp.wait_for_timeout(300)
+    check("DU: „Trotzdem senden“", len(log()) == n + 1 and len(log()[-1]["eids"]) == 3 and blatt.count() == 0)
+    dp.evaluate("window.__api.hass.callWS({ type: 'x/set_mode', mode: 'zuhause' })"); dp.wait_for_timeout(200)
+    # Aufnahme (Chromium liefert ein Testsignal als Mikrofon), ohne Sprachausgabe bleibt nur sie
+    dp.evaluate("window.__api.dsTts = false")
+    dp.locator(f"{P} .ptitle [data-act=ds-open]").click(); dp.wait_for_timeout(200)
+    check("DU: ohne Sprachausgabe Hinweis statt Textfeld", blatt.locator(".dsg-ohne").is_visible() and not blatt.locator("textarea").is_visible())
+    blatt.locator("[data-act=ds-aufnahme]").click(); blatt.locator("[data-act=ds-stop]").wait_for(); dp.wait_for_timeout(1300)
+    check("DU: Aufnahme läuft mit Uhr, Senden gesperrt", blatt.locator(".dsg-zeit").inner_text() == "1 s" and los.is_disabled())
+    blatt.locator("[data-act=ds-stop]").click(); blatt.locator("audio").wait_for()
+    los.click(); dp.wait_for_timeout(400)
+    wav = bytes(dp.evaluate("[...window.__api.dsWav]"))
+    check("DU: Aufnahme als WAV (24 kHz, mono, 16 Bit) hochgeladen und gesendet", wav[:4] == b"RIFF" and wav[22:36] == (1).to_bytes(2, "little") + (24000).to_bytes(4, "little") + (48000).to_bytes(4, "little") + b"\x02\x00\x10\x00"
+          and 48000 < len(wav) < 48000 * 4 and any(wav[44:]) and log()[-1]["clip"] == "aufnahme.wav" and blatt.count() == 0)
+    # Einstellungen
+    dp.evaluate(f"{LP}._go('einstellungen/durchsage')"); dp.wait_for_timeout(500)
+    sec = dp.locator(f"{P} .set[data-sec=durchsage]")
+    sec.locator('[data-set="durchsage.vol"]').fill("55"); sec.locator('[data-set="durchsage.texte.3"]').fill("Hausaufgaben"); sec.locator('[data-set="durchsage.texte.3"]').press("Tab")
+    dp.locator(f"{P} [data-act=s-save]").click(); dp.wait_for_timeout(300)
+    d = dp.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.durchsage)")
+    check("DU: Einstellungen gespeichert", d["vol"] == 55 and d["texte"][3] == "Hausaufgaben")
+    dp.evaluate(f"window.__api.layoutCb({{ layout: {{ ...{LP}._layout, durchsage: {{ ...{LP}._layout.durchsage, enabled: false }} }} }})"); dp.evaluate(f"{LP}._go('musik')"); dp.wait_for_timeout(400)
+    check("DU: ausgeschaltet ohne Knopf", dp.locator(f"{P} [data-act=ds-open]").count() == 0)
+    dp.set_viewport_size({"width": 390, "height": 844}); dp.goto(dense + "?ov=fokus"); dp.wait_for_timeout(500)
+    check("DU: bisheriges Design am Handy: Knopf beim Schnellzugriff, nicht in der Kopfzeile", dp.locator(f"{P} .ebar [data-act=ds-open]").is_visible() and dp.locator(f"{P} .dtop [data-act=ds-open]").count() == 0)
+    # Neues Design: Megafon auf der Übersicht, am Handy passt das Blatt ins Bild
+    for w, hh in ((1440, 900), (390, 844)):
+        dp.set_viewport_size({"width": w, "height": hh}); dp.goto(dense + "?neu&wandpanel=0&echo=0"); dp.wait_for_function("window.__panel && window.__panel._model"); dp.wait_for_timeout(500)
+        dp.evaluate(f"(() => {{ {ziele} }})()")
+        k = dp.locator(f"{P} [data-act=ds-open]:visible"); check(f"DU: neues Design {w}: ein Megafon auf der Übersicht", k.count() == 1)
+        k.first.click(); dp.wait_for_timeout(200); bx = blatt.bounding_box()
+        check(f"DU: neues Design {w}: Blatt im Bild", bx["x"] >= 0 and bx["y"] >= 0 and bx["x"] + bx["width"] <= w and bx["y"] + bx["height"] <= hh)
+        dp.keyboard.press("Escape"); dp.wait_for_timeout(100)
+        check(f"DU: neues Design {w}: Escape schließt", blatt.count() == 0)
+    ctx.close()
+
+
 @gruppe("musik")
 def musik():
     # ---------- Musik und Medien: Seite „Musik“, Mini-Player, Raumkachel, Schoner, Einstellungen (musik.js) ----------
@@ -4412,7 +4501,9 @@ def energie_zeitraum():
     q = stats()[n1:]
     check("EZ: Jahr – PV, Haus, Speicher als Tagesmittel, Netz stündlich (Bezug und Einspeisung getrennt)", len(q) == 2
           and sorted(x["period"] for x in q) == ["day", "hour"] and [x["ids"] for x in q if x["period"] == "hour"] == [["sensor.netz_leistung"]])
-    check("EZ: Jahr – 12 Monate, bester Monat", et.locator(".enbars rect.use").count() == 12 and "bester Monat" in et.locator(".enper").inner_text() and "Energie 12 Monate" in et.locator(".trt").text_content())
+    # in der ersten Stunde eines Monats gibt es für ihn noch keinen Wert (gestellte Zeiten: energie_jahreswechsel)
+    monate = pg.evaluate("(() => { const d = new Date(); return d.getDate() === 1 && d.getHours() === 0 ? 11 : 12; })()")
+    check("EZ: Jahr – 12 Monate, bester Monat", et.locator(".enbars rect.use").count() == monate and "bester Monat" in et.locator(".enper").inner_text() and "Energie 12 Monate" in et.locator(".trt").text_content())
     yl = pg.evaluate(f"(() => {{ const r = {R}.querySelector('.entrend .cty span:last-child').getBoundingClientRect(); return r.left - {R}.querySelector('.entrend').getBoundingClientRect().left; }})()")
     check("EZ: Jahr – Achsenbeschriftung bleibt in der Karte", yl >= 0)
     r0 = pg.evaluate(f"{PP}._stats.renders"); n2 = len(pg.evaluate("window.__api.log"))
@@ -4420,7 +4511,7 @@ def energie_zeitraum():
     check("EZ: neuer Wert – Legende live, ohne Abfrage und Neuaufbau", "4,1 kW" in et.locator(".ctl.pv").inner_text() and pg.evaluate(f"{PP}._stats.renders") == r0
           and not [x for x in pg.evaluate("window.__api.log")[n2:] if x[0] == "ws"])
     pg.goto(dense + "?view=energie"); pg.wait_for_timeout(800)
-    check("EZ: Wahl gemerkt", "Energie 12 Monate" in et.locator(".trt").text_content() and et.locator(".enbars rect.use").count() == 12)
+    check("EZ: Wahl gemerkt", "Energie 12 Monate" in et.locator(".trt").text_content() and et.locator(".enbars rect.use").count() == monate)
     et.locator('[data-act=range][data-r="1"]').click(); pg.wait_for_timeout(400)
     dd = pg.evaluate(f"[...{R}.querySelectorAll('.entrend .enp, .entrend .ena')].map(p => (p.getAttribute('d') || '').length)")
     check("EZ: zurück auf 24 h – Linien, keine Balken, Uhrzeiten", "Leistung 24 h" in et.locator(".trt").text_content() and all(n > 200 for n in dd)
@@ -4738,7 +4829,11 @@ def gute_nacht_check():
 @gruppe("rueckblick")
 def rueckblick():
     # ---------- Rückblick: Monat gegen Vormonat und Vorjahr, Rekorde (Energie-Seite) ----------
-    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # gestelltes Datum: am 1. Januar gibt es noch keine Rekorde, am Monatsersten vor Sonnenaufgang keine PV zum Vergleichen
+    from datetime import datetime
+    mitte = datetime(2026, 12, 15, 12, 30)
+    pg = b.new_page(viewport={"width": 1440, "height": 1000}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.clock.set_fixed_time(mitte)
     pg.goto(dense + "?view=energie"); pg.wait_for_timeout(900)
     rb = pg.locator(f"{P} .rback")
     stats = lambda: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and "sensor.aussen_temperatur" in x[2]["ids"]]
@@ -4791,12 +4886,35 @@ def rueckblick():
     check("RB: ohne Preissensor – Kosten mit festem Preis", "festem Preis 30,0 ct/kWh" in rb.locator(".rbnote").inner_text() and abs(F["cost"] - F["imp"] / 1000 * 0.3) < 0.01)
     pg.goto(dense + "?view=energie&norec"); pg.wait_for_timeout(700)
     check("RB: ohne Recorder – Hinweis statt Tabelle", "Keine Langzeitstatistik" in rb.locator(".rbmsg").inner_text() and rb.locator(".rbr").count() == 0 and not rb.locator(".rbrecw").is_visible())
-    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(900); reiter(mp, "rueck")
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.clock.set_fixed_time(mitte); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(900); reiter(mp, "rueck")
     geo = mp.evaluate(f"""(() => {{ const R = document.querySelector('{P}').shadowRoot; const m = R.querySelector('.main'), c = R.querySelector('.rback').getBoundingClientRect();
       const cells = [...R.querySelectorAll('.rback .rbc b, .rback .rbc em')].filter(e => e.scrollWidth > e.clientWidth + 1).length;
       return [m.scrollWidth - m.clientWidth, c.right <= 390, cells, R.querySelectorAll('.rback .rbr[data-k]').length]; }})()""")
     check("RB: Handy 390 px – Tabelle ohne seitliches Scrollen und ohne abgeschnittene Werte", geo[0] <= 0 and geo[1] and geo[2] == 0 and geo[3] == 10)
-    mp.close()
+    mp.close(); pg.close()
+
+
+@gruppe("energie")
+def energie_jahreswechsel():
+    from datetime import datetime
+    # ---------- Energie-Seite, Jahr: laufender Tag nur mit seinen vollen Stunden, auch am Monats- und Jahresanfang ----------
+    for jetzt, monate, stunden in ((datetime(2027, 1, 1, 0, 30), 11, 0), (datetime(2027, 1, 1, 8, 30), 12, 8), (datetime(2027, 1, 15, 12, 30), 12, 14 * 24 + 12)):
+        name = jetzt.strftime("%d.%m. %H:%M")
+        dp = b.new_page(viewport={"width": 1440, "height": 1000})
+        dp.clock.set_fixed_time(jetzt)
+        dp.goto(dense + "?view=energie"); dp.wait_for_timeout(600)
+        et = dp.locator(f"{P} .entrend")
+        et.locator('[data-act=range][data-r="365"]').click(); dp.wait_for_timeout(400)
+        check(f"EZ: Jahr am {name} – {monate} Monate mit Balken, letzter Platz Januar", et.locator(".enbars rect.use").count() == monate
+              and et.locator(".trx span").last.inner_text() == "Jan" and "bester Monat" in et.locator(".enper").inner_text())
+        # Verbrauch im Januar = Summe der vollen Stunden (Testverlauf des Sensors), nicht Tagesmittel × 24
+        ist, soll = dp.evaluate(f"""(n) => {{ const D = {R}.querySelector('.entrend')._en.D, a = new Date(2027, 0, 1).getTime(), e = {PP}._model.energy.house;
+          const st = parseFloat({PP}._hass.states[e].state); const tage = {{}};
+          for (let i = 0; i < n; i++) {{ const d = Math.floor(i / 24); tage[d] = (tage[d] || 0) + window.__api.curve(e, st, a + (i + 0.5) * 3600000); }}
+          const s = Object.values(tage).reduce((x, v) => x + Math.max(0, v), 0); // je Tag nie negativ, wie in der Anzeige
+          return [Number.isFinite(D.use[11]) ? D.use[11] : 0, s]; }}""", stunden)
+        check(f"EZ: Jahr am {name} – Verbrauch im Januar aus {stunden} vollen Stunden", abs(ist - soll) < 1 and (soll > 0) == (stunden > 0))
+        dp.close()
 
 
 @gruppe("rueckblick")
@@ -4821,12 +4939,23 @@ def rueckblick_datum():
               and all(z in alle for z in (["2026-11-01 00", "2026-12-01 00"], ["2026-10-01 00", "2026-11-01 00"], ["2025-11-01 00", "2025-12-01 00"]))
               and rb.locator('.rbr[data-k="pv"] .rbc b').count() == 3 and "gleich lange" not in rb.locator(".rbnote").inner_text())
         dp.close()
+    # 1. Januar morgens: noch keine Rekorde des neuen Jahres, ohne Sonne kein Vergleich in Prozent
+    dp = b.new_page(viewport={"width": 1440, "height": 1000})
+    dp.clock.set_fixed_time(datetime(2027, 1, 1, 5, 30))
+    dp.goto(dense + "?view=energie"); dp.wait_for_timeout(900)
+    rb = dp.locator(f"{P} .rback")
+    check("RB: 1.1. morgens – Januar mit Vormonat, keine Rekorde, kein Prozentwert ohne PV", rb.locator(".rbm").inner_text() == "Januar 2027" and rb.locator(".rbr[data-k]").count() > 5
+          and not rb.locator(".rbrecw").is_visible() and "%" not in rb.locator('.rbr[data-k="pv"]').inner_text())
+    dp.close()
 
 
 @gruppe("rueckblick")
 def rueckblick_wasser():
     # ---------- Rückblick: Wasser, Gas, Gas je Heizgradtag und Kosten zu festen Preisen ----------
-    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # gestelltes Datum: am Monatsersten früh ist der Verbrauch für einen Vergleich in Prozent noch zu klein
+    from datetime import datetime
+    pg = b.new_page(viewport={"width": 1440, "height": 1000}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.clock.set_fixed_time(datetime(2026, 12, 15, 12, 30))
     pg.goto(dense + "?view=energie&wasser"); pg.wait_for_timeout(900)
     rb = pg.locator(f"{P} .rback")
     # die Karte „Wasser & Gas“ fragt dieselben Zähler ab; die des Rückblicks beginnen am Monatsersten um 0 Uhr,
@@ -4853,6 +4982,7 @@ def rueckblick_wasser():
           and cls in ("good", "bad", ""))
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, water: {{ ...p._layout.water, enabled: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
     check("RBW: Wasser & Gas ausgeschaltet – keine Zeilen", rb.locator('.rbr[data-k="water"], .rbr[data-k="gas"]').count() == 0)
+    pg.close()
 
 
 @gruppe("wartung")
@@ -6265,6 +6395,7 @@ def karten_heizung_lueftung():
     check("HL: ohne Solarthermie Werte der Heizungskarte (Speicher oben/unten, Vorlauf Ist mit Soll)",
           all(x in t for x in ("Speicher", "61,3°", "34,2°", "Vorlauf", "31,5°", "Soll 27,6°", "Kamin", "68,5°")) and "Solar" not in t)
     check("HL: ohne Heizungsseite Klick auf den Heizungsraum", heat.get_attribute("data-act") == "go" and heat.get_attribute("data-to") == "raum/heizungsraum")
+    check("HL: Warmwasser-Reichweite und Kamin-Hinweis", all(x in t for x in ("Warmwasser", "etwa 3 Duschen", "Kamin lohnt sich heute", "25 kWh")))
     # ohne Solarthermie: Status, Solarleistung und Störung frei zugeordnet (Solarpumpe als Binärsensor, Leistung in W)
     pg.evaluate("window.__api.set('binary_sensor.solarpumpe', 'on', { friendly_name: 'Solarpumpe' })")
     pg.evaluate("window.__api.set('sensor.solar_waerme', 1850, { friendly_name: 'Solarwärme', device_class: 'power', unit_of_measurement: 'W' })")
@@ -6299,20 +6430,31 @@ def karten_heizung_lueftung():
           all(x in t for x in ("Heizkreis", "Vorlauf", "31,5°", "Rücklauf", "27,5°", "Spreizung", "4,0 K", "Heizungspumpe")))
     hl("{ parts: { tank: true, stove: true, curve: false, circuit: false } }"); pg.wait_for_timeout(400)
     check("HL: Baustein „Heizkreis“ abschaltbar", card.locator(".hpanel.circ").count() == 0)
+    check("HL: Raumkarte mit Baustein „Warmwasser“", card.locator(".wwpanel").count() == 1 and "etwa 3 Duschen" in card.locator(".wwpanel").inner_text())
+    pg.evaluate("window.__api.warmwasser = { showers: 0, more: false, gas: 0, top: 50, hint: { state: 'heizt', title: 'Kamin heizt gerade', text: '' } }")
+    hl("{ parts: { tank: true, stove: true, curve: false, circuit: true } }"); pg.wait_for_timeout(400)
+    t = card.locator(".wwpanel").inner_text()
+    check("HL: leerer Speicher „unter 1 Dusche“, kein Hinweis bei brennendem Kamin", "unter 1 Dusche" in t and "heizt gerade" not in t)
+    check("HL: ohne Fühler oben steht die Annahme dabei", "oben 50° angenommen" in t)
+    hl("{ parts: { tank: true, stove: true, curve: false, circuit: false, ww: false } }"); pg.wait_for_timeout(400)
+    check("HL: Baustein „Warmwasser“ abschaltbar", card.locator(".wwpanel").count() == 0)
 
     pg.goto(dense + "?ov=cockpit&lueftung"); pg.wait_for_timeout(800)
     t = heat.inner_text()
     check("HL: Solarthermie erkannt: Solar mit Leistung und Status, Speicher und Vorlauf aus der Anlage",
           all(x in t for x in ("Solar", "2,4 kW", "Lädt", "61,3°", "34,2°", "31,5°", "Soll 32,4°")))
     check("HL: Klick öffnet die Heizungsseite", heat.get_attribute("data-act") == "link" and heat.get_attribute("data-path") == "/solarthermie")
-    check("HL: Kamin erst, wenn er heizt", "Kamin" not in t)
+    check("HL: Kamin erst, wenn er heizt", heat.locator(".hs-fire").count() == 0)
     pg.goto(dense + "?view=einstellungen/technik&lueftung"); pg.wait_for_timeout(700); auf(pg)
     ph = lambda k: pg.locator(f'{P} input[data-set="heating.{k}"]').get_attribute("placeholder") or ""
     check("HL: Einstellungen nennen die Felder der Solarthermie als automatisch", "sensor.solarthermie_status" in ph("solar_status")
           and "sensor.solarthermie_solarleistung" in ph("solar_power") and "binary_sensor.solarthermie_storung" in ph("solar_fault"))
+    ww = lambda k: pg.locator(f'{P} [data-set="heating.ww.{k}"]').input_value()
+    check("HL: Einstellungen Warmwasser mit Vorgaben, Meldung aus", [ww(k) for k in ("liter", "dusche", "min", "gas", "bedarf")] == ["800", "50", "45", "50", "4"]
+          and not pg.locator(f'{P} [data-set="alerts.builtin.kamin"]').is_checked())
     pg.goto(dense + "?ov=cockpit&lueftung"); pg.wait_for_timeout(800)
     pg.evaluate("window.__api.set('binary_sensor.solarthermie_kamin', 'on')"); pg.wait_for_timeout(300)
-    check("HL: Kamin heizt", "Kamin" in heat.inner_text())
+    check("HL: Kamin heizt", heat.locator(".hs-fire").count() == 1)
     pg.evaluate("window.__api.set('binary_sensor.solarthermie_storung', 'on')"); pg.wait_for_timeout(300)
     check("HL: Störung der Heizung rot in Kopf und Zeile", "fault" in (heat.get_attribute("class") or "") and heat.locator(".sides").inner_text() == "Störung"
           and heat.locator(".erow.warn").count() == 1)

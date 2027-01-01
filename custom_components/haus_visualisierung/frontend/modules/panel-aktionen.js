@@ -37,6 +37,7 @@ import { valveService } from "./wasser.js";
 import { postClear } from "./briefkasten.js";
 import { anAction } from "./alarmanlage.js";
 import { dpAction } from "./design-personen.js";
+import { dsAction } from "./durchsage.js";
 import { nfAction } from "./design-notfall.js";
 import { dtAction } from "./design-tag.js";
 import { detectedSensors, setSensor } from "./alarmsensoren.js";
@@ -58,6 +59,7 @@ const AktionenMixin = (Base) => class extends Base {
   async _actionExtra(act, t) {
     const D = this._draft;
     if (act.startsWith("an-") && await anAction(this, act, t)) return;
+    if (act.startsWith("ds-")) { dsAction(this, act, t); return; }
     if (act.startsWith("dt-")) { dtAction(this, act, t); return; }
     if (act.startsWith("dn-")) { dnAction(this, act, t); return; }
     switch (act) {
@@ -105,7 +107,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "vk-map": case "vk-route": case "vk-heim": case "vk-close": case "vk-refresh": vkAction(this, act, t); return;
       case "sg-start": case "sg-pause": case "sg-home": case "sg-raeume": case "sg-close": case "sg-raum": case "sg-pick": case "sg-go": sgAction(this, act, t); return;
       case "wk-auf": case "wk-zu": case "wk-save": case "wk-skip": case "wk-reset": case "wk-wach": case "wk-snooze": weckAction(this, act, t); return;
-      case "lp-auf": case "lp-zu": case "lp-save": case "lp-weg": case "lp-akku": lpAction(this, act, t); return;
+      case "lp-auf": case "lp-zu": case "lp-save": case "lp-weg": case "lp-akku": case "lp-heiz": lpAction(this, act, t); return;
       case "nav-mehr-zu": navSheet(this.shadowRoot, false); return;
       case "s-fotos-refresh": {
         if (this._draft && (this._draft.wallpanel || {}).photos !== (this._layout.wallpanel || {}).photos) { this._toast("Bitte erst speichern"); return; }

@@ -41,6 +41,7 @@ import { bilderUebernehmen, buehnenBilder } from "./buehne.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
 import { rolloSeite } from "./design-rollos.js";
 import { nfWeg, nfZeigen } from "./design-notfall.js";
+import { dsBtnHTML, dsZeigen } from "./durchsage.js";
 import { schliesse } from "./design-tag.js";
 import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
 
@@ -433,6 +434,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     this._saverMount();
     this._wire(this.shadowRoot);
     nfZeigen(this);
+    dsZeigen(this);
     this._restRuhe();
     this._tickClock();
     // Misst (und berechnet damit das Layout) genau einmal, nach allen Änderungen; schaltet auch „w2“ um
@@ -559,7 +561,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "pflege": return pflegeSeite(this, () => this._vPflege());
       case "kalender": return kalenderSeite(this, () => kalPageHTML(this));
       case "listen": return listenSeite(this, (oben) => lsPageHTML(this, oben));
-      case "musik": return musikSeite(this, () => msPageHTML(this));
+      case "musik": return musikSeite(this, () => msPageHTML(this, dsBtnHTML(this._hass, this._layout, true)));
       case "grundriss": return planPageHTML(this);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, () => this._vOverview());
       case "einstellungen": return this._vSettings();

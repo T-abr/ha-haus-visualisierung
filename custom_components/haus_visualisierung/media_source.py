@@ -1,6 +1,7 @@
-"""Medienquelle für die Hausfotos des Hausbaukastens (hausbau.py).
+"""Medienquelle für die Hausfotos des Hausbaukastens (hausbau.py) und die Durchsagen (durchsage.py).
 
-„AI Task“ nimmt Anhänge nur als Medienquelle an. Aufgelöst wird allein ``hausfoto/<name>``; im Medien-Browser erscheint die Quelle leer.
+„AI Task“ nimmt Anhänge nur als Medienquelle an, Lautsprecher bekommen so eine signierte Adresse. Aufgelöst werden allein
+``hausfoto/<name>`` und ``durchsage/<name>``; im Medien-Browser erscheint die Quelle leer.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from homeassistant.components.media_source import BrowseMediaSource, MediaSource
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .durchsage import MIME, URL as DURCHSAGE_URL, datei
 from .grundriss import CTYPE, NAME_RE
 from .hausbau import FOTO_URL, foto_dir
 
@@ -27,6 +29,10 @@ class HausfotoQuelle(MediaSource):
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         art, _, name = item.identifier.partition("/")
+        if art == "durchsage":
+            if (clip := datei(name)) is None:
+                raise Unresolvable("Durchsage nicht gefunden")
+            return PlayMedia(f"{DURCHSAGE_URL}/{name}", MIME[clip.suffix[1:]])
         path = foto_dir(self.hass) / name
         if art != "hausfoto" or not NAME_RE.match(name) or not await self.hass.async_add_executor_job(path.is_file):
             raise Unresolvable("Foto nicht gefunden")
