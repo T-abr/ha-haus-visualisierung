@@ -44,7 +44,8 @@ const DEFAULT_LAYOUT = {
   wecken: { rooms: {} },
   wallbox: { enabled: true, area: "", power: "", mode: "", soc: "", limit: "", energy: "", connected: "", charging: "", range: "", mode_names: {},
     plan: { week_on: false, pause: true, remind: true, remind_at: "20:00", done: true, week: Array.from({ length: 7 }, (_, d) => ({ on: d < 5, time: "07:00", soc: 80, kwh: 20 })),
-      cal: { on: false, cals: [], buffer: 10, min_km: 5, soc: 80, kwh: 20 } } },
+      cal: { on: false, cals: [], buffer: 10, min_km: 5, soc: 80, kwh: 20 },
+      heat: { on: true, temp: 3, lead: 20, cars: [{ name: "", entity: "" }, { name: "", entity: "" }] } } },
   /* Einrichtungsassistent: ohne Angabe vom Server gilt er als erledigt (kein Assistent, bevor das Layout geladen ist) */
   setup: { done: true },
   doorbell: { enabled: true, entity: "", camera: "", lock: "", timeout: 60, pulse: 2 },

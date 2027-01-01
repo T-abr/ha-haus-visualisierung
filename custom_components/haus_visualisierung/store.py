@@ -29,6 +29,7 @@ from .hauspaket import sanitize_hauspaket
 from .lueftung import KEYS as VENT_KEYS, MODES as VENT_MODES
 from .personen import PERSON_DEFAULT, TOPIC_IDS, WHERE
 from .scenes import sanitize_scenes
+from .startklar import DOMAINS as HEAT_DOMAINS
 
 _LIST_OF_STR = (
     "area_order",
@@ -426,6 +427,16 @@ def _wallbox(raw: dict) -> dict:
     cur["cals"] = list(dict.fromkeys(e for e in ids if e.startswith("calendar.")))
     for key, lo, hi in (("buffer", 0, 120), ("min_km", 0, 200), ("soc", 10, 100), ("kwh", 1, 200)):
         cur[key] = _int(cal.get(key), lo, hi, cur[key])
+    heat, cur = plan.get("heat") if isinstance(plan.get("heat"), dict) else {}, out["plan"]["heat"]
+    if isinstance(heat.get("on"), bool):
+        cur["on"] = heat["on"]
+    cur["temp"] = _int(heat.get("temp"), -20, 10, cur["temp"])
+    cur["lead"] = _int(heat.get("lead"), 5, 60, cur["lead"])
+    for car, slot in zip(heat.get("cars") if isinstance(heat.get("cars"), list) else [], cur["cars"]):
+        if isinstance(car, dict):
+            slot["name"] = car["name"].strip()[:40] if isinstance(car.get("name"), str) else ""
+            eid = _entity(car.get("entity"))
+            slot["entity"] = eid if eid.split(".", 1)[0] in HEAT_DOMAINS else ""
     names = raw.get("mode_names") if isinstance(raw.get("mode_names"), dict) else {}
     out["mode_names"] = {str(k)[:60]: v.strip()[:30] for k, v in list(names.items())[:20] if isinstance(v, str) and v.strip()}
     return out
