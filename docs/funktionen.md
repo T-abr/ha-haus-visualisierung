@@ -367,6 +367,12 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   erhöht). Eingekaufte Mahlzeiten sind markiert und kommen nicht noch einmal dazu. Das heutige Gericht steht auf der Übersicht und im
   Bildschirmschoner. Ändern darf jeder angemeldete Benutzer. Gerichte und Plan liegen in `.storage/haus_visualisierung.essen`, also in der Sicherung
   von Home Assistant, nicht in den Sicherungen der Einstellungen. Einstellungen → Alltag → Essensplan.
+  Die Karte „Neue Ideen“ (rechts neben dem Wochenplan, am Handy darunter) schlägt vier Hauptgerichte aus dem freien
+  [Koch-Wiki](https://www.kochwiki.org) vor, wahlweise nur schnelle (bis 30 Minuten), vegetarische oder für Kinder; „Andere zeigen“ blättert
+  weiter. Ein Tipp öffnet Zutaten für die eingestellte Personenzahl: „Für Freitag einplanen“ setzt das Gericht auf einen freien Tag der nächsten
+  sieben, „Nur merken“ legt es in die Sammlung, die Zubereitung steht auf der verlinkten Seite. Home Assistant fragt kochwiki.org nur ab, wenn jemand
+  den Essensplan öffnet, die Fotos lädt der Browser von dort; die Karte lässt sich in den Einstellungen ausschalten. Die Texte stehen unter CC BY-SA 3.0.
+  Chefkoch ist nur verlinkt, weil dessen AGB das automatische Auslesen untersagen; eigene Funde trägt man über „Neues Gericht“ mit Link ein.
 - **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
   und Fälligkeit auf der Seite „Pflege“ (oben Wartung, darunter alle Batterien nach Ladestand; die Zahl an der
   Navigation zählt fällige Aufgaben und kritische Batterien; alte Adressen `/wartung` und `/batterien` führen dorthin),

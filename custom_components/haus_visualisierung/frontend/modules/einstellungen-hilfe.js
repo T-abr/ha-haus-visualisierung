@@ -355,6 +355,7 @@ const HILFE = {
   "essen.enabled": "Wochenplan mit eigener Gerichte-Sammlung auf der Seite „Listen“.",
   "@Mahlzeiten": "Welche Mahlzeiten der Plan je Tag zeigt. Abgewählte bleiben gespeichert und erscheinen wieder, sobald sie gewählt sind.",
   "essen.persons": "So viele essen normalerweise mit; danach rechnen sich die Mengen für die Einkaufsliste. Je Mahlzeit lässt es sich im Plan ändern.",
+  "essen.ideas": "Vorschläge aus dem freien Koch-Wiki. Home Assistant fragt dafür kochwiki.org ab, sobald jemand den Essensplan öffnet; die Fotos lädt der Browser von dort. Persönliches wird nicht übertragen.",
   "essen.card": "Zeigt, was heute geplant ist; ohne Eintrag ausgeblendet.",
   "essen.saver": "Das heutige Gericht als Zeile im Bildschirmschoner.",
   "musik.enabled": "Mediaplayer (Sonos, Music Assistant, Fernseher …) mit Seite „Musik“, Mini-Player und Steuerung in den Räumen.",

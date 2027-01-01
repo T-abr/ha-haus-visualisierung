@@ -455,6 +455,14 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { layout, items: api.bkList() };
       }
       if (msg.type.endsWith("/standort")) { api.log.push(["ws", "standort", msg]); return { asked: ["Tobias"], skipped: [] }; }
+      // Neue Ideen (rezeptideen.py): zwölf erfundene Rezepte je Auswahl, „neu“ liefert andere; api.ideenFehler simuliert einen Ausfall
+      if (msg.type.endsWith("/rezeptideen")) {
+        api.log.push(["ws", "rezeptideen", msg]);
+        if (api.ideenFehler) throw { code: "unavailable", message: "Koch-Wiki nicht erreichbar" };
+        api.ideenRunde = (api.ideenRunde || 0) + (msg.neu ? 1 : 0);
+        return { items: Array.from({ length: 12 }, (_, i) => { const n = api.ideenRunde * 12 + i + 1, veg = msg.filter === "vegetarisch" || i % 3 === 1; return { name: `${veg ? "Gemüsepfanne" : "Nudelauflauf mit Hähnchen und Lauch"} ${n}`, url: `https://www.kochwiki.org/wiki/Gericht_${n}`, bild: "", portions: 2, min: 20 + i * 15, level: "leicht", veg, kids: false,
+          ings: ["250 g Nudeln", "1 Zwiebel", "2–3 EL Öl", "Salz <b>"] }; }) };
+      }
       // Essensplan (essen.py): Gerichte und Plan, jede Änderung geht ans Abo
       if (msg.type.endsWith("/essen")) {
         api.log.push(["ws", "essen", msg]);

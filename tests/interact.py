@@ -4265,6 +4265,47 @@ def essensplan():
       a.clientCb({ config: { id: a.clientId, name: 'x', role: null, cfg: { design: 'haus3d' } } }); }"""); warte(900)
     check("EP: 3D-Haus: Plan auf der Bühne, Gerichte darunter", ep.locator(f"{P} .dnessen .estag").count() == 7 and ep.locator(f"{P} .estag").count() == 7 and ep.locator(f"{P} .dzrest [data-u=esgerichte]").count() == 1
           and ep.locator(f"{P} .dnessen .dnseg button.an").inner_text() == "Essensplan")
+    # Neue Ideen aus dem Koch-Wiki (rezeptideen.js): rechts auf der Bühne
+    ideen = ep.locator(f"{P} [data-u=esideen]"); namen = lambda: ideen.locator(".ridee b").all_inner_texts()
+    rufe = lambda: [x[2] for x in ep.evaluate("window.__api.log") if x[1] == "rezeptideen"]
+    check("EP: Ideen rechts auf der Bühne, vier auf einmal", ideen.count() == 1 and ep.locator(f"{P} .dnessen .dnr [data-u=esideen]").count() == 1 and len(namen()) == 4)
+    ep.evaluate(f"{LP}._go('listen/essen')"); warte(400)
+    a, n = namen(), len(rufe())
+    andere = ideen.locator("[data-act=es-ri-andere]")
+    andere.click(); warte(200); b2 = namen(); andere.click(); warte(200); c = namen()
+    check("EP: „Andere zeigen“ blättert ohne neue Abfrage", len({*a, *b2, *c}) == 12 and len(rufe()) == n)
+    andere.click(); warte(300)
+    check("EP: danach neue Ideen", rufe()[-1]["neu"] is True and not {*namen()} & {*a, *b2, *c} and len(namen()) == 4)
+    ideen.locator("[data-k=vegetarisch]").click(); warte(300)
+    check("EP: Auswahl „Vegetarisch“", rufe()[-1]["filter"] == "vegetarisch" and ideen.locator("[aria-pressed=true]").inner_text() == "Vegetarisch" and all("Gemüsepfanne" in x for x in namen()))
+    name = namen()[0]
+    ideen.locator(".ridee").first.click(); warte()
+    zut = lambda: ep.locator(f"{P} .rizut div").all_inner_texts()
+    check("EP: Rezept mit Zutaten für vier Personen", [x.strip() for x in zut()] == ["500 g Nudeln", "2 Zwiebel", "6 EL Öl", "Salz <b>"])
+    akt("es-ri-pers", "[data-d='1']").click(); warte(100)
+    belegt = ep.evaluate("Object.values(window.__api.essen.plan).filter((t) => t.abend).length")
+    frei = akt("es-ri-tag", ":not([disabled])")
+    check("EP: geplante Tage gesperrt, erster freier gewählt", zut()[0].strip() == "625 g Nudeln" and akt("es-ri-tag").count() == 7 and akt("es-ri-tag", "[disabled]").count() >= 1 and frei.first.get_attribute("aria-pressed") == "true")
+    frei.nth(1).click(); tag = frei.nth(1).get_attribute("data-tag"); warte(100)
+    akt("es-ri-plan").click(); warte()
+    plan = ep.evaluate("(t) => { const E = window.__api.essen, e = E.plan[t].abend; return { ...e, g: E.dishes[e.dish] }; }", tag)
+    check("EP: eingeplant für fünf, mit Zutaten und Link gemerkt", ep.locator(f"{P} .esbg").count() == 0 and plan["persons"] == 5 and plan["g"]["name"] == name and plan["g"]["portions"] == 2
+          and plan["g"]["url"].startswith("https://www.kochwiki.org/") and plan["g"]["ings"][0] == {"n": "Nudeln", "q": 250, "u": "g"}
+          and ep.evaluate("Object.values(window.__api.essen.plan).filter((t) => t.abend).length") == belegt + 1)
+    check("EP: Gemerktes ist in der Karte gekennzeichnet", "schon in eurer Sammlung" in ideen.locator(".ridee").first.inner_text())
+    anzahl = lambda: ep.evaluate("Object.keys(window.__api.essen.dishes).length"); vorher = anzahl()
+    ideen.locator(".ridee").first.click(); warte()
+    check("EP: Gemerktes lässt sich nicht doppelt merken", akt("es-ri-merken").is_disabled())
+    akt("es-zu").click(); ideen.locator(".ridee").nth(1).click(); warte(); akt("es-ri-merken").click(); warte()
+    check("EP: „Nur merken“ legt das Gericht an, ohne zu planen", anzahl() == vorher + 1 and ep.evaluate("Object.values(window.__api.essen.plan).filter((t) => t.abend).length") == belegt + 1)
+    ep.evaluate("window.__api.ideenFehler = true"); ideen.locator("[data-k=kinder]").click(); warte(300)
+    check("EP: Koch-Wiki nicht erreichbar: Hinweis statt Ideen", "nicht erreichbar" in ideen.inner_text() and not namen())
+    ep.evaluate("window.__api.ideenFehler = false"); andere.click(); warte(300)
+    check("EP: erneut versuchen", len(namen()) == 4)
+    ep.set_viewport_size({"width": 390, "height": 844}); warte(450)
+    check("EP: Ideen am Handy unter dem Plan, kein Überstand", ep.evaluate(f"""(() => {{ const r = {LP}.shadowRoot, y = (s) => r.querySelector(s).getBoundingClientRect(), m = r.querySelector('.main');
+        return y('[data-u=esideen]').top >= y('[data-u=esplan]').bottom && m.scrollWidth <= m.clientWidth + 1 && [...r.querySelectorAll('.rifil button')].every((b) => b.getBoundingClientRect().right <= y('[data-u=esideen]').right); }})()"""))
+    ep.set_viewport_size({"width": 1440, "height": 1000}); warte(300)
     # Einstellungen: weitere Mahlzeit, ausschalten
     geh("einstellungen/essensplan"); auf(ep)
     sec = ep.locator(f"{P} .set[data-sec=essen]")
