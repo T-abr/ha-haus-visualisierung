@@ -1,7 +1,7 @@
 /* Haus Visualisierung – Energie-Seite: Fluss, Kennzahlen, Bilanz heute, Verlauf 24 h. */
 
 import { batteryIcon, dc, esc, icon, isOn, NF0, NF1, num, powerW, setHidden, setHtml, setIcon, setText, setWidth, UPD } from "./grundlagen.js";
-import { axisCut, axisKey, DAY_MS, finite, longEnsure, longSeries, rangeChips, rangeGet, RANGES, TREND_BUCKET, TREND_GAP, TREND_MS, trendAt, trendPath } from "./verlauf.js";
+import { axisCut, axisKey, DAY_MS, dayHours, finite, longEnsure, longSeries, rangeChips, rangeGet, RANGES, TREND_BUCKET, TREND_GAP, TREND_MS, trendAt, trendPath } from "./verlauf.js";
 import { trendEnsure, trendSeries } from "./klima.js";
 import { costToday, enPriceHTML, priceInfo, unitFactor, updateEnPrice } from "./strompreis.js";
 import { calcOwn, energyPvW, energySoc, headerOf } from "./solar.js";
@@ -449,7 +449,7 @@ function updateEnTrend(el, ctx) {
 
 /* Woche, Monat, Jahr: Energie je Tag (7 bzw. 30 Balken) oder je Monat (12 Balken) aus der Langzeitstatistik.
    Stundenmittel der Leistung in W ergeben direkt Wh; beim Jahr kommen PV, Haus und Speicher als Tagesmittel
-   (× 24 h), das Netz bleibt beim Stundenmittel, damit Bezug und Einspeisung nicht gegeneinander aufgehen.
+   (× Stunden des Tages, heute nur die bisher vollen), das Netz bleibt beim Stundenmittel, damit Bezug und Einspeisung nicht gegeneinander aufgehen.
    Verbrauch = Hausverbrauch, sonst PV + Netz − Speicher. */
 function enBuckets(days, now) {
   const out = [], d = new Date(now);
@@ -479,12 +479,11 @@ function enLongData(ctx, days) {
   const fill = (eid, period, fn) => {
     const pts = eid ? longSeries(h, eid, days, period, false) : null;
     if (!pts) return;
-    const hrs = period === "day" ? 24 : 1;
     let k = 0;
     for (const [t, v] of pts) {
       while (k < n && t >= B[k][1]) k++;
       if (k >= n) break;
-      if (t >= B[k][0]) fn(k, v * hrs);
+      if (t >= B[k][0]) fn(k, period === "day" ? v * dayHours(eid, days, t) : v);
     }
   };
   fill(c.pv, slow, (k, wh) => add(acc.pv, k, Math.max(0, wh)));

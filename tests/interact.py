@@ -4412,7 +4412,9 @@ def energie_zeitraum():
     q = stats()[n1:]
     check("EZ: Jahr – PV, Haus, Speicher als Tagesmittel, Netz stündlich (Bezug und Einspeisung getrennt)", len(q) == 2
           and sorted(x["period"] for x in q) == ["day", "hour"] and [x["ids"] for x in q if x["period"] == "hour"] == [["sensor.netz_leistung"]])
-    check("EZ: Jahr – 12 Monate, bester Monat", et.locator(".enbars rect.use").count() == 12 and "bester Monat" in et.locator(".enper").inner_text() and "Energie 12 Monate" in et.locator(".trt").text_content())
+    # in der ersten Stunde eines Monats gibt es für ihn noch keinen Wert (gestellte Zeiten: energie_jahreswechsel)
+    monate = pg.evaluate("(() => { const d = new Date(); return d.getDate() === 1 && d.getHours() === 0 ? 11 : 12; })()")
+    check("EZ: Jahr – 12 Monate, bester Monat", et.locator(".enbars rect.use").count() == monate and "bester Monat" in et.locator(".enper").inner_text() and "Energie 12 Monate" in et.locator(".trt").text_content())
     yl = pg.evaluate(f"(() => {{ const r = {R}.querySelector('.entrend .cty span:last-child').getBoundingClientRect(); return r.left - {R}.querySelector('.entrend').getBoundingClientRect().left; }})()")
     check("EZ: Jahr – Achsenbeschriftung bleibt in der Karte", yl >= 0)
     r0 = pg.evaluate(f"{PP}._stats.renders"); n2 = len(pg.evaluate("window.__api.log"))
@@ -4420,7 +4422,7 @@ def energie_zeitraum():
     check("EZ: neuer Wert – Legende live, ohne Abfrage und Neuaufbau", "4,1 kW" in et.locator(".ctl.pv").inner_text() and pg.evaluate(f"{PP}._stats.renders") == r0
           and not [x for x in pg.evaluate("window.__api.log")[n2:] if x[0] == "ws"])
     pg.goto(dense + "?view=energie"); pg.wait_for_timeout(800)
-    check("EZ: Wahl gemerkt", "Energie 12 Monate" in et.locator(".trt").text_content() and et.locator(".enbars rect.use").count() == 12)
+    check("EZ: Wahl gemerkt", "Energie 12 Monate" in et.locator(".trt").text_content() and et.locator(".enbars rect.use").count() == monate)
     et.locator('[data-act=range][data-r="1"]').click(); pg.wait_for_timeout(400)
     dd = pg.evaluate(f"[...{R}.querySelectorAll('.entrend .enp, .entrend .ena')].map(p => (p.getAttribute('d') || '').length)")
     check("EZ: zurück auf 24 h – Linien, keine Balken, Uhrzeiten", "Leistung 24 h" in et.locator(".trt").text_content() and all(n > 200 for n in dd)
@@ -4738,7 +4740,11 @@ def gute_nacht_check():
 @gruppe("rueckblick")
 def rueckblick():
     # ---------- Rückblick: Monat gegen Vormonat und Vorjahr, Rekorde (Energie-Seite) ----------
-    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # gestelltes Datum: am 1. Januar gibt es noch keine Rekorde, am Monatsersten vor Sonnenaufgang keine PV zum Vergleichen
+    from datetime import datetime
+    mitte = datetime(2026, 12, 15, 12, 30)
+    pg = b.new_page(viewport={"width": 1440, "height": 1000}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.clock.set_fixed_time(mitte)
     pg.goto(dense + "?view=energie"); pg.wait_for_timeout(900)
     rb = pg.locator(f"{P} .rback")
     stats = lambda: [x[2] for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "statistics" and "sensor.aussen_temperatur" in x[2]["ids"]]
@@ -4791,12 +4797,35 @@ def rueckblick():
     check("RB: ohne Preissensor – Kosten mit festem Preis", "festem Preis 30,0 ct/kWh" in rb.locator(".rbnote").inner_text() and abs(F["cost"] - F["imp"] / 1000 * 0.3) < 0.01)
     pg.goto(dense + "?view=energie&norec"); pg.wait_for_timeout(700)
     check("RB: ohne Recorder – Hinweis statt Tabelle", "Keine Langzeitstatistik" in rb.locator(".rbmsg").inner_text() and rb.locator(".rbr").count() == 0 and not rb.locator(".rbrecw").is_visible())
-    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(900); reiter(mp, "rueck")
+    mp = b.new_page(viewport={"width": 390, "height": 900}); mp.clock.set_fixed_time(mitte); mp.goto(dense + "?view=energie"); mp.wait_for_timeout(900); reiter(mp, "rueck")
     geo = mp.evaluate(f"""(() => {{ const R = document.querySelector('{P}').shadowRoot; const m = R.querySelector('.main'), c = R.querySelector('.rback').getBoundingClientRect();
       const cells = [...R.querySelectorAll('.rback .rbc b, .rback .rbc em')].filter(e => e.scrollWidth > e.clientWidth + 1).length;
       return [m.scrollWidth - m.clientWidth, c.right <= 390, cells, R.querySelectorAll('.rback .rbr[data-k]').length]; }})()""")
     check("RB: Handy 390 px – Tabelle ohne seitliches Scrollen und ohne abgeschnittene Werte", geo[0] <= 0 and geo[1] and geo[2] == 0 and geo[3] == 10)
-    mp.close()
+    mp.close(); pg.close()
+
+
+@gruppe("energie")
+def energie_jahreswechsel():
+    from datetime import datetime
+    # ---------- Energie-Seite, Jahr: laufender Tag nur mit seinen vollen Stunden, auch am Monats- und Jahresanfang ----------
+    for jetzt, monate, stunden in ((datetime(2027, 1, 1, 0, 30), 11, 0), (datetime(2027, 1, 1, 8, 30), 12, 8), (datetime(2027, 1, 15, 12, 30), 12, 14 * 24 + 12)):
+        name = jetzt.strftime("%d.%m. %H:%M")
+        dp = b.new_page(viewport={"width": 1440, "height": 1000})
+        dp.clock.set_fixed_time(jetzt)
+        dp.goto(dense + "?view=energie"); dp.wait_for_timeout(600)
+        et = dp.locator(f"{P} .entrend")
+        et.locator('[data-act=range][data-r="365"]').click(); dp.wait_for_timeout(400)
+        check(f"EZ: Jahr am {name} – {monate} Monate mit Balken, letzter Platz Januar", et.locator(".enbars rect.use").count() == monate
+              and et.locator(".trx span").last.inner_text() == "Jan" and "bester Monat" in et.locator(".enper").inner_text())
+        # Verbrauch im Januar = Summe der vollen Stunden (Testverlauf des Sensors), nicht Tagesmittel × 24
+        ist, soll = dp.evaluate(f"""(n) => {{ const D = {R}.querySelector('.entrend')._en.D, a = new Date(2027, 0, 1).getTime(), e = {PP}._model.energy.house;
+          const st = parseFloat({PP}._hass.states[e].state); const tage = {{}};
+          for (let i = 0; i < n; i++) {{ const d = Math.floor(i / 24); tage[d] = (tage[d] || 0) + window.__api.curve(e, st, a + (i + 0.5) * 3600000); }}
+          const s = Object.values(tage).reduce((x, v) => x + Math.max(0, v), 0); // je Tag nie negativ, wie in der Anzeige
+          return [Number.isFinite(D.use[11]) ? D.use[11] : 0, s]; }}""", stunden)
+        check(f"EZ: Jahr am {name} – Verbrauch im Januar aus {stunden} vollen Stunden", abs(ist - soll) < 1 and (soll > 0) == (stunden > 0))
+        dp.close()
 
 
 @gruppe("rueckblick")
@@ -4821,12 +4850,23 @@ def rueckblick_datum():
               and all(z in alle for z in (["2026-11-01 00", "2026-12-01 00"], ["2026-10-01 00", "2026-11-01 00"], ["2025-11-01 00", "2025-12-01 00"]))
               and rb.locator('.rbr[data-k="pv"] .rbc b').count() == 3 and "gleich lange" not in rb.locator(".rbnote").inner_text())
         dp.close()
+    # 1. Januar morgens: noch keine Rekorde des neuen Jahres, ohne Sonne kein Vergleich in Prozent
+    dp = b.new_page(viewport={"width": 1440, "height": 1000})
+    dp.clock.set_fixed_time(datetime(2027, 1, 1, 5, 30))
+    dp.goto(dense + "?view=energie"); dp.wait_for_timeout(900)
+    rb = dp.locator(f"{P} .rback")
+    check("RB: 1.1. morgens – Januar mit Vormonat, keine Rekorde, kein Prozentwert ohne PV", rb.locator(".rbm").inner_text() == "Januar 2027" and rb.locator(".rbr[data-k]").count() > 5
+          and not rb.locator(".rbrecw").is_visible() and "%" not in rb.locator('.rbr[data-k="pv"]').inner_text())
+    dp.close()
 
 
 @gruppe("rueckblick")
 def rueckblick_wasser():
     # ---------- Rückblick: Wasser, Gas, Gas je Heizgradtag und Kosten zu festen Preisen ----------
-    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # gestelltes Datum: am Monatsersten früh ist der Verbrauch für einen Vergleich in Prozent noch zu klein
+    from datetime import datetime
+    pg = b.new_page(viewport={"width": 1440, "height": 1000}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.clock.set_fixed_time(datetime(2026, 12, 15, 12, 30))
     pg.goto(dense + "?view=energie&wasser"); pg.wait_for_timeout(900)
     rb = pg.locator(f"{P} .rback")
     # die Karte „Wasser & Gas“ fragt dieselben Zähler ab; die des Rückblicks beginnen am Monatsersten um 0 Uhr,
@@ -4853,6 +4893,7 @@ def rueckblick_wasser():
           and cls in ("good", "bad", ""))
     pg.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, water: {{ ...p._layout.water, enabled: false }} }}; p._dirty = true; p._flush(); }})()"); pg.wait_for_timeout(500)
     check("RBW: Wasser & Gas ausgeschaltet – keine Zeilen", rb.locator('.rbr[data-k="water"], .rbr[data-k="gas"]').count() == 0)
+    pg.close()
 
 
 @gruppe("wartung")

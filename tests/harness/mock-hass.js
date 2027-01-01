@@ -575,14 +575,26 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
           }
           return out;
         }
-        const step = { hour: 3600000, day: 86400000 }[msg.period] || 300000;
-        const season = (e, t) => (step > 300000 && /pv_power/.test(e) ? 0.55 + 0.45 * Math.cos((new Date(t).getMonth() - 5.5) / 12 * 2 * Math.PI) : 1);
+        const step = { hour: 3600000 }[msg.period] || 300000;
+        const season = (e, t) => (msg.period !== "5minute" && /pv_power/.test(e) ? 0.55 + 0.45 * Math.cos((new Date(t).getMonth() - 5.5) / 12 * 2 * Math.PI) : 1);
         for (const e of msg.statistic_ids) {
           const st = hass.states[e];
           if (!st || !st.attributes.state_class) continue;
           const base = parseFloat(st.state);
           out[e] = [];
-          const nS = step === 86400000 ? 24 : step === 3600000 ? 4 : 1;
+          if (msg.period === "day") {
+            // Tagesmittel wie in Home Assistant: Tage in Ortszeit, der laufende Tag als Mittel seiner bisher vollen Stunden
+            const t1 = Math.min(Date.now(), msg.end_time ? Date.parse(msg.end_time) : Infinity);
+            for (let d = new Date(t0); d.getTime() < t1;) {
+              const n = new Date(d); n.setHours(0, 0, 0, 0); n.setDate(n.getDate() + 1);
+              const a = d.getTime(), hrs = Math.floor((Math.min(n.getTime(), t1) - a) / 3600000);
+              let sum = 0; for (let i = 0; i < hrs; i++) sum += api.curve(e, base, a + (i + 0.5) * 3600000);
+              if (hrs) out[e].push({ start: a, end: n.getTime(), mean: (sum / hrs) * season(e, a) });
+              d = n;
+            }
+            continue;
+          }
+          const nS = step === 3600000 ? 4 : 1;
           for (let t = Math.ceil(t0 / step) * step; t < Date.now() - step; t += step) {
             let sum = 0; for (let i = 0; i < nS; i++) sum += api.curve(e, base, t + (i + 0.5) * step / nS);
             out[e].push({ start: t, end: t + step, mean: (sum / nS) * season(e, t) });
