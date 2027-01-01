@@ -981,6 +981,35 @@ def handy_fokus():
         ctx.close()
 
 @gruppe("navigation")
+def navigation_beim_start():
+    # ---------- Start: Daten kommen einzeln an, ein Neuaufbau darf keinen Tipp verschlucken ----------
+    ctx = b.new_context(viewport={"width": 1180, "height": 820}, has_touch=True)
+    sp = ctx.new_page(); sp.on("pageerror", lambda e: errs.append(str(e)))
+    sp.goto(dense); sp.wait_for_function("window.__panel && window.__panel._model && !window.__panel._start"); sp.wait_for_timeout(300)
+    check("NS: Startdaten ergeben zusammen höchstens einen zweiten Aufbau", sp.evaluate(f"{PP}._stats.renders") <= 2)
+    k = sp.locator(f"{P} .rail .nav[data-to=licht]").bounding_box(); x, y = k["x"] + k["width"] / 2, k["y"] + k["height"] / 2
+    neu = f"{PP}._dirty = true; {PP}._schedule()"
+    sp.mouse.move(x, y); sp.mouse.down(); n = sp.evaluate(f"{PP}._stats.renders"); sp.evaluate(neu); sp.wait_for_timeout(150)
+    check("NS: Neuaufbau wartet, solange der Finger aufliegt", sp.evaluate(f"{PP}._stats.renders") == n)
+    sp.mouse.up(); sp.wait_for_timeout(300)
+    check("NS: Tipp während eines Neuaufbaus öffnet die Seite", sp.evaluate("location.pathname").endswith("/licht") and sp.evaluate(f"{PP}._stats.renders") > n)
+    sp.mouse.move(600, 5); sp.mouse.down(); n = sp.evaluate(f"{PP}._stats.renders"); sp.evaluate(neu); sp.wait_for_timeout(1900)
+    check("NS: nach 1,5 s wird trotz aufliegendem Finger neu aufgebaut", sp.evaluate(f"{PP}._stats.renders") > n)
+    sp.mouse.up()
+    # Startdaten fehlen noch: Antippen baut sofort auf, alles andere wartet
+    sp.evaluate(f"{PP}._startWarten()"); n = sp.evaluate(f"{PP}._stats.renders"); sp.evaluate(neu); sp.wait_for_timeout(150)
+    wartet = sp.evaluate(f"{PP}._stats.renders") == n
+    sp.locator(f"{P} .rail .nav[data-to=klima]").click(); sp.wait_for_timeout(250)
+    check("NS: beim Start wartet der Neuaufbau auf die Daten, ein Seitenwechsel nicht", wartet and sp.evaluate(f"{PP}._start !== null && {PP}._lastView").startswith("klima/"))
+    n = sp.evaluate(f"{PP}._stats.renders"); sp.evaluate(neu); sp.wait_for_timeout(2700)
+    check("NS: ohne Antwort geht es nach 2,5 s weiter", sp.evaluate(f"{PP}._start === null") and sp.evaluate(f"{PP}._stats.renders") > n)
+    # Blatt „Mehr“ bleibt bei einem Neuaufbau offen
+    sp.set_viewport_size({"width": 390, "height": 844}); sp.wait_for_timeout(400)
+    sp.locator(f"{P} .nmehr").click(); sp.evaluate(neu); sp.wait_for_timeout(300)
+    check("NS: Blatt „Mehr“ bleibt beim Neuaufbau offen", "open" in (sp.locator(f"{P} .msheet").get_attribute("class") or ""))
+    ctx.close()
+
+@gruppe("navigation")
 def handy_navigation():
     # ---------- Handy: feste Seiten unten, übrige im Blatt „Mehr“; Anzahl 4–8 und Seiten einstellbar ----------
     ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)

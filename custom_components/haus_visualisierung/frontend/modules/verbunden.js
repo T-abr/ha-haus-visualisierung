@@ -46,9 +46,9 @@ function clientSubscribe(p) {
   const local = { wall: p._wallIsOn(), echo: p._echoIsOn(), std: deviceDefaultIsMe(p) };
   return h.connection.subscribeMessage((msg) => {
     if (msg.reload) { location.reload(); return; }
-    if (msg.config) applyClient(p, msg.config);
+    if (msg.config) { applyClient(p, msg.config); p._startDa("geraet"); }
   }, { type: `${DOMAIN}/client_subscribe`, client: clientId(), ua: clientUA().slice(0, 500), local })
-    .catch((err) => console.warn("Haus Visualisierung: Anmeldung des Geräts fehlgeschlagen", err));
+    .catch((err) => { console.warn("Haus Visualisierung: Anmeldung des Geräts fehlgeschlagen", err); p._startDa("geraet"); });
 }
 
 /** Vorgaben übernehmen: Rolle schaltet Wandpanel/Echo, std das Standard-Dashboard dieses Browsers. */
