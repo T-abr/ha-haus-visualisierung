@@ -7385,10 +7385,12 @@ def hausbau_bilder():
           and sorted(r["raum"] for r in h["aussen"]["wand"]["rollos"]) == ["flur", "wohnzimmer"])
     check("Bilder: Fenster mit hoher Brüstung gehört zu seinem Raum", {x.get("raum") for x in h["aussen"]["sicherheit"]["punkte"] if x["art"] == "fenster"} == {"wohnzimmer", "flur"})
     hell = "(() => { const c = window.__panel.shadowRoot.querySelector('.hbrc'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / d.length * 4 / 3; })()"
-    tag = pg.evaluate(hell); knopf("elage", "schnee"); pg.wait_for_timeout(300); schnee = pg.evaluate(hell); knopf("elage", "regen"); pg.wait_for_timeout(300); regen = pg.evaluate(hell); knopf("etonnen"); pg.wait_for_timeout(300)
+    # Bilder werden nebenher entpackt: erst messen, wenn die gewählte Ansicht wirklich gezeichnet ist
+    gemalt = lambda: (pg.wait_for_timeout(300), pg.wait_for_function("(() => { const B = window.__panel._hb.B, c = window.__panel.shadowRoot.querySelector('.hbrc'); return B.nr && c._nr === B.nr; })()"))
+    gemalt(); tag = pg.evaluate(hell); knopf("elage", "schnee"); gemalt(); schnee = pg.evaluate(hell); knopf("elage", "regen"); gemalt(); regen = pg.evaluate(hell); knopf("etonnen"); gemalt()
     check(f"Bilder: Ergebnis mit Wetter und Tonnen ansehen, Schnee heller als Regen ({schnee:.0f}, {regen:.0f})", schnee > regen * 1.2 and pg.evaluate(hell) != regen)
-    knopf("elage", ""); knopf("ezeit", "nacht"); pg.wait_for_timeout(300); nacht = pg.evaluate(hell); knopf("sicht", "e:eg"); pg.wait_for_timeout(300)
-    check("Bilder: Etagen ohne Morgen und Wetter", pg.locator(f"{E} [data-hbk=elage]").count() == 0 and pg.locator(f"{E} [data-hbk=ezeit]").count() == 3); innen = pg.evaluate(hell); knopf("ezeit", "abend"); pg.wait_for_timeout(300)
+    knopf("elage", ""); knopf("ezeit", "nacht"); gemalt(); nacht = pg.evaluate(hell); knopf("sicht", "e:eg"); gemalt()
+    check("Bilder: Etagen ohne Morgen und Wetter", pg.locator(f"{E} [data-hbk=elage]").count() == 0 and pg.locator(f"{E} [data-hbk=ezeit]").count() == 3); innen = pg.evaluate(hell); knopf("ezeit", "abend"); gemalt()
     check(f"Bilder: Ergebnis ansehen, Tag heller als Nacht, abends brennt Licht ({tag:.0f}, {nacht:.0f}; {innen:.0f}, {pg.evaluate(hell):.0f})", tag > nacht * 1.5 and pg.evaluate(hell) > innen * 1.5)
     check("Bilder: Rechnen allein ändert den Entwurf nicht", "dirty" not in (pg.locator(f"{P} .savebar").get_attribute("class") or ""))
     knopf("nimm"); pg.wait_for_timeout(400); D = lambda k: pg.evaluate(f"{PP}._draft.{k}")

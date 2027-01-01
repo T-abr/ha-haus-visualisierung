@@ -130,6 +130,7 @@ async function zeigeErgebnis(B, c) {
   const g = c.getContext("2d"), k = E[0][1].width / v.w;
   c.width = E[0][1].width; c.height = E[0][1].height;
   for (const [o, i, art] of E) { g.globalCompositeOperation = art || "source-over"; if (o) g.drawImage(i, o.x * k, o.y * k, o.w * k, o.h * k); else g.drawImage(i, 0, 0); i.close(); }
+  c._nr = nr;  // fertig gezeichnet (darauf warten die Bedienprüfungen)
 }
 
 /** Rechnen starten bzw. fortsetzen. Die Vorschau gibt ihren Grafikspeicher so lange frei. */
