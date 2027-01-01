@@ -145,6 +145,11 @@ async def test_hochladen_und_ausliefern(hass: HomeAssistant, hass_client, hass_c
     assert await (await client.get(f"{basis}/{res['id']}")).json() == res["haus"]
     bild = await client.get(f"{basis}/{res['id']}/eg.png")
     assert bild.status == 200 and await bild.read() == _bild("eg.png") and bild.headers["Cache-Control"].startswith("private")
+    # mit einer älteren Version hochgeladen, die nicht alle Bilder kannte: ohne sie weiter, mit Hinweis; erneutes Hochladen ergänzt sie
+    (ordner / "eg-tag.png").unlink()
+    haus = await (await client.get(f"{basis}/{res['id']}")).json()
+    assert haus["fehlt"] == 1 and haus["etagen"][0]["bilder"] == {"abend": "eg.png"} and haus["aussen"] == res["haus"]["aussen"]
+    assert (await client.post(up, data=_zip())).status == 200 and await (await client.get(f"{basis}/{res['id']}")).json() == res["haus"]
     # ohne Anmeldung nichts
     assert (await fremd.get(f"{basis}/{res['id']}")).status == 401 and (await fremd.get(f"{basis}/{res['id']}/eg.png")).status == 401
     assert (await fremd.post(up, data=_zip())).status == 401

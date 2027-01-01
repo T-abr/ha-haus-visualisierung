@@ -319,6 +319,17 @@ function longSeries(h, eid, days, period = RANGES[days].period, live = true) {
   return pts;
 }
 
+/** Stunden hinter einem Tagesmittel: beim Tag des Abrufs nur die bis dahin vollen Stunden (Home Assistant mittelt den
+    laufenden Tag schon mit), sonst der ganze Tag, bei der Zeitumstellung 23 oder 25. t = Zeitpunkt in der Tagesmitte. */
+function dayHours(eid, days, t) {
+  const rec = LONG.get(longKey("day", days, eid)), a = new Date(t); a.setHours(0, 0, 0, 0);
+  const b = new Date(a); b.setDate(a.getDate() + 1);
+  const at = rec ? rec.at : Date.now();
+  if (at >= b.getTime()) return Math.round((b - a) / 3600000);
+  // die Statistik einer Stunde schreibt Home Assistant erst einige Sekunden nach der vollen Stunde
+  return Math.max(1, Math.floor((at - 15000 - a) / 3600000));
+}
+
 const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 const dm = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
@@ -369,4 +380,4 @@ function rangeAxis(el, start, now, days, x, H = 100) {
   trx.innerHTML = lab.join("") + `<span class="now">jetzt</span>`;
 }
 
-export { axisCut, DAY_MS, longEnsure, longSeries, rangeAxis, rangeChips, rangeClock, rangeGap, rangeGet, RANGES, rangeSet, rangeTicks, axisKey, finite, TREND, TREND_BUCKET, TREND_GAP, TREND_MS, TREND_TTL, trendAt, trendCardHTML, trendFetch, trendHover, trendPath, trendPush, trendScale, tsMs, updateTrend };
+export { axisCut, DAY_MS, dayHours, longEnsure, longSeries, rangeAxis, rangeChips, rangeClock, rangeGap, rangeGet, RANGES, rangeSet, rangeTicks, axisKey, finite, TREND, TREND_BUCKET, TREND_GAP, TREND_MS, TREND_TTL, trendAt, trendCardHTML, trendFetch, trendHover, trendPath, trendPush, trendScale, tsMs, updateTrend };

@@ -54,4 +54,5 @@ def start(frontend=None):
 def launch(p):
     """Chromium starten: $CHROME, sonst /usr/bin/google-chrome, sonst das Chromium von Playwright."""
     exe = os.environ.get("CHROME") or ("/usr/bin/google-chrome" if Path("/usr/bin/google-chrome").exists() else None)
-    return p.chromium.launch(executable_path=exe, args=["--no-sandbox", "--enable-unsafe-swiftshader"])  # WebGL ohne Grafikkarte (Hausbaukasten)
+    return p.chromium.launch(executable_path=exe, args=["--no-sandbox", "--enable-unsafe-swiftshader",  # WebGL ohne Grafikkarte (Hausbaukasten)
+                                                         "--use-fake-device-for-media-stream"])  # Testsignal als Mikrofon (Durchsage)

@@ -10,6 +10,7 @@ evcc regelt das Laden selbst (Überschuss, günstige Stunden, Abfahrt). Hier wir
   eingetragener Plan. In evcc angelegte Pläne bleiben unberührt, solange hier nichts geplant ist.
 - Hausakku schonen: nur der Schalter „Entladesperre“ von evcc; gesperrt wird dort (beim schnellen und geplanten Laden).
 - Kosten und Sonnenanteil je Monat aus den Ladevorgängen von evcc (ladebilanz.py).
+- Bei Frost vor der Abfahrt vorheizen oder erinnern (startklar.py).
 - Warnregel „wallbox“ (alerts.py): nicht angesteckt, Ziel nicht zu schaffen, fertig geladen.
 
 Die Entitäten kommen vom Gerät des Ladepunkts über den ``translation_key`` (unabhängig von Sprache und Entitäts-ID).
@@ -33,6 +34,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .fahrten import Fahrten
 from .ladebilanz import bilanz
+from .startklar import Startklar
 from .takt import takt
 
 if TYPE_CHECKING:
@@ -106,6 +108,7 @@ class Ladeplan:
         self.mehr: dict[str, str] = {}        # weitere Werte (MEHR)
         self.akku: dict[str, str] = {}        # Hausakku in evcc (AKKU)
         self.fahrten = Fahrten(hass, monitor, self._on_trips)
+        self.startklar = Startklar(self)
         self.entry_id = ""                    # Config-Entry von evcc (bei mehreren Instanzen nötig)
         self.lp: int | None = None            # Nummer des Ladepunkts (nur für Pläne in kWh)
         self.manual: dict | None = None       # einmalige Fahrt {at, soc, kwh}
@@ -129,10 +132,12 @@ class Ladeplan:
         self.manual, self.skip, self.applied = d.get("manual"), d.get("skip") or 0, d.get("applied")
         self.charged, self.done = bool(d.get("charged")), d.get("done")
         self.fahrten.load(d)
+        self.startklar.load(d)
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"manual": self.manual, "skip": self.skip, "applied": self.applied,
-                                              "charged": self.charged, "done": self.done, **self.fahrten.data()}, 5)
+                                              "charged": self.charged, "done": self.done,
+                                              "startklar": self.startklar.cur, **self.fahrten.data()}, 5)
 
     @callback
     def async_start(self) -> None:
@@ -284,6 +289,8 @@ class Ladeplan:
         if self.ready and self.hass.is_running:
             self._follow(now)
             self._sync(now)
+        if self.hass.is_running:
+            self.startklar.step(now)
         self._show()
 
     def _follow(self, now: float) -> None:
@@ -404,11 +411,16 @@ class Ladeplan:
 
     # ---------- Bedienung (Befehl „wallbox“) ----------
     @callback
-    def command(self, action: str, at: str | None, soc: int | None, kwh: int | None) -> dict:
-        """„set“ = einmalige Fahrt (``at`` in Ortszeit), „clear“ = nächste Fahrt löschen bzw. auslassen. {ok, text?}."""
+    def command(self, action: str, at: str | None, soc: int | None, kwh: int | None, car: int | None = None) -> dict:
+        """„set“ = einmalige Fahrt (``at`` in Ortszeit), „clear“ = nächste Fahrt löschen bzw. auslassen, „heat“ = vorheizen. {ok, text?}."""
         now = time.time()
         if not self.ids:
             return {"ok": False, "text": "Keine Wallbox von evcc gefunden"}
+        if action == "heat":
+            res = self.startklar.heat(car)
+            self._show()
+            self.monitor._schedule()  # noqa: SLF001
+            return res
         if action == "clear":
             des = self.desired(now)
             if des and des["src"] == "einmal":
@@ -443,6 +455,7 @@ class Ladeplan:
 
     def alerts(self, now: float) -> Iterable[tuple[str, str, str, str, str]]:
         """(Schlüssel, Stufe, Titel, Text, Symbol)"""
+        yield from self.startklar.alerts(now)
         if not self.ready:
             return
         name = self._vehicle()[1] or "Auto"
@@ -519,7 +532,7 @@ class Ladeplan:
             # nur in evcc geplant (dort angelegt): anzeigen, aber nicht anfassen
             "evcc": {"at": ext, "soc": _num(self._st("plan_soc")) or None} if ext and ext > now and not des else None,
             "start": rough(_ts(self._st("start"))), "end": rough(_ts(self._st("end"))),
-            "off": _val(self._st("mode")) == "off", "akku": self._battery(),
+            "off": _val(self._st("mode")) == "off", "akku": self._battery(), "frost": self.startklar.snapshot(),
             "unknown": self.fahrten.unknown(now),  # Termin ohne Fahrzeit
         }
 

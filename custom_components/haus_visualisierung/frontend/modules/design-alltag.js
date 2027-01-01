@@ -14,6 +14,7 @@ import { raumBereich } from "./hauspaket.js";
 import { addDays, colorOf, hm, kalCals, kalLeeren, kalRange, kalState, lastDay, monday, onDay, rangeEvents, wholeDay, ymd } from "./kalender.js";
 import { esPlanHTML, esSeg } from "./essen.js";
 import { addHTML, doneOf, dueText, lsItems, lsLists, NOTE, openOf } from "./listen.js";
+import { dsOn } from "./durchsage.js";
 import { msMusic, msPlayers, partnersOf, stageHTML, stageOf } from "./musik.js";
 import { aussenWahl } from "./design.js";
 import { defCss, useCss } from "./stile.js";
@@ -30,7 +31,7 @@ const STIL = defCss("design-alltag", `
 @keyframes dnwelle{from{transform:translate(-50%,-50%) scale(.3);opacity:.9}to{transform:translate(-50%,-50%) scale(1);opacity:0}}.dnringe.aus .dnring{display:none}
 @media (prefers-reduced-motion:reduce){.dnring{animation:none;opacity:.5;transform:translate(-50%,-50%) scale(.75)}}
 .dnmit{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}.dnmit button{display:flex;align-items:center;gap:10px;min-height:58px;padding:8px 14px;border-radius:20px;background:var(--hv-surface-2);text-align:left;line-height:1.25;min-width:0}.dnmit button.an{background:#fff;color:#15162A}.dnmit span{min-width:0}.dnmit b,.dnmit small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dnmit b{font-size:16px;font-weight:600}.dnmit small{font-size:14px;opacity:.85}
-.app .dnh .dnfav{padding:18px 20px;background:rgba(20,21,38,.52)}.dnfav :is(.mstgt,.mstabs){margin-top:10px}.dnmusik~.dzrest .msfav,.app:not(.narrow) .dnmusik~.dzrest .ptitle [data-act=ms-pause-all]{display:none}.dnfav .msfavs{display:flex;gap:8px;margin-top:12px;overflow:auto hidden;scrollbar-width:none}
+.app .dnh .dnfav{padding:18px 20px;background:rgba(20,21,38,.52)}.dnfav :is(.mstgt,.mstabs){margin-top:10px}.dnmusik~.dzrest .msfav,.app:not(.narrow) .dnmusik~.dzrest .ptitle :is([data-act=ms-pause-all],[data-act=ds-open]){display:none}.dnfav .msfavs{display:flex;gap:8px;margin-top:12px;overflow:auto hidden;scrollbar-width:none}
 .app .dnh .dnfav .msfb{flex:none;display:flex;flex-direction:row;align-items:center;gap:9px;width:auto;max-width:210px;height:52px;padding:0 14px 0 6px;border-radius:17px;background:var(--hv-surface-2);font-size:14px;font-weight:600}.app .dnh .dnfav .msfb .fc{width:40px;height:40px;flex:none;border-radius:12px;aspect-ratio:auto}.dnfav .msfb .fc ha-icon{--mdc-icon-size:20px}.dnfav .msfb .pl,.dnfav .msfb small{display:none}.dnfav .msfb .fn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app:not(.narrow) .dnmusik .dnr{justify-content:flex-end;top:auto;max-height:calc(100% - 122px);overflow:visible}.app:not(.narrow) .dnmusik .dnl{bottom:22px}.app:not(.narrow) .dnmusik.viele .dnl{bottom:100px}
 .app:is(.narrow,.f-hoch) .dnh .msstage.glass{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;padding:16px}.app:is(.narrow,.f-hoch) .dnh .msstage>.mscov{width:84px;height:84px;border-radius:18px;aspect-ratio:1}.app:is(.narrow,.f-hoch) .dnh .msstage .msfoot{grid-column:1/-1}.app.narrow .dnh .msstage .mstitle{font-size:21px}
@@ -75,7 +76,7 @@ function musik3d(p, haus) {
   const unten = LS.reduce((m, x) => (x.y > m.y ? x : m));
   const mit = '<section class="glass dzk dnmitk" data-u="dnmit" data-neu="musik" hidden><h2>Hier mitspielen</h2><div class="dnmit"></div></section>';
   return rahmenHTML(p, { cls: "dnmusik", fok: b.fok, hoehe: 310, breite: [330, 560],
-    kopf: kopfHTML(p, "Musik", '<div data-u="dnmuk" data-neu="musik"></div>', (tv.length ? `<button class="dnb" data-u="dntv" data-neu="musik" data-act="dz-runter">${icon("mdi:television")}<span></span></button>` : "") + `<button class="dnb" data-act="ms-pause-all">${icon("mdi:pause")}<span>Alle pausieren</span></button>`),
+    kopf: kopfHTML(p, "Musik", '<div data-u="dnmuk" data-neu="musik"></div>', (tv.length ? `<button class="dnb" data-u="dntv" data-neu="musik" data-act="dz-runter">${icon("mdi:television")}<span></span></button>` : "") + `${dsOn(h, L) ? `<button class="dnb" data-act="ds-open">${icon("mdi:bullhorn-outline")}<span>Durchsage</span></button>` : ""}<button class="dnb" data-act="ms-pause-all">${icon("mdi:pause")}<span>Alle pausieren</span></button>`),
     bild: buehneHTML(p, b.key, { schilder: true, raum: () => "", unter: ringe, dazu: schildHTML(unten, b.a, { u: "dnmup", ic: "mdi:speaker", f: "#C9B8FF", daten: 'data-neu="musik"' }) }),
     links: stageHTML(),
     rechts: `${eng ? mit : ""}<section class="glass dzk dnfav" data-u="msfavs"><div class="dnkh"><h2>Favoriten</h2><button class="dnb rund" data-act="ms-reload" title="Favoriten neu laden" aria-label="Favoriten neu laden">${icon("mdi:refresh")}</button></div><div class="mstabs" hidden></div><div class="mstgt"></div><div class="msfavs"></div></section>${eng ? "" : mit}` });

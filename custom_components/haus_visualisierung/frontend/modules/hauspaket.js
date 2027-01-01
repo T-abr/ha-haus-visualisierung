@@ -169,7 +169,7 @@ function hauspaketHTML(p, D) {
   if (id && !haus) stand = paketDa(D) ? "Lädt …" : "Paket fehlt auf dem Server, bitte erneut hochladen";
   if (haus) {
     const n = haus.etagen.reduce((s, e) => s + e.raeume.length, 0), da = haus.etagen.flatMap((e) => e.raeume).filter((r) => Z[r.id]).length;
-    stand = `${haus.name}${haus.stand ? ` · Stand ${haus.stand}` : ""} · ${haus.etagen.length} ${haus.etagen.length === 1 ? "Etage" : "Etagen"} · ${da} von ${n} Räumen zugeordnet`;
+    stand = `${haus.name}${haus.stand ? ` · Stand ${haus.stand}` : ""} · ${haus.etagen.length} ${haus.etagen.length === 1 ? "Etage" : "Etagen"} · ${da} von ${n} Räumen zugeordnet${haus.fehlt ? ` · ${haus.fehlt} ${haus.fehlt === 1 ? "Bild fehlt" : "Bilder fehlen"} auf dem Server, bitte das Paket erneut hochladen` : ""}`;
     const et = haus.etagen.find((e) => e.id === S.etage) || haus.etagen[0];
     const wahl = (r) => `<div class="srow"><span class="lbl">${esc(r.name)}</span><select class="inp" data-hp="raum" data-raum="${esc(r.id)}" aria-label="Bereich für ${esc(r.name)}"><option value="">– kein Bereich –</option>${areas.map((a) => `<option value="${esc(a.id)}" ${Z[r.id] === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>`;
     const pz = (v, g) => `${((v / g) * 100).toFixed(2)}%`;

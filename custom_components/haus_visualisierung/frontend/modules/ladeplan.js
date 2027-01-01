@@ -93,9 +93,14 @@ function updateLadeplan(el) {
   } else sub.push("evcc lädt nach Lademodus");
   if (S.unknown && !warn) warn = `Fahrzeit zu „${S.unknown}“ unbekannt, dafür ist nichts geplant`;
   const A = S.akku && S.akku.ctl !== false ? S.akku : null;
+  const F = S.frost;
+  const frost = F ? `<div class="lpr"><span class="lpt">${icon(F.mode === "heizt" || F.mode === "startet" ? "mdi:car-defrost-front" : "mdi:snowflake-alert")}<span><b>${esc(
+    F.mode === "heizt" ? `${F.name} heizt vor` : F.mode === "startet" ? `${F.name}: Vorheizen startet` : F.mode === "fehler" ? "Vorheizen nicht gestartet" : "Frost vor der Abfahrt")}</b>${
+    F.error ? `<small class="warn">${esc(F.error)}</small>` : ""}<small>draußen ${NF0.format(F.temp)} °C</small></span></span>
+    ${F.buttons.map((b) => `<button class="pbtn sm" data-act="lp-heiz" data-no="${Number(b.no)}">${icon("mdi:car-defrost-front")}${esc(b.text)}</button>`).join("")}</div>` : "";
   setHtml(el, `<div class="lpr"><span class="lpt">${icon("mdi:calendar-clock")}<span><b>${esc(head)}</b>${warn ? `<small class="warn">${esc(warn)}</small>` : ""}<small>${esc(sub.join(" · "))}</small></span></span>
     <button class="pbtn sm" data-act="lp-auf">${icon("mdi:pencil-outline")}${P ? "Ändern" : "Planen"}</button>
-    ${P ? `<button class="pbtn sm" data-act="lp-weg">${icon("mdi:close")}${P.src === "einmal" ? "Löschen" : "Auslassen"}</button>` : ""}</div>
+    ${P ? `<button class="pbtn sm" data-act="lp-weg">${icon("mdi:close")}${P.src === "einmal" ? "Löschen" : "Auslassen"}</button>` : ""}</div>${frost}
     ${A ? `<div class="lpr"><span class="lpt">${icon("mdi:home-battery-outline")}<span><b>Hausakku schonen</b><small>${A.on && A.hold ? "Entladen ist gerade gesperrt" : "kein Akkustrom beim schnellen und geplanten Laden"}</small></span></span>
       <button class="altab sm${A.on ? " on" : ""}" data-act="lp-akku" aria-pressed="${!!A.on}" aria-label="Hausakku schonen"><span>${A.on ? "An" : "Aus"}</span></button></div>` : ""}`);
 }
@@ -133,7 +138,7 @@ async function send(p, msg, text) {
     const r = await p._hass.callWS({ type: `${DOMAIN}/wallbox`, ...msg });
     p._toast(r.ok ? text : r.text);
     return r.ok;
-  } catch (err) { p._toast(`Ladeplan nicht gespeichert: ${err && err.message ? err.message : err}`); return false; }
+  } catch (err) { p._toast(`${msg.action === "heat" ? "Vorheizen nicht gestartet" : "Ladeplan nicht gespeichert"}: ${err && err.message ? err.message : err}`); return false; }
 }
 
 /** Klicks im Ladeplan der Karte. */
@@ -148,6 +153,7 @@ async function lpAction(p, act, t) {
     catch (err) { p._toast(`Nicht geschaltet: ${err && err.message ? err.message : err}`); }
     return;
   }
+  if (act === "lp-heiz") { await send(p, { action: "heat", car: Number(t.dataset.no) }, "Vorheizen startet"); return; }
   if (act === "lp-weg") { await send(p, { action: "clear" }, "Fahrt gestrichen"); return; }
   if (act === "lp-save") {
     const v = (k) => { const i = el.querySelector(`[data-lp="${k}"]`); return i ? i.value : ""; };
@@ -175,6 +181,16 @@ function calHTML(p, C, row) {
     ${num("soc", "Ziel", "%", 10, 100)}${num("kwh", "Ziel, wenn evcc das Auto nicht kennt", "kWh", 1, 200)}` : ""}`;
 }
 
+/** Auto startklar bei Frost: Temperatur, Vorlauf und je Auto die Entität, die das Vorheizen startet. */
+function heatHTML(H, row) {
+  const num = (key, lbl, unit, min, max) => `<div class="srow"><span class="lbl">${lbl}</span><input class="inp s" type="number" min="${min}" max="${max}" data-set="wallbox.plan.heat.${key}" data-num="1" value="${H[key]}" aria-label="${lbl}"><span class="rl">${unit}</span></div>`;
+  return `<div class="fl-title">Auto startklar bei Frost</div>
+    ${row("Vor der Abfahrt vorheizen oder erinnern", "heat.on", H.on)}
+    ${H.on ? `${num("temp", "Wenn es draußen kälter ist als", "°C", -20, 10)}${num("lead", "So lange vor der Abfahrt", "min", 5, 60)}
+    <p class="hint">Am Kabel heizt das Auto von selbst vor, sonst kommt eine Meldung mit Knopf. Ohne Entität bleibt es beim Hinweis. Passend sind Klima, Schalter, Taste, Skript oder Szene.</p>
+    ${H.cars.map((c, i) => `<div class="srow"><span class="lbl">Auto ${i + 1}</span><input class="inp" data-set="wallbox.plan.heat.cars.${i}.name" value="${esc(c.name)}" placeholder="Name wie in evcc" aria-label="Auto ${i + 1}: Name"><input class="inp w" list="dl-all" data-set="wallbox.plan.heat.cars.${i}.entity" value="${esc(c.entity)}" placeholder="Entität zum Vorheizen" aria-label="Auto ${i + 1}: Entität"></div>`).join("")}` : ""}`;
+}
+
 /** Hinweis zum Hausakku in den Einstellungen (geschaltet wird in der Karte). */
 function akkuHint(A) {
   if (!A) return "Hausakku schonen: evcc bietet die Entladesperre gerade nicht an (kein Speicher in evcc oder der Optimizer steuert ihn).";
@@ -195,6 +211,7 @@ function lpSettingsHTML(p, D, ruleRow) {
     <div class="lpw">${P.week.map((d, i) => `<div class="lpwd${d.on ? "" : " off"}"><button class="altab sm${d.on ? " on" : ""}" data-act="s-lp-tag" data-i="${i}" aria-pressed="${!!d.on}" aria-label="${DAYS[i]}"><span>${DAYS[i].slice(0, 2)}</span></button>
       <input class="inp" type="time" data-set="wallbox.plan.week.${i}.time" value="${esc(d.time)}" aria-label="${DAYS[i]}: Abfahrt"><span class="lpz">${num(i, "soc", d.soc, 10, 100)}<span class="rl">% bzw.</span>${num(i, "kwh", d.kwh, 1, 200)}<span class="rl">kWh</span></span></div>`).join("")}</div>
     ${P.cal ? calHTML(p, P.cal, row) : ""}
+    ${P.heat ? heatHTML(P.heat, row) : ""}
     ${row("Im Urlaub aussetzen", "pause", P.pause)}
     ${S.ready === undefined ? "" : `<p class="hint">${akkuHint(S.akku)}</p>`}
     ${ruleRow}

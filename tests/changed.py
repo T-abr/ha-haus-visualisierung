@@ -53,6 +53,7 @@ GRUPPEN_FUER = {
     "modules/listen.js": {"listen"},
     "modules/essen.js": {"listen", "designseiten"},  # Essensplan: Seite „Listen“, Übersicht, Schoner, Einstellungen
     "modules/musik.js": {"musik", "displays"},
+    "modules/durchsage.js": {"durchsage"},  # Durchsage: Megafon, Blatt, Aufnahme, Einstellungen
     "modules/rueckblick.js": {"rueckblick"},
     "modules/zeitleiste.js": {"zeitleiste", "kameras"},
     "modules/geraete.js": {"geraete"},
@@ -106,6 +107,7 @@ GRUPPEN_FUER = {
     "modules/lueftung.js": {"lueftung", "alarme", "uebersicht_technik", "luft"},
     "modules/luft.js": {"luft", "klima"},  # Luftqualität je Raum: Ampel, Kopfkarte, Hinweis „Jetzt lüften“, Einstellungen  # Lüftung CW300: Karte auf der Klima-Seite, Regel, Einstellungen, Karte Übersicht
     "modules/navigation.js": {"navigation", "handy", "alarme"},  # Leiste links/unten, Handy: feste Seiten + „Mehr“
+    "modules/warmwasser.js": {"uebersicht_technik", "technik"},  # Warmwasser-Reichweite und Kamin-Hinweis
     "modules/heizung.js": {"uebersicht_technik", "lueftung"},  # Karten Heizung/Lüftung rechts in der Übersicht (Cockpit)
     "modules/grundriss.js": {"grundriss"},  # Grundriss je Etage: Seite, Übersicht-Variante, Editor
     "modules/grundriss-haus.js": {"grundriss"},  # Etagen aus dem Hauspaket im Design „3D-Haus“

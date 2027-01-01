@@ -44,7 +44,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `standort.py` Standorte der Personen (Alter je GPS-Tracker, stille Abfrage, Rückfrage „Bist du zuhause?“, Regel „standort“, Befehl
   `standort`; `place()` liefert dem Hausmodus den Ort, `before_away()` die Wartezeit vor „Abwesend“); Frontend `modules/standorte.js`
 - `wallbox.py` Ladeplan der Wallbox über evcc (`evcc_intg`; evcc regelt selbst, hier nur Plan eintragen: % per `set_vehicle_plan`, sonst kWh
-  per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`; `fahrten.py` Abfahrten aus dem Kalender mit Waze, `ladebilanz.py` Kosten/Sonnenanteil je Monat,
+  per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`; `fahrten.py` Abfahrten aus dem Kalender mit Waze, `startklar.py` bei Frost vor der Abfahrt vorheizen/erinnern (`wallbox.plan.heat`), `ladebilanz.py` Kosten/Sonnenanteil je Monat,
   Befehl `wallbox_monate`); Frontend `modules/ladeplan.js`, Erkennung `evccParts`
 - `aufwachen.py` Sanft aufwachen je Schlafzimmer (Layout `wecken.rooms`, Felder in `ROOM`; Weckzeit aus Wochenplan, Kalender, Workday; Ablauf
   Licht/Rollos/Musik, Stand übersteht Neustarts, Befehl `wecken`); Frontend `modules/aufwachen.js` (Karte Raumseite/Übersicht, Leiste beim Wecken, Einstellungen)
@@ -81,6 +81,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Kennwerte je Heizungsart `heating.system` in `ART`: Fußbodenheizung/Heizkörper,
   Empfehlungen Heizkurve/Pause/Abgleich, Regel „heizanalyse“, Befehl `heiz_analyse`); Frontend `modules/heizanalyse.js`
   (Karte unten auf der Klimaseite)
+- `warmwasser.py` Warmwasser-Reichweite in Duschen und Kamin-Hinweis (Layout `heating.ww`, Regel „kamin“ Vorgabe aus, Befehl `warmwasser`; nutzt
+  Statistik-Hilfen aus `energiewacht.py`); Frontend `modules/warmwasser.js` (Zeilen in `heizung.js` und `technik.js`)
 - `luft.py` Luftqualität je Raum (CO₂-/VOC-Ampel, Regel „Luftqualität“, Lüftung CW300 auf Intensiv; Layout `luft`); Frontend
   `modules/luft.js` (Ampel in Raumkacheln/Raumseite, Karte „Luftqualität“ auf Klima, Hinweis „Jetzt lüften“/„Fenster schließen“)
 - `wasser.py` Regel „Dauerfluss nachts“ und Wasserzähler (Layout `water`); Frontend `modules/wasser.js` (Karte Wasser & Gas, Hauptventil)
@@ -97,6 +99,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `musik.py` Mediaplayer (Erkennung Musik/TV, Zwillinge von Music Assistant, Favoriten über `music_assistant.get_library`,
   Klingel leiser/Pause, Hausmodus, Cover 120 px für die Displays `CoverView`, Befehl `musik`); Frontend `modules/musik.js`
   (Seite „Musik“, Mini-Player Kopfzeile, Karte Übersicht, Schoner; Einstellungen `_setMusik` in `panel-einstellungen.js`)
+- `durchsage.py` Durchsage auf Lautsprechern (Text per TTS oder Aufnahme als WAV, Gong, Lautstärke nur dafür; Datei kurz im temporären Ordner,
+  Auslieferung über `media_source.py`; Befehle `durchsage_ziele`, `durchsage`); Frontend `modules/durchsage.js` (Megafon, Blatt `p._ds`, Einstellungen)
 - `klingel.py` Klingel/Kamera finden, Standbilder (7 Tage); `zeitleiste.py` Zeitleiste „Was war los?“ (Recorder + Protokoll)
 - `grundriss.py` Grundriss je Etage (Bilder hochladen/ausliefern per HTTP, Layout `grundriss` prüfen, Schalter der
   Erweiterungen `FEATURES`); Frontend `modules/grundriss.js` (Seite `grundriss`, Übersicht-Variante; bei Bedarf per `import()` nachgeladen:

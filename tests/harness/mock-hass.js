@@ -252,6 +252,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       const method = opts.method || "GET";
       api.log.push(["fetch", method, url]);
       api.gpFiles = api.gpFiles || {};
+      if (method === "POST" && String(url).endsWith("/durchsage")) { api.dsWav = new Uint8Array(await opts.body.arrayBuffer()); return new Response(JSON.stringify({ clip: "aufnahme.wav" }), { status: 200 }); }
       const up = String(url).match(/\/grundriss_upload\/([^/?]+)$/);
       if (method === "POST" && up) {
         const body = opts.body, txt = await body.text();
@@ -328,6 +329,11 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
             yesterday: [{ eid: "sensor.geschirrspueler_energie", name: "Geschirrspüler", kwh: 1.1 }], sum_today: 2.32, sum_yesterday: 1.1 },
           pv: { actual: 3.1, expected: 8.4, day: 11.2, src: "Energie-Dashboard", low: true },
         };
+      }
+      // Warmwasser-Reichweite und Kamin-Hinweis (warmwasser.py)
+      if (msg.type.endsWith("/warmwasser")) {
+        api.log.push(["ws", "warmwasser"]);
+        return api.warmwasser || { showers: 3, more: false, gas: 50, top: null, hint: { state: "kamin", title: "Kamin lohnt sich heute", text: "Bis morgen Abend fehlen etwa 25 kWh, sonst wird nachgeheizt." } };
       }
       // Heizungs-Analyse (heizanalyse.py): Kennzahlen je Raum und Empfehlungen
       if (msg.type.endsWith("/heiz_analyse")) {
@@ -487,6 +493,9 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { devices: api.dispDevices.map((x) => ({ ...x, display: own[x.name] || null })), firmware: api.dispFirmware, firmware_nspanel: api.dispFirmwareNs, service: "haus_daten" };
       }
       // Musik (musik.py): Player (null = Erkennung im Panel) und Favoriten, gesetzt von den Tests
+      // Durchsage (durchsage.py): Räume mit Lautsprechern, Senden; api.dsAntwort überschreibt das Ergebnis
+      if (msg.type.endsWith("/durchsage_ziele")) return { ziele: api.dsZiele || [], tts: api.dsTts !== false };
+      if (msg.type.endsWith("/durchsage")) { api.log.push(["ws", "durchsage", msg]); return api.dsAntwort || { ok: msg.eids.length, fehler: [] }; }
       if (msg.type.endsWith("/musik")) { api.log.push(["ws", "musik", msg]); return { players: api.musikPlayers || null, favs: api.musikFavs || [], fav_info: api.musikInfo || {} }; }
       if (msg.type.endsWith("/display_bell_test")) { api.log.push(["ws", "display_bell_test", msg]); return { ok: true }; }
       if (msg.type.endsWith("/display_firmware_check")) {
@@ -590,14 +599,26 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
           }
           return out;
         }
-        const step = { hour: 3600000, day: 86400000 }[msg.period] || 300000;
-        const season = (e, t) => (step > 300000 && /pv_power/.test(e) ? 0.55 + 0.45 * Math.cos((new Date(t).getMonth() - 5.5) / 12 * 2 * Math.PI) : 1);
+        const step = { hour: 3600000 }[msg.period] || 300000;
+        const season = (e, t) => (msg.period !== "5minute" && /pv_power/.test(e) ? 0.55 + 0.45 * Math.cos((new Date(t).getMonth() - 5.5) / 12 * 2 * Math.PI) : 1);
         for (const e of msg.statistic_ids) {
           const st = hass.states[e];
           if (!st || !st.attributes.state_class) continue;
           const base = parseFloat(st.state);
           out[e] = [];
-          const nS = step === 86400000 ? 24 : step === 3600000 ? 4 : 1;
+          if (msg.period === "day") {
+            // Tagesmittel wie in Home Assistant: Tage in Ortszeit, der laufende Tag als Mittel seiner bisher vollen Stunden
+            const t1 = Math.min(Date.now(), msg.end_time ? Date.parse(msg.end_time) : Infinity);
+            for (let d = new Date(t0); d.getTime() < t1;) {
+              const n = new Date(d); n.setHours(0, 0, 0, 0); n.setDate(n.getDate() + 1);
+              const a = d.getTime(), hrs = Math.floor((Math.min(n.getTime(), t1) - a) / 3600000);
+              let sum = 0; for (let i = 0; i < hrs; i++) sum += api.curve(e, base, a + (i + 0.5) * 3600000);
+              if (hrs) out[e].push({ start: a, end: n.getTime(), mean: (sum / hrs) * season(e, a) });
+              d = n;
+            }
+            continue;
+          }
+          const nS = step === 3600000 ? 4 : 1;
           for (let t = Math.ceil(t0 / step) * step; t < Date.now() - step; t += step) {
             let sum = 0; for (let i = 0; i < nS; i++) sum += api.curve(e, base, t + (i + 0.5) * step / nS);
             out[e].push({ start: t, end: t + step, mean: (sum / nS) * season(e, t) });

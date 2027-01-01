@@ -248,6 +248,15 @@ def bildnamen(haus: dict) -> set[str]:
     return namen
 
 
+def ohne_bilder(teil: Any, fehlt: set[str]) -> None:
+    """Fehlende Bilder aus der geprüften Beschreibung streichen; das Panel nimmt dann das ähnlichste vorhandene."""
+    for x in teil if isinstance(teil, list) else teil.values() if isinstance(teil, dict) else []:
+        ohne_bilder(x, fehlt)
+    if isinstance(teil, dict):
+        for k in [k for k, v in teil.items() if isinstance(v, str) and v in fehlt]:
+            del teil[k]
+
+
 # ---------- Ablage (alles im Executor) ----------
 
 def _lies(z: zipfile.ZipFile, name: str, grenze: int) -> bytes:
@@ -312,13 +321,22 @@ def speichere(folder: Path, data: bytes) -> dict:
 
 
 def lade(folder: Path, pid: str) -> dict | None:
-    """Geprüfte Beschreibung eines abgelegten Pakets; None, wenn es fehlt oder nicht (mehr) lesbar ist."""
+    """Geprüfte Beschreibung eines abgelegten Pakets; None, wenn es fehlt oder nicht (mehr) lesbar ist.
+
+    Eine ältere Version packt nur die Bilder aus, die sie kennt. Wer ein neues Paket vor dem Update (oder dem Neustart danach)
+    hochlädt, dem fehlen die übrigen: Sie werden gestrichen, `fehlt` nennt ihre Anzahl für den Hinweis in den Einstellungen.
+    """
     if not PAKET_RE.match(pid):
         return None
     try:
-        return pruefe_haus(json.loads((folder / pid / BESCHREIBUNG).read_text(encoding="utf-8-sig")))
+        haus = pruefe_haus(json.loads((folder / pid / BESCHREIBUNG).read_text(encoding="utf-8-sig")))
+        fehlt = bildnamen(haus) - {p.name for p in (folder / pid).iterdir()}
     except (OSError, ValueError, RecursionError):
         return None
+    if fehlt:
+        ohne_bilder(haus, fehlt)
+        haus["fehlt"] = len(fehlt)
+    return haus
 
 
 def cleanup(folder: Path, layout: dict, now: float | None = None) -> None:

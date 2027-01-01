@@ -34,6 +34,7 @@ from .const import (
 from .display import SERVICE_TAP
 from .display_hub import DisplayHub
 from .display_setup import list_devices
+from .durchsage import DurchsageUploadView, DurchsageView
 from .firmware import ART, DISPLAY, NSPANEL, FirmwareStore, FirmwareView, store_key
 from .backup import BackupBook
 from .clients import ClientBook
@@ -130,6 +131,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(HausfotoView())
     # Cover der Musik-Player verkleinert fürs Wanddisplay (Zugang mit dem Schlüssel der Entität)
     hass.http.register_view(CoverView())
+    # Durchsage: Sprachaufnahme annehmen, fertige Durchsage an die Lautsprecher ausliefern
+    hass.http.register_view(DurchsageUploadView())
+    hass.http.register_view(DurchsageView())
 
     async_register_websocket(hass)
     _LOGGER.info("Haus Visualisierung v%s geladen", VERSION)

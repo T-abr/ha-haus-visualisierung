@@ -479,7 +479,8 @@ function grpHTML(h, rows, list) {
     <div class="msvol msgv"><small>Gemeinsam</small>${icon("mdi:volume-high")}<button class="btn sm" data-act="vol" data-d="-1" data-vol="${esc(vol.join(","))}" title="Leiser" aria-label="Gruppe leiser">${icon("mdi:minus")}</button><span class="msvv"></span><button class="btn sm" data-act="vol" data-d="1" data-vol="${esc(vol.join(","))}" title="Lauter" aria-label="Gruppe lauter">${icon("mdi:plus")}</button></div></div>`;
 }
 
-function msPageHTML(p) {
+/** extra: weitere Knöpfe im Titel (Durchsage) */
+function msPageHTML(p, extra = "") {
   useCss(STIL);
   const h = p._hass, L = p._layout, isAdmin = !!(h.user && h.user.is_admin);
   const edit = isAdmin ? `<button class="pbtn" data-act="go" data-to="einstellungen/musik-und-medien" title="Einstellungen Musik">${icon("mdi:pencil")}<span>Einstellen</span></button>` : "";
@@ -491,7 +492,7 @@ function msPageHTML(p) {
   const canAll = music.some((r) => partnersOf(h, music, r).length);
   const title = `<div class="ptitle msptitle"><h1>Musik</h1>${music.length ? '<span class="psub mscnt" data-u="mscount"><span class="msdot" hidden></span><span class="ct"></span></span>' : ""}<span class="sp"></span>
     ${music.length ? `<button class="pbtn" data-act="ms-pause-all" title="Alle pausieren">${icon("mdi:pause")}<span>Alle pausieren</span></button>` : ""}
-    ${canAll ? `<button class="pbtn" data-act="ms-all" title="Überall abspielen, was auf der Bühne läuft">${icon("mdi:speaker-multiple")}<span>Überall abspielen</span></button>` : ""}${edit}</div>`;
+    ${extra}${canAll ? `<button class="pbtn" data-act="ms-all" title="Überall abspielen, was auf der Bühne läuft">${icon("mdi:speaker-multiple")}<span>Überall abspielen</span></button>` : ""}${edit}</div>`;
   if (!music.length) return `${title}${tvHTML}`;
   const floors = floorsOf(p, music), multi = floors.length > 1;
   const fl = floors.map((f) => `<div class="msfl" data-u="msfloor" data-floor="${esc(f.id)}"><div class="fhead">${esc(f.name)}<span class="sp"></span>

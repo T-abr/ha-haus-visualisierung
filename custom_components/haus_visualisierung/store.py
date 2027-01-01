@@ -30,6 +30,7 @@ from .hauspaket import sanitize_hauspaket
 from .lueftung import KEYS as VENT_KEYS, MODES as VENT_MODES
 from .personen import PERSON_DEFAULT, TOPIC_IDS, WHERE
 from .scenes import sanitize_scenes
+from .startklar import DOMAINS as HEAT_DOMAINS
 
 _LIST_OF_STR = (
     "area_order",
@@ -390,6 +391,9 @@ def _heating(raw: dict) -> dict:
     parts = raw.get("parts") if isinstance(raw.get("parts"), dict) else {}
     out["parts"] = {k: parts[k] if isinstance(parts.get(k), bool) else v for k, v in out["parts"].items()}
     out["extra"] = [e for e in (_entity(x) for x in raw.get("extra", []) if isinstance(raw.get("extra"), list)) if e][:12]
+    ww = raw.get("ww") if isinstance(raw.get("ww"), dict) else {}  # Warmwasser-Reichweite
+    out["ww"] = {k: _int(ww.get(k), lo, hi, out["ww"][k]) for k, (lo, hi) in
+                 {"liter": (50, 5000), "dusche": (10, 200), "min": (41, 65), "gas": (0, 80), "bedarf": (0, 20)}.items()}
     man = raw.get("manual") if isinstance(raw.get("manual"), dict) else {}
     out["manual"] = {k: _num(man.get(k), lo, hi, out["manual"][k]) for k, (lo, hi) in _MANUAL.items()}
     if out["manual"]["max"] <= out["manual"]["min"]:
@@ -427,6 +431,16 @@ def _wallbox(raw: dict) -> dict:
     cur["cals"] = list(dict.fromkeys(e for e in ids if e.startswith("calendar.")))
     for key, lo, hi in (("buffer", 0, 120), ("min_km", 0, 200), ("soc", 10, 100), ("kwh", 1, 200)):
         cur[key] = _int(cal.get(key), lo, hi, cur[key])
+    heat, cur = plan.get("heat") if isinstance(plan.get("heat"), dict) else {}, out["plan"]["heat"]
+    if isinstance(heat.get("on"), bool):
+        cur["on"] = heat["on"]
+    cur["temp"] = _int(heat.get("temp"), -20, 10, cur["temp"])
+    cur["lead"] = _int(heat.get("lead"), 5, 60, cur["lead"])
+    for car, slot in zip(heat.get("cars") if isinstance(heat.get("cars"), list) else [], cur["cars"]):
+        if isinstance(car, dict):
+            slot["name"] = car["name"].strip()[:40] if isinstance(car.get("name"), str) else ""
+            eid = _entity(car.get("entity"))
+            slot["entity"] = eid if eid.split(".", 1)[0] in HEAT_DOMAINS else ""
     names = raw.get("mode_names") if isinstance(raw.get("mode_names"), dict) else {}
     out["mode_names"] = {str(k)[:60]: v.strip()[:30] for k, v in list(names.items())[:20] if isinstance(v, str) and v.strip()}
     return out
@@ -569,6 +583,20 @@ def _musik(raw: dict) -> dict:
     out["bell_vol"] = _int(raw.get("bell_vol"), 0, 50, out["bell_vol"])
     out["bell_s"] = _int(raw.get("bell_s"), 10, 600, out["bell_s"])
     out["pause_modes"] = [m for m in HOUSE_MODES if isinstance(raw.get("pause_modes"), list) and m in raw["pause_modes"]]
+    return out
+
+
+def _durchsage(raw: dict) -> dict:
+    """Durchsage: Schalter, Sprachausgabe, Lautstärke, Schnelltexte."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["durchsage"])
+    for key in ("enabled", "gong", "nacht"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    tts = _entity(raw.get("tts"))
+    out["tts"] = tts if tts.startswith("tts.") else ""
+    out["vol"] = _int(raw.get("vol"), 5, 100, out["vol"])
+    if isinstance(raw.get("texte"), list):
+        out["texte"] = [t.strip()[:120] for t in raw["texte"] if isinstance(t, str) and t.strip()][:8]
     return out
 
 
@@ -947,6 +975,8 @@ def sanitize(raw: Any) -> dict:
         result["essen"] = _essen(raw["essen"])
     if isinstance(raw.get("musik"), dict):
         result["musik"] = _musik(raw["musik"])
+    if isinstance(raw.get("durchsage"), dict):
+        result["durchsage"] = _durchsage(raw["durchsage"])
     if isinstance(raw.get("appliances"), dict):
         result["appliances"] = _appliances(raw["appliances"])
     if isinstance(raw.get("maintenance"), dict):

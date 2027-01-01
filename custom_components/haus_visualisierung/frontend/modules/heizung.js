@@ -7,6 +7,7 @@
  * eigene Einträge gehen vor, leere Felder nehmen die Entitäten der Integration. Ein Klick öffnet die Heizungsseite bzw. den Heizungsraum. */
 
 import { esc, fmtPower, fmtState, icon, isOn, NF1, num, setText } from "./grundlagen.js";
+import { wwData, wwRows, wwSig } from "./warmwasser.js";
 
 const ST_PANEL = "solarthermie";
 const ST_PLATFORM = "solarthermie";
@@ -82,7 +83,8 @@ function updateHeatSide(el, ctx) {
   const c = ctx._model.heizung, h = ctx._hass;
   if (!c) return;
   const S = (e) => (e ? h.states[e] : null);
-  const sig = heatSideWatch(c).map((e) => { const s = h.states[e]; return s ? s.state : ""; }).join(";");
+  const ww = c.tank.length ? wwData(ctx, el, () => updateHeatSide(el, ctx)) : null;
+  const sig = heatSideWatch(c).map((e) => { const s = h.states[e]; return s ? s.state : ""; }).join(";") + wwSig(ww);
   if (el._sig === sig) return;
   el._sig = sig;
   const rows = [];
@@ -95,6 +97,7 @@ function updateHeatSide(el, ctx) {
     const v = c.tank.map((e) => num(S(e)));
     rows.push(c.tank.length > 1 ? sideRow("hs-tank", "mdi:storage-tank-outline", "Speicher", `${deg(v[0])} <small>/ ${deg(v[1])}</small>`, "oben/unten")
       : sideRow("hs-tank", "mdi:storage-tank-outline", "Speicher", deg(v[0])));
+    rows.push(wwRows(ww));
   }
   const ps = S(c.power);
   if (ss || ps) {
