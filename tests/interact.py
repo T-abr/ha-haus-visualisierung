@@ -4621,7 +4621,10 @@ def geraete():
 @gruppe("energie")
 def energie_zeitraum():
     # ---------- Energie-Seite: Woche, Monat, Jahr als Energie je Tag bzw. Monat (1.9.0) ----------
-    pg.set_viewport_size({"width": 1440, "height": 1000})
+    # Gestelltes Datum in der Monatsmitte: am 1. hängt der Balken des neuen Monats von der Uhrzeit ab (das prüft energie_jahreswechsel)
+    from datetime import datetime
+    pg = b.new_page(viewport={"width": 1440, "height": 1000}); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.clock.set_fixed_time(datetime(2026, 12, 15, 12, 30))
     pg.goto(dense + "?view=energie"); pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('hv-range-')).forEach(k => localStorage.removeItem(k))")
     pg.goto(dense + "?view=energie"); pg.wait_for_timeout(800)
     et = pg.locator(f"{P} .entrend")
@@ -4652,9 +4655,7 @@ def energie_zeitraum():
     q = stats()[n1:]
     check("EZ: Jahr – PV, Haus, Speicher als Tagesmittel, Netz stündlich (Bezug und Einspeisung getrennt)", len(q) == 2
           and sorted(x["period"] for x in q) == ["day", "hour"] and [x["ids"] for x in q if x["period"] == "hour"] == [["sensor.netz_leistung"]])
-    # in der ersten Stunde eines Monats gibt es für ihn noch keinen Wert (gestellte Zeiten: energie_jahreswechsel)
-    monate = pg.evaluate("(() => { const d = new Date(); return d.getDate() === 1 && d.getHours() === 0 ? 11 : 12; })()")
-    check("EZ: Jahr – 12 Monate, bester Monat", et.locator(".enbars rect.use").count() == monate and "bester Monat" in et.locator(".enper").inner_text() and "Energie 12 Monate" in et.locator(".trt").text_content())
+    check("EZ: Jahr – 12 Monate, bester Monat", et.locator(".enbars rect.use").count() == 12 and "bester Monat" in et.locator(".enper").inner_text() and "Energie 12 Monate" in et.locator(".trt").text_content())
     yl = pg.evaluate(f"(() => {{ const r = {R}.querySelector('.entrend .cty span:last-child').getBoundingClientRect(); return r.left - {R}.querySelector('.entrend').getBoundingClientRect().left; }})()")
     check("EZ: Jahr – Achsenbeschriftung bleibt in der Karte", yl >= 0)
     r0 = pg.evaluate(f"{PP}._stats.renders"); n2 = len(pg.evaluate("window.__api.log"))
@@ -4662,7 +4663,7 @@ def energie_zeitraum():
     check("EZ: neuer Wert – Legende live, ohne Abfrage und Neuaufbau", "4,1 kW" in et.locator(".ctl.pv").inner_text() and pg.evaluate(f"{PP}._stats.renders") == r0
           and not [x for x in pg.evaluate("window.__api.log")[n2:] if x[0] == "ws"])
     pg.goto(dense + "?view=energie"); pg.wait_for_timeout(800)
-    check("EZ: Wahl gemerkt", "Energie 12 Monate" in et.locator(".trt").text_content() and et.locator(".enbars rect.use").count() == monate)
+    check("EZ: Wahl gemerkt", "Energie 12 Monate" in et.locator(".trt").text_content() and et.locator(".enbars rect.use").count() == 12)
     et.locator('[data-act=range][data-r="1"]').click(); pg.wait_for_timeout(400)
     dd = pg.evaluate(f"[...{R}.querySelectorAll('.entrend .enp, .entrend .ena')].map(p => (p.getAttribute('d') || '').length)")
     check("EZ: zurück auf 24 h – Linien, keine Balken, Uhrzeiten", "Leistung 24 h" in et.locator(".trt").text_content() and all(n > 200 for n in dd)
@@ -4675,7 +4676,7 @@ def energie_zeitraum():
     check("EZ: Handy – Monat ohne seitliches Scrollen", mp.locator(f"{P} .entrend .enbars rect.use").count() == 30 and mp.evaluate(WIDE) == [])
     mp.locator(f'{P} .entrend [data-act=range][data-r="7"]').click(); mp.wait_for_timeout(400)
     check("EZ: Handy – Woche: alle Wochentage lesbar", mp.locator(f"{P} .entrend .trx span").count() == 7 and mp.evaluate(WIDE) == [])
-    mp.evaluate("Object.keys(localStorage).filter(k => k.startsWith('hv-range-')).forEach(k => localStorage.removeItem(k))"); mp.close()
+    mp.evaluate("Object.keys(localStorage).filter(k => k.startsWith('hv-range-')).forEach(k => localStorage.removeItem(k))"); mp.close(); pg.close()
 
 
 @gruppe("energie")
