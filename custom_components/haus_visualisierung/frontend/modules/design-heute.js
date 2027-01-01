@@ -10,7 +10,7 @@ import { paketHaus, raumBereich } from "./hauspaket.js";
 import { condIcon, condName, fcDays, shadeHeadline, shadeHints, weatherIdOf } from "./wetter.js";
 import { outdoorTemp } from "./klima.js";
 import { fcastShown, fcastWatch, solarCfg, solarVals } from "./prognose.js";
-import { pvIstHTML } from "./grundlast.js";
+import { pvEcht, pvIstHTML, pvWeicht } from "./grundlast.js";
 import { vkCardHTML, vkSnap } from "./verkehr.js";
 import { heimWege } from "./heimkommen.js";
 import { ortText } from "./standorte.js";
@@ -177,8 +177,10 @@ function updateWetter(el, p) {
   const pv = el.querySelector(".dhpv"), da = !!sv && (fin(sv.today) || fin(sv.tomorrow));
   setHidden(pv, !da);
   if (da) {
-    const rest = fin(sv.today) && fin(sv.rest) && sv.rest > 0.05 && sv.rest < sv.today - 0.05 ? `noch ${kwhTxt(sv.rest)}` : "";
-    setText(pv, "small", [rest, fin(sv.tomorrow) ? `morgen ${kwhTxt(sv.tomorrow)}` : ""].filter(Boolean).join(", "));
+    // „eher“: was nach Erfahrung wirklich kommt (nur bei deutlicher Abweichung)
+    const echt = pvEcht(h, sv, () => { if (el.isConnected) updateWetter(el, p); }), eher = (k) => pvWeicht(echt[k], sv[k]);
+    const rest = fin(sv.today) && fin(sv.rest) && sv.rest > 0.05 && sv.rest < sv.today - 0.05 ? `noch ${eher("rest") ? "etwa " : ""}${kwhTxt(echt.rest)}` : "";
+    setText(pv, "small", [eher("today") ? `eher ${kwhTxt(echt.today)}` : "", rest, fin(sv.tomorrow) ? `morgen ${kwhTxt(sv.tomorrow)}${eher("tomorrow") ? ` (eher ${kwhTxt(echt.tomorrow)})` : ""}` : ""].filter(Boolean).join(", "));
     setText(pv, "b", fin(sv.today) ? kwhTxt(sv.today) : "–");
   }
   // Ertrag bisher gegen die Stundenprognose (Backend, energiewacht.py)

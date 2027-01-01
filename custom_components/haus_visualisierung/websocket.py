@@ -663,7 +663,7 @@ async def ws_energie_wacht(hass: HomeAssistant, connection: websocket_api.Active
     if monitor is None:
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
-    connection.send_result(msg["id"], await monitor.energie.async_info())
+    connection.send_result(msg["id"], {**await monitor.energie.async_info(), "ertrag": monitor.ertrag.info()})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/heiz_analyse", vol.Optional("force"): bool})

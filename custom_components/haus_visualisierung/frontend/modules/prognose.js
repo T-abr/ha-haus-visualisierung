@@ -5,7 +5,7 @@
 import { esc, icon, NF0, NF1, num, setHtml } from "./grundlagen.js";
 import { condIcon, condName, fcDays, rainHTML, shadeHeadline, shadeHints, weatherIdOf } from "./wetter.js";
 import { outdoorTemp } from "./klima.js";
-import { pvIstHTML } from "./grundlast.js";
+import { pvEcht, pvIstHTML, pvWeicht } from "./grundlast.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -139,9 +139,12 @@ function updateFcast(el, ctx) {
   }
   // Solarprognose
   const sc = solarCfg(h, L), sv = sc ? solarVals(h, sc) : null;
+  // daneben, was nach Erfahrung wirklich kommt (nur bei deutlicher Abweichung)
+  const echt = sv ? pvEcht(h, sv, () => { if (el.isConnected) updateFcast(el, ctx); }) : {};
+  const eher = (k) => (pvWeicht(echt[k], sv[k]) ? ` <small>(eher ${kwhTxt(echt[k])})</small>` : "");
   const pvParts = [];
-  if (sv && fin(sv.today)) pvParts.push(`heute <b>${kwhTxt(sv.today)} kWh</b>${fin(sv.rest) && sv.rest > 0.05 && sv.rest < sv.today - 0.05 ? ` <small>· noch ${kwhTxt(sv.rest)}</small>` : ""}`);
-  if (sv && fin(sv.tomorrow)) pvParts.push(`morgen <b>${kwhTxt(sv.tomorrow)} kWh</b>`);
+  if (sv && fin(sv.today)) pvParts.push(`heute <b>${kwhTxt(sv.today)} kWh</b>${eher("today")}${fin(sv.rest) && sv.rest > 0.05 && sv.rest < sv.today - 0.05 ? ` <small>· noch ${pvWeicht(echt.rest, sv.rest) ? "etwa " : ""}${kwhTxt(echt.rest)}</small>` : ""}`);
+  if (sv && fin(sv.tomorrow)) pvParts.push(`morgen <b>${kwhTxt(sv.tomorrow)} kWh</b>${eher("tomorrow")}`);
   setHtml(el.querySelector(".fcpv"), pvParts.length ? `${icon("mdi:solar-power-variant")}<span>PV ${pvParts.join(" · ")}</span>` : "");
   el.classList.toggle("haspv", !!pvParts.length);
   // PV-Ertrag bisher gegen die Stundenprognose (Backend, energiewacht.py)

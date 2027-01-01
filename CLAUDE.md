@@ -80,6 +80,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `energiewacht.py` Grundlast je Nacht, Stromfresser, PV-Ertrag gegen Stundenprognose (Recorder-Statistik, Energie-Dashboard;
   Regeln „Grundlast“ und „PV-Ertrag“, Befehl `energie_wacht`, `async_pv_forecast` auch für die Displays); Frontend
   `modules/grundlast.js` (Karte auf der Energie-Seite, Zeile in der Vorhersage-Karte)
+- `solarertrag.py` Verhältnis echter PV-Ertrag ÷ Prognose je Wetterlage/Jahreszeit (eigener Speicher, `faktor(tag)`); genutzt vom Kamin-Hinweis
+  (`warmwasser.py`) und im Panel über `pvEcht` in `modules/grundlast.js` (Geräte-Tipps, Vorhersage, „Heute“); neue Solar-Empfehlungen hierüber rechnen
 - `heizanalyse.py` Heizungs-Analyse (Raumabweichung je Außenklasse, Auskühlung/Aufheizen in der Heizpause `heating.pause_*`,
   Kennwerte je Heizungsart `heating.system` in `ART`: Fußbodenheizung/Heizkörper,
   Empfehlungen Heizkurve/Pause/Abgleich, Regel „heizanalyse“, Befehl `heiz_analyse`); Frontend `modules/heizanalyse.js`

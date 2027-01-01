@@ -328,6 +328,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
           top: { src: "Energie-Dashboard", today: [{ eid: "sensor.waschmaschine_energie", name: "Waschmaschine", kwh: 1.42 }, { eid: "sensor.trockner_energie", name: "Trockner", kwh: 0.9 }],
             yesterday: [{ eid: "sensor.geschirrspueler_energie", name: "Geschirrspüler", kwh: 1.1 }], sum_today: 2.32, sum_yesterday: 1.1 },
           pv: { actual: 3.1, expected: 8.4, day: 11.2, src: "Energie-Dashboard", low: true },
+          ertrag: api.ertrag || { today: null, tomorrow: null },
         };
       }
       // Warmwasser-Reichweite und Kamin-Hinweis (warmwasser.py)
