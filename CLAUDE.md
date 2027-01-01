@@ -44,7 +44,7 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `standort.py` Standorte der Personen (Alter je GPS-Tracker, stille Abfrage, Rückfrage „Bist du zuhause?“, Regel „standort“, Befehl
   `standort`; `place()` liefert dem Hausmodus den Ort, `before_away()` die Wartezeit vor „Abwesend“); Frontend `modules/standorte.js`
 - `wallbox.py` Ladeplan der Wallbox über evcc (`evcc_intg`; evcc regelt selbst, hier nur Plan eintragen: % per `set_vehicle_plan`, sonst kWh
-  per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`; `fahrten.py` Abfahrten aus dem Kalender mit Waze, `ladebilanz.py` Kosten/Sonnenanteil je Monat,
+  per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`; `fahrten.py` Abfahrten aus dem Kalender mit Waze, `startklar.py` bei Frost vor der Abfahrt vorheizen/erinnern (`wallbox.plan.heat`), `ladebilanz.py` Kosten/Sonnenanteil je Monat,
   Befehl `wallbox_monate`); Frontend `modules/ladeplan.js`, Erkennung `evccParts`
 - `aufwachen.py` Sanft aufwachen je Schlafzimmer (Layout `wecken.rooms`, Felder in `ROOM`; Weckzeit aus Wochenplan, Kalender, Workday; Ablauf
   Licht/Rollos/Musik, Stand übersteht Neustarts, Befehl `wecken`); Frontend `modules/aufwachen.js` (Karte Raumseite/Übersicht, Leiste beim Wecken, Einstellungen)

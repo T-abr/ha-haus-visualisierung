@@ -693,19 +693,21 @@ def ws_standort(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
 
 @websocket_api.websocket_command({
     vol.Required("type"): f"{DOMAIN}/wallbox",
-    vol.Required("action"): vol.In(["set", "clear"]),
+    vol.Required("action"): vol.In(["set", "clear", "heat"]),
     vol.Optional("at"): str,
+    vol.Optional("car"): vol.All(int, vol.Range(min=0, max=9)),
     vol.Optional("soc"): vol.All(int, vol.Range(min=10, max=100)),
     vol.Optional("kwh"): vol.All(int, vol.Range(min=1, max=200)),
 })
 @callback
 def ws_wallbox(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Ladeplan der Wallbox (wallbox.py): einmalige Fahrt planen oder die nächste löschen/auslassen. Ergebnis {ok, text?}."""
+    """Ladeplan der Wallbox (wallbox.py): einmalige Fahrt planen, die nächste löschen/auslassen oder das Auto vorheizen. Ergebnis {ok, text?}."""
     monitor = _monitor(hass)
     if monitor is None:
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
-    connection.send_result(msg["id"], monitor.wallbox.command(msg["action"], msg.get("at"), msg.get("soc"), msg.get("kwh")))
+    connection.send_result(msg["id"], monitor.wallbox.command(msg["action"], msg.get("at"), msg.get("soc"), msg.get("kwh"),
+                                                                  msg.get("car")))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/wallbox_monate"})

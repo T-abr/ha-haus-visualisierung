@@ -197,6 +197,10 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Abfahrten aus dem Kalender** (Einstellungen → Energie → Wallbox): Termine mit Uhrzeit und Ort aus den gewählten Kalendern
   werden zu Abfahrten, Beginn minus Fahrzeit ab zuhause (Integration „Waze Travel Time“; der Ort geht dafür an Waze) minus Puffer.
   Termine in der Nähe, ganztägige und Online-Termine zählen nicht. Wochenplan und Kalender gelten nebeneinander, eingetragen wird die früheste Abfahrt.
+- **Auto startklar bei Frost** (Einstellungen → Energie → Wallbox): Ist es 20 Minuten vor einer Abfahrt des Ladeplans draußen kälter
+  als 3 °C (beides einstellbar), heizt das Auto am Kabel von selbst vor; sonst kommt eine Meldung mit dem Knopf „Jetzt vorheizen“,
+  auch in der Wallbox-Karte. Dafür je Auto (bis zu zwei) die Entität hinterlegen, die das Vorheizen startet (Klima, Schalter, Taste, Skript oder
+  Szene), und bei zwei Autos den Namen wie in evcc. Ohne Entität kommt nur der Hinweis. Gilt einmal je Abfahrt und nur, wenn jemand zuhause ist.
 - **Hausakku schonen:** Schalter in der Wallbox-Karte für die Entladesperre von evcc: Beim schnellen und geplanten Laden
   kommt kein Strom aus dem Hausakku. Voraussetzung ist, dass evcc den Speicher steuern kann; sonst fehlt der Schalter.
 - **Kosten und Sonnenanteil je Monat** in der Wallbox-Karte, für die letzten zwölf Monate, aus den Ladevorgängen von evcc

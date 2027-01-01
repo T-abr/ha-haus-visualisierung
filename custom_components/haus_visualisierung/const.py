@@ -393,6 +393,8 @@ DEFAULT_LAYOUT: dict = {
             "week": [{"on": d < 5, "time": "07:00", "soc": 80, "kwh": 20} for d in range(7)],
             # Abfahrten aus dem Kalender (fahrten.py): Termine mit Ort, Beginn − Fahrzeit (Waze) − Puffer
             "cal": {"on": False, "cals": [], "buffer": 10, "min_km": 5, "soc": 80, "kwh": 20},
+            # Auto startklar (startklar.py): unter temp °C lead Minuten vor der Abfahrt vorheizen (cars: Name wie in evcc, Entität) oder erinnern
+            "heat": {"on": True, "temp": 3, "lead": 20, "cars": [{"name": "", "entity": ""} for _ in range(2)]},
         },
         "mode_names": {},              # {Option des Lademodus: Anzeigename | "-" (ausblenden)}; fehlt = EVCC-Namen bzw. Option
     },
