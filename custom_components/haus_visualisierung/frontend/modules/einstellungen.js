@@ -115,6 +115,7 @@ const SEC_DATA = {
   inhalte: (D) => [D.show_trends, D.show_energy_sensors, D.show_other, D.confirm_quick],
   "muellabfuhr-und-termine": (D) => D.termine,
   "einkauf-und-pinnwand": (D) => D.listen,
+  essensplan: (D) => D.essen,
   "musik-und-medien": (D) => D.musik,
   verknuepfungen: (D) => D.links,
 };

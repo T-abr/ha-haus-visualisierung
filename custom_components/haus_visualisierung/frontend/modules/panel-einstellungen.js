@@ -17,6 +17,7 @@ import { vkSettingsHTML } from "./verkehr.js";
 import { sgSettingsHTML } from "./saugroboter.js";
 import { pushInput, pushPersonsHTML } from "./personen.js";
 import { calKind } from "./termine.js";
+import { esSettingsHTML } from "./essen.js";
 import { KINDS as LS_KINDS, listKind } from "./listen.js";
 import { localPlayers } from "./musik.js";
 import { kalCals } from "./kalender.js";
@@ -147,7 +148,7 @@ const SET_TAB_KEYS = {
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "sauger", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
-  alltag: ["termine", "listen", "musik", "wecken", "heim", "verkehr"],
+  alltag: ["termine", "listen", "essen", "musik", "wecken", "heim", "verkehr"],
   displays: ["displays", "wallpanel"],
   system: [],
 };
@@ -361,6 +362,7 @@ const EinstellungenMixin = (Base) => class extends Base {
     else if (tab === "alltag") body = `${dlAll}
       ${this._setTermine(D)}
       ${this._setListen(D)}
+      ${esSettingsHTML(D)}
       ${this._setMusik(D)}
       ${weckSettingsHTML(this, D)}
       ${heimSettingsHTML(this, D)}

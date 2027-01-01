@@ -352,6 +352,12 @@ DEFAULT_LAYOUT: dict = {
         "header": True, "saver": True, # „Einkauf 3“ in der Kopfzeile, „Einkauf: Milch, Brot“ im Bildschirmschoner
         "lists": {},                   # {todo_id: "shop"|"board"|"list"|"-"}, fehlt = nach Namen (Einkauf, Pinnwand, sonst Liste)
     },
+    "essen": {                     # Essensplan (essen.py, modules/essen.js) auf der Seite „Listen“
+        "enabled": True,
+        "card": True, "saver": True,   # heutiges Gericht auf der Übersicht und im Bildschirmschoner
+        "slots": ["abend"],            # geplante Mahlzeiten: frueh, mittag, abend
+        "persons": 4,                  # Personen, für die gekocht wird (je Mahlzeit änderbar)
+    },
     "musik": {                     # Musik und Medien (musik.py, modules/musik.js): Seite „Musik“, Mini-Player, Kopplungen
         "enabled": True, "page": True,
         "mini": True,                  # Mini-Player in Kopfzeile und Cockpit der Übersicht, solange etwas läuft

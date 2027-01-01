@@ -341,6 +341,14 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   „Einkaufsliste“ oder „Lokale To-do-Liste“, auch Bring!, Todoist, Google Tasks). Je Liste wählbar: Einkauf zum Abhaken
   mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel oder Liste zum Abhaken; ohne Einstellung nach dem Namen.
   Dazu die Karte „Einkauf“ auf der Übersicht, „Einkauf 3“ in der Kopfzeile und die offenen Einkäufe im Bildschirmschoner.
+- **Essensplan:** auf der Seite „Listen“ über den Umschalter „Listen | Essensplan“ (braucht mindestens eine To-do-Liste). Eigene
+  Sammlung von Gerichten mit Zutaten (eine je Zeile, z. B. „250 g Nudeln“), Portionen und auf Wunsch einem Rezept-Link; je Tag ein
+  Gericht oder ein freier Text wie „Reste“. Geplant wird das Abendessen, Frühstück und Mittagessen sind zuschaltbar. „Vorschlag“ nimmt ein
+  Gericht, das es länger nicht gab. „Zutaten einkaufen“ zählt die Zutaten der Woche ab heute oder eines Gerichts zusammen, umgerechnet auf
+  die Personenzahl; was schon da ist, tippt man an, der Rest kommt auf die erste Einkaufsliste („Nudeln (500 g)“, vorhandene Einträge werden
+  erhöht). Eingekaufte Mahlzeiten sind markiert und kommen nicht noch einmal dazu. Das heutige Gericht steht auf der Übersicht und im
+  Bildschirmschoner. Ändern darf jeder angemeldete Benutzer. Gerichte und Plan liegen in `.storage/haus_visualisierung.essen`, also in der Sicherung
+  von Home Assistant, nicht in den Sicherungen der Einstellungen. Einstellungen → Alltag → Essensplan.
 - **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
   und Fälligkeit auf der Seite „Pflege“ (oben Wartung, darunter alle Batterien nach Ladestand; die Zahl an der
   Navigation zählt fällige Aufgaben und kritische Batterien; alte Adressen `/wartung` und `/batterien` führen dorthin),

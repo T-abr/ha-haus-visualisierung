@@ -1467,7 +1467,7 @@ def einstellungen_reiter():
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Saugroboter, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "saugroboter", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
-          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "sanft-aufwachen", "heimkommen", "verkehr"]
+          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "essensplan", "musik-und-medien", "sanft-aufwachen", "heimkommen", "verkehr"]
           and sec_of("darstellung") == ["design", "startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -4078,6 +4078,109 @@ def listen():
     # Handy
     lp.set_viewport_size({"width": 390, "height": 844}); lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(500)
     check("LS: Handy – kein waagrechter Überstand", lp.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
+    ctx.close()
+
+@gruppe("listen")
+def essensplan():
+    # ---------- Essensplan: Wochenplan, Gerichte, Zutaten auf die Einkaufsliste, Übersicht, Schoner, Einstellungen (essen.js) ----------
+    ctx = b.new_context(viewport={"width": 1440, "height": 1000}, locale="de-DE")
+    ep = ctx.new_page(); ep.on("pageerror", lambda e: errs.append(str(e)))
+    LP = "document.querySelector('haus-visualisierung-panel')"
+    warte = lambda ms=300: ep.wait_for_timeout(ms)
+    geh = lambda v: (ep.evaluate(f"{LP}._go('{v}')"), warte(450))
+    akt = lambda a, extra="": ep.locator(f"{P} .esbg [data-act={a}]{extra}")
+    todo = lambda: [x for x in ep.evaluate("window.__api.log") if x[0] == "todo"]
+    ep.goto(dense); warte(500)
+    # Mengen lesen, zusammenzählen und mit der Liste verrechnen
+    r = ep.evaluate(r"""async () => {
+      const m = [...performance.getEntriesByType('resource')].map((x) => x.name).find((n) => /modules\/essen\.js/.test(n)), E = await import(m);
+      const z = (t) => { const x = E.zeileLesen(t); return x && [x.q, x.u, x.n]; }, dish = (p, ...l) => ({ portions: p, ings: l.map(E.zeileLesen) });
+      const w = E.zusammen([{ dish: dish(4, '500 g Nudeln', '2 Zwiebeln', '1 Dose Tomaten', 'Salz', '400 g Tomaten'), persons: 2 }, { dish: dish(2, '0,75 kg Nudeln', '1 Zwiebel', 'salz'), persons: 2 }]);
+      const s = (l, t) => E.kaufSchritt(l.map(([summary, status = 'needs_action'], i) => ({ uid: 'u' + i, summary, status })), E.kaufLesen(t), true);
+      return { z: ['250g Mehl', '1 ½ l Milch', '1/2 Gurke', '1-2 EL Öl', '- 3 Eier', 'Salz', '1 Glas', ' '].map(z), w: w.map(E.kaufText),
+        rund: ['1,255 kg Mehl', '½ Gurke', '2 Dosen Mais', '1,5 TL Salz'].map((t) => E.zeileText(E.zeileLesen(t))),
+        s: [s([['Nudeln (250 g)']], 'nudeln (1 kg)'), s([['Milch']], 'Milch'), s([['Eier (6)', 'completed']], 'Eier (4)'), s([['Milch (laktosefrei)']], 'Milch (1 l)'), s([['Tomaten (2 Dosen)']], 'Tomaten (400 g)')] }; }""")
+    check("EP: Zutaten lesen (Brüche, Einheiten, Bereiche)", r["z"] == [[250, "g", "Mehl"], [1500, "ml", "Milch"], [0.5, "", "Gurke"], [2, "EL", "Öl"], [3, "", "Eier"], [None, "", "Salz"], [1, "", "Glas"], None])
+    check("EP: Zutaten bleiben beim Bearbeiten gleich", r["rund"] == ["1,255 kg Mehl", "½ Gurke", "2 Dosen Mais", "1,5 TL Salz"])
+    check("EP: auf Personen umgerechnet und zusammengezählt", r["w"] == ["Nudeln (1 kg)", "Salz", "Tomaten (1 Dose + 200 g)", "Zwiebeln (2)"])
+    check("EP: mit der Einkaufsliste verrechnet", r["s"] == [["update_item", {"item": "u0", "rename": "Nudeln (1,25 kg)"}], None, ["update_item", {"item": "u0", "status": "needs_action", "rename": "Eier (4)"}],
+          ["add_item", {"item": "Milch (1 l)"}], ["update_item", {"item": "u0", "rename": "Tomaten (2 Dosen + 400 g)"}]])
+    # Ohne Gerichte: Gericht beim Planen anlegen
+    ep.evaluate("""() => { const a = window.__api; a.todoSet('todo.einkaufsliste', 'Einkaufsliste', ['Nudeln (250 g)', { summary: 'Hackfleisch', status: 'completed' }]);
+      const p = document.querySelector('haus-visualisierung-panel'); p._dirty = true; p._schedule(); }"""); warte(400)
+    check("EP: Übersicht ohne Plan: Karte ausgeblendet", ep.locator(f"{P} .esov").count() == 1 and not ep.locator(f"{P} .esov").is_visible())
+    geh("listen")
+    ep.locator(f"{P} .estabs button", has_text="Essensplan").click(); warte(450)
+    tage = ep.locator(f"{P} .estag")
+    check("EP: Umschalter öffnet den Plan mit sieben Tagen", tage.count() == 7 and ep.locator(f"{P} .estag.heute").count() == 1 and ep.locator(f"{P} .lscard").count() == 0)
+    check("EP: nichts geplant: Einkaufen gesperrt", ep.locator(f"{P} [data-u=esplan] [data-act=es-kaufen]").is_disabled())
+    heute = ep.locator(f"{P} .estag.heute .esm")
+    heute.click(); warte()
+    ep.locator(f"{P} .esbg input").fill("Bolognese <b>"); akt("es-neu").click(); warte()
+    feld = lambda k: ep.locator(f"{P} .esbg [data-es={k}]")
+    check("EP: neues Gericht übernimmt den Namen", feld("name").input_value() == "Bolognese <b>" and feld("portions").input_value() == "4")
+    feld("ings").fill("500 g Nudeln\n400 g Hackfleisch\nSalz")
+    ep.evaluate(f"(() => {{ {LP}._dirty = true; {LP}._flush(); }})()"); warte()
+    check("EP: Eingaben überstehen einen Neuaufbau der Seite", feld("ings").input_value().startswith("500 g Nudeln"))
+    feld("url").fill("javascript:alert(1)"); akt("es-speichern").click(); warte(200)
+    check("EP: nur Webadressen als Rezept", ep.locator(f"{P} .esbg").count() == 1)
+    feld("url").fill("https://example.org/r"); akt("es-speichern").click(); warte()
+    check("EP: gespeichert und gleich eingeplant", ep.locator(f"{P} .esbg").count() == 0 and "Bolognese <b>" in heute.inner_text() and "3 Zutaten" in ep.locator(f"{P} [data-u=esgerichte]").inner_text())
+    # Personen und Einkauf
+    heute.click(); warte(); akt("es-pers", "[data-d='1']").click(); akt("es-pers", "[data-d='1']").click(); warte(200)
+    check("EP: Personen je Mahlzeit, Rezept verlinkt", "6 Personen" in heute.inner_text() and ep.locator(f"{P} .esbg a[href='https://example.org/r']").count() == 1)
+    akt("es-zu").click(); ep.locator(f"{P} [data-u=esplan] [data-act=es-kaufen]").click(); warte()
+    check("EP: Zutaten für sechs Personen", [x.strip() for x in ep.locator(f"{P} .kauf .esm").all_inner_texts()] == ["Hackfleisch (600 g)", "Nudeln (750 g)", "Salz"])
+    ep.locator(f"{P} .kauf .esm", has_text="Salz").click(); akt("es-liste").click(); warte()
+    check("EP: Vorhandenes bleibt weg, Rest auf der Liste mit Menge", [x[1] for x in todo()] == ["update_item", "update_item"]
+          and ep.evaluate("window.__api.todo['todo.einkaufsliste'].map((i) => i.summary + '|' + i.status)") == ["Nudeln (1 kg)|needs_action", "Hackfleisch (600 g)|needs_action"])
+    check("EP: gilt als eingekauft, kein zweites Mal", ep.locator(f"{P} .estag.heute ha-icon.da").count() == 1 and ep.locator(f"{P} [data-u=esplan] [data-act=es-kaufen]").is_disabled())
+    # Vorschlag: nie gekochtes Gericht zuerst; freier Text
+    ep.evaluate("window.__panel = window.__panel || document.querySelector('haus-visualisierung-panel')")
+    ep.evaluate("() => { const a = window.__api; a.essen.dishes['0000000b'] = { name: 'Auflauf', portions: 4, url: '', ings: [] }; a.essenCbs.forEach((cb) => cb(structuredClone(a.essen))); }"); warte(200)
+    ep.locator(f"{P} [data-act=es-woche][data-d='1']").click(); warte(200)
+    check("EP: nächste Woche", ep.locator(f"{P} [data-u=esplan] h2").inner_text() == "Nächste Woche" and ep.locator(f"{P} .estag.heute").count() == 0)
+    tage.nth(0).locator(".esm").click(); warte(); akt("es-vorschlag").click(); warte(200)
+    erst = ep.locator(f"{P} .treffer .esm").first.inner_text(); akt("es-vorschlag").click(); warte(200)
+    check("EP: Vorschlag: nie Gekochtes zuerst, dann das nächste", "Auflauf" in erst and "Bolognese" in ep.locator(f"{P} .treffer .esm").first.inner_text())
+    ep.locator(f"{P} .esbg input").fill("Reste"); ep.keyboard.press("Enter"); warte()
+    check("EP: freier Text", tage.nth(0).locator(".esm").inner_text().strip() == "Reste")
+    # Übersicht und Schoner
+    geh("")
+    karte = ep.locator(f"{P} .esov")
+    check("EP: Übersicht „Heute gibt es“", karte.is_visible() and "Bolognese <b>" in karte.inner_text())
+    ep.evaluate(f"{LP}._saverShow()"); warte(400)
+    check("EP: Bildschirmschoner „Heute: …“", "Heute: Bolognese <b>" in ep.locator(f"{P} .saver .svcal").inner_text())
+    ep.evaluate(f"{LP}._saverHide()"); warte(200)
+    karte.click(); warte(450)
+    check("EP: Karte führt zum Plan", ep.locator(f"{P} .estag").count() == 7)
+    # Gericht löschen: Rückfrage, Name bleibt im Plan
+    ep.locator(f"{P} [data-u=esgerichte] .esm", has_text="Bolognese").click(); warte(); akt("es-loeschen").click(); warte(200)
+    check("EP: Löschen fragt nach", "Gericht löschen?" in ep.locator(f"{P} .modal").last.inner_text())
+    ep.locator(f"{P} [data-act=confirm-ok]").click(); warte()
+    check("EP: gelöscht, der Name bleibt im Plan", ep.locator(f"{P} .esbg").count() == 0 and "Bolognese" not in ep.locator(f"{P} [data-u=esgerichte]").inner_text()
+          and ep.evaluate("Object.values(window.__api.essen.plan).some((t) => t.abend && t.abend.text === 'Bolognese <b>')"))
+    ep.set_viewport_size({"width": 390, "height": 844}); warte(450)
+    check("EP: Handy – kein waagrechter Überstand", ep.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
+    ep.set_viewport_size({"width": 1440, "height": 1000})
+    # 3D-Haus: Plan auf der Bühne, darunter nur die Gerichte
+    ep.evaluate("""() => { const a = window.__api, p = document.querySelector('haus-visualisierung-panel'); a.hpId = '0123456789ab';
+      a.layoutCb({ layout: { ...p._layout, hauspaket: { id: '0123456789ab', raeume: { wohnen: 'wohnzimmer', kueche: 'kuche' } } } });
+      a.clientCb({ config: { id: a.clientId, name: 'x', role: null, cfg: { design: 'haus3d' } } }); }"""); warte(900)
+    check("EP: 3D-Haus: Plan auf der Bühne, Gerichte darunter", ep.locator(f"{P} .dnessen .estag").count() == 7 and ep.locator(f"{P} .estag").count() == 7 and ep.locator(f"{P} .dzrest [data-u=esgerichte]").count() == 1
+          and ep.locator(f"{P} .dnessen .dnseg button.an").inner_text() == "Essensplan")
+    # Einstellungen: weitere Mahlzeit, ausschalten
+    geh("einstellungen/essensplan"); auf(ep)
+    sec = ep.locator(f"{P} .set[data-sec=essen]")
+    sec.locator("[data-act=s-es-slot][data-k=mittag]").click(); warte(200); auf(ep)
+    sec.locator('input[data-set="essen.card"]').evaluate("e => { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); }")
+    ep.locator(f"{P} [data-act=s-save]").click(); warte()
+    saved = ep.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.essen)")
+    check("EP: gespeichert (Mahlzeiten, Karte aus)", saved and saved["slots"] == ["mittag", "abend"] and saved["card"] is False)
+    geh("listen/essen")
+    check("EP: zwei Mahlzeiten je Tag", ep.locator(f"{P} .estag .esm").count() == 14 and "Mittagessen" in ep.locator(f"{P} .estag.heute").inner_text())
+    ep.evaluate("() => { const a = window.__api, p = document.querySelector('haus-visualisierung-panel'); a.layoutCb({ layout: { ...p._layout, essen: { ...p._layout.essen, enabled: false } } }); }"); warte(500)
+    check("EP: ausgeschaltet: nur noch die Listen", ep.locator(f"{P} .estag").count() == 0 and "Essensplan" not in ep.locator(f"{P} .main").inner_text())
     ctx.close()
 
 @gruppe("musik")

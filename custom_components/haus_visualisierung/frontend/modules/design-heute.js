@@ -1,5 +1,5 @@
 /* Haus Visualisierung – „Heute“: der untere Teil der Übersicht im Design „3D-Haus“, unter den Räumen (design-raeume.js) und im selben
- * Aufbau. Überschrift mit Termin und Regen, darunter was gerade läuft (Musik, Geräte, Einkaufsliste), die Karten Wetter, Unterwegs und
+ * Aufbau. Überschrift mit Termin und Regen, darunter was gerade läuft (Musik, Geräte, Essensplan, Einkaufsliste), die Karten Wetter, Unterwegs und
  * Saugroboter (auf dem Etagenbild des Hauspakets), dazu Heizung, Lüftung und Favoriten, zuletzt die Hinweise. Ersetzt dort die Karten,
  * Badges und den Schnellzugriff der bisherigen Übersicht; Daten und Schalter kommen aus den Fachmodulen. */
 
@@ -17,6 +17,7 @@ import { ortText } from "./standorte.js";
 import { sgCanAreas, sgCardHTML, sgDev, sgEnts, sgSnap, sgStatus } from "./saugroboter.js";
 import { applList, GERAETE, remainMin } from "./geraete.js";
 import { activePlayer, msCardHTML, msWatch, updateHead as musikKopf } from "./musik.js";
+import { esCardHTML } from "./essen.js";
 import { lsCardHTML, lsItems, openOf, shopList } from "./listen.js";
 import { terminBtnHTML, termWatch, updateTermin } from "./termine.js";
 import { weckCardHTML } from "./aufwachen.js";
@@ -127,7 +128,7 @@ function aktivHTML(p) {
   const h = p._hass, L = p._layout, l = lsCardHTML(h, L) ? shopList(h, L) : null;
   const musik = msCardHTML(h, L) ? `<div class="glass dhk musik" data-u="dhmusik" data-neu="musik" data-act="go" data-to="musik" role="link" tabindex="0" hidden><span class="dhvorn cover"><img alt="" hidden><span class="mshi">${icon("mdi:music")}</span></span><span class="t"><b></b><small class="msht"></small></span>
     <button class="btn dhkn" data-act="media" data-svc="media_play_pause" data-eid="" data-ms="play" title="Wiedergabe oder Pause" aria-label="Wiedergabe oder Pause">${icon("mdi:pause")}</button></div>` : "";
-  return `<div class="dhl">${musik}<div class="dhger" data-u="dhgeraete" data-neu="takt"></div>${l ? `<button class="glass dhk" data-u="dheinkauf" data-neu="listen" data-eid="${esc(l.eid)}" data-act="go" data-to="listen" hidden><span class="dhvorn">${icon("mdi:cart-outline")}</span><span class="t"><b>${esc(l.name)}</b><small></small></span>${icon("mdi:chevron-right")}</button>` : ""}</div>`;
+  return `<div class="dhl">${musik}<div class="dhger" data-u="dhgeraete" data-neu="takt"></div>${esCardHTML(h, L, "", true)}${l ? `<button class="glass dhk" data-u="dheinkauf" data-neu="listen" data-eid="${esc(l.eid)}" data-act="go" data-to="listen" hidden><span class="dhvorn">${icon("mdi:cart-outline")}</span><span class="t"><b>${esc(l.name)}</b><small></small></span>${icon("mdi:chevron-right")}</button>` : ""}</div>`;
 }
 /** Abschnitt „Heute“ (nur mit Hauspaket, folgt auf raeumeHTML) */
 function heuteHTML(p) {

@@ -448,6 +448,21 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { layout, items: api.bkList() };
       }
       if (msg.type.endsWith("/standort")) { api.log.push(["ws", "standort", msg]); return { asked: ["Tobias"], skipped: [] }; }
+      // Essensplan (essen.py): Gerichte und Plan, jede Änderung geht ans Abo
+      if (msg.type.endsWith("/essen")) {
+        api.log.push(["ws", "essen", msg]);
+        const E = api.essen, alt = ((E.plan[msg.day] || {})[msg.slot]) || {};
+        const ohne = ({ done, ...x }) => JSON.stringify(x);
+        let did = msg.dish_id;
+        if (msg.action === "set") {
+          E.plan[msg.day] = { ...(E.plan[msg.day] || {}) };
+          if (msg.entry) E.plan[msg.day][msg.slot] = { ...msg.entry, ...(alt.done && ohne(alt) === ohne(msg.entry) ? { done: true } : {}) }; else delete E.plan[msg.day][msg.slot];
+        } else if (msg.action === "done") msg.items.forEach(([d, s]) => { E.plan[d][s].done = true; });
+        else if (msg.action === "dish_save") { did = did || (0x10000000 + Object.keys(E.dishes).length).toString(16); E.dishes[did] = msg.dish; }
+        else { Object.values(E.plan).forEach((t) => Object.values(t).forEach((e) => { if (e.dish === did) { delete e.dish; e.text = E.dishes[did].name; } })); delete E.dishes[did]; }
+        api.essenCbs.forEach((cb) => cb(structuredClone(E)));
+        return { ok: true, ...(msg.action === "dish_save" ? { dish_id: did } : {}) };
+      }
       if (msg.type.endsWith("/wecken")) { api.log.push(["ws", "wecken", msg]); return { ok: true }; }
       if (msg.type.endsWith("/wallbox_monate")) return { monate: api.ladeMonate || [], cur: "€" };
       if (msg.type.endsWith("/wallbox")) { api.log.push(["ws", "wallbox", msg]); return { ok: true }; }
@@ -645,6 +660,10 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         l.push(cb); setTimeout(() => cb({ items: structuredClone(api.todo[msg.entity_id] || []) }), 0);
         return () => { api.todoCbs[msg.entity_id] = (api.todoCbs[msg.entity_id] || []).filter((c) => c !== cb); };
       }
+      if (msg && msg.type && msg.type.endsWith("/essen_subscribe")) {
+        api.essenCbs.push(cb); setTimeout(() => cb(structuredClone(api.essen)), 0);
+        return () => { api.essenCbs = api.essenCbs.filter((c) => c !== cb); };
+      }
       if (msg && msg.type === "weather/subscribe_forecast") {
         api.log.push(["ws", "subscribe_forecast", { entity_id: msg.entity_id, forecast_type: msg.forecast_type }]);
         api.fcCbs.push(cb); setTimeout(() => cb({ type: msg.forecast_type, forecast: api.forecast }), 0);
@@ -674,6 +693,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
     calEvents: {}, calFail: false,
     // To-do-Listen: Einträge je Entität; todoSet legt Liste samt Entität an (Zustand = offene Einträge)
     todo: {}, todoCbs: {}, todoUid: 0,
+    essen: { dishes: {}, plan: {} }, essenCbs: [],
     todoSet(eid, name, items, features = 71) {
       api.todo[eid] = items.map((it) => ({ uid: `u${++api.todoUid}`, status: "needs_action", ...(typeof it === "string" ? { summary: it } : it) }));
       api.set(eid, String(api.todo[eid].filter((i) => i.status !== "completed").length), { friendly_name: name, supported_features: features });

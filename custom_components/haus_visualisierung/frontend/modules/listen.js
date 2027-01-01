@@ -208,7 +208,8 @@ function addHTML(h, l) {
 }
 
 /* ---------- Seite „Listen“ ---------- */
-/** oben = { liste, brett }: Liste und Pinnwand, die im 3D-Haus schon über der Seite stehen (design-alltag.js) */
+/** oben = { liste, brett }: Liste und Pinnwand, die im 3D-Haus schon über der Seite stehen (design-alltag.js);
+ *  sonst { tabs }: Umschalter zum Essensplan (essen.js) */
 function lsPageHTML(p, oben = {}) {
   useCss(STIL);
   const h = p._hass, L = p._layout, isAdmin = !!(h.user && h.user.is_admin);
@@ -219,7 +220,7 @@ function lsPageHTML(p, oben = {}) {
   const cards = lists.filter((l) => l.eid !== oben.liste).map((l) => `<section class="glass lscard ${l.kind}"${l.eid === oben.brett ? " data-oben" : ""} data-u="lslist" data-eid="${esc(l.eid)}" data-kind="${l.kind}">
       <div class="lshd">${icon(KIND_ICON[l.kind])}<b>${esc(l.name)}</b><small class="lsn"></small></div>
       ${addHTML(h, l)}<div class="lsbody"></div></section>`).join("");
-  return `<div class="ptitle"><h1>Listen</h1><span class="sp"></span>${edit}</div><div class="lsgrid">${cards}</div>`;
+  return `<div class="ptitle"><h1>Listen</h1><span class="sp"></span>${oben.tabs || ""}${edit}</div><div class="lsgrid">${cards}</div>`;
 }
 
 function updateList(el, ctx) {
