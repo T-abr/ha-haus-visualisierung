@@ -92,6 +92,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `temperaturen.py` Regeln „Kühlgerät zu warm“, „Frostgefahr“, „Hitze im Raum“ (Erkennung wie `tempDetect` in
   `modules/alarmsensoren.js`); `briefkasten.py` „Post ist da“ (Regel `post`, Befehl `post_clear`); Frontend
   `modules/briefkasten.js` (Knopf in der Kopfzeile, Zeile im Schoner)
+- `essen.py` Essensplan: Gerichte und Wochenplan in eigenem Speicher (Abo `essen_subscribe`, Befehl `essen`, jeder Benutzer; Layout `essen` nur
+  Einstellungen); Frontend `modules/essen.js` (Adresse `listen/essen`, Mengen lesen/umrechnen, Einkaufsliste über `todo.*`, Karte „Heute gibt es“, Schoner)
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung (nach Zeit/Betriebsstunden, feste Aufgabe `cw300` = Filter der Lüftung); `pin.py` PIN; `backup.py` Sicherungen
 - `diagnostics.py` „Diagnose herunterladen“ für Fehlerberichte (Geheimes über `TO_REDACT` schwärzen)
 - `entitaeten.py` Gerät „Haus Visualisierung“ (`geraet`) und berechnete Entitäten für Automationen (`HausWert`: nach jeder

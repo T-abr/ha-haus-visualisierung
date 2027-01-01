@@ -9,12 +9,13 @@ import { heatHover } from "./technik.js";
 import { climHover, sparkHover } from "./klima.js";
 import { enHover } from "./energie.js";
 import { fcListen, fcUnlisten } from "./wetter.js";
-import { kalenderSeite, listenSeite, musikSeite } from "./design-alltag.js";
+import { essenSeite, kalenderSeite, listenSeite, musikSeite } from "./design-alltag.js";
 import { alarmSeite, automationenSeite, pflegeSeite } from "./design-haus.js";
 import { raumSeite } from "./design-raum.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
+import { esHalten, esListen, esPageHTML, esStop, esTabsHTML, esUnlisten, esZeigt } from "./essen.js";
 import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
 import { msListen, msPageHTML, msPlayers, msUnlisten } from "./musik.js";
 import { planPageHTML } from "./grundriss.js";
@@ -135,6 +136,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       this._saverDirty = true;
     });
     lsListen(this._onListen);
+    esListen(this._onListen);  // Essensplan: ebenso per Abo
     // Musik: Player und Favoriten vom Backend – Seite neu aufbauen, wenn sich die Player geändert haben, sonst auffrischen
     this._onMusik = this._onMusik || (() => {
       if (!this._model) return;
@@ -226,6 +228,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     fcUnlisten(this._onForecast);
     termUnlisten(this._onTermine);
     lsUnlisten(this._onListen);
+    esUnlisten(this._onListen);
+    esStop(this);
     msUnlisten(this._onMusik);
     lsStop();
     clearInterval(this._wallT); this._wallT = 0;
@@ -433,6 +437,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (keepScroll) main.scrollTop = keepScroll;
     this._saverMount();
     this._wire(this.shadowRoot);
+    esHalten(this);
     nfZeigen(this);
     dsZeigen(this);
     this._restRuhe();
@@ -560,7 +565,8 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "alarme": return alarmSeite(this, () => this._vAlarme());
       case "pflege": return pflegeSeite(this, () => this._vPflege());
       case "kalender": return kalenderSeite(this, () => kalPageHTML(this));
-      case "listen": return listenSeite(this, (oben) => lsPageHTML(this, oben));
+      case "listen": return esZeigt(this) ? essenSeite(this, (oben) => esPageHTML(this, oben))
+        : listenSeite(this, (oben) => lsPageHTML(this, "liste" in oben ? oben : { tabs: esTabsHTML(this) }));
       case "musik": return musikSeite(this, () => msPageHTML(this, dsBtnHTML(this._hass, this._layout, true)));
       case "grundriss": return planPageHTML(this);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, () => this._vOverview());

@@ -30,6 +30,7 @@ import { battCall, maintCall, newTask } from "./wartung.js";
 import { autoCreate, autoForm, autoSet, autoVorschlag } from "./automationen.js";
 import { gwAction } from "./gewohnheiten.js";
 import { kalAction } from "./kalender.js";
+import { esAction, esSetAction } from "./essen.js";
 import { lsAction, lsClear } from "./listen.js";
 import { msAction, msLoad } from "./musik.js";
 import { gpAction } from "./grundriss.js";
@@ -137,6 +138,8 @@ const AktionenMixin = (Base) => class extends Base {
       }
       case "kal-shift": case "kal-today": case "kal-day": kalAction(this, act, t); return;
       case "ls-add": case "ls-done": case "ls-undo": case "ls-del": lsAction(this, act, t); return;
+      case "es-zu": case "es-woche": case "es-tag": case "es-anders": case "es-weg": case "es-pers": case "es-nimm": case "es-text": case "es-vorschlag":
+      case "es-neu": case "es-gericht": case "es-speichern": case "es-loeschen": case "es-kaufen": case "es-hab": case "es-liste": esAction(this, act, t); return;
       case "ls-clear": lsClear(this, t); return;
       case "ms-fav": case "ms-mute": case "ms-power": case "ms-join": case "ms-reload": case "ms-stage": case "ms-target": case "ms-tab":
       case "ms-pause-all": case "ms-all": case "ms-unjoin": case "ms-shuffle": case "ms-repeat": msAction(this, act, t); return;
@@ -181,6 +184,7 @@ const AktionenMixin = (Base) => class extends Base {
     if (act.startsWith("s-heim-") && heimAction(this, act, t)) return;
     if (act.startsWith("s-ort-") && ortAction(this, act, t)) return;
     if (act.startsWith("s-wk-") && weckSetAction(this, act, t)) return;
+    if (act.startsWith("s-es-") && esSetAction(this, act, t)) return;
     if (act.startsWith("s-lp-") && lpSetAction(this, act, t)) return;
     if (act.startsWith("s-vk-") && vkAction(this, act, t)) return;
     if (act.startsWith("s-sg-") && sgAction(this, act, t)) return;

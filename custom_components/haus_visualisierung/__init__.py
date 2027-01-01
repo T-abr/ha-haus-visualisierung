@@ -38,6 +38,7 @@ from .durchsage import DurchsageUploadView, DurchsageView
 from .firmware import ART, DISPLAY, NSPANEL, FirmwareStore, FirmwareView, store_key
 from .backup import BackupBook
 from .clients import ClientBook
+from .essen import MealBook
 from .fotos import FotoView, PhotoAlbum
 from .grundriss import GrundrissUploadView, GrundrissView, cleanup as grundriss_cleanup, img_dir as grundriss_dir
 from .hausbau import HausfotoUploadView, HausfotoView, cleanup as hausfoto_cleanup, foto_dir
@@ -85,6 +86,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await clients.async_load()
     data["clients"] = clients
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, callback(lambda _e: clients.async_stop()))
+    # Essensplan: Gerichte und Wochenplan
+    data["essen"] = essen = MealBook(hass)
+    await essen.async_load()
 
     frontend_dir = Path(__file__).parent / "frontend"
     await hass.async_add_executor_job(drop_stale_gz, frontend_dir)

@@ -51,6 +51,7 @@ GRUPPEN_FUER = {
     "modules/termine.js": {"termine", "wandpanel", "kopfzeile", "kalender"},
     "modules/kalender.js": {"kalender"},
     "modules/listen.js": {"listen"},
+    "modules/essen.js": {"listen", "designseiten"},  # Essensplan: Seite „Listen“, Übersicht, Schoner, Einstellungen
     "modules/musik.js": {"musik", "displays"},
     "modules/durchsage.js": {"durchsage"},  # Durchsage: Megafon, Blatt, Aufnahme, Einstellungen
     "modules/rueckblick.js": {"rueckblick"},

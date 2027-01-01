@@ -15,6 +15,7 @@ import { energyIds, energyWatch, updateEnDay, updateEnergy, updateEnPriceCard, u
 import { priceWatch, updateWbPrice } from "./strompreis.js";
 import { termWatch, updateTermin } from "./termine.js";
 import { lsWatch, updateCard as updateLsCard, updateHead as updateLsHead, updateList } from "./listen.js";
+import { ES_UPD } from "./essen.js";
 import { updatePost } from "./briefkasten.js";
 import { updateSim } from "./anwesenheit.js";
 import { updateVerkehr } from "./verkehr.js";
@@ -53,6 +54,7 @@ import { gpWatch, mountEditor, pvRoofWatch, updateAlarmBanner, updatePlan, updat
 
 Object.assign(UPD, {
   // Neues Design: Bühne mit Bild und Schildern (buehne.js), Karten der Seiten (design-seiten.js)
+  ...ES_UPD,
   ...DZ_UPD,
   ...DE_UPD,
   ...DH_UPD,

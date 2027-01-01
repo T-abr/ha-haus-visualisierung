@@ -2,6 +2,7 @@
  * Musik: der Raum, in dem es spielt, mit Schallringen an den Lautsprechern; daneben Player, Mitspieler und Favoriten.
  * Kalender: das Haus von außen, am Vorabend der Abfuhr stehen die passenden Mülltonnen davor; daneben Monat, Woche oder Liste.
  * Listen: die Küche mit dem Einkauf (Korb = abgehakt), die Einkaufsliste und angepinnte Zettel.
+ * Essensplan (Umschalter der Listen): dieselbe Küche mit dem Wochenplan (essen.js).
  * Gleiche Aktionen und Daten wie die bisherigen Seiten (musik.js, kalender.js, listen.js), die darunter stehen. */
 
 import { esc, icon, NF0, setHidden, setHtml, setText } from "./grundlagen.js";
@@ -11,6 +12,7 @@ import { gross } from "./design-seiten.js";
 import { raumBild } from "./design-raum.js";
 import { raumBereich } from "./hauspaket.js";
 import { addDays, colorOf, hm, kalCals, kalLeeren, kalRange, kalState, lastDay, monday, onDay, rangeEvents, wholeDay, ymd } from "./kalender.js";
+import { esPlanHTML, esSeg } from "./essen.js";
 import { addHTML, doneOf, dueText, lsItems, lsLists, NOTE, openOf } from "./listen.js";
 import { dsOn } from "./durchsage.js";
 import { msMusic, msPlayers, partnersOf, stageHTML, stageOf } from "./musik.js";
@@ -234,9 +236,16 @@ function kalenderAktion(p, act, t) {
 /* =============================== Listen =============================== */
 const wahlListe = (p) => { const l = lsLists(p._hass, p._layout).filter((x) => x.kind !== "board"); return l.find((x) => x.eid === p._dnListe) || l[0] || null; };
 const bretter = (p) => lsLists(p._hass, p._layout).filter((x) => x.kind === "board");
+/** Bild der Listen: eigene Ansicht des Pakets oder die Küche aus der Nähe */
+function kuechenBild(p, haus) {
+  const kue = (haus.nah && Object.keys(haus.nah).find((k) => /kueche|kitchen/.test(k))) || "";
+  return ersteAnsicht(p._layout, "listen", kue && `nah:${kue}`);
+}
+/** Umschalter „Listen | Essensplan“ auf der Bühne */
+const teilSeg = (p) => { const l = esSeg(p); return l.length ? segHTML(l, "Teil der Seite") : ""; };
 function listen3d(p, haus) {
   const h = p._hass, L = p._layout, eng = p._isNarrow, alle = lsLists(h, L).filter((x) => x.kind !== "board"), l = wahlListe(p), B = bretter(p)[0];
-  const kue = (haus.nah && Object.keys(haus.nah).find((k) => /kueche|kitchen/.test(k))) || "", v = ersteAnsicht(L, "listen", kue && `nah:${kue}`);
+  const v = kuechenBild(p, haus), teil = teilSeg(p);
   if (!v || !(l || B)) return "";
   useCss(STIL);
   const [key, a] = v, korb = (a.punkte || []).find((x) => x.art === "korb"), can = B ? addHTML(h, B) : "";
@@ -246,9 +255,9 @@ function listen3d(p, haus) {
   const schild = korb && l ? schildHTML(korb, a, { u: "dnkorb", ic: l.kind === "shop" ? "mdi:basket" : "mdi:check-circle-outline", f: "var(--hv-ok)", daten: `data-neu="listen" data-eid="${esc(l.eid)}"`, attr: `data-act="ls-clear" data-confirm="1" data-eid="${esc(l.eid)}"` }) : "";
   const neu = p._dnZettel && can ? `<section class="glass dzk dnzk"><h2>Neuer Zettel</h2>${can}</section>` : "";
   return rahmenHTML(p, { cls: "dnlisten", breite: [370, 334], hoehe: 290, fok: korb ? { ...mitte(korb, a), zh: 1.9 } : { x: 0.45, y: 0.5, zh: 1.9 },
-    kopf: kopfHTML(p, "Listen", '<div data-u="dnlsk" data-neu="listen"></div>', seg + zettel),
+    kopf: kopfHTML(p, "Listen", '<div data-u="dnlsk" data-neu="listen"></div>', teil + seg + zettel),
     bild: buehneHTML(p, key, { schilder: true, raum: () => "", dazu: schild }),
-    oben: `${eng && (seg || zettel) ? `<div style="display:flex;gap:8px"><div style="flex:1;min-width:0;display:flex">${seg}</div>${zettel}</div>` : ""}${neu}${B ? `<div class="dnzet" data-u="dnzet" data-neu="listen" data-eid="${esc(B.eid)}"></div>` : ""}`,
+    oben: `${eng ? teil : ""}${eng && (seg || zettel) ? `<div style="display:flex;gap:8px"><div style="flex:1;min-width:0;display:flex">${seg}</div>${zettel}</div>` : ""}${neu}${B ? `<div class="dnzet" data-u="dnzet" data-neu="listen" data-eid="${esc(B.eid)}"></div>` : ""}`,
     links: karte });
 }
 /** Die oben gezeigte Liste entfällt darunter, außer dort lässt sich mehr tun (Erledigte entfernen, wenn das Bild keinen Korb hat);
@@ -259,6 +268,19 @@ function listenSeite(p, bisher) {
     const html = listen3d(p, haus), l = wahlListe(p), B = bretter(p)[0];
     if (html) oben = { liste: l && html.includes('data-u="dnkorb"') ? l.eid : "", brett: B ? B.eid : "" };
     return html;
+  });
+}
+
+function essenSeite(p, bisher) {
+  let oben = false;
+  return buehnenSeite(p, "Essensplan", "Gerichte", () => bisher(oben), (haus) => {
+    const v = kuechenBild(p, haus);
+    if (!v) return "";
+    useCss(STIL);
+    oben = true;
+    const teil = teilSeg(p);
+    return rahmenHTML(p, { cls: "dnessen", breite: [430, 334], hoehe: 240, fok: { x: 0.45, y: 0.5, zh: 1.9 }, kopf: kopfHTML(p, "Essensplan", "", teil),
+      bild: buehneHTML(p, v[0], { schilder: true, raum: () => "" }), oben: p._isNarrow ? teil : "", links: esPlanHTML("dzk fuellt") });
   });
 }
 
@@ -310,4 +332,4 @@ const DN_ALLTAG_UPD = {
   dnzet: { watch: liste, run: updateZettel },
 };
 
-export { alltagAktion, DN_ALLTAG_UPD, kalenderSeite, listenSeite, musikSeite };
+export { alltagAktion, DN_ALLTAG_UPD, essenSeite, kalenderSeite, listenSeite, musikSeite };

@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
+from .essen import SLOTS
 from .const import (
     ACTION_TYPES,
     ACTION_WHEN,
@@ -537,6 +538,20 @@ def _listen(raw: dict) -> dict:
     return out
 
 
+def _essen(raw: dict) -> dict:
+    """Essensplan: Schalter, geplante Mahlzeiten (mindestens eine) und Personenzahl."""
+    out = copy.deepcopy(DEFAULT_LAYOUT["essen"])
+    for key in ("enabled", "card", "saver"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    if isinstance(raw.get("slots"), list) and (slots := [s for s in SLOTS if s in raw["slots"]]):
+        out["slots"] = slots
+    persons = raw.get("persons")
+    if isinstance(persons, (int, float)) and not isinstance(persons, bool) and 1 <= persons <= 50:
+        out["persons"] = int(persons)
+    return out
+
+
 _MEDIA_TYPES = ("music", "playlist", "album", "artist", "track", "radio", "channel", "url", "podcast", "audiobook", "video")
 
 
@@ -958,6 +973,8 @@ def sanitize(raw: Any) -> dict:
         result["termine"] = _termine(raw["termine"])
     if isinstance(raw.get("listen"), dict):
         result["listen"] = _listen(raw["listen"])
+    if isinstance(raw.get("essen"), dict):
+        result["essen"] = _essen(raw["essen"])
     if isinstance(raw.get("musik"), dict):
         result["musik"] = _musik(raw["musik"])
     if isinstance(raw.get("durchsage"), dict):
