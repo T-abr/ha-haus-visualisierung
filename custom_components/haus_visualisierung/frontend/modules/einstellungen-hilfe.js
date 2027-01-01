@@ -35,6 +35,9 @@ const HILFE = {
   "standort.ask_push": "Kommt einmal, bis sich das Handy wieder meldet. Nachts und in der Ruhezeit nur, wenn „Abwesend“ gerade davon abhängt.",
   "alerts.builtin.standort": "Hinweis im Alarmmanager, wenn ein Standort trotz Abfrage veraltet oder unbekannt bleibt, z. B. weil der App die Standortfreigabe fehlt.",
 
+  /* Gewohnheiten */
+  "gewohnheiten.enabled": "Als Gewohnheit gilt, was an 8 von 10 passenden Tagen innerhalb von 20 Minuten von Hand geschaltet wird; Werktage und Wochenende zählen getrennt, Tage ohne jemanden zu Hause gar nicht. Schlösser, Garagentor und Alarmanlage werden nie vorgeschlagen. Zeitpläne in der App eines Herstellers sehen wie ein Wandschalter aus und können fälschlich auftauchen. Aus = es werden keine Schaltzeiten mehr gespeichert.",
+
   /* Sanft aufwachen */
   "wecken.rooms.*.holiday": "Feiertage kommen vom Arbeitstag-Sensor (Integration „Arbeitstag“/Workday). Er zählt nur an Wochentagen, die dort als Arbeitstag eingestellt sind.",
   "wecken.rooms.*.cal": "Liegt der erste Termin des Tages früh, wird entsprechend früher geweckt (nie vor 4 Uhr). Ganztägige Termine und Tage ohne Weckzeit zählen nicht.",

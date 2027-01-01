@@ -57,6 +57,7 @@ from .standort import ACT_AWAY, ACT_HOME, Standorte
 from .wallbox import Ladeplan
 from .personen import Empfaenger, quiet_payload
 from .takt import takt
+from .gewohnheiten import Gewohnheiten
 from .presence import PresenceSimulator
 from .temperaturen import FROST_RE, TempWatch, fridge_sensors
 from .wasser import FlowWatch, water_meters
@@ -300,6 +301,7 @@ class AlertMonitor:
         self.standort = Standorte(hass, self)
         self.wallbox = Ladeplan(hass, self)
         self.wecken = Aufwachen(hass, self)
+        self.gewohnheiten = Gewohnheiten(hass, self)
         self.verkehr = Verkehr(hass, self)
         self.air = AirWatch()
 
@@ -314,6 +316,7 @@ class AlertMonitor:
         await self.standort.async_load()
         await self.wallbox.async_load()
         await self.wecken.async_load()
+        await self.gewohnheiten.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
         self.book.wege_info = self.heim.wege
@@ -330,6 +333,7 @@ class AlertMonitor:
         self.standort.async_start()
         self.wallbox.async_start()
         self.wecken.async_start()
+        self.gewohnheiten.async_start()
         self.verkehr.async_start()
         self.akku.async_start()
         self._rebuild()
@@ -356,6 +360,7 @@ class AlertMonitor:
         self.standort.async_stop()
         self.wallbox.async_stop()
         self.wecken.async_stop()
+        self.gewohnheiten.async_stop()
         self.verkehr.async_stop()
         self.akku.async_stop()
         for unsub in self._unsubs:

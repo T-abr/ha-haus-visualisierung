@@ -106,6 +106,7 @@ def list_automations(hass: HomeAssistant) -> list[dict[str, Any]]:
 def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_automations)
     websocket_api.async_register_command(hass, ws_automation_set)
+    websocket_api.async_register_command(hass, ws_gewohnheiten)
 
 
 @websocket_api.require_admin
@@ -135,3 +136,25 @@ async def ws_automation_set(hass: HomeAssistant, connection: websocket_api.Activ
     )
     st = hass.states.get(eid)
     connection.send_result(msg["id"], {"entity_id": eid, "state": st.state if st else None})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/gewohnheiten",
+    vol.Optional("erledigt"): str,       # Vorschlag abgelehnt oder angelegt
+    vol.Optional("zuruecksetzen"): bool,  # ausgeblendete Vorschläge wieder zulassen
+})
+@callback
+def ws_gewohnheiten(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Vorschläge für Automationen aus Gewohnheiten (gewohnheiten.py)."""
+    monitor = hass.data.get(DOMAIN, {}).get("monitor")
+    if monitor is None:
+        connection.send_result(msg["id"], {"enabled": False, "items": [], "tage": 0, "weg": 0})
+        return
+    g = monitor.gewohnheiten
+    if msg.get("zuruecksetzen"):
+        g.zuruecksetzen()
+    if (key := msg.get("erledigt")) and not g.erledigt(key):
+        connection.send_error(msg["id"], "not_found", "Vorschlag nicht gefunden")
+        return
+    connection.send_result(msg["id"], g.status())

@@ -506,6 +506,15 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         }
         return { clients: structuredClone(api.clients) };
       }
+      // Vorschläge aus Gewohnheiten (gewohnheiten.py): api.gewohnheiten setzen die Tests
+      if (msg.type.endsWith("/gewohnheiten")) {
+        api.log.push(["ws", "gewohnheiten", msg]);
+        if (!hass.user.is_admin) { const e = new Error("Unauthorized"); e.code = "unauthorized"; throw e; }
+        const G = api.gewohnheiten || (api.gewohnheiten = { enabled: true, items: [], tage: 3, weg: 0 });
+        if (msg.erledigt) { G.items = G.items.filter((v) => v.key !== msg.erledigt); G.weg += 1; }
+        if (msg.zuruecksetzen) G.weg = 0;
+        return structuredClone(G);
+      }
       // Automationen (wie automations.py): Liste aus den Zuständen, Schalten nur als Administrator
       if (msg.type.endsWith("/automations") || msg.type.endsWith("/automation_set")) {
         api.log.push(["ws", msg.type.split("/")[1], msg]);

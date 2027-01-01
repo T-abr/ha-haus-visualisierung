@@ -379,6 +379,7 @@ DEFAULT_LAYOUT: dict = {
         #   mode (zeit|stunden|beides), sensor (Stundenzähler), hours (Intervall in h), since_hours (Zählerstand)}]
         "tasks": [],
     },
+    "gewohnheiten": {"enabled": True},  # Automationen aus Gewohnheiten vorschlagen (gewohnheiten.py)
     "wecken": {"rooms": {}},       # Sanft aufwachen je Schlafzimmer (Felder je Raum: ROOM in aufwachen.py)
     "wallbox": {                   # Technik: Karte „Wallbox“ (EVCC u. a.)
         "enabled": True, "area": "", "power": "", "mode": "", "soc": "", "limit": "",
