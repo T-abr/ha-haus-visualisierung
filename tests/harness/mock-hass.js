@@ -332,7 +332,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
       // Warmwasser-Reichweite und Kamin-Hinweis (warmwasser.py)
       if (msg.type.endsWith("/warmwasser")) {
         api.log.push(["ws", "warmwasser"]);
-        return api.warmwasser || { showers: 3, more: false, gas: 50, hint: { state: "kamin", title: "Kamin lohnt sich heute", text: "Bis morgen Abend fehlen etwa 25 kWh, sonst wird nachgeheizt." } };
+        return api.warmwasser || { showers: 3, more: false, gas: 50, top: null, hint: { state: "kamin", title: "Kamin lohnt sich heute", text: "Bis morgen Abend fehlen etwa 25 kWh, sonst wird nachgeheizt." } };
       }
       // Heizungs-Analyse (heizanalyse.py): Kennzahlen je Raum und Empfehlungen
       if (msg.type.endsWith("/heiz_analyse")) {

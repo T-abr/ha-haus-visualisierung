@@ -96,3 +96,20 @@ async def test_karte_und_meldung(hass: HomeAssistant, hass_ws_client) -> None:
     assert ww.info(mittag)["hint"]["state"] == "heizt"
     L["heating"]["parts"]["ww"] = False
     assert ww.info(mittag) == {}
+
+
+async def test_ohne_fuehler_oben(hass: HomeAssistant) -> None:
+    """Nur Mitte und unten: oben gilt mindestens die Nachheiz-Temperatur, bis ein Fühler oben dazukommt."""
+    monitor = await _setup(hass)
+    ww = monitor.warmwasser
+    hass.states.async_set("sensor.speicher_mitte", "38", {**T, "friendly_name": "Speicher Mitte"})
+    hass.states.async_set("sensor.speicher_unten", "28", {**T, "friendly_name": "Speicher unten"})
+    r = ww.info()
+    assert r["top"] == 50 and r["showers"] == showers([50, 38, 28], 800, 50, 45) >= 1
+    hass.states.async_set("sensor.speicher_mitte", "62", {**T, "friendly_name": "Speicher Mitte"})
+    assert ww.info()["top"] == 62  # Kamin oder Sonne: oben nie kälter als darunter
+    hass.states.async_set("sensor.speicher_oben", "47", {**T, "friendly_name": "Speicher oben"})
+    assert ww.info()["top"] is None
+    hass.states.async_remove("sensor.speicher_oben")
+    hass.data[DOMAIN]["store"].data["heating"]["ww"]["gas"] = 0
+    assert ww.info()["top"] is None  # ohne Nachheizung keine Annahme

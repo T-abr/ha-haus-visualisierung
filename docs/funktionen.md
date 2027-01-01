@@ -186,7 +186,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   (Vorlauf, Rücklauf, Spreizung, Heizungspumpe; ohne Heizkurve als eigener Baustein) und „Werte“
   für beliebige Entitäten, z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
 - **Warmwasser-Reichweite und Kamin-Hinweis** in der Heizungskarte (Übersicht und Heizungsraum): Aus den Speicherfühlern
-  wird „etwa 3 Duschen“ (ohne Nachheizen gerechnet, für Rohrschlange oder Frischwasserstation im Speicher). Mit Kamin steht darunter
+  wird „etwa 3 Duschen“ (ohne Nachheizen gerechnet, für Rohrschlange oder Frischwasserstation im Speicher).
+  Fehlt ein Fühler oben, wird dort mindestens die Temperatur der Nachheizung angenommen und das angezeigt. Mit Kamin steht darunter
   „Vorrat reicht bis morgen Abend“, „Morgen reicht die Sonne“ oder „Kamin lohnt sich heute“. Den Verbrauch samt Heizung
   schätzt die Integration aus der Abkühlung des Speichers der letzten 10 Tage, die Solarwärme aus der Solarstrom-Prognose und dem
   Verhältnis von Solarwärme zu Solarstrom der letzten 21 Tage (braucht Langzeitstatistik von Speicherfühlern, Solarleistung und

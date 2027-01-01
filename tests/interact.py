@@ -6246,10 +6246,11 @@ def karten_heizung_lueftung():
     hl("{ parts: { tank: true, stove: true, curve: false, circuit: false } }"); pg.wait_for_timeout(400)
     check("HL: Baustein „Heizkreis“ abschaltbar", card.locator(".hpanel.circ").count() == 0)
     check("HL: Raumkarte mit Baustein „Warmwasser“", card.locator(".wwpanel").count() == 1 and "etwa 3 Duschen" in card.locator(".wwpanel").inner_text())
-    pg.evaluate("window.__api.warmwasser = { showers: 0, more: false, gas: 0, hint: { state: 'heizt', title: 'Kamin heizt gerade', text: '' } }")
+    pg.evaluate("window.__api.warmwasser = { showers: 0, more: false, gas: 0, top: 50, hint: { state: 'heizt', title: 'Kamin heizt gerade', text: '' } }")
     hl("{ parts: { tank: true, stove: true, curve: false, circuit: true } }"); pg.wait_for_timeout(400)
     t = card.locator(".wwpanel").inner_text()
     check("HL: leerer Speicher „unter 1 Dusche“, kein Hinweis bei brennendem Kamin", "unter 1 Dusche" in t and "heizt gerade" not in t)
+    check("HL: ohne Fühler oben steht die Annahme dabei", "oben 50° angenommen" in t)
     hl("{ parts: { tank: true, stove: true, curve: false, circuit: false, ww: false } }"); pg.wait_for_timeout(400)
     check("HL: Baustein „Warmwasser“ abschaltbar", card.locator(".wwpanel").count() == 0)
 

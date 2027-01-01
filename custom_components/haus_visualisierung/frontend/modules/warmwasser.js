@@ -2,7 +2,7 @@
  * heizung.js, Raumseite: technik.js). Gerechnet wird nur im Backend (warmwasser.py, Befehl warmwasser), ebenso die Meldung am
  * Nachmittag (Regel „kamin“); hier wird nur angezeigt. */
 
-import { esc, icon } from "./grundlagen.js";
+import { esc, icon, NF0 } from "./grundlagen.js";
 import { defCss, useCss } from "./stile.js";
 
 const TTL = 5 * 60000;
@@ -39,7 +39,7 @@ function wwRows(d) {
   if (!d) return "";
   useCss(STIL);
   const t = d.hint;
-  return `<div class="erow ww-zeile">${icon("mdi:shower-head")}<span class="el">Warmwasser</span><b>${duschen(d)}</b></div>${!t || !ICONS[t.state] ? ""
+  return `<div class="erow ww-zeile">${icon("mdi:shower-head")}<span class="el">Warmwasser${d.top ? ` <small>oben ${NF0.format(d.top)}° angenommen</small>` : ""}</span><b>${duschen(d)}</b></div>${!t || !ICONS[t.state] ? ""
     : `<div class="erow ww-hinweis ${t.state}">${icon(ICONS[t.state])}<span class="ww-txt">${esc(t.title)}<small>${esc(t.text)}</small></span></div>`}`;
 }
 /** Baustein der Heizungskarte auf der Raumseite, über die ganze Breite. */

@@ -4,7 +4,8 @@ Reichweite: Der Speicher wird in Schichten geteilt (je Fühler eine, mindestens 
 Rohrschlange bzw. Frischwasserstation von unten nach oben und nimmt in jeder Schicht denselben Anteil des
 Temperaturunterschieds auf. Dieser Anteil ist so gewählt, dass ein üblich geschichteter Speicher mit `ww.min` °C oben
 (Mitte 15 K, unten 20 K kühler) gerade noch WARM °C liefert. Gezählt werden Duschen (`ww.dusche` Liter mit WARM °C), bis oben weniger herauskommt; Nachheizen ist
-nicht eingerechnet.
+nicht eingerechnet. Gibt es nur Fühler in der Mitte oder unten, gilt oben mindestens `ww.gas` (so warm hält die Therme
+den Speicher dort, gemessen mit ihrem eigenen Fühler), bis ein Fühler oben dazukommt.
 
 Hinweis: verglichen wird der Zeitraum bis morgen END_H Uhr.
 - Vorrat: Wärme im Speicher über der Temperatur, ab der nachgeheizt wird (`ww.gas`, 0 = keine Nachheizung, dann `ww.min`).
@@ -44,6 +45,8 @@ PUSH_FROM, PUSH_TO = 14, 20
 # wie TANK_RE/STOVE_RE in modules/technik.js
 TANK_RE = re.compile(r"(speicher|puffer|boiler|tank)", re.I)
 STOVE_RE = re.compile(r"(kamin|ofen|stove|holz)", re.I)
+TOP_RE = re.compile(r"(oben|top|ober)", re.I)
+LOW_RE = re.compile(r"(mitte|middle|mid|unten|bottom|unter)", re.I)
 SOLL_RE = re.compile(r"(soll|target)", re.I)
 
 
@@ -166,11 +169,16 @@ class Warmwasser:
 
         tank = ([e for e in H.get("tank") or [] if ok(e)] or [e for k in ("top", "middle", "bottom") if (e := ok(src.get(f"tank_{k}")))]
                 or temp("haus_speicher") or by_name(TANK_RE))
+        # oben fehlt: nur Fühler, die nach Rolle bzw. Name in der Mitte oder unten sitzen
+        names = [f"{e} {get(e).attributes.get('friendly_name') or ''}" for e in tank]
+        keys = {src.get(f"tank_{k}"): k for k in ("top", "middle", "bottom") if src.get(f"tank_{k}")}
+        pos = [keys.get(e) or ("top" if TOP_RE.search(n) else "low" if LOW_RE.search(n) else "") for e, n in zip(tank, names, strict=True)]
+        no_top = bool(pos) and all(p in ("middle", "bottom", "low") for p in pos)
         stove = fire = ""
         if (H.get("parts") or {}).get("stove") is not False:
             fire = ok(S.get("fireplace"))
             stove = ok(H.get("stove")) or ok(src.get("fireplace_temp")) or next(iter(temp("haus_kamin") or by_name(STOVE_RE)), "")
-        return {"tank": tank, "stove": stove, "fire": fire, "solar": ok(H.get("solar_power")) or ok(S.get("solar_power"))}
+        return {"tank": tank, "no_top": no_top, "stove": stove, "fire": fire, "solar": ok(H.get("solar_power")) or ok(S.get("solar_power"))}
 
     # ---------- Statistik und Prognose ----------
     async def _load(self, q: dict, liter: float) -> None:
@@ -243,8 +251,11 @@ class Warmwasser:
         temps = [v for e in q["tank"] if (v := num(get(e))) is not None]
         if not temps:
             return {}
+        top = max(W["gas"], *temps) if q["no_top"] and W["gas"] else None
+        if top is not None:
+            temps = [top, *temps]
         n = showers(temps, W["liter"], W["dusche"], W["min"])
-        out: dict[str, Any] = {"showers": n, "more": n >= MAX_SHOWERS, "gas": W["gas"], "hint": None}
+        out: dict[str, Any] = {"showers": n, "more": n >= MAX_SHOWERS, "gas": W["gas"], "top": top, "hint": None}
         if not (q["stove"] or q["fire"]):
             return out
         now = now or dt_util.now()
