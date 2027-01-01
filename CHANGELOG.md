@@ -2,6 +2,48 @@
 
 Versionen nach Semantic Versioning. Einzige Quelle der Versionsnummer ist `manifest.json`.
 
+## 6.3.0-beta.1 – 2027-01-01
+
+### Neu
+- **Auto startklar bei Frost:** Ist es 20 Minuten vor einer Abfahrt des Ladeplans draußen kälter als 3 °C, heizt das Auto am
+  Kabel von selbst vor; sonst kommt eine Meldung mit dem Knopf „Jetzt vorheizen“. Die Entität zum Vorheizen wird je Auto unter
+  Einstellungen → Energie → Wallbox hinterlegt, ohne sie bleibt es beim Hinweis.
+- **Durchsage auf die Lautsprecher:** Das Megafon auf der Übersicht und der Seite „Musik“ schickt getippten Text, einen Schnelltext
+  („Essen ist fertig“) oder die eigene Stimme in gewählte Räume oder ins ganze Haus, mit Gong und eigener Lautstärke. Im Hausmodus
+  „Nacht“ fragt die Visualisierung vorher nach. Einstellungen → Alltag → Durchsage. Die Aufnahme braucht eine https-Adresse.
+- **Essensplan** auf der Seite „Listen“ (Umschalter „Listen | Essensplan“): eigene Gerichte mit Zutaten, Portionen und Rezept-Link, je Tag ein
+  Gericht oder freier Text, Knopf „Vorschlag“ für ein Gericht, das es länger nicht gab. „Zutaten einkaufen“ setzt die Zutaten der Woche oder eines
+  Gerichts auf die Einkaufsliste, zusammengezählt und auf die Personenzahl umgerechnet; was schon da ist, lässt sich vorher abwählen.
+- Das heutige Gericht steht auf der Übersicht (im 3D-Haus im Abschnitt „Heute“) und im Bildschirmschoner. Mahlzeiten, Personenzahl und Anzeige unter
+  Einstellungen → Alltag → Essensplan.
+- **Automationen aus Gewohnheiten:** Was fast täglich zur gleichen Zeit von Hand geschaltet wird (Licht, Rollos, Steckdosen), schlägt die
+  Visualisierung als Automation vor: oben auf der Seite „Automationen“ und unter „Heute“ auf der Übersicht, nur für Administratoren.
+  Anlegen mit einem Tipp, vorher anpassen oder nicht mehr vorschlagen. Gelernt wird ab dem Update, erste Vorschläge kommen nach etwa
+  zwei Wochen, fürs Wochenende nach etwa fünf. Abschaltbar unter Einstellungen → Alltag → Gewohnheiten.
+- Heizungskarte (Übersicht und Heizungsraum) zeigt, für wie viele Duschen das Warmwasser im Speicher noch reicht.
+  Ohne Fühler oben gilt dort mindestens die Temperatur der Nachheizung (wird angezeigt).
+- Mit Kamin dazu der Hinweis „Kamin lohnt sich heute“, „Morgen reicht die Sonne“ oder „Vorrat reicht bis morgen Abend“, berechnet aus
+  Speicherwärme, gelerntem Verbrauch und Solarprognose. Auf Wunsch als Meldung am Nachmittag (Vorgabe aus).
+- Einstellungen → Haustechnik → Heizung: Speichergröße, Liter je Dusche, Mindesttemperatur, Nachheizung und Bedarf.
+
+### Behoben
+- Energie, Ansicht „Jahr“: Der laufende Tag zählte bei Erzeugung, Verbrauch und Speicher so, als wäre er schon vorbei
+  (bisheriges Mittel × 24 Stunden). Erzeugt und Verbraucht waren dadurch tagsüber zu hoch, am deutlichsten am Monatsersten
+  und im Januar-Balken am 1. Januar. Jetzt zählen nur die bisher vollen Stunden; Tage mit Zeitumstellung haben 23 oder 25.
+- 3D-Haus: Wurde ein Hauspaket vor dem Update der Integration hochgeladen, fehlten Bilder, die erst die neue Version kennt; statt eines Rollos
+  stand dann eine dunkle, glatte Fläche im Fenster. Fehlende Bilder ersetzt jetzt das ähnlichste vorhandene, und Einstellungen → Haus → Hauspaket
+  weist darauf hin, das Paket erneut hochzuladen.
+
+### Tests
+- Backend- und Bedienprüfungen für die Durchsage (Gruppe `durchsage`), Chromium liefert dafür ein Testsignal als Mikrofon.
+- Tagesmittel im Testaufbau wie in Home Assistant: Tage in Ortszeit, der laufende Tag ist schon dabei. Deshalb fehlte am
+  Monatsersten der Balken des neuen Monats, und zwei Prüfungen schlugen fehl. Dazu Prüfungen mit gestelltem Datum
+  (1. Januar kurz nach Mitternacht und morgens, 15. Januar).
+- Rückblick: Prüfungen laufen mit gestelltem Datum; am 1. Januar schlugen sie fehl, weil es noch keine Rekorde des neuen
+  Jahres gibt. Die Anzeige war dort richtig, der 1. Januar wird jetzt eigens geprüft.
+- Backend `test_essen.py`, Bedienprüfung „EP“ (Gruppe `listen`).
+- Erkennung, Herkunft der Schaltvorgänge und Vorschläge (`test_gewohnheiten.py`), Bedienprüfung „gewohnheiten“.
+
 ## 6.2.0 – 2026-12-31
 
 ### Neu
