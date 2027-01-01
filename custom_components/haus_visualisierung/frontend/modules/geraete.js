@@ -5,6 +5,7 @@
 import { esc, icon, NF0, NF1, num, powerW, setHtml } from "./grundlagen.js";
 import { priceInfo } from "./strompreis.js";
 import { solarCfg, solarVals } from "./prognose.js";
+import { pvEcht, pvWeicht } from "./grundlast.js";
 import { defCss, useCss } from "./stile.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
@@ -99,8 +100,9 @@ function rowText(h, a) {
 }
 
 /* ---------- Tipp: wann starten? ---------- */
-/** Wichtigster Tipp für Geräte, die gerade aus sind: PV-Überschuss jetzt, günstiges Zeitfenster, Solarprognose. */
-function startTip(h, m, L, list) {
+/** Wichtigster Tipp für Geräte, die gerade aus sind: PV-Überschuss jetzt, günstiges Zeitfenster, Solarprognose
+ *  (angepasst an den tatsächlichen Ertrag, Faktoren aus solarertrag.py). cb läuft, wenn die Faktoren nachgeladen sind. */
+function startTip(h, m, L, list, cb) {
   useCss(STIL);
   const idle = list.filter((a) => a.state !== "laeuft");
   if (!idle.length) return null;
@@ -126,9 +128,11 @@ function startTip(h, m, L, list) {
   }
   const sc = solarCfg(h, L), sv = sc ? solarVals(h, sc) : null, hr = new Date().getHours();
   if (sv) {
-    const rest = fin(sv.rest) ? sv.rest : null;
-    if (rest !== null && rest >= 3 && hr < 14) return { cls: "", icon: "mdi:white-balance-sunny", text: `Heute kommen noch ${NF1.format(rest)} kWh PV: bis Mittag starten` };
-    if (hr >= 14 && fin(sv.tomorrow) && sv.tomorrow >= 5 && (rest === null || rest < 2)) return { cls: "", icon: "mdi:weather-sunny", text: `Morgen ${NF1.format(sv.tomorrow)} kWh PV erwartet: lieber morgen Vormittag starten` };
+    const { rest, tomorrow: morgen } = pvEcht(h, sv, cb);
+    // weicht der erwartete Ertrag deutlich ab, steht die Prognose daneben
+    const txt = (v, fc) => `${pvWeicht(v, fc) ? "etwa " : ""}${NF1.format(v)} kWh PV`, dazu = (v, fc) => (pvWeicht(v, fc) ? ` (Prognose ${NF1.format(fc)})` : "");
+    if (rest !== null && rest >= 3 && hr < 14) return { cls: "", icon: "mdi:white-balance-sunny", text: `Heute kommen noch ${txt(rest, sv.rest)}${dazu(rest, sv.rest)}: bis Mittag starten` };
+    if (hr >= 14 && morgen !== null && morgen >= 5 && (rest === null || rest < 2)) return { cls: "", icon: "mdi:weather-sunny", text: `Morgen ${txt(morgen, sv.tomorrow)} erwartet${dazu(morgen, sv.tomorrow)}: lieber morgen Vormittag starten` };
   }
   return null;
 }
@@ -154,7 +158,7 @@ function updateAppl(el, ctx) {
       <span class="apln"><b>${esc(a.name)}</b><small><span class="aplst">${esc(t.main)}</span>${t.sub ? ` · ${esc(t.sub)}` : ""}</small></span>
       ${a.state === "fertig" ? `<button class="pbtn sm aplack" data-act="appl-ack" data-id="${esc(a.id)}" title="Quittieren (oder Tür öffnen)">${icon("mdi:check")}Erledigt</button>` : ""}</div>`;
   }).join(""));
-  const tip = startTip(h, ctx._model, ctx._layout, list);
+  const tip = startTip(h, ctx._model, ctx._layout, list, () => { if (el.isConnected) updateAppl(el, ctx); });
   setHtml(el.querySelector(".apltip"), tip ? `<div class="apltp ${tip.cls}">${icon(tip.icon)}<span>${esc(tip.text)}</span></div>` : "");
 }
 

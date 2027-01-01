@@ -166,8 +166,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Niveau mit 3 statt 2 K Vorlauf je K Raum, Kurven-Tipps erinnern an weit offene Thermostatventile, und der Abgleich
   empfiehlt Thermostatventil bzw. Voreinstellung höher/niedriger statt Durchfluss am Heizkreisverteiler.
 - **PV-Ertrag gegen Prognose:** der Ertrag seit Mitternacht neben der Stundenprognose bis jetzt („heute bisher 3,1
-  von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
+  von 8,4 kWh laut Prognose“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
   erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.
+- **Solarprognose mit Erfahrung:** Die Integration merkt sich je Tag Prognose, vorhergesagtes Wetter und echten PV-Ertrag und lernt
+  daraus, wie viel der Prognose je nach Wetterlage und Jahreszeit wirklich kommt (ab 5 Tagen; für den Rest des heutigen Tages
+  zählt auch der Ertrag bis jetzt). Damit rechnen der Kamin-Hinweis und die Start-Tipps der Haushaltsgeräte; die Vorhersage-Karte
+  zeigt den Wert bei mindestens 10 % Abweichung neben der Prognose („morgen 20,0 kWh (eher 12,0)“), im 3D-Haus
+  unter „Heute“ als kleine Gegenüberstellung „Prognose / erwartet“ für heute und morgen.
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
   Autarkie, Stromkosten und Bilanz, Wasser und Gas mit Kosten, Gas je Heizgradtag (Heizverbrauch bereinigt nach
   Kälte) sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
@@ -189,8 +194,8 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   wird „etwa 3 Duschen“ (ohne Nachheizen gerechnet, für Rohrschlange oder Frischwasserstation im Speicher).
   Fehlt ein Fühler oben, wird dort mindestens die Temperatur der Nachheizung angenommen und das angezeigt. Mit Kamin steht darunter
   „Vorrat reicht bis morgen Abend“, „Morgen reicht die Sonne“ oder „Kamin lohnt sich heute“. Den Verbrauch samt Heizung
-  schätzt die Integration aus der Abkühlung des Speichers der letzten 10 Tage, die Solarwärme aus der Solarstrom-Prognose und dem
-  Verhältnis von Solarwärme zu Solarstrom der letzten 21 Tage (braucht Langzeitstatistik von Speicherfühlern, Solarleistung und
+  schätzt die Integration aus der Abkühlung des Speichers der letzten 10 Tage, die Solarwärme aus der an den echten Ertrag angepassten
+  Solarstrom-Prognose und dem Verhältnis von Solarwärme zu Solarstrom an ähnlich sonnigen Tagen der letzten 21 Tage (braucht Langzeitstatistik von Speicherfühlern, Solarleistung und
   Solarstrom). Als Vorrat zählt nur Wärme über der Temperatur, ab der die Therme nachheizt. Speichergröße, Liter je Dusche,
   Mindesttemperatur, Nachheizung und Bedarf stehen unter Einstellungen → Haustechnik → Heizung, dort lässt sich auch eine
   Meldung am Nachmittag einschalten (Vorgabe aus).

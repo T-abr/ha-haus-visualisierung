@@ -119,14 +119,27 @@ function ewDay(card, ctx, d) {
 }
 
 /* ---------- Vorhersage: PV-Ertrag gegen Prognose ---------- */
-/** HTML der Zeile „heute bisher … von … kWh erwartet“ (leer ohne Daten); cb lädt nach. */
+/** HTML der Zeile „heute bisher … von … kWh laut Prognose“ (leer ohne Daten); cb lädt nach. */
 function pvIstHTML(h, L, cb) {
   useCss(STIL);
   const D = ewData(h, cb), P = D && D.pv;
   if (!P || P.actual === null || P.actual === undefined || !P.expected || P.expected < 0.1) return { html: "", low: false };
   const pct = Math.round((P.actual / P.expected) * 100), lim = ((L && L.alerts) || {}).pv_pct ?? 60;
   const low = !!P.low || pct < lim;
-  return { low, html: `${icon(low ? "mdi:solar-power-variant-outline" : "mdi:check-circle-outline")}<span>heute bisher <b>${kwhTxt(P.actual)}</b> von ${kwhTxt(P.expected)} kWh erwartet <small>(${pct} %)</small></span>` };
+  return { low, html: `${icon(low ? "mdi:solar-power-variant-outline" : "mdi:check-circle-outline")}<span>heute bisher <b>${kwhTxt(P.actual)}</b> von ${kwhTxt(P.expected)} kWh laut Prognose <small>(${pct} %)</small></span>` };
 }
 
-export { ewCardHTML, ewData, ewDay, pvIstHTML, updateEw };
+/* ---------- Solarprognose, angepasst an den tatsächlichen Ertrag (solarertrag.py) ---------- */
+/** Erwarteter echter Ertrag in kWh: { today, rest, tomorrow }; ohne Erfahrung wie die Prognose. sv = solarVals(); cb lädt nach. */
+function pvEcht(h, sv, cb) {
+  const D = ewData(h, cb) || {}, F = D.ertrag || {}, P = D.pv || {}, ok = Number.isFinite;
+  const mal = (v, f) => (ok(v) ? v * (ok(f) ? f : 1) : null);
+  // heute: bisheriger Ertrag plus angepasster Rest
+  const offen = ok(sv.rest) ? sv.rest : ok(P.day) && ok(P.expected) ? Math.max(0, P.day - P.expected) : null;
+  const today = ok(sv.today) && ok(F.today) ? (ok(P.actual) && ok(offen) ? P.actual + offen * F.today : sv.today * F.today) : mal(sv.today);
+  return { today, rest: mal(sv.rest, F.today), tomorrow: mal(sv.tomorrow, F.tomorrow) };
+}
+/** Weicht der erwartete Ertrag so deutlich von der Prognose ab, dass er dabeistehen soll? */
+const pvWeicht = (v, fc) => Number.isFinite(v) && fc > 0 && Math.abs(v / fc - 1) >= 0.1 && Math.abs(v - fc) >= 0.1;
+
+export { ewCardHTML, ewData, ewDay, pvEcht, pvIstHTML, pvWeicht, updateEw };

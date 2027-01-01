@@ -61,6 +61,7 @@ from .takt import takt
 from .gewohnheiten import Gewohnheiten
 from .presence import PresenceSimulator
 from .temperaturen import FROST_RE, TempWatch, fridge_sensors
+from .solarertrag import Solarertrag
 from .warmwasser import Warmwasser
 from .wasser import FlowWatch, water_meters
 from .weather import WeatherWatch
@@ -298,6 +299,7 @@ class AlertMonitor:
         self._post_clear: list[str] = []
         self.energie = EnergieWacht(hass, lambda: self.layout, self._schedule)
         self.heizung = HeizAnalyse(hass, self, self._schedule)
+        self.ertrag = Solarertrag(hass, self)
         self.warmwasser = Warmwasser(hass, self, self._schedule)
         self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
         self.heim = Heimkommen(hass, self)
@@ -320,6 +322,7 @@ class AlertMonitor:
         await self.wallbox.async_load()
         await self.wecken.async_load()
         await self.gewohnheiten.async_load()
+        await self.ertrag.async_load()
         self.book.mode_info = self.house.status
         self.book.heim_info = self.heim.snapshot
         self.book.wege_info = self.heim.wege
@@ -390,6 +393,7 @@ class AlertMonitor:
         self.weather.refresh(force=True)
         self.energie.refresh()
         self.heizung.refresh()
+        self.ertrag.refresh()
         self.warmwasser.refresh()
         current = {a.key: a for a in self.evaluate()}
         self.book.sync(current, silent_new=True, ruht=self._ruht)
@@ -943,6 +947,7 @@ class AlertMonitor:
             self.weather.refresh()
             self.energie.refresh()
         self.heizung.refresh()
+        self.ertrag.refresh()
         self.warmwasser.refresh()
         self._schedule(0)
 

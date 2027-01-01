@@ -11,7 +11,8 @@ Hinweis: verglichen wird der Zeitraum bis morgen END_H Uhr.
 - Vorrat: Wärme im Speicher über der Temperatur, ab der nachgeheizt wird (`ww.gas`, 0 = keine Nachheizung, dann `ww.min`).
 - Bedarf: mittlere Abkühlung des Speichers in Stunden ohne Aufheizen (DAYS_USE Tage Stundenstatistik; enthält
   Warmwasser, Heizung und Verluste), mindestens `ww.bedarf` Duschen am Tag.
-- Sonne: Solarstrom-Prognose × Solarwärme je kWh Solarstrom der letzten DAYS_SUN Tage (Statistik der Solarleistung).
+- Sonne: Solarstrom-Prognose, angepasst an den tatsächlichen Ertrag (solarertrag.py: Wetterlage, Jahreszeit, heute bisher),
+  × Solarwärme je kWh Solarstrom an Tagen mit ähnlichem Ertrag (letzte DAYS_SUN Tage, Statistik der Solarleistung).
 Reicht der Vorrat: „vorrat“, mit Sonne: „sonne“, sonst „kamin“. Ohne Kamin gibt es nur die Reichweite. Regel „kamin“
 (Vorgabe aus) meldet „Kamin lohnt sich heute“ zwischen PUSH_FROM und PUSH_TO Uhr.
 """
@@ -28,8 +29,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_LAYOUT
-from .energiewacht import async_pv_forecast, dash_sources, expected_until
+from .energiewacht import async_pv_forecast, expected_until
 from .erkennung import labelled
+from .solarertrag import sun_heat
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -139,6 +141,8 @@ class Warmwasser:
         self._busy = False
         self._drain: float | None = None
         self._factor: float | None = None
+        self._heat: dict[str, float] = {}  # Solarwärme und Solarstrom je Tag (kWh)
+        self._pv: dict[str, float] = {}
         self._wh: dict[float, float] = {}
 
     def _cfg(self) -> tuple[dict, dict]:
@@ -202,11 +206,8 @@ class Warmwasser:
         if not q["solar"]:
             return
         heat = await daily([q["solar"]], "mean", {"power": "kW"})
-        solar = dash_sources(await E._prefs())["solar"]
-        pv = await daily(solar, "change", {"energy": "kWh"}) if solar else {}
-        if not pv:
-            S = E._sensors()
-            pv = await daily([e for e in (S["pv"], *S["pv_more"]) if e], "mean", {"power": "W"}, 0.001)
+        pv = await E.async_pv_days(today - timedelta(days=DAYS_SUN))
+        self._heat, self._pv = heat, pv
         self._factor = sun_factor(heat, pv)
         if self._factor is not None:
             self._wh = await async_pv_forecast(self.hass)
@@ -239,6 +240,21 @@ class Warmwasser:
         self.hass.async_create_task(_run())
 
     # ---------- Ergebnis ----------
+    def _sun(self, now: datetime, end: datetime) -> tuple[float, float | None] | None:
+        """Erwartete Solarwärme bis `end` in kWh und das Verhältnis Ertrag ÷ Prognose für morgen; None ohne Prognose."""
+        if not self._wh or self._factor is None:
+            return None
+        ertrag, total, f = self.monitor.ertrag, 0.0, None
+        for n in (0, 1):
+            a, b = (dt_util.start_of_local_day(now + timedelta(days=k)) for k in (n, n + 1))
+            f = ertrag.faktor(a.date(), now)
+            k = 1.0 if f is None else f
+            day = expected_until(self._wh, a.timestamp(), b.timestamp()) * k
+            part = expected_until(self._wh, max(a, now).timestamp(), min(b, end).timestamp()) * k
+            per = sun_heat(self._heat, self._pv, day)
+            total += part * (self._factor if per is None else per)
+        return total, f
+
     def info(self, now: datetime | None = None) -> dict:
         """{showers, more, gas, hint}; leer ohne Speicherfühler. hint = {state, title, text, …} nur mit Kamin."""
         from .alerts import is_on, num  # noqa: PLC0415
@@ -264,7 +280,7 @@ class Warmwasser:
         rate = max(self._drain or 0.0, W["bedarf"] * W["dusche"] * (WARM - COLD) * KWH / 24)
         need = rate * hours
         reserve = heat_above(temps, W["liter"], W["gas"] or W["min"])
-        sun = expected_until(self._wh, now.timestamp(), end.timestamp()) * self._factor if self._wh and self._factor is not None else None
+        sun, ratio = self._sun(now, end) or (None, None)
         st = num(get(q["stove"])) if q["stove"] else None
         burning = bool(q["fire"] and is_on(get(q["fire"]))) or (st is not None and st >= H["stove_hot"])
         state = "heizt" if burning else advise(reserve, need, sun)
@@ -277,6 +293,8 @@ class Warmwasser:
             "kamin": ("Kamin lohnt sich heute", f"Bis morgen Abend fehlen etwa {kwh(miss)}" + (", sonst wird nachgeheizt." if W["gas"] else ".")
                       + ("" if sun is not None else " Ohne Solarprognose gerechnet.")),
         }[state]
+        if state in ("sonne", "kamin") and ratio is not None and abs(ratio - 1) >= 0.1:
+            text += f" Für morgen mit etwa {round(ratio * 100)} % der Solarprognose gerechnet."
         out["hint"] = {"state": state, "title": title, "text": text, "reserve": round(reserve, 1), "need": round(need, 1),
                        "sun": None if sun is None else round(sun, 1), "learned": self._drain is not None}
         return out

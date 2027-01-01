@@ -361,6 +361,30 @@ class EnergieWacht:
             upto, src = time.time() // 3600 * 3600, "PV-Leistung"
         self.pv = {"at": time.time(), "wh": wh, "actual": actual, "upto": upto, "src": src}
 
+    async def async_pv(self) -> None:
+        """Ertrag und Prognose laden, wenn der Stand veraltet ist (auch ohne Regel „PV-Ertrag“)."""
+        if time.time() - self.pv["upto"] > PV_TTL:
+            await self._load_pv()
+
+    async def async_pv_days(self, start: datetime) -> dict[str, float]:
+        """PV-Ertrag in kWh je abgeschlossenem Tag ab `start` (Solar-Zähler, sonst Stundenmittel der PV-Leistung)."""
+        today = dt_util.start_of_local_day().timestamp()
+
+        async def daily(ids: list[str], col: str, units: dict, scale: float = 1.0) -> dict[str, float]:
+            out: dict[str, float] = {}
+            for rows in (await self._stats(set(ids), start, "hour", {col}, units)).values():
+                for r in rows:
+                    if r.get(col) is not None and (t := self._ts(r["start"])) < today:
+                        d = dt_util.as_local(dt_util.utc_from_timestamp(t)).date().isoformat()
+                        out[d] = out.get(d, 0.0) + max(0.0, float(r[col])) * scale
+            return out
+
+        pv = await daily(solar, "change", {"energy": "kWh"}) if (solar := dash_sources(await self._prefs())["solar"]) else {}
+        if not pv:
+            S = self._sensors()
+            pv = await daily([e for e in (S["pv"], *S["pv_more"]) if e], "mean", {"power": "W"}, 0.001)
+        return pv
+
     # ---------- Ablauf ----------
     def refresh(self, force: bool = False) -> None:
         """Vom Takt des Alarmmanagers (30 s): fällige Abfragen anstoßen."""
