@@ -2,12 +2,13 @@
  * Schalter zum Aktivieren/Deaktivieren, Sprung in den Editor von Home Assistant zum Bearbeiten und Anlegen,
  * dazu ein Kurzformular für einfache Automationen (ein Auslöser, eine Aktion), gespeichert über die
  * Konfigurations-API von Home Assistant (dieselbe wie der Editor, nur für Administratoren). Die Liste (mit Bereich und Beschreibung) liefert das Backend (automations.py); an/aus und „zuletzt ausgelöst“
- * kommen live aus den Zuständen. */
+ * kommen live aus den Zuständen. Vorschläge aus Gewohnheiten (gewohnheiten.js) lassen sich hier anlegen oder vorher im Kurzformular anpassen. */
 
 import { DOMAIN } from "./version.js";
 import { esc, icon, relTime, setText } from "./grundlagen.js";
 import { langCls } from "./bausteine.js";
 import { defCss, useCss } from "./stile.js";
+import { gwCardHTML, gwErledigt, gwItem } from "./gewohnheiten.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
 const STIL = defCss("automationen", `
@@ -29,10 +30,15 @@ let AUTO = { items: null, at: 0, loading: false, error: "" };
 let QUERY = "";
 /** Kurzformular „Einfache Automation“ (null = zu) */
 let FORM = null;
-const newForm = () => ({ name: "", desc: "", trig: "time", at: "07:00", sun: "sunset", offset: 0, tEnt: "", tTo: "", act: "turn_on", aEnt: "", notify: "", msg: "" });
+const newForm = () => ({ name: "", desc: "", trig: "time", at: "07:00", sun: "sunset", offset: 0, tEnt: "", tTo: "", act: "turn_on", aEnt: "", notify: "", msg: "", pos: 50, days: "taeglich", home: false, vorschlag: "" });
 
 const TRIGGERS = [["time", "Uhrzeit"], ["sun", "Sonnenaufgang / -untergang"], ["state", "Gerät ändert Zustand"]];
 const ACTIONS = [["turn_on", "Einschalten"], ["turn_off", "Ausschalten"], ["toggle", "Umschalten"], ["scene", "Szene aktivieren"], ["notify", "Benachrichtigung senden"]];
+/* Nur beim Anpassen eines Vorschlags: Rollos, Tage und „jemand zu Hause“ */
+const COVER_ACTIONS = [["open_cover", "Rollo öffnen"], ["close_cover", "Rollo schließen"], ["set_cover_position", "Rollo auf Position"]];
+const DAYS = [["taeglich", "Jeden Tag"], ["werktag", "Werktage (Mo–Fr)"], ["wochenende", "Wochenende"]];
+const WEEKDAYS = { werktag: ["mon", "tue", "wed", "thu", "fri"], wochenende: ["sat", "sun"] };
+const entList = (v) => String(v || "").split(",").map((e) => e.trim()).filter(Boolean);
 /* Was sich schalten lässt (Aktion „Ein-/Aus-/Umschalten“) */
 const SWITCHABLE = new Set(["light", "switch", "fan", "cover", "climate", "media_player", "input_boolean", "humidifier", "water_heater", "siren", "vacuum", "script", "automation", "lock", "valve"]);
 
@@ -89,14 +95,18 @@ function formHTML(h) {
     const svcs = Object.keys((h.services && h.services.notify) || {}).sort();
     act = `<select class="inp" data-auto="notify" aria-label="Benachrichtigungsdienst">${opt(svcs.map((s) => [s, s]), F.notify)}</select>
       ${inp("msg", "Text der Benachrichtigung", 'style="flex:2 1 240px"')}`;
-  } else act = inp("aEnt", F.act === "scene" ? "Szene, z. B. scene.abend" : "Entität, z. B. light.flur", `list="${F.act === "scene" ? "au-ents-scene" : "au-ents-sw"}" style="flex:2 1 240px"`);
+  } else act = inp("aEnt", F.act === "scene" ? "Szene, z. B. scene.abend" : "Entität, z. B. light.flur", `list="${F.act === "scene" ? "au-ents-scene" : "au-ents-sw"}" style="flex:2 1 240px"`)
+    + (F.act === "set_cover_position" ? `<input class="inp s" type="number" min="0" max="100" step="5" data-auto="pos" value="${Number(F.pos) || 0}" aria-label="Position in Prozent"><span class="rl">% offen</span>` : "");
+  const nur = F.vorschlag ? `<div class="srow"><span class="lbl">Nur</span><select class="inp" data-auto="days" aria-label="Tage">${opt(DAYS, F.days)}</select>
+        <select class="inp" data-auto="home" aria-label="Anwesenheit">${opt([["1", "wenn jemand zu Hause ist"], ["", "auch wenn niemand zu Hause ist"]], F.home ? "1" : "")}</select></div>` : "";
   return `<div class="section glass auform"><div class="shead">${icon("mdi:robot-outline")}<span class="st">Einfache Automation</span><span class="sp" style="flex:1"></span>
       <button class="sbtn" data-act="auto-form" data-open="0" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button></div>
     <div class="aubody">
       <div class="srow"><span class="lbl">Name</span>${inp("name", "z. B. Flurlicht bei Sonnenuntergang", 'style="flex:2 1 240px"')}</div>
       <div class="srow"><span class="lbl">Beschreibung<small>optional</small></span>${inp("desc", "wozu die Automation da ist", 'style="flex:2 1 240px"')}</div>
       <div class="srow"><span class="lbl">Wenn</span><select class="inp" data-auto="trig">${opt(TRIGGERS, F.trig)}</select>${trig}</div>
-      <div class="srow"><span class="lbl">Dann</span><select class="inp" data-auto="act">${opt(ACTIONS, F.act)}</select>${act}</div>
+      <div class="srow"><span class="lbl">Dann</span><select class="inp" data-auto="act">${opt(F.vorschlag ? [...ACTIONS, ...COVER_ACTIONS] : ACTIONS, F.act)}</select>${act}</div>
+      ${nur}
       <p class="hint">Bedingungen, mehrere Auslöser oder Aktionen: nach dem Anlegen mit „Bearbeiten“ im Editor von Home Assistant ergänzen.</p>
       <div class="srow"><span class="sp" style="flex:1"></span><button class="pbtn" data-act="auto-form" data-open="0">Abbrechen</button>
         <button class="pbtn primary" data-act="auto-create">${icon("mdi:check")}Anlegen</button></div>
@@ -131,13 +141,16 @@ function formConfig(F, h) {
     if (!String(F.msg || "").trim()) return { error: "Bitte einen Text für die Benachrichtigung eingeben" };
     action = { service: `notify.${svc}`, data: { message: String(F.msg).trim() } };
   } else {
-    const e = String(F.aEnt || "").trim();
-    if (!h.states[e]) return { error: "Aktion: Entität nicht gefunden" };
-    if (F.act === "scene" && !e.startsWith("scene.")) return { error: "Bitte eine Szene wählen" };
-    action = { service: F.act === "scene" ? "scene.turn_on" : `homeassistant.${F.act}`, target: { entity_id: e } };
+    const l = entList(F.aEnt), e = l.length > 1 ? l : l[0], rollo = COVER_ACTIONS.some(([k]) => k === F.act);
+    if (!l.length || l.some((x) => !h.states[x])) return { error: "Aktion: Entität nicht gefunden" };
+    if (F.act === "scene" && l.some((x) => !x.startsWith("scene."))) return { error: "Bitte eine Szene wählen" };
+    if (rollo && l.some((x) => !x.startsWith("cover."))) return { error: "Bitte ein Rollo wählen" };
+    action = { service: F.act === "scene" ? "scene.turn_on" : `${rollo ? "cover" : "homeassistant"}.${F.act}`, target: { entity_id: e },
+      ...(F.act === "set_cover_position" ? { data: { position: Math.min(100, Math.max(0, Math.round(Number(F.pos) || 0))) } } : {}) };
   }
   const desc = String(F.desc || "").trim();
-  return { config: { alias: name, description: desc, mode: "single", trigger: [trigger], condition: [], action: [action] } };
+  const condition = [...(WEEKDAYS[F.days] ? [{ condition: "time", weekday: WEEKDAYS[F.days] }] : []), ...(F.home ? [{ condition: "numeric_state", entity_id: "zone.home", above: 0 }] : [])];
+  return { config: { alias: name, description: desc, mode: "single", trigger: [trigger], condition, action: [action] } };
 }
 
 /** Anlegen über die Konfigurations-API von Home Assistant (wie der Editor); danach Liste neu laden */
@@ -145,32 +158,57 @@ async function autoCreate(p) {
   if (!FORM) return;
   const { config, error } = formConfig(FORM, p._hass);
   if (error) { p._toast(error); return; }
+  const key = FORM.vorschlag;
+  await speichern(p, config, key);
+}
+/** Vorschlag aus einer Gewohnheit (gewohnheiten.js): sofort anlegen oder ins Kurzformular übernehmen */
+async function autoVorschlag(p, act, t) {
+  const v = gwItem(t.dataset.key);
+  if (!v) return;
+  if (act === "gw-add") {
+    if (t.disabled) return;
+    t.disabled = true;  // kein zweites Anlegen durch doppeltes Tippen
+    if (!await speichern(p, v.config, v.key)) t.disabled = false;
+    return;
+  }
+  const act2 = v.pos !== null ? "set_cover_position" : v.entities[0].id.startsWith("cover.") ? (v.ziel === "open" ? "open_cover" : "close_cover") : `turn_${v.ziel}`;
+  FORM = { ...newForm(), name: v.name, desc: v.config.description, trig: v.trig, at: v.trig === "time" ? v.at : "07:00", sun: v.sun || "sunset", offset: v.offset, act: act2,
+    aEnt: v.entities.map((e) => e.id).join(", "), pos: v.pos ?? 50, days: v.tage, home: v.zuhause, vorschlag: v.key };
+  zeigeForm(p);
+}
+async function speichern(p, config, vorschlag) {
   const id = String(Date.now());
   try {
     await p._hass.callApi("POST", `config/automation/config/${id}`, { id, ...config });
   } catch (err) {
     p._toast(`Nicht angelegt: ${(err && (err.body && err.body.message || err.message)) || err}`);
-    return;
+    return false;
   }
-  FORM = null;
+  // Ohne diese Notiz fehlt nur das Ausblenden; die neue Automation erkennt das Backend nachts selbst
+  if (vorschlag) await gwErledigt(p, vorschlag).catch(() => {});
   p._toast(`Automation „${config.alias}“ angelegt`);
+  if (FORM && vorschlag === FORM.vorschlag) FORM = null;  // direkt angelegt: ein anderes offenes Formular bleibt stehen
   await autoLoad(p, true);
   // Home Assistant lädt die Automationen nach dem Speichern neu; falls sie noch fehlt, kurz danach nochmal
   setTimeout(() => autoLoad(p, true), 1500);
+  return true;
 }
 
 /** Formular öffnen/schließen bzw. Feld übernehmen; Auswahl von Auslöser/Aktion baut das Formular neu auf */
 function autoForm(p, open) {
   useCss(STIL);
   FORM = open ? newForm() : null;
+  zeigeForm(p);
+}
+function zeigeForm(p) {
   p._dirty = true; p._flush();
-  if (open) { const n = p.shadowRoot.querySelector('.auform [data-auto="name"]'); if (n) n.focus(); }
+  if (FORM) { const n = p.shadowRoot.querySelector('.auform [data-auto="name"]'); if (n) n.focus(); }
 }
 function autoInput(p, t, e) {
   const k = t.dataset.auto;
   if (k === "search") { if (e.type === "input") autoSearch(p.shadowRoot, t.value); return; }
   if (!FORM || !(k in FORM)) return;
-  FORM[k] = t.type === "number" ? Number(t.value) || 0 : t.value;
+  FORM[k] = k === "home" ? t.value === "1" : t.type === "number" ? Number(t.value) || 0 : t.value;
   if ((k === "trig" || k === "act") && e.type === "change") { p._dirty = true; p._flush(); }
 }
 
@@ -180,7 +218,7 @@ function autoPageHTML(p) {
   autoLoad(p, false);
   const add = `<button class="pbtn" data-act="auto-form" data-open="1">${icon("mdi:plus")}Neue Automation</button>
     <button class="pbtn" data-act="nav-raw" data-path="${NEW_PATH}" title="Editor von Home Assistant mit allen Möglichkeiten">${icon("mdi:open-in-new")}Im HA-Editor</button>`;
-  const form = FORM ? formHTML(h) : "";
+  const form = gwCardHTML(p) + (FORM ? formHTML(h) : "");
   const items = AUTO.items;
   if (!items) return `<div class="ptitle"><h1>Automationen</h1><span class="sp"></span>${add}</div><div class="wgrid">${form}
     <div class="glass empty">${AUTO.error ? `${icon("mdi:alert")}Liste nicht geladen: ${esc(AUTO.error)}` : `${icon("mdi:loading", "spin")}Lade …`}</div></div>`;
@@ -242,4 +280,4 @@ function autoSearch(root, value) {
 /** Automationen vom Backend, null solange sie laden */
 const autoItems = () => AUTO.items;
 
-export { autoCreate, autoForm, autoInput, autoItems, autoLoad, autoPageHTML, autoSet, autoWatch, formConfig, updateAuto, updateAutoSum };
+export { autoCreate, autoForm, autoInput, autoItems, autoLoad, autoPageHTML, autoSet, autoVorschlag, autoWatch, formConfig, updateAuto, updateAutoSum };

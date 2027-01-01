@@ -1467,7 +1467,7 @@ def einstellungen_reiter():
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Saugroboter, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "saugroboter", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
-          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "essensplan", "musik-und-medien", "durchsage", "sanft-aufwachen", "heimkommen", "verkehr"]
+          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "essensplan", "musik-und-medien", "durchsage", "sanft-aufwachen", "heimkommen", "verkehr", "gewohnheiten"]
           and sec_of("darstellung") == ["design", "startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -5331,6 +5331,61 @@ def automationen():
     err = pg.evaluate("window.__api.hass.callWS({ type: 'x/automation_set', entity_id: 'automation.rollos_morgens', enabled: false }).then(() => '', (e) => e.code)")
     check("AU: Nicht-Admin – Schalten abgelehnt", err == "unauthorized")
     pg.evaluate("window.__api.hass.user.is_admin = true")
+
+
+@gruppe("automationen")
+def gewohnheiten():
+    # ---------- Automationen aus Gewohnheiten: Karte, Anlegen, Anpassen, Ablehnen, „Heute“, Einstellungen ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    daten = """(() => { const a = window.__api, v = (key, was, wohin, wann, ids, m) => ({ key, was, wohin, wann, name: `${was} ${wohin} ${wann}`, entities: ids.map((id) => ({ id, name: a.hass.states[id].attributes.friendly_name })),
+        ziel: 'off', pos: null, tage: 'werktag', trig: 'time', sun: '', at: '22:30', offset: 0, treffer: 9, von: 10, zuhause: true, config: { alias: `${was} ${wohin} ${wann}`, description: 'x', mode: 'single', trigger: [], condition: [], action: [] }, ...m });
+      a.gewohnheiten = { enabled: true, tage: 20, weg: 0, items: [v('k1', 'Flur Decke', 'aus', 'um 22:30', ['light.flur_decke']),
+        v('k2', '2 Rollos', 'auf 30 %', '20 min nach Sonnenuntergang', ['cover.buro_rollo', 'cover.esszimmer_rollo'], { ziel: 'open', pos: 30, tage: 'taeglich', trig: 'sun', sun: 'sunset', offset: 20 }),
+        v('k3', 'Bad Decke', 'an', 'um 06:30', ['light.bad_decke'], { ziel: 'on', at: '06:30' })] }; })()"""
+    pg.goto(dense); pg.wait_for_timeout(500)
+    karte = pg.locator(f"{P} .gwkarte:visible")
+    pg.locator(f'{P} .nav[data-to="automationen"]').click(); pg.wait_for_timeout(400)
+    check("GW: ohne Vorschlag keine Karte", karte.count() == 0)
+    pg.goto(dense); pg.wait_for_timeout(400); pg.evaluate(daten)
+    pg.locator(f'{P} .nav[data-to="automationen"]').click(); pg.wait_for_timeout(500)
+    check("GW: Vorschläge oben auf der Seite, mit Tagen und Geräten", karte.locator(".gwv").count() == 3 and "Flur Decke aus um 22:30" in karte.inner_text() and "an 9 von 10 Tagen" in karte.inner_text() and "Büro Rollo, Esszimmer Rollo" in karte.inner_text())
+    karte.locator('[data-act=gw-add][data-key=k1]').click(); pg.wait_for_timeout(400)
+    cr = pg.evaluate("window.__api.autoCreated") or []
+    check("GW: „Anlegen“ speichert die Automation und blendet den Vorschlag aus", len(cr) == 1 and cr[0]["alias"] == "Flur Decke aus um 22:30" and karte.locator(".gwv").count() == 2 and pg.locator(f"{P} .aurow", has_text="Flur Decke aus").count() == 1)
+    karte.locator('[data-act=gw-edit][data-key=k2]').click(); pg.wait_for_timeout(300)
+    wert = lambda k: pg.locator(f'{P} .auform [data-auto="{k}"]').input_value()
+    check("GW: „Anpassen“ füllt das Kurzformular", [wert(k) for k in ("trig", "sun", "offset", "act", "pos", "days", "home")] == ["sun", "sunset", "20", "set_cover_position", "30", "taeglich", "1"])
+    pg.locator(f'{P} .auform [data-auto="days"]').select_option("wochenende")
+    pg.locator(f'{P} .auform [data-auto="pos"]').fill("40")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+    check("GW: Handy – nichts ragt aus der Seite", not pg.evaluate(WIDE))
+    pg.set_viewport_size({"width": 1440, "height": 1000}); pg.wait_for_timeout(300)
+    pg.locator(f"{P} [data-act=auto-create]").click(); pg.wait_for_timeout(400)
+    cr = pg.evaluate("window.__api.autoCreated")[-1]
+    check("GW: angepasst gespeichert, Formular und Vorschlag weg", cr["condition"] == [{"condition": "time", "weekday": ["sat", "sun"]}, {"condition": "numeric_state", "entity_id": "zone.home", "above": 0}]
+          and cr["trigger"] == [{"platform": "sun", "event": "sunset", "offset": "00:20:00"}] and cr["action"] == [{"service": "cover.set_cover_position", "target": {"entity_id": ["cover.buro_rollo", "cover.esszimmer_rollo"]}, "data": {"position": 40}}]
+          and pg.locator(f"{P} .auform").count() == 0 and karte.locator(".gwv").count() == 1)
+    karte.locator('[data-act=gw-no]').click(); pg.wait_for_timeout(300)
+    check("GW: „Nicht mehr vorschlagen“", karte.count() == 0 and [x[2].get("erledigt") for x in pg.evaluate("window.__api.log") if x[0] == "ws" and x[1] == "gewohnheiten"][-1] == "k3")
+    pg.locator(f'{P} [data-act=auto-form][data-open="1"]').click(); pg.wait_for_timeout(200)
+    check("GW: normales Kurzformular unverändert", pg.locator(f'{P} .auform [data-auto="days"]').count() == 0 and pg.locator(f'{P} .auform [data-auto="act"] option').count() == 5)
+    # Einstellungen
+    pg.evaluate("window.__panel._go('einstellungen/gewohnheiten')"); pg.wait_for_timeout(500)
+    sec = pg.locator(f"{P} .set[data-sec=gewohnheiten]")
+    check("GW: Einstellungen – an, Stand, ausgeblendete", sec.locator('[data-set="gewohnheiten.enabled"]').is_checked() and "20 Tage" in sec.inner_text() and "3 abgelehnt" in sec.inner_text())
+    sec.locator("[data-act=gw-reset]").click(); pg.wait_for_timeout(400)
+    check("GW: wieder zulassen", sec.locator("[data-act=gw-reset]").count() == 0)
+    # 3D-Haus: Karte neben dem Haus statt darunter, Hinweis unter „Heute“, nur für Administratoren
+    pg.goto(dense + "?wandpanel=0&echo=0&view=musik"); pg.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb")
+    pg.evaluate(daten); pg.evaluate("""() => { window.__api.hpId = '0123456789ab'; window.__api.layoutCb({ layout: { ...window.__panel._layout, hauspaket: { id: '0123456789ab', autos: {}, raeume: { wohnen: 'wohnzimmer' } } } });
+        window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: 'haus3d' } } }); window.__panel._go(''); }"""); pg.wait_for_timeout(900)
+    hin = pg.locator(f"{P} .dhh .dhpi", has_text="3 Vorschläge für Automationen")
+    check("GW: Hinweis unter „Heute“", hin.count() == 1)
+    hin.click(); pg.wait_for_timeout(700)
+    check("GW: 3D-Haus – Karte einmal, neben dem Haus", karte.count() == 1 and pg.locator(f"{P} .dnauto .gwkarte").count() == 1)
+    pg.evaluate("window.__api.hass.user.is_admin = false; window.__panel._go('')"); pg.wait_for_timeout(500)
+    check("GW: kein Hinweis ohne Administratorrechte", hin.count() == 0)
+    pg.evaluate("window.__api.hass.user.is_admin = true; localStorage.removeItem('hv-design')")
 
 
 @gruppe("displays")

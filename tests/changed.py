@@ -59,6 +59,7 @@ GRUPPEN_FUER = {
     "modules/geraete.js": {"geraete"},
     "modules/wartung.js": {"wartung", "aufteilung"},
     "modules/automationen.js": {"automationen", "aufteilung"},
+    "modules/gewohnheiten.js": {"automationen", "designseiten"},  # Vorschläge aus Gewohnheiten: Seite Automationen, „Heute“, Einstellungen
     "modules/wanddisplay.js": {"displays"},
     "modules/standard.js": {"standard"},
     "modules/verbunden.js": {"verbunden", "design", "wandpanel", "standard", "barrierearm"},  # Verbundene Geräte (clients.py)
