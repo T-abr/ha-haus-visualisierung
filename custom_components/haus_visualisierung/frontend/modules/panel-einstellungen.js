@@ -514,7 +514,7 @@ const EinstellungenMixin = (Base) => class extends Base {
         ${[...LS_KINDS.map(([k, t]) => [k, t]), ["-", "Nicht anzeigen"]].map(([k, t]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
     };
     return `<div class="set glass" data-sec="listen"><h2>${icon("mdi:cart-outline")}Einkauf und Pinnwand</h2>
-      <p class="hint">Die To-do-Listen von Home Assistant auf der Seite „Listen“: Einkauf zum Abhaken mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel, weitere Listen zum Abhaken. Listen mit „Einkauf“ im Namen zählen automatisch als Einkauf, mit „Pinnwand“ oder „Notizen“ als Pinnwand. Quelle ist z. B. die Integration „Einkaufsliste“ oder „Lokale To-do-Liste“ (Einstellungen → Geräte &amp; Dienste); Bring!, Todoist und Google Tasks gehen genauso.</p>
+      <p class="hint">Die To-do-Listen von Home Assistant auf der Seite „Listen“: Einkauf zum Abhaken (Abgehaktes bleibt stehen, bis der Korb geleert wird), Pinnwand als Zettel, weitere Listen zum Abhaken. Listen mit „Einkauf“ im Namen zählen automatisch als Einkauf, mit „Pinnwand“ oder „Notizen“ als Pinnwand. Quelle ist z. B. die Integration „Einkaufsliste“ oder „Lokale To-do-Liste“ (Einstellungen → Geräte &amp; Dienste); Bring!, Todoist und Google Tasks gehen genauso.</p>
       ${tg("enabled", "Listen zeigen")}
       ${tg("page", "Seite „Listen“", "im Menü, sobald es eine Liste gibt")}
       ${tg("card", "Karte „Einkauf“ auf der Übersicht", "die offenen Einkäufe zum Abhaken; leer ausgeblendet")}

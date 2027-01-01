@@ -1,6 +1,6 @@
 /* Haus Visualisierung – Einkaufsliste und Pinnwand aus den To-do-Listen von Home Assistant (todo.*), z. B. der
  * Einkaufsliste von Home Assistant, „Lokale To-do-Liste“, Bring!, Todoist oder Google Tasks.
- * Je Liste eine Art (Einstellungen `listen.lists`): „shop“ Einkauf (abhaken, „Zuletzt gekauft“ als Vorschläge),
+ * Je Liste eine Art (Einstellungen `listen.lists`): „shop“ Einkauf (Abgehaktes bleibt „Im Korb“ stehen, bis er geleert wird),
  * „board“ Pinnwand (Einträge als Zettel, × entfernt), „list“ Liste zum Abhaken, „-“ nicht zeigen. Ohne Einstellung
  * zählen Listen mit „Einkauf“/„Shopping“ im Namen als Einkauf, „Pinnwand“/„Notizen“ als Pinnwand, alle übrigen als Liste.
  * Zu sehen auf der Seite „Listen“, in der Karte „Einkauf“ auf der Übersicht, als „Einkauf 3“ in der Kopfzeile und im
@@ -18,7 +18,6 @@ const KINDS = [["shop", "Einkauf", "mdi:cart-outline"], ["board", "Pinnwand", "m
 const KIND_ICON = Object.fromEntries(KINDS.map(([k, , i]) => [k, i]));
 /* Farben der Zettel (hell, dunkle Schrift) */
 const NOTE = ["#ffe58a", "#ffc2d1", "#b5dcff", "#c3efb8", "#ffd6a8", "#dccbff"];
-const SUG_MAX = 14;   // Vorschläge „Zuletzt gekauft“
 const CARD_MAX = 6;   // Einträge in der Karte auf der Übersicht
 
 const STIL = defCss("listen", `
@@ -43,9 +42,6 @@ const STIL = defCss("listen", `
 .lsit.due small{color:var(--hv-warm)}
 .lsit[disabled]{cursor:default}
 .lssub{font-size:12px;color:var(--hv-dim);margin:4px 2px 0}
-.lssugs{display:flex;flex-wrap:wrap;gap:6px}
-.lssug{display:inline-flex;align-items:center;gap:4px;padding:6px 11px 6px 8px;border-radius:999px;border:1px solid var(--hv-line);background:none;color:var(--hv-text);font:inherit;font-size:13px;cursor:pointer}
-.lssug ha-icon{--mdc-icon-size:16px;color:var(--hv-dim)}
 .lsnone{color:var(--hv-faint);font-size:13px;padding:4px 2px}
 .lsfoot{display:flex;justify-content:flex-end}
 .lsnotes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
@@ -157,22 +153,10 @@ function itemHTML(h, eid, it, small = false) {
     ${icon(done ? "mdi:check-circle" : "mdi:checkbox-blank-circle-outline")}<span class="lstx">${esc(it.summary)}${sub ? `<small>${sub}</small>` : ""}</span></button>`;
 }
 
-/** Vorschläge „Zuletzt gekauft“: erledigte Einträge, je Name einmal */
-function suggestions(items) {
-  const seen = new Set(), out = [];
-  for (const it of doneOf(items).reverse()) {
-    const k = String(it.summary || "").trim().toLowerCase();
-    if (!k || seen.has(k)) continue;
-    seen.add(k); out.push(it);
-    if (out.length >= SUG_MAX) break;
-  }
-  return out;
-}
-
 function bodyHTML(h, l, items) {
   if (items === null) return `<span class="lsnone">${icon("mdi:loading", "spin")} Lade …</span>`;
   const open = openOf(items), done = doneOf(items), del = feat(h, l.eid, F_DELETE);
-  const clear = done.length && del ? `<div class="lsfoot"><button class="pbtn sm" data-act="ls-clear" data-eid="${esc(l.eid)}">${icon("mdi:broom")}Erledigte entfernen</button></div>` : "";
+  const clear = done.length && del ? `<div class="lsfoot"><button class="pbtn sm" data-act="ls-clear" data-eid="${esc(l.eid)}">${l.kind === "shop" ? `${icon("mdi:basket-remove-outline")}Korb leeren` : `${icon("mdi:broom")}Erledigte entfernen`}</button></div>` : "";
   if (l.kind === "board") {
     if (!open.length) return '<span class="lsnone">Keine Zettel. Oben etwas anpinnen.</span>';
     return `<div class="lsnotes">${open.map((it, i) => {
@@ -183,13 +167,9 @@ function bodyHTML(h, l, items) {
   }
   const list = open.length ? `<div class="lsitems">${open.map((it) => itemHTML(h, l.eid, it)).join("")}</div>`
     : `<span class="lsnone">${l.kind === "shop" ? "Nichts zu kaufen." : "Alles erledigt."}</span>`;
-  if (l.kind === "shop") {
-    const sug = feat(h, l.eid, F_UPDATE) ? suggestions(items) : [];
-    const sugHTML = sug.length ? `<div class="lssub">Zuletzt gekauft – antippen, um es wieder auf die Liste zu setzen</div>
-      <div class="lssugs">${sug.map((it) => `<button class="lssug" data-act="ls-undo" data-eid="${esc(l.eid)}" data-uid="${esc(it.uid)}">${icon("mdi:plus")}${esc(it.summary)}</button>`).join("")}</div>` : "";
-    return `${list}${sugHTML}${clear}`;
-  }
-  const doneHTML = done.length ? `<div class="lssub">Erledigt</div><div class="lsitems">${done.slice(-8).reverse().map((it) => itemHTML(h, l.eid, it)).join("")}</div>` : "";
+  // Einkauf: alles Abgehakte bleibt stehen, bis der Korb geleert wird; andere Listen zeigen nur die letzten
+  const shop = l.kind === "shop", ab = (shop ? done : done.slice(-8)).reverse();
+  const doneHTML = ab.length ? `<div class="lssub">${shop ? "Im Korb" : "Erledigt"}</div><div class="lsitems">${ab.map((it) => itemHTML(h, l.eid, it)).join("")}</div>` : "";
   return `${list}${doneHTML}${clear}`;
 }
 
