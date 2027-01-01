@@ -2,6 +2,7 @@
  * Je Tag und eingestellter Mahlzeit ein Gericht oder ein freier Text. „Zutaten einkaufen“ zählt die Zutaten der Woche (ab heute)
  * oder eines Gerichts zusammen, umgerechnet auf die Personenzahl; was schon da ist, hakt man ab, der Rest kommt auf die erste
  * Einkaufsliste (listen.js). Steht dort schon „Nudeln (250 g)“, wird daraus „Nudeln (750 g)“. Danach gilt die Mahlzeit als eingekauft.
+ * Beim Anlegen liest „Übernehmen“ Name, Personenzahl und Zutaten aus dem eingefügten Link eines Rezepts (Backend rezeptlink.py).
  * „Vorschlag“ nimmt das Gericht, dessen nächster Termin im Plan am weitesten weg liegt, nie gekochte zuerst.
  * Das heutige Gericht steht auf der Übersicht und im Bildschirmschoner. */
 
@@ -37,6 +38,7 @@ const STIL = defCss("essen", `
 .esblatt .inp{width:100%;box-sizing:border-box;min-height:46px;font-size:16px}.esblatt textarea.inp{min-height:190px;resize:vertical;line-height:1.5}
 .esblatt label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:var(--hv-dim)}
 .esreihe{display:flex;gap:8px;align-items:center}.esreihe>.inp{flex:1;min-width:0}.esreihe .pbtn{min-height:46px;font-size:15px}.esreihe>span{flex:1;font-size:16px}
+.esurl{align-items:flex-end}.esurl label{flex:1;min-width:0}
 .eszahl{display:flex;align-items:center;gap:4px;font-size:18px;font-weight:600}.eszahl b{min-width:34px;text-align:center}.eszahl .iconbtn{width:44px;height:44px}
 .esz.aus span{text-decoration:line-through;color:var(--hv-dim)}.esz[aria-pressed=true] ha-icon{color:var(--hv-ok)}
 .app .dnessen .eskarte{padding:16px 20px 18px}
@@ -332,17 +334,39 @@ async function personen(p, t) {
   await send(p, { action: "set", day: tag, slot, entry: { ...(e.dish ? { dish: e.dish } : { text: e.text }), ...(n === personsOf(p._layout) ? {} : { persons: n }) } });
 }
 
-/* Gericht anlegen oder bearbeiten; ziel = { tag, slot }: danach gleich einplanen */
-function gerichtBlatt(p, id, name = "", ziel = null) {
-  const g = id ? (esData(p._hass) || { dishes: {} }).dishes[id] : { name, portions: personsOf(p._layout), url: "", ings: [] };
+/* Gericht anlegen oder bearbeiten; vor = Vorgaben für ein neues { name, url, portions, ings: [Zeile], hinweis }; ziel = { tag, slot }: danach gleich einplanen */
+function gerichtBlatt(p, id, vor = {}, ziel = null) {
+  const g = id ? (esData(p._hass) || { dishes: {} }).dishes[id] : { name: "", url: "", ...vor, portions: vor.portions || personsOf(p._layout), ings: (vor.ings || []).map(zeileLesen).filter(Boolean) };
   if (!g) return;
   p._esForm = { id, ziel };
   const weg = id ? knopf("es-loeschen", "mdi:delete-outline", "Löschen", `data-id="${id}" data-confirm="always" data-ctitle="Gericht löschen?" data-ctext="${esc(`„${g.name}“ verschwindet aus der Sammlung. Im Plan bleibt der Name stehen.`)}" data-cok="Löschen" data-cicon="mdi:delete-outline"`) : "";
-  blatt(p, id ? "Gericht bearbeiten" : "Neues Gericht", `<label>Name<input class="inp" type="text" maxlength="80" autocomplete="off" data-es="name" value="${esc(g.name)}"></label>
+  const link = (t) => `<label>${t}<input class="inp" type="url" maxlength="500" autocomplete="off" data-es="url" value="${esc(g.url)}" placeholder="https://…"></label>`;
+  const m = blatt(p, id ? "Gericht bearbeiten" : "Neues Gericht", `${id ? "" : `<div class="esreihe esurl">${link("Link zum Rezept, z. B. von Chefkoch (freiwillig)")}${knopf("es-holen", "mdi:download-outline", "Übernehmen")}</div><p class="eshinweis" style="margin:0" data-es="hinweis" aria-live="polite"${vor.hinweis ? "" : " hidden"}>${esc(vor.hinweis || "")}</p>`}<label>Name<input class="inp" type="text" maxlength="80" autocomplete="off" data-es="name" value="${esc(g.name)}"></label>
     <label>Zutaten, eine je Zeile<textarea class="inp" data-es="ings" placeholder="250 g Nudeln&#10;2 Zwiebeln&#10;1 Dose Tomaten&#10;Salz">${esc(g.ings.map(zeileText).join("\n"))}</textarea></label>
-    <label>Die Mengen reichen für so viele Personen<input class="inp" type="number" min="1" max="${MAX_P}" inputmode="numeric" data-es="portions" value="${g.portions}"></label>
-    <label>Link zum Rezept (freiwillig)<input class="inp" type="url" maxlength="500" autocomplete="off" data-es="url" value="${esc(g.url)}" placeholder="https://…"></label>`,
-  weg + knopf("es-speichern", "mdi:check", ziel ? "Speichern und einplanen" : "Speichern"));
+    <label>Die Mengen reichen für so viele Personen<input class="inp" type="number" min="1" max="${MAX_P}" inputmode="numeric" data-es="portions" value="${g.portions}"></label>${id ? link("Link zum Rezept (freiwillig)") : ""}`,
+  weg + (g.url ? `<a class="pbtn" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">${icon("mdi:open-in-new")}Rezept öffnen</a>` : "") + knopf("es-speichern", "mdi:check", ziel ? "Speichern und einplanen" : "Speichern"));
+  if (!id) m.querySelector("[data-es=url]").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); rezeptHolen(p); } });
+}
+/** Rezept hinter dem Link ins Formular übernehmen; gespeichert wird erst danach. Ein schon eingegebener Name bleibt. */
+async function rezeptHolen(p) {
+  const F = p._esForm, m = p._esBlatt, feld = (k) => m.querySelector(`[data-es=${k}]`), b = m.querySelector("[data-act=es-holen]");
+  const url = (/https?:\/\/\S+/.exec(feld("url").value) || [])[0];  // geteilt wird oft „Schau mal: https://…“
+  const sag = (t) => { setHidden(feld("hinweis"), !t); setText(m, "[data-es=hinweis]", t); };
+  if (b.disabled) return;
+  if (!url) { sag("Bitte zuerst den Link eines Rezepts einfügen."); return; }
+  feld("url").value = url;
+  b.disabled = true; sag("Lese das Rezept …");
+  try {
+    const r = await p._hass.callWS({ type: `${DOMAIN}/rezept_link`, url });
+    if (p._esForm !== F) return;
+    if (!feld("name").value.trim()) feld("name").value = r.name;
+    feld("ings").value = r.ings.join("\n");
+    if (r.portions) feld("portions").value = String(r.portions);
+    sag(`${r.ings.length} ${r.ings.length === 1 ? "Zutat" : "Zutaten"} übernommen, bitte kurz prüfen.${r.portions ? "" : " Für wie viele Personen die Mengen reichen, steht nicht dabei."}`);
+  } catch (err) {
+    sag(err && err.code === "unknown_command" ? "Nach dem Update Home Assistant einmal neu starten." : (err && err.message) || "Die Seite ist nicht erreichbar.");
+  }
+  b.disabled = false;
 }
 async function gerichtSpeichern(p) {
   const F = p._esForm, v = (k) => p._esBlatt.querySelector(`[data-es=${k}]`).value.trim(), name = v("name"), url = v("url"), portions = Number(v("portions"));
@@ -418,8 +442,9 @@ function esAction(p, act, t) {
     W.i += 1; p._esBlatt.querySelector("[data-es=suche]").value = ""; wahlListe(p);
   } else if (act === "es-neu") {
     const s = p._esBlatt && p._esBlatt.contains(t) ? p._esBlatt.querySelector("[data-es=suche]") : null;
-    gerichtBlatt(p, null, s ? s.value.trim() : "", s ? { tag: W.tag, slot: W.slot } : null);
+    gerichtBlatt(p, null, { name: s ? s.value.trim() : "" }, s ? { tag: W.tag, slot: W.slot } : null);
   } else if (act === "es-gericht") gerichtBlatt(p, D.id);
+  else if (act === "es-holen") rezeptHolen(p);
   else if (act === "es-speichern") gerichtSpeichern(p);
   else if (act === "es-loeschen") send(p, { action: "dish_delete", dish_id: D.id }).then((r) => { if (r) esZu(p); });
   else if (act === "es-kaufen") kaufBlatt(p, D.tag ? [[D.tag, D.slot]] : offeneMahlzeiten(p, d));
@@ -436,7 +461,7 @@ function esSettingsHTML(D) {
     ${tg("enabled", "Essensplan zeigen", "braucht die Seite „Listen“")}
     <div class="srow"><span class="lbl">Mahlzeiten</span><span class="mchips">${SLOTS.map(([k, t]) => `<button class="altab sm${slots.includes(k) ? " on" : ""}" data-act="s-es-slot" data-k="${k}" aria-pressed="${slots.includes(k)}"><span>${t}</span></button>`).join("")}</span></div>
     <div class="srow"><span class="lbl">Personen</span><input class="inp s" type="number" min="1" max="${MAX_P}" data-set="essen.persons" data-num="1" value="${personsOf(D)}" aria-label="Personen"></div>
-    ${tg("ideas", "Neue Ideen zeigen", "Rezepte aus dem Koch-Wiki neben dem Wochenplan")}
+    ${tg("ideas", "Neue Ideen zeigen", "Koch-Wiki und Rezepte des Tages von Chefkoch neben dem Wochenplan")}
     ${tg("card", "Heutiges Gericht auf der Übersicht")}
     ${tg("saver", "Im Bildschirmschoner", "„Heute: Spaghetti Bolognese“")}</div>`;
 }
@@ -456,4 +481,4 @@ const ES_UPD = {
   esheute: { watch: () => [], run: updateHeute },
 };
 
-export { blatt, datum, eintrag, ES_UPD, esAction, esCardHTML, esData, esHalten, esListen, esOn, esPageHTML, esPlanHTML, esSaverHTML, esSeg, esSetAction, esSettingsHTML, esStop, esTabsHTML, esUnlisten, esZeigt, esZu, kaufLesen, kaufSchritt, kaufText, knopf, MAX_P, mengeText, personsOf, send, SLOT_NAME, slotsOf, vorschlaege, zeileLesen, zeileText, zusammen };
+export { blatt, datum, eintrag, ES_UPD, esAction, esCardHTML, esData, esHalten, esListen, esOn, esPageHTML, esPlanHTML, esSaverHTML, esSeg, esSetAction, esSettingsHTML, esStop, esTabsHTML, esUnlisten, esZeigt, esZu, gerichtBlatt, kaufLesen, kaufSchritt, kaufText, knopf, MAX_P, mengeText, personsOf, send, SLOT_NAME, slotsOf, vorschlaege, zeileLesen, zeileText, zusammen };

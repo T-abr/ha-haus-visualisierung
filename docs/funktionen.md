@@ -372,7 +372,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   weiter. Ein Tipp öffnet Zutaten für die eingestellte Personenzahl: „Für Freitag einplanen“ setzt das Gericht auf einen freien Tag der nächsten
   sieben, „Nur merken“ legt es in die Sammlung, die Zubereitung steht auf der verlinkten Seite. Home Assistant fragt kochwiki.org nur ab, wenn jemand
   den Essensplan öffnet, die Fotos lädt der Browser von dort; die Karte lässt sich in den Einstellungen ausschalten. Die Texte stehen unter CC BY-SA 3.0.
-  Chefkoch ist nur verlinkt, weil dessen AGB das automatische Auslesen untersagen; eigene Funde trägt man über „Neues Gericht“ mit Link ein.
+  Darüber stehen die „Rezepte des Tages“ von Chefkoch aus dessen RSS-Feed (meist drei je Tag, mit Foto und Kurztext; höchstens alle sechs Stunden
+  abgefragt, ohne Feed fehlen sie). Der Feed enthält keine Zutaten: erst beim Antippen holt Home Assistant sie von der Seite dieses einen Rezepts.
+  Weitere Vorschläge von Chefkoch gibt es nicht, weil dessen AGB das automatische Auslesen untersagen.
+  **Rezept per Link:** Beim Anlegen eines Gerichts einen Link einfügen und „Übernehmen“ tippen: Name, Personenzahl und Zutaten kommen aus der
+  maschinenlesbaren Rezeptangabe der Seite (schema.org) zum Prüfen ins Formular; Zubereitung und Fotos bleiben dort. Je Tipp genau ein Abruf, nur ins
+  Internet, nie ins Heimnetz. Sperrt eine Seite den Abruf, trägt man die Zutaten von Hand ein. Ob eine Seite das Übernehmen erlaubt, steht in deren
+  Nutzungsbedingungen.
 - **Wartungsplaner:** wiederkehrende Aufgaben (Filter, Rauchmelder, Kaminkehrer, Heizungswartung …) mit Intervall
   und Fälligkeit auf der Seite „Pflege“ (oben Wartung, darunter alle Batterien nach Ladestand; die Zahl an der
   Navigation zählt fällige Aufgaben und kritische Batterien; alte Adressen `/wartung` und `/batterien` führen dorthin),

@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
-from . import automations, clients, display_setup, essen, hausbau, rezeptideen
+from . import automations, clients, display_setup, essen, hausbau, rezeptideen, rezeptlink
 from .backup import export_doc, parse_doc
 from .pin import PIN_RE, Throttle, make_hash, verify
 from .alarmanlage import ACTIONS
@@ -77,6 +77,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     clients.async_register(hass)
     essen.async_register(hass)
     rezeptideen.async_register(hass)
+    rezeptlink.async_register(hass)
 
 
 def _payload(hass: HomeAssistant) -> dict[str, Any]:

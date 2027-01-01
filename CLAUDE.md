@@ -98,6 +98,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Einstellungen); Frontend `modules/essen.js` (Adresse `listen/essen`, Mengen lesen/umrechnen, Einkaufsliste über `todo.*`, Karte „Heute gibt es“, Schoner)
 - `rezeptideen.py` „Neue Ideen“ im Essensplan: Rezepte aus dem Koch-Wiki (MediaWiki-Schnittstelle, CC BY-SA 3.0, Befehl `rezeptideen`, nichts gespeichert, Layout
   `essen.ideas`; Chefkoch nur als Link, dessen AGB untersagen das Auslesen); Frontend `modules/rezeptideen.js` (Karte, Rezeptblatt, Aktionen `es-ri-*`)
+- `rezeptlink.py` Rezept aus einem eingefügten Link übernehmen (schema.org/Recipe, Befehl `rezept_link`; Abruf nur ins Internet über `NurInternet`, für frei
+  eingegebene Adressen immer `laden()` nehmen) und „Rezepte des Tages“ aus dem RSS-Feed von Chefkoch (Befehl `tagesrezepte`); Frontend `essen.js`, `rezeptideen.js`
 - `weather.py` Wetterwarnungen; `maintenance.py` Wartung (nach Zeit/Betriebsstunden, feste Aufgabe `cw300` = Filter der Lüftung); `pin.py` PIN; `backup.py` Sicherungen
 - `diagnostics.py` „Diagnose herunterladen“ für Fehlerberichte (Geheimes über `TO_REDACT` schwärzen)
 - `entitaeten.py` Gerät „Haus Visualisierung“ (`geraet`) und berechnete Entitäten für Automationen (`HausWert`: nach jeder

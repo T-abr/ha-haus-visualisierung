@@ -54,6 +54,7 @@ from .musik import CoverView
 from .maintenance import MaintenanceBook
 from .oberflaeche import ISSUE_NEUSTART, FrontendTausch, cards_url, drop_stale_gz, frontend_url, module_url
 from .rezeptideen import Rezeptideen
+from .rezeptlink import Tagesrezepte
 from .store import LayoutStore
 from .websocket import async_register_websocket
 
@@ -91,6 +92,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     data["essen"] = essen = MealBook(hass)
     await essen.async_load()
     data["rezeptideen"] = Rezeptideen(hass)
+    data["tagesrezepte"] = Tagesrezepte()
 
     frontend_dir = Path(__file__).parent / "frontend"
     await hass.async_add_executor_job(drop_stale_gz, frontend_dir)

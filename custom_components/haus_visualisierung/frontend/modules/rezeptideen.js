@@ -1,13 +1,15 @@
 /* Haus Visualisierung – Karte „Neue Ideen“ im Essensplan (essen.js): Rezepte aus dem Koch-Wiki (Backend rezeptideen.py).
  * Vier Ideen auf einmal, „Andere zeigen“ blättert weiter und holt danach neue. Ein Tipp öffnet das Rezept mit Zutaten für die
  * eingestellten Personen; „einplanen“ legt das Gericht mit Link in der Sammlung an und setzt es auf einen freien Tag, „Nur merken“
- * legt es nur an. Chefkoch lässt sich nicht einbinden (automatisches Auslesen untersagt), deshalb dorthin nur ein Link. */
+ * legt es nur an. Von Chefkoch stehen oben die „Rezepte des Tages“ aus dessen RSS-Feed (rezeptlink.py);
+ * die Zutaten kommen erst, wenn jemand eines antippt. Sonst dorthin nur ein Link (automatisches Auslesen untersagt);
+ * den Link eines dort gefundenen Rezepts übernimmt „Rezept per Link“ (essen.js). */
 
 import { esc, icon, setHtml } from "./grundlagen.js";
 import { DOMAIN } from "./version.js";
 import { addDays, ymd } from "./kalender.js";
 import { defCss, useCss } from "./stile.js";
-import { blatt, datum, eintrag, esData, esZu, knopf, MAX_P, mengeText, personsOf, send, SLOT_NAME, slotsOf, zeileLesen } from "./essen.js";
+import { blatt, datum, eintrag, esData, esZu, gerichtBlatt, knopf, MAX_P, mengeText, personsOf, send, SLOT_NAME, slotsOf, zeileLesen } from "./essen.js";
 
 const FILTER = [["alle", "Alle"], ["schnell", "Schnell"], ["vegetarisch", "Vegetarisch"], ["kinder", "Für Kinder"]];
 const JE = 4;
@@ -21,6 +23,7 @@ const STIL = defCss("rezeptideen", `
 .ritext{flex:1;min-width:0;line-height:1.3}.ritext b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;font-weight:600;overflow-wrap:anywhere}.ritext small{display:block;margin-top:3px;font-size:13px;color:var(--hv-dim)}
 .riplus{width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--hv-surface-2)}.riplus ha-icon{--mdc-icon-size:22px}.riplus.da{color:var(--hv-ok)}
 .riq{margin:10px 0 0;text-align:center;font-size:12.5px;color:var(--hv-dim)}.riq a{color:inherit}
+.riliste h3.riq{margin:8px 0 2px;text-align:left;font-weight:500}
 .rizut{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0 18px;font-size:16px}.rizut div{padding:8px 0;border-top:1px solid var(--hv-line);overflow-wrap:anywhere}.rizut b{font-weight:600}
 .ritage{display:flex;gap:6px}.ritage button{flex:1;min-width:0;min-height:52px;padding:4px 0;border:0;border-radius:14px;background:var(--hv-surface-2);color:var(--hv-text);font:inherit;font-size:15px;font-weight:600;cursor:pointer}.ritage small{display:block;font-size:12px;font-weight:400;opacity:.75;overflow:hidden;text-overflow:ellipsis}.ritage button[disabled]{opacity:.45;cursor:default}.ritage button[aria-pressed=true]{background:#fff;color:#14152a}
 .esfuss .rihaupt{flex:1 1 100%;background:#fff;color:#14152a;font-weight:600}
@@ -50,17 +53,40 @@ async function laden(p, neu = false) {
   zeigen(p);
 }
 
+/** Rezepte des Tages von Chefkoch, drei auf einmal; ohne Antwort fehlen sie einfach */
+const T = { um: 0, tag: "", items: [], ab: 0 };
+const JE_CK = 3;
+async function tagLaden(p) {
+  T.um = Date.now(); T.tag = ymd(new Date());
+  try { T.items = (await p._hass.callWS({ type: `${DOMAIN}/tagesrezepte` })).items; } catch { T.items = []; }
+  T.ab = 0;
+  zeigen(p);
+}
+const tagAuswahl = () => (S.art === "alle" ? T.items : S.art === "vegetarisch" ? T.items.filter((r) => r.veg) : []);
+/** Angetipptes Rezept: Zutaten von dessen Seite holen und wie eine Idee zeigen; klappt das nicht, von Hand im Formular */
+async function tagAuf(p, r) {
+  const d = esData(p._hass), da = bekannt(d, r);
+  if (da) { gerichtBlatt(p, da); return; }
+  blatt(p, r.name, '<p class="eshinweis" role="status">Lese das Rezept …</p>');
+  const m = p._esBlatt;
+  let z = null, fehler = "";
+  try { z = await p._hass.callWS({ type: `${DOMAIN}/rezept_link`, url: r.url }); } catch (err) { fehler = (err && err.message) || "Die Seite ist nicht erreichbar."; }
+  if (p._esBlatt !== m) return;  // inzwischen geschlossen
+  if (z && z.portions) rezeptBlatt(p, { ...r, portions: z.portions, ings: z.ings, chefkoch: true });
+  else gerichtBlatt(p, null, { name: r.name, url: r.url, ings: z ? z.ings : [], hinweis: fehler || "Für wie viele Personen die Mengen reichen, steht nicht dabei. Bitte prüfen." });
+}
+
 /** Karte; cls für die Bühne des 3D-Hauses */
 function ideenHTML(p, cls = "") {
   if (!ideenAn(p._layout)) return "";
   useCss(STIL);
   return `<section class="glass eskarte ${cls}" data-u="esideen" data-neu="listen"><div class="eskopf"><h2>Neue Ideen</h2><button class="iconbtn" data-act="es-ri-andere" aria-label="Andere zeigen" title="Andere zeigen">${icon("mdi:refresh")}</button></div>
     <div class="rifil" role="group" aria-label="Auswahl">${FILTER.map(([k, t]) => `<button data-act="es-ri-filter" data-k="${k}">${t}</button>`).join("")}</div><div class="dnlst riliste" aria-live="polite"></div>
-    <div class="esfuss"><a class="pbtn" href="${CHEFKOCH}" target="_blank" rel="noopener noreferrer">${icon("mdi:open-in-new")}Auf Chefkoch stöbern</a></div>
+    <div class="esfuss"><a class="pbtn" href="${CHEFKOCH}" target="_blank" rel="noopener noreferrer">${icon("mdi:open-in-new")}Auf Chefkoch stöbern</a>${knopf("es-neu", "mdi:link-variant-plus", "Rezept per Link")}</div>
     <p class="riq">Rezepte aus dem Koch-Wiki, <a href="${LIZENZ}" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></p></section>`;
 }
 const dauerText = (min) => (min < 90 ? `${min} Min.` : `${String(Math.round(min / 30) / 2).replace(".", ",")} Std.`);
-const infoText = (r) => [dauerText(r.min), r.level, r.veg ? "vegetarisch" : ""].filter(Boolean);
+const infoText = (r) => (r.chefkoch ? [r.art, r.info] : [dauerText(r.min), r.level, r.veg ? "vegetarisch" : ""]).filter(Boolean);
 /** Kennung des Gerichts, wenn das Rezept schon in der Sammlung steht */
 const bekannt = (d, r) => (d && (Object.entries(d.dishes).find(([, g]) => g.url === r.url) || [])[0]) || "";
 
@@ -69,12 +95,16 @@ function updateIdeen(el, p) {
   el.querySelectorAll("[data-act=es-ri-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.art)));
   el.querySelector("[data-act=es-ri-andere]").disabled = x.laedt;
   if (!x.items && !x.laedt && (!x.err || Date.now() - x.um > 300000)) laden(p);
-  const l = (x.items || []).slice(x.ab, x.ab + JE);
-  setHtml(el.querySelector(".riliste"), l.map((r, i) => {
+  if (T.tag !== ymd(new Date()) || Date.now() - T.um > 6 * 3600000) tagLaden(p);
+  const reihe = (r, attr, sub) => {
     const da = bekannt(d, r);
-    return `<button class="ridee" data-act="es-ri-auf" data-i="${x.ab + i}"><span class="ribild">${icon("mdi:silverware-fork-knife")}${r.bild ? `<img src="${esc(r.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>
-      <span class="ritext"><b>${esc(r.name)}</b><small>${esc(da ? "schon in eurer Sammlung" : infoText(r).filter((t, n) => n !== 1 || !r.veg).join(" · "))}</small></span><span class="riplus${da ? " da" : ""}">${icon(da ? "mdi:check" : "mdi:plus")}</span></button>`;
-  }).join("") || `<p class="eshinweis">${x.laedt ? "Suche Rezepte …" : x.err ? esc(x.err) : "Gerade nichts Passendes gefunden."}</p>`);
+    return `<button class="ridee" ${attr}><span class="ribild">${icon("mdi:silverware-fork-knife")}${r.bild ? `<img src="${esc(r.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>
+      <span class="ritext"><b>${esc(r.name)}</b><small>${esc(da ? "schon in eurer Sammlung" : sub)}</small></span><span class="riplus${da ? " da" : ""}">${icon(da ? "mdi:check" : "mdi:plus")}</span></button>`;
+  };
+  const l = (x.items || []).slice(x.ab, x.ab + JE), ck = tagAuswahl().slice(T.ab, T.ab + JE_CK);
+  const wiki = l.map((r, i) => reihe(r, `data-act="es-ri-auf" data-i="${x.ab + i}"`, infoText(r).filter((t, n) => n !== 1 || !r.veg).join(" · "))).join("")
+    || `<p class="eshinweis">${x.laedt ? "Suche Rezepte …" : x.err ? esc(x.err) : "Gerade nichts Passendes gefunden."}</p>`;
+  setHtml(el.querySelector(".riliste"), ck.length ? `<h3 class="riq">Rezepte des Tages von Chefkoch</h3>${ck.map((r) => reihe(r, `data-act="es-ri-tagesrezept" data-url="${esc(r.url)}"`, [r.art, r.info].filter(Boolean).join(" · "))).join("")}<h3 class="riq">Aus dem Koch-Wiki</h3>${wiki}` : wiki);
 }
 
 /* ---------- Rezept ---------- */
@@ -90,7 +120,7 @@ function rezeptBlatt(p, r) {
   `<button class="pbtn rihaupt" data-act="es-ri-plan"></button>${knopf("es-ri-merken", "mdi:bookmark-plus-outline", "Nur merken")}<a class="pbtn" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${icon("mdi:open-in-new")}Rezept öffnen</a>`);
   const q = document.createElement("p");
   q.className = "riq";
-  q.innerHTML = `Aus dem Koch-Wiki, <a href="${LIZENZ}" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>. Mengen umgerechnet.`;
+  q.innerHTML = r.chefkoch ? "Von Chefkoch, Zubereitung dort. Mengen umgerechnet." : `Aus dem Koch-Wiki, <a href="${LIZENZ}" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>. Mengen umgerechnet.`;
   p._esBlatt.querySelector(".esblatt").appendChild(q);
   rezeptZeigen(p);
 }
@@ -130,10 +160,12 @@ async function sichern(p, planen) {
 
 function ideenAction(p, act, t) {
   const D = t.dataset, x = stand(), I = p._esIdee;
-  if (act === "es-ri-filter") { S.art = D.k; stand().um = 0; zeigen(p); }
+  if (act === "es-ri-filter") { S.art = D.k; T.ab = 0; stand().um = 0; zeigen(p); }
   else if (act === "es-ri-andere") {
+    T.ab = T.ab + JE_CK < tagAuswahl().length ? T.ab + JE_CK : 0;
     if (x.items && x.ab + JE < x.items.length) { x.ab += JE; zeigen(p); } else { laden(p, !!x.items); zeigen(p); }
   } else if (act === "es-ri-auf") { const r = (x.items || [])[Number(D.i)]; if (r) rezeptBlatt(p, r); }
+  else if (act === "es-ri-tagesrezept") { const r = T.items.find((y) => y.url === D.url); if (r) tagAuf(p, r); }
   else if (act === "es-ri-pers") { I.persons = Math.min(MAX_P, Math.max(1, I.persons + Number(D.d))); rezeptZeigen(p); }
   else if (act === "es-ri-slot") { I.slot = D.k; I.tag = ersterFreier(esData(p._hass), I.slot); rezeptZeigen(p); }
   else if (act === "es-ri-tag") { I.tag = D.tag; rezeptZeigen(p); }
@@ -143,4 +175,4 @@ function ideenAction(p, act, t) {
 
 const RI_UPD = { esideen: { watch: () => [], run: updateIdeen } };
 
-export { ideenAction, ideenHTML, RI_UPD };
+export { ideenAction, ideenHTML, RI_UPD, tagLaden };
