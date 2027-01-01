@@ -8,6 +8,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
@@ -21,6 +22,7 @@ from .lueftung import PLATFORM as VENT_PLATFORM, vent_entities
 from .maintenance import BATT, CW300, counter, parse_date
 from .oberflaeche import SIGNAL_VERSION
 from .scenes import async_apply, sanitize_scenes
+from .durchsage import MAX_TEXT as DS_TEXT, async_durchsage, stimme as ds_stimme, ziele as ds_ziele
 from .fotos import IMG_URL as FOTO_URL
 from .klingel import IMG_URL
 from .musik import async_favorites, fav_info, players as musik_players
@@ -60,6 +62,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_energie_wacht)
     websocket_api.async_register_command(hass, ws_heiz_analyse)
     websocket_api.async_register_command(hass, ws_musik)
+    websocket_api.async_register_command(hass, ws_durchsage_ziele)
+    websocket_api.async_register_command(hass, ws_durchsage)
     websocket_api.async_register_command(hass, ws_verkehr_refresh)
     websocket_api.async_register_command(hass, ws_sauger)
     websocket_api.async_register_command(hass, ws_standort)
@@ -341,6 +345,29 @@ async def ws_musik(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     layout = hass.data[DOMAIN]["store"].data
     favs = await async_favorites(hass, layout, msg["neu"])
     connection.send_result(msg["id"], {"players": musik_players(hass, layout), "favs": favs, "fav_info": fav_info()})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/durchsage_ziele"})
+@callback
+def ws_durchsage_ziele(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Durchsage: Räume mit Lautsprechern und ob es eine Sprachausgabe für Text gibt."""
+    layout = hass.data[DOMAIN]["store"].data
+    connection.send_result(msg["id"], {"ziele": ds_ziele(hass, layout), "tts": bool(ds_stimme(hass, layout))})
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/durchsage", vol.Required("eids"): vol.All([str], vol.Length(min=1, max=50)),
+    vol.Exclusive("text", "inhalt"): vol.All(str, vol.Length(max=DS_TEXT)), vol.Exclusive("clip", "inhalt"): str,
+})
+@websocket_api.async_response
+async def ws_durchsage(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    """Durchsage abspielen: getippter Text oder hochgeladene Aufnahme (jeder angemeldete Benutzer)."""
+    try:
+        res = await async_durchsage(hass, hass.data[DOMAIN]["store"].data, msg["eids"], msg.get("text", ""), msg.get("clip", ""))
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "durchsage", str(err))
+        return
+    connection.send_result(msg["id"], res)
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/post_clear"})

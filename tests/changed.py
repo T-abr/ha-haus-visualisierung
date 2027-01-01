@@ -52,6 +52,7 @@ GRUPPEN_FUER = {
     "modules/kalender.js": {"kalender"},
     "modules/listen.js": {"listen"},
     "modules/musik.js": {"musik", "displays"},
+    "modules/durchsage.js": {"durchsage"},  # Durchsage: Megafon, Blatt, Aufnahme, Einstellungen
     "modules/rueckblick.js": {"rueckblick"},
     "modules/zeitleiste.js": {"zeitleiste", "kameras"},
     "modules/geraete.js": {"geraete"},

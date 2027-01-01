@@ -1467,7 +1467,7 @@ def einstellungen_reiter():
     check("ST: Haustechnik mit Heizung, Wasser und Gas, Lüftung (zum Zuordnen), Luftqualität, Haushaltsgeräte, Saugroboter, Beschattung, Wetter, Wartung",
           sec_of("technik") == ["heizung", "wasser-und-gas", "lueftung", "luftqualitaet", "haushaltsgeraete", "saugroboter", "beschattung", "wetterwarnungen", "wartungsplaner"])
     check("ST: Geräte & Displays, Alltag, Darstellung, System", sec_of("displays") == ["verbundene-geraete", "wandpanel", "bildschirmschoner", "wanddisplays"]
-          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "sanft-aufwachen", "heimkommen", "verkehr"]
+          and sec_of("alltag") == ["muellabfuhr-und-termine", "einkauf-und-pinnwand", "musik-und-medien", "durchsage", "sanft-aufwachen", "heimkommen", "verkehr"]
           and sec_of("darstellung") == ["design", "startseite", "aussehen", "navigation-am-computer", "navigation-auf-dem-handy", "navigation-am-wandpanel", "inhalte"]
           and sec_of("system") == ["einrichtungs-check", "sicherungen"])
     check("ST: Wechsel klappt den alten Bereich ein", pg.locator(f"{P} .snav[data-sk=verbundene-geraete]").count() == 0 and pg.locator(f"{P} .sgrp.auf .stab[data-tab=system]").count() == 1)
@@ -4096,6 +4096,78 @@ def listen():
     lp.set_viewport_size({"width": 390, "height": 844}); lp.evaluate(f"{LP}._go('listen')"); lp.wait_for_timeout(500)
     check("LS: Handy – kein waagrechter Überstand", lp.evaluate(f"(() => {{ const m = {LP}.shadowRoot.querySelector('.main'); return m.scrollWidth <= m.clientWidth + 1; }})()"))
     ctx.close()
+
+@gruppe("durchsage")
+def durchsage():
+    # ---------- Durchsage: Megafon, Räume, Text, Schnelltexte, Aufnahme, Nacht-Rückfrage, Einstellungen (durchsage.js) ----------
+    ctx = b.new_context(viewport={"width": 1440, "height": 1000}, locale="de-DE", permissions=["microphone"])
+    dp = ctx.new_page(); dp.on("pageerror", lambda e: errs.append(str(e)))
+    LP = "document.querySelector('haus-visualisierung-panel')"
+    ziele = """window.__api.dsZiele = [{ id: 'garten', name: 'Garten', eids: ['media_player.garten'], ok: false }, { id: 'kuche', name: 'Küche', eids: ['media_player.kuche', 'media_player.box'], ok: true },
+        { id: 'wohnzimmer', name: 'Wohnzimmer', eids: ['media_player.wohnzimmer_sonos'], ok: true }];"""
+    log = lambda: dp.evaluate("window.__api.log.filter((x) => x[1] === 'durchsage').map((x) => { const { type, ...r } = x[2]; return r; })")
+    dp.goto(dense); dp.wait_for_timeout(500); dp.evaluate(f"(() => {{ {ziele} }})()")
+    auf_knopf = dp.locator(f"{P} .dtop .dsg-btn"); blatt = dp.locator(f"{P} .dsg-blatt"); raum = lambda n: blatt.locator(f".dsg-raeume button:text-is('{n}')")
+    los = blatt.locator("[data-act=ds-senden]")
+    check("DU: Megafon in der Kopfzeile", auf_knopf.is_visible())
+    auf_knopf.click(); dp.wait_for_timeout(200)
+    check("DU: Blatt: Räume, „Alle“ vorgewählt, nicht erreichbare gesperrt, ohne Text kein Senden", raum("Alle").get_attribute("aria-pressed") == "true" and raum("Garten").is_disabled()
+          and blatt.locator("[data-act=ds-text]").count() == 3 and los.is_disabled())
+    raum("Küche").click(); blatt.locator("[data-act=ds-text]").first.click()
+    check("DU: Schnelltext füllt das Feld", blatt.locator("textarea").input_value() == "Essen ist fertig" and los.is_enabled())
+    dp.evaluate(f"(() => {{ const p = {LP}; p._dirty = true; p._flush(); }})()"); dp.wait_for_timeout(200)
+    check("DU: Blatt und Text überstehen den Neuaufbau der Seite", blatt.is_visible() and blatt.locator("textarea").input_value() == "Essen ist fertig" and raum("Küche").get_attribute("aria-pressed") == "true")
+    los.click(); dp.wait_for_timeout(200)
+    check("DU: Senden an alle Lautsprecher des Raums, Blatt zu", log() == [{"eids": ["media_player.kuche", "media_player.box"], "text": "Essen ist fertig"}] and blatt.count() == 0)
+    # Auswahl gemerkt, Enter sendet, Fehler lässt das Blatt offen
+    dp.evaluate("window.__api.dsAntwort = { ok: 0, fehler: ['Küche'] }")
+    dp.evaluate(f"{LP}._go('musik')"); dp.wait_for_timeout(400)
+    dp.locator(f"{P} .ptitle [data-act=ds-open]").click(); dp.wait_for_timeout(200)
+    check("DU: Auswahl gemerkt (Seite Musik)", raum("Küche").get_attribute("aria-pressed") == "true" and raum("Alle").get_attribute("aria-pressed") == "false")
+    blatt.locator("textarea").fill("Hallo"); blatt.locator("textarea").press("Enter"); dp.wait_for_timeout(200)
+    check("DU: Enter sendet; schlägt alles fehl, bleibt das Blatt mit Text offen", log()[-1]["text"] == "Hallo" and blatt.locator("textarea").input_value() == "Hallo" and los.is_enabled())
+    dp.evaluate("window.__api.dsAntwort = null")
+    # Nacht: Rückfrage, auch ohne „Schnellzugriff bestätigen“
+    dp.evaluate("window.__api.hass.callWS({ type: 'x/set_mode', mode: 'nacht' })"); dp.wait_for_timeout(200)
+    raum("Wohnzimmer").click(); n = len(log()); los.click(); dp.wait_for_timeout(200)
+    frage = dp.locator(f"{P} .mbg")
+    check("DU: nachts Rückfrage mit Räumen", len(log()) == n and "Nacht" in frage.inner_text() and "Küche, Wohnzimmer" in frage.inner_text())
+    frage.locator("[data-act=confirm-ok]").click(); dp.wait_for_timeout(300)
+    check("DU: „Trotzdem senden“", len(log()) == n + 1 and len(log()[-1]["eids"]) == 3 and blatt.count() == 0)
+    dp.evaluate("window.__api.hass.callWS({ type: 'x/set_mode', mode: 'zuhause' })"); dp.wait_for_timeout(200)
+    # Aufnahme (Chromium liefert ein Testsignal als Mikrofon), ohne Sprachausgabe bleibt nur sie
+    dp.evaluate("window.__api.dsTts = false")
+    dp.locator(f"{P} .ptitle [data-act=ds-open]").click(); dp.wait_for_timeout(200)
+    check("DU: ohne Sprachausgabe Hinweis statt Textfeld", blatt.locator(".dsg-ohne").is_visible() and not blatt.locator("textarea").is_visible())
+    blatt.locator("[data-act=ds-aufnahme]").click(); blatt.locator("[data-act=ds-stop]").wait_for(); dp.wait_for_timeout(1300)
+    check("DU: Aufnahme läuft mit Uhr, Senden gesperrt", blatt.locator(".dsg-zeit").inner_text() == "1 s" and los.is_disabled())
+    blatt.locator("[data-act=ds-stop]").click(); blatt.locator("audio").wait_for()
+    los.click(); dp.wait_for_timeout(400)
+    wav = bytes(dp.evaluate("[...window.__api.dsWav]"))
+    check("DU: Aufnahme als WAV (24 kHz, mono, 16 Bit) hochgeladen und gesendet", wav[:4] == b"RIFF" and wav[22:36] == (1).to_bytes(2, "little") + (24000).to_bytes(4, "little") + (48000).to_bytes(4, "little") + b"\x02\x00\x10\x00"
+          and 48000 < len(wav) < 48000 * 4 and any(wav[44:]) and log()[-1]["clip"] == "aufnahme.wav" and blatt.count() == 0)
+    # Einstellungen
+    dp.evaluate(f"{LP}._go('einstellungen/durchsage')"); dp.wait_for_timeout(500)
+    sec = dp.locator(f"{P} .set[data-sec=durchsage]")
+    sec.locator('[data-set="durchsage.vol"]').fill("55"); sec.locator('[data-set="durchsage.texte.3"]').fill("Hausaufgaben"); sec.locator('[data-set="durchsage.texte.3"]').press("Tab")
+    dp.locator(f"{P} [data-act=s-save]").click(); dp.wait_for_timeout(300)
+    d = dp.evaluate("window.__api.hass.callWS({type:'x/info'}).then(r => r.layout.durchsage)")
+    check("DU: Einstellungen gespeichert", d["vol"] == 55 and d["texte"][3] == "Hausaufgaben")
+    dp.evaluate(f"window.__api.layoutCb({{ layout: {{ ...{LP}._layout, durchsage: {{ ...{LP}._layout.durchsage, enabled: false }} }} }})"); dp.evaluate(f"{LP}._go('musik')"); dp.wait_for_timeout(400)
+    check("DU: ausgeschaltet ohne Knopf", dp.locator(f"{P} [data-act=ds-open]").count() == 0)
+    dp.set_viewport_size({"width": 390, "height": 844}); dp.goto(dense + "?ov=fokus"); dp.wait_for_timeout(500)
+    check("DU: bisheriges Design am Handy: Knopf beim Schnellzugriff, nicht in der Kopfzeile", dp.locator(f"{P} .ebar [data-act=ds-open]").is_visible() and dp.locator(f"{P} .dtop [data-act=ds-open]").count() == 0)
+    # Neues Design: Megafon auf der Übersicht, am Handy passt das Blatt ins Bild
+    for w, hh in ((1440, 900), (390, 844)):
+        dp.set_viewport_size({"width": w, "height": hh}); dp.goto(dense + "?neu&wandpanel=0&echo=0"); dp.wait_for_function("window.__panel && window.__panel._model"); dp.wait_for_timeout(500)
+        dp.evaluate(f"(() => {{ {ziele} }})()")
+        k = dp.locator(f"{P} [data-act=ds-open]:visible"); check(f"DU: neues Design {w}: ein Megafon auf der Übersicht", k.count() == 1)
+        k.first.click(); dp.wait_for_timeout(200); bx = blatt.bounding_box()
+        check(f"DU: neues Design {w}: Blatt im Bild", bx["x"] >= 0 and bx["y"] >= 0 and bx["x"] + bx["width"] <= w and bx["y"] + bx["height"] <= hh)
+        dp.keyboard.press("Escape"); dp.wait_for_timeout(100)
+        check(f"DU: neues Design {w}: Escape schließt", blatt.count() == 0)
+    ctx.close()
+
 
 @gruppe("musik")
 def musik():

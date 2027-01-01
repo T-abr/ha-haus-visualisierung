@@ -23,6 +23,7 @@ import { anBtnHTML, anCardHTML } from "./alarmanlage.js";
 import { applCardHTML } from "./geraete.js";
 import { sgCardHTML } from "./saugroboter.js";
 import { lsCardHTML, lsHeadHTML } from "./listen.js";
+import { dsBtnHTML } from "./durchsage.js";
 import { msCardHTML, msHeadHTML } from "./musik.js";
 import { vkCardHTML } from "./verkehr.js";
 import { enDayHTML, energyFlowHTML, enPriceCard, enTrendHTML } from "./energie.js";
@@ -53,7 +54,7 @@ const AnsichtenMixin = (Base) => class extends Base {
       <button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>
       <div><div class="greet"></div><div class="clock"></div><div class="date"></div></div>
       <span class="sp"></span>
-      ${bellHTML(false)}${anBtnHTML(h)}${simBtnHTML(this._layout)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
+      ${bellHTML(false)}${anBtnHTML(h)}${simBtnHTML(this._layout)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}${dsBtnHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<div><div class="wt"></div><div class="wc"></div></div></button>` : ""}
       ${pers ? `<div class="persons">${pers}</div>` : ""}
     </div>`;
@@ -75,7 +76,7 @@ const AnsichtenMixin = (Base) => class extends Base {
     // Handy, Kopfzeile „Kompakt“: Personen als letztes Feld im Raster der Badges, oben bleiben Glocke, Hausmodus und Wetter
     const persIn = !!this._isNarrow && style === "kompakt";
     const persHTML = pers ? `<div class="persons stack${persons.length > 2 ? " many" : ""}">${pers}</div>` : "";
-    const right = `<div class="hright">${bellHTML(false)}${anBtnHTML(h)}${hm}${simBtnHTML(this._layout)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}
+    const right = `<div class="hright">${bellHTML(false)}${anBtnHTML(h)}${hm}${simBtnHTML(this._layout)}${postBtnHTML(h, this._layout)}${terminBtnHTML(h, this._layout)}${lsHeadHTML(h, this._layout)}${msHeadHTML(h, this._layout)}${this._isNarrow ? "" : dsBtnHTML(h, this._layout)}
       ${weather ? `<button class="weather glass" data-u="weather" data-eid="${esc(weather)}" data-act="more">${icon("mdi:weather-partly-cloudy")}<span class="wt"></span><span class="wf"></span></button>` : ""}
       ${persIn ? "" : persHTML}</div>`;
     const menu = `<button class="menu" data-act="menu" title="Menü" aria-label="Menü">${icon("mdi:menu")}</button>`;
@@ -378,10 +379,11 @@ const AnsichtenMixin = (Base) => class extends Base {
     const h = this._hass;
     return fav.filter((e) => ["scene", "script"].includes(dom(e))).map((e) => `<button class="schip" data-act="run" data-confirm="1" data-eid="${esc(e)}">${icon(dom(e) === "script" ? "mdi:script-text-play" : (h.states[e].attributes.icon || "mdi:palette"))}<span>${esc(entName(h, e))}</span></button>`).join("");
   }
+  // Durchsage am Handy hier, in der Kopfzeile ist dort kein Platz
   _ebar(fav) {
     const pills = energyPills(this._layout, this._hass);
     return `<div class="ebar glass"><span class="ebar-e" data-u="roof" tabindex="0" role="button" data-act="roof"><span class="sun">${icon("mdi:white-balance-sunny")}</span>${pills}</span>
-      <span class="sp"></span>${this._sceneChips(fav)}${this._quickBtns("pbtn sm")}</div>`;
+      <span class="sp"></span>${this._sceneChips(fav)}${this._quickBtns("pbtn sm")}${this._isNarrow ? dsBtnHTML(this._hass, this._layout, true) : ""}</div>`;
   }
 
   _ovCockpit(fav) {

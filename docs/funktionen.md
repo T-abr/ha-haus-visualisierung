@@ -385,6 +385,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Kopplung:** Beim Klingeln wird Musik leiser (einstellbar, z. B. auf 10 % für 60 s, danach wie vorher) oder pausiert;
   in gewählten Hausmodi (z. B. Abwesend, Urlaub) pausieren alle Player. Gute Nacht und Abwesend schalten wie bisher.
 - **Bildschirmschoner** des Wandpanels zeigt Titel und Cover der laufenden Musik (abschaltbar).
+- **Durchsage:** Das Megafon auf der Übersicht und der Seite „Musik“ öffnet ein Blatt: Räume antippen oder „Alle“ (die Auswahl
+  merkt sich das Gerät), Text tippen oder einen Schnelltext wählen und senden. Vorgelesen wird mit der Sprachausgabe (TTS) von Home
+  Assistant. „Stimme aufnehmen“ schickt stattdessen die eigene Stimme (bis 60 s, vorher anhören); das Mikrofon geben Browser und App
+  nur über https frei. Davor kommt ein Gong. Music Assistant und Sonos spielen die Durchsage mit eigener Lautstärke und setzen
+  laufende Musik danach fort, bei anderen Lautsprechern stellt die Visualisierung nur die Lautstärke zurück. Im Hausmodus „Nacht“ fragt
+  sie vor dem Senden nach. Fernseher und Echo-Geräte sind nicht dabei. Aufnahmen werden nach 10 Minuten gelöscht. Senden darf jeder, der
+  die Visualisierung öffnen kann. Einstellungen → Alltag → Durchsage: Stimme, Lautstärke (40 %), Gong, Rückfrage und Schnelltexte.
 
 ## Wandpanels und Displays
 

@@ -366,6 +366,14 @@ DEFAULT_LAYOUT: dict = {
         "bell_s": 60,                  # so lange (s) bleibt es leiser bzw. pausiert, dann wie vorher
         "pause_modes": [],             # Hausmodi, in denen alle laufenden Player pausieren (z. B. ["abwesend", "urlaub"])
     },
+    "durchsage": {                 # Durchsage auf Lautsprechern (durchsage.py, modules/durchsage.js)
+        "enabled": True,
+        "tts": "",                     # Sprachausgabe (tts.*) für getippten Text; leer = Standard von Home Assistant
+        "vol": 40,                     # Lautstärke in %, nur für die Durchsage
+        "gong": True,                  # Zweiklang vor jeder Durchsage
+        "nacht": True,                 # im Hausmodus „Nacht“ vor dem Senden nachfragen
+        "texte": ["Essen ist fertig", "Wir müssen los", "Kommt bitte mal runter"],  # Schnelltexte
+    },
     "appliances": {                # Haushaltsgeräte: „läuft“/„fertig“, Energie und Kosten je Durchgang (appliances.py)
         "enabled": True,
         "auto": True,                  # ohne Einträge: Leistungssensoren nach Namen (Waschmaschine, Trockner, Spülmaschine)
