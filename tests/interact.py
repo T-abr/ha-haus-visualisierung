@@ -2100,6 +2100,9 @@ def design_je_geraet():
     check("HP: Räume nach Namen zugeordnet, Unbekanntes bleibt offen", pg.evaluate(f"{D}") == {"id": "0123456789ab",
           "raeume": {"wohnen": "wohnzimmer", "kueche": "kuche", "wc": "gaste_wc", "bad": "bad", "schlafen": "schlafzimmer"}, "autos": {}, "rollos": {}}
           and "5 von 6 Räumen" in pg.locator(f"{P} .hpst").inner_text() and pg.locator(f"{P} .hpr.leer").count() == 1)
+    fehlt = lambda n: pg.evaluate("""async (n) => { const { paketHaus } = await import('/modules/hauspaket.js'), p = document.querySelector('haus-visualisierung-panel');
+        paketHaus(p._draft).fehlt = n; p._rerenderSettings(); await new Promise((r) => setTimeout(r, 300)); return p.shadowRoot.querySelector('.hpst').textContent; }""", n)
+    check("HP: fehlende Bilder auf dem Server: Hinweis, erneut hochzuladen", "21 Bilder fehlen" in fehlt(21) and "erneut hochladen" not in fehlt(0))
     pg.locator(f"{P} [data-hp=raum][data-raum=lager]").select_option("hauswirtschaftsraum"); pg.wait_for_timeout(300)
     check("HP: Zuordnung von Hand", pg.evaluate(f"{D}.raeume.lager") == "hauswirtschaftsraum" and pg.locator(f"{P} .hpr.leer").count() == 0)
     pg.locator(f"{P} [data-hp=rollo][data-rollo=wohnen]").select_option("cover.wohnzimmer_fenster"); pg.wait_for_timeout(300)
@@ -2676,6 +2679,9 @@ def design_rollos():
     w = pg.evaluate(f"""(() => {{ const p = window.__panel, alt = [...{R}.querySelectorAll('.dzro canvas')]; p._dirty = true; p._flush(); const neu = [...{R}.querySelectorAll('.dzro canvas')];
         return {{ dieselben: neu.length > 0 && neu.every((c) => alt.includes(c)), an: neu.every((c) => c.style.opacity === '1' && c.style.clipPath === c.parentElement.firstElementChild.style.clipPath) }}; }})()""")
     check(f"DR: Licht auf den Rollos zieht beim Neuaufbau um {w}", w == {"dieselben": True, "an": True})
+    w = pg.evaluate(f"""(() => {{ const i = {R}.querySelector('.dzh [data-rollo=wohnen] img'), s = () => getComputedStyle(i.nextElementSibling).visibility, mit = s();
+        i.classList.remove('da'); const ohne = s(); i.classList.add('da'); return [mit, ohne]; }})()""")
+    check(f"DR: ohne Rollobild kein Licht darauf, sonst stünde dort eine dunkle Fläche {w}", w == ["visible", "hidden"])
     # Eigene Bilder des Rollos je Jahreszeit (Strauch vor dem Fenster); Tage so gesetzt, dass heute immer Winter ist
     rbild = lambda: pg.evaluate(f"{R}.querySelector('.dzh .dzro[data-rollo=wohnen]').firstElementChild._name")
     b = [rbild()]
