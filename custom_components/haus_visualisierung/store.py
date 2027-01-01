@@ -390,6 +390,9 @@ def _heating(raw: dict) -> dict:
     parts = raw.get("parts") if isinstance(raw.get("parts"), dict) else {}
     out["parts"] = {k: parts[k] if isinstance(parts.get(k), bool) else v for k, v in out["parts"].items()}
     out["extra"] = [e for e in (_entity(x) for x in raw.get("extra", []) if isinstance(raw.get("extra"), list)) if e][:12]
+    ww = raw.get("ww") if isinstance(raw.get("ww"), dict) else {}  # Warmwasser-Reichweite
+    out["ww"] = {k: _int(ww.get(k), lo, hi, out["ww"][k]) for k, (lo, hi) in
+                 {"liter": (50, 5000), "dusche": (10, 200), "min": (41, 65), "gas": (0, 80), "bedarf": (0, 20)}.items()}
     man = raw.get("manual") if isinstance(raw.get("manual"), dict) else {}
     out["manual"] = {k: _num(man.get(k), lo, hi, out["manual"][k]) for k, (lo, hi) in _MANUAL.items()}
     if out["manual"]["max"] <= out["manual"]["min"]:

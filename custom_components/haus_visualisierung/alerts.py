@@ -60,6 +60,7 @@ from .personen import Empfaenger, quiet_payload
 from .takt import takt
 from .presence import PresenceSimulator
 from .temperaturen import FROST_RE, TempWatch, fridge_sensors
+from .warmwasser import Warmwasser
 from .wasser import FlowWatch, water_meters
 from .weather import WeatherWatch
 
@@ -296,6 +297,7 @@ class AlertMonitor:
         self._post_clear: list[str] = []
         self.energie = EnergieWacht(hass, lambda: self.layout, self._schedule)
         self.heizung = HeizAnalyse(hass, self, self._schedule)
+        self.warmwasser = Warmwasser(hass, self, self._schedule)
         self.empfaenger = Empfaenger(hass, lambda: self.layout, lambda: self.house.mode)
         self.heim = Heimkommen(hass, self)
         self.standort = Standorte(hass, self)
@@ -383,6 +385,7 @@ class AlertMonitor:
         self.weather.refresh(force=True)
         self.energie.refresh()
         self.heizung.refresh()
+        self.warmwasser.refresh()
         current = {a.key: a for a in self.evaluate()}
         self.book.sync(current, silent_new=True, ruht=self._ruht)
         for alert in current.values():
@@ -831,6 +834,8 @@ class AlertMonitor:
         # Ruht die Regel nur wegen des Hausmodus, bleiben die Empfehlungen bestehen: Zustand im Alarmbuch merken
         self._ruht = ({k for k, *_ in self.heizung.evaluate(True)}
                       if heiz_an and not mode_ok("heizanalyse") else set())
+        out.extend(Alert(key, "info", title, detail, "klima", icon=icon, to="klima")
+                   for key, title, detail, icon in self.warmwasser.evaluate(b.get("kamin", False) and mode_ok("kamin")))
         if b.get("appliances", True) and mode_ok("appliances"):
             out.extend(Alert(key, "info", title, detail, "", icon=_mdi(icon) or "mdi:check-circle-outline", eid=eid,
                              fmt="since" if since else "", ts=since)
@@ -933,6 +938,7 @@ class AlertMonitor:
             self.weather.refresh()
             self.energie.refresh()
         self.heizung.refresh()
+        self.warmwasser.refresh()
         self._schedule(0)
 
     @callback

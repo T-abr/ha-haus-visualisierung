@@ -185,6 +185,15 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   mit Betriebspunkt und Mischer (passt zur Integration „Heizkurve Fußbodenheizung“, rechnet sonst selbst), Heizkreis
   (Vorlauf, Rücklauf, Spreizung, Heizungspumpe; ohne Heizkurve als eigener Baustein) und „Werte“
   für beliebige Entitäten, z. B. einer Wärmepumpe oder Gastherme. Jeder Baustein lässt sich abschalten.
+- **Warmwasser-Reichweite und Kamin-Hinweis** in der Heizungskarte (Übersicht und Heizungsraum): Aus den Speicherfühlern
+  wird „etwa 3 Duschen“ (ohne Nachheizen gerechnet, für Rohrschlange oder Frischwasserstation im Speicher).
+  Fehlt ein Fühler oben, wird dort mindestens die Temperatur der Nachheizung angenommen und das angezeigt. Mit Kamin steht darunter
+  „Vorrat reicht bis morgen Abend“, „Morgen reicht die Sonne“ oder „Kamin lohnt sich heute“. Den Verbrauch samt Heizung
+  schätzt die Integration aus der Abkühlung des Speichers der letzten 10 Tage, die Solarwärme aus der Solarstrom-Prognose und dem
+  Verhältnis von Solarwärme zu Solarstrom der letzten 21 Tage (braucht Langzeitstatistik von Speicherfühlern, Solarleistung und
+  Solarstrom). Als Vorrat zählt nur Wärme über der Temperatur, ab der die Therme nachheizt. Speichergröße, Liter je Dusche,
+  Mindesttemperatur, Nachheizung und Bedarf stehen unter Einstellungen → Haustechnik → Heizung, dort lässt sich auch eine
+  Meldung am Nachmittag einschalten (Vorgabe aus).
 - **Wallbox** in der Einfahrt: Ladeleistung, Ladestand, Reichweite, Lademodus und Ziel (EVCC, go-e, Easee, KEBA,
   openWB, OCPP und andere, erkannt über die Integration), dazu „Günstig laden“ und was das Laden gerade kostet.
 - **Ladeplan der Wallbox** (mit der Integration „evcc☀🚘“): In der Karte Abfahrt und Ziel wählen; evcc regelt das Laden
