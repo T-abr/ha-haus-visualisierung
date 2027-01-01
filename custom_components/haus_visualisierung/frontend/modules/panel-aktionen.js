@@ -27,7 +27,8 @@ import { modeKind, pinOk, pinSave } from "./pin.js";
 import { systemAction } from "./system.js";
 import { applList } from "./geraete.js";
 import { battCall, maintCall, newTask } from "./wartung.js";
-import { autoCreate, autoForm, autoSet } from "./automationen.js";
+import { autoCreate, autoForm, autoSet, autoVorschlag } from "./automationen.js";
+import { gwAction } from "./gewohnheiten.js";
 import { kalAction } from "./kalender.js";
 import { lsAction, lsClear } from "./listen.js";
 import { msAction, msLoad } from "./musik.js";
@@ -144,6 +145,8 @@ const AktionenMixin = (Base) => class extends Base {
       case "auto-set": autoSet(this, t); return;
       case "auto-form": autoForm(this, t.dataset.open === "1"); return;
       case "auto-create": autoCreate(this); return;
+      case "gw-add": case "gw-edit": autoVorschlag(this, act, t); return;
+      case "gw-no": case "gw-reset": gwAction(this, act, t); return;
       case "wt-done": case "wt-undo": maintCall(this, t.dataset.task, act === "wt-undo"); return;
       case "batt-done": case "batt-undo": battCall(this, t.dataset.eid, act === "batt-undo"); return;
       case "al-lock": this._call("lock", "lock", { entity_id: t.dataset.eid }); this._toast("Wird verriegelt"); return;

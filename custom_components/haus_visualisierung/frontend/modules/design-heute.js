@@ -24,6 +24,7 @@ import { postBtnHTML } from "./briefkasten.js";
 import { simBtnHTML } from "./anwesenheit.js";
 import { heatSideHTML } from "./heizung.js";
 import { ventSideHTML } from "./lueftung.js";
+import { gwHinweis } from "./gewohnheiten.js";
 import { ALARMS, alertWatch, CHIPS, clockOf, evalAlerts } from "./warnungen.js";
 import { defCss, useCss } from "./stile.js";
 
@@ -267,9 +268,10 @@ function updateHinweise(el, p) {
   // Post, fertige Geräte und Offline-Meldung haben hier schon ihren eigenen Platz
   const l = evalAlerts(h, m, L).filter((a) => a.level === "info" && !/^(post$|offline$|appliance:)/.test(a.key));
   const z = (cls, attr, ic, t, sub = "", pf = "mdi:chevron-right") => `<button class="dhpi ${cls}" ${attr}>${icon(ic)}<span>${esc(t)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}${icon(pf, "pf")}</button>`;
-  const sonne = L.shading && L.shading.enabled !== false ? shadeHeadline(shadeHints(h, m, L)) : "", batt = CHIPS.batt(h, m, L), weg = m.agg.unavailable.filter((e) => isUnav(h.states[e]));
+  const sonne = L.shading && L.shading.enabled !== false ? shadeHeadline(shadeHints(h, m, L)) : "", batt = CHIPS.batt(h, m, L), weg = m.agg.unavailable.filter((e) => isUnav(h.states[e])), auto = gwHinweis(p);
   const html = l.map((a) => z("info", `data-act="al-open-page" data-key="${esc(a.key)}" title="${esc(a.detail || a.title)}"`, a.icon, a.title, a.detail)).join("")
     + (sonne ? z("warm", 'data-act="go" data-to="beschattung"', "mdi:sun-angle-outline", sonne) : "")
+    + (auto ? z("info", 'data-act="go" data-to="automationen"', "mdi:lightbulb-auto-outline", auto) : "")
     + (batt ? z(batt.c, 'data-act="go" data-to="batterien"', batt.i, batt.t) : "")
     + (weg.length ? z("", `data-act="dh-offline" aria-expanded="${!!p._dhOffline}"`, "mdi:lan-disconnect", `${weg.length} ${weg.length === 1 ? "Gerät" : "Geräte"} offline`, "", p._dhOffline ? "mdi:chevron-up" : "mdi:chevron-down") : "")
     + (weg.length && p._dhOffline ? `<div class="dhoff">${weg.map((e) => `<button data-act="more" data-eid="${esc(e)}">${esc([(m.eidArea.get(e) || {}).name, entName(h, e)].filter(Boolean).join(" · "))}</button>`).join("")}</div>` : "");

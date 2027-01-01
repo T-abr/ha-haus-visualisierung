@@ -97,6 +97,7 @@ const SEC_DATA = {
   "sanft-aufwachen": (D) => D.wecken,
   heimkommen: (D) => D.heim,
   verkehr: (D) => D.verkehr,
+  gewohnheiten: (D) => D.gewohnheiten,
   saugroboter: (D) => D.sauger,
   "pin-fuer-heikle-aktionen": (D) => D.pin,
   "anwesenheits-simulation": (D) => D.presence_sim,

@@ -5,6 +5,7 @@
 
 import { entName, esc, HOUSE_MODES, icon, MODE_NAME, NF0, num, setHtml, setText } from "./grundlagen.js";
 import { autoItems } from "./automationen.js";
+import { gwCardHTML } from "./gewohnheiten.js";
 import { ansicht, buehneHTML } from "./buehne.js";
 import { designOf } from "./design.js";
 import { alltagAktion } from "./design-alltag.js";
@@ -236,7 +237,7 @@ function auto3d(p) {
   const neu = `<button class="dnb hell" data-act="auto-form" data-open="1">${icon("mdi:plus")}Neue Automation</button>`;
   return rahmenHTML(p, { cls: "dnauto", breite: [330, 372], hoehe: 270, fok: { x: 0.5, y: 0.5, zh: 1.7 }, kopf: kopfHTML(p, "Automationen", '<div data-u="dnauk" data-neu="takt"></div>', neu),
     bild: buehneHTML(p, key, { schilder: true, raum: () => "", dazu: schilder }),
-    oben: leiste, rechts: karte + (eng ? neu : "") });
+    oben: leiste, rechts: gwCardHTML(p, true) + karte + (eng ? neu : "") });
 }
 const automationenSeite = (p, bisher) => buehnenSeite(p, "Automationen", "Alle Automationen", bisher, () => auto3d(p));
 function updateAutoKopf(el, p) {

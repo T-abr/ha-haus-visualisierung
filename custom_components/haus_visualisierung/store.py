@@ -924,6 +924,8 @@ def sanitize(raw: Any) -> dict:
         result["heating"] = _heating(raw["heating"])
     if isinstance(raw.get("wallpanel"), dict):
         result["wallpanel"] = _wallpanel(raw["wallpanel"])
+    if isinstance(raw.get("gewohnheiten"), dict) and isinstance(raw["gewohnheiten"].get("enabled"), bool):
+        result["gewohnheiten"]["enabled"] = raw["gewohnheiten"]["enabled"]
     if isinstance(raw.get("wecken"), dict):
         result["wecken"] = sanitize_wecken(raw["wecken"])
     if isinstance(raw.get("wallbox"), dict):

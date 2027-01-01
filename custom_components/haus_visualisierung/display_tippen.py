@@ -24,6 +24,7 @@ from .display import (
     stell_info,
     tap_service,
 )
+from .gewohnheiten import HAND
 from .pin import KIND_TXT as PIN_TXT
 from .pin import LOCK_S as PIN_LOCK_S
 from .pin import mode_kind, verify
@@ -152,7 +153,11 @@ class TippenMixin:
 
     # ---------- Tippen ----------
     async def async_tap(self, call: ServiceCall) -> None:
-        await self._tap(str(call.data.get("display", "")), str(call.data.get("ziel", "")))
+        marke = HAND.set(True)  # am Display getippt = von Hand geschaltet (gewohnheiten.py)
+        try:
+            await self._tap(str(call.data.get("display", "")), str(call.data.get("ziel", "")))
+        finally:
+            HAND.reset(marke)
 
     async def _tap(self, did: str, ziel: str) -> None:
         # Firmware ab 0.2 meldet ihren Gerätenamen, 0.1 die Kennung

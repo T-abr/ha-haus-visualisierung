@@ -62,6 +62,9 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Frontend `modules/verbunden.js` (Anmelden, Vorgaben übernehmen, Abschnitt im Reiter „Geräte“);
   `akku.py` Akku-Schonladen je Gerät (`cfg.akku`: Sensor, Steckdose, Schwellen; Warnung „lädt nicht“ über alerts.py)
 - `automations.py` Seite „Automationen“ (Liste, an/aus; nur Admins); anlegen per HA-Konfigurations-API im Frontend
+- `gewohnheiten.py` Automationen aus Gewohnheiten vorschlagen (Layout `gewohnheiten`, eigener Speicher, 35 Tage; „von Hand“ am Kontext erkannt:
+  Dienstaufrufe ohne Benutzer zählen nicht, Tippen am Wanddisplay über `HAND`; Auswertung nachts, Befehl `gewohnheiten`); Frontend `modules/gewohnheiten.js`
+  (Karte auf „Automationen“, Hinweis unter „Heute“, Einstellungen; Anlegen/Anpassen in `automationen.js`)
 - `scenes.py` Szenen je Raum (Bereinigen, Schalten) + `scene.py` Entitäten `scene.haus_<id>`
 - `lueftung.py` Lüftung: CW300 (Plattform + translation_key) oder frei zugeordnet (`lueftung.ents`, Label `haus_lueftung`),
   Modi über `vent_mode`/`set_mode` (select oder fan, Zuordnung `lueftung.modes`), Regel „Lüftung“, Hausmodus-Kopplung;

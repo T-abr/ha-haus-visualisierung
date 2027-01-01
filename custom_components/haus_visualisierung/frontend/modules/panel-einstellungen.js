@@ -11,6 +11,7 @@ import { solarCfg } from "./prognose.js";
 import { simSettingsHTML } from "./anwesenheit.js";
 import { weckInput, weckSettingsHTML } from "./aufwachen.js";
 import { heimSettingsHTML } from "./heimkommen.js";
+import { gwSettingsHTML } from "./gewohnheiten.js";
 import { lpSettingsHTML } from "./ladeplan.js";
 import { ortSettingsHTML } from "./standorte.js";
 import { vkSettingsHTML } from "./verkehr.js";
@@ -148,7 +149,7 @@ const SET_TAB_KEYS = {
     ...RULE_ENERGY.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...WACHT_PATHS.map((p) => `alerts.${p}`)],
   technik: ["water", "lueftung", "luft", "heating", "shading", "weather_alerts", "appliances", "sauger", "maintenance",
     ...RULE_ELSEWHERE.flatMap(RULE_PATHS).map((p) => `alerts.${p}`), ...FLOW_PATHS.map((p) => `alerts.${p}`)],
-  alltag: ["termine", "listen", "musik", "durchsage", "wecken", "heim", "verkehr"],
+  alltag: ["termine", "listen", "musik", "durchsage", "wecken", "heim", "verkehr", "gewohnheiten"],
   displays: ["displays", "wallpanel"],
   system: [],
 };
@@ -366,7 +367,8 @@ const EinstellungenMixin = (Base) => class extends Base {
       ${dsSettingsHTML(this, D)}
       ${weckSettingsHTML(this, D)}
       ${heimSettingsHTML(this, D)}
-      ${vkSettingsHTML(this, D)}`;
+      ${vkSettingsHTML(this, D)}
+      ${gwSettingsHTML(this, D)}`;
     else if (tab === "darstellung") body = `
       ${designHTML(this)}
       ${defaultSettingsHTML(this, `<div class="srow"><span class="lbl">Startseite der Visualisierung</span><select class="inp" data-set="start_view">${views.map(([k, t]) => `<option value="${k}" ${(OLD_VIEWS[D.start_view] || D.start_view) === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>`)}

@@ -364,6 +364,18 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Automationen** (nur für Administratoren): alle Automationen von Home Assistant mit Bereich, Beschreibung und
   „zuletzt ausgelöst“, Suche und Schalter zum Aktivieren. Einfache Automationen (ein Auslöser: Uhrzeit, Sonne oder
   Zustand; eine Aktion: schalten, Szene, Benachrichtigung) direkt anlegen, alles andere im Editor von Home Assistant.
+- **Automationen aus Gewohnheiten** (nur für Administratoren): Wer Licht, Rollos oder Steckdosen fast täglich zur gleichen
+  Zeit von Hand schaltet, bekommt oben auf der Seite „Automationen“ und unter „Heute“ (Design „3D-Haus“) einen Vorschlag.
+  „Anlegen“ erstellt die Automation sofort (sie läuft nur, wenn jemand zu Hause ist), „Anpassen“ öffnet vorher das
+  Kurzformular, „Nicht mehr vorschlagen“ blendet sie aus.
+  - Gewohnheit: an 8 von 10 passenden Tagen innerhalb von 20 Minuten, Werktage und Wochenende getrennt; Zeiten, zu denen
+    niemand zu Hause war, zählen nicht. Passt der Abstand zu Sonnenauf- oder -untergang besser als die Uhrzeit, wird er
+    vorgeschlagen. Mehrere Geräte mit derselben Gewohnheit werden ein Vorschlag.
+  - Von Hand heißt: Visualisierung, App, Wanddisplay und Wandschalter. Was Automationen, Skripte, Szenen oder die
+    Visualisierung selbst schalten, zählt nicht. Zeitpläne in der App eines Herstellers sind von einem Wandschalter nicht
+    zu unterscheiden. Schlösser, Tore, Alarmanlage und Kameraschalter bleiben außen vor.
+  - Gelernt wird ab dem Update: erste Vorschläge nach etwa zwei Wochen, fürs Wochenende nach etwa fünf. Die Schaltzeiten
+    liegen nur in Home Assistant und werden nach fünf Wochen gelöscht. Abschaltbar unter Einstellungen → Alltag → Gewohnheiten.
 
 ## Musik und Medien
 
