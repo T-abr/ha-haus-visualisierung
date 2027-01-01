@@ -81,6 +81,8 @@ Backend, je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   Kennwerte je Heizungsart `heating.system` in `ART`: Fußbodenheizung/Heizkörper,
   Empfehlungen Heizkurve/Pause/Abgleich, Regel „heizanalyse“, Befehl `heiz_analyse`); Frontend `modules/heizanalyse.js`
   (Karte unten auf der Klimaseite)
+- `warmwasser.py` Warmwasser-Reichweite in Duschen und Kamin-Hinweis (Layout `heating.ww`, Regel „kamin“ Vorgabe aus, Befehl `warmwasser`; nutzt
+  Statistik-Hilfen aus `energiewacht.py`); Frontend `modules/warmwasser.js` (Zeilen in `heizung.js` und `technik.js`)
 - `luft.py` Luftqualität je Raum (CO₂-/VOC-Ampel, Regel „Luftqualität“, Lüftung CW300 auf Intensiv; Layout `luft`); Frontend
   `modules/luft.js` (Ampel in Raumkacheln/Raumseite, Karte „Luftqualität“ auf Klima, Hinweis „Jetzt lüften“/„Fenster schließen“)
 - `wasser.py` Regel „Dauerfluss nachts“ und Wasserzähler (Layout `water`); Frontend `modules/wasser.js` (Karte Wasser & Gas, Hauptventil)

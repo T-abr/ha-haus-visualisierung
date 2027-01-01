@@ -329,6 +329,11 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
           pv: { actual: 3.1, expected: 8.4, day: 11.2, src: "Energie-Dashboard", low: true },
         };
       }
+      // Warmwasser-Reichweite und Kamin-Hinweis (warmwasser.py)
+      if (msg.type.endsWith("/warmwasser")) {
+        api.log.push(["ws", "warmwasser"]);
+        return api.warmwasser || { showers: 3, more: false, gas: 50, hint: { state: "kamin", title: "Kamin lohnt sich heute", text: "Bis morgen Abend fehlen etwa 25 kWh, sonst wird nachgeheizt." } };
+      }
       // Heizungs-Analyse (heizanalyse.py): Kennzahlen je Raum und Empfehlungen
       if (msg.type.endsWith("/heiz_analyse")) {
         api.log.push(["ws", "heiz_analyse", msg]);

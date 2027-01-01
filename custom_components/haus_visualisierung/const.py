@@ -149,6 +149,7 @@ DEFAULT_LAYOUT: dict = {
             "grundlast": True,         # Grundlast nachts gestiegen (energiewacht.py)
             "pv_ertrag": True,         # PV-Ertrag deutlich unter der Prognose, PV liefert nichts (energiewacht.py)
             "heizanalyse": True,       # Heizungs-Empfehlungen: Heizkurve, Pause, Abgleich (heizanalyse.py, Hinweis)
+            "kamin": False,            # Kamin lohnt sich heute, nachmittags (warmwasser.py, Hinweis)
             "wallbox": True,           # Auto nicht angesteckt, Ladeziel nicht zu schaffen, fertig (wallbox.py)
             "standort": True,          # Standort einer Person trotz Abfrage veraltet (standort.py, Hinweis)
             "sauger": True,            # Saugroboter: Störung, Station, steht herum, fertig (saugroboter.py)
@@ -300,8 +301,10 @@ DEFAULT_LAYOUT: dict = {
         "solar_status": "", "solar_power": "", "solar_fault": "",  # Übersichtskarte; leer = Integration „Solarthermie“
         "manual_curve": False,
         "manual": {"slope": 0.3, "level": 0, "room": 20, "min": 22, "max": 40, "limit": 16},
-        "parts": {"tank": True, "stove": True, "curve": True, "circuit": True},  # Bausteine der Karte
+        "parts": {"tank": True, "stove": True, "curve": True, "circuit": True, "ww": True},  # Bausteine der Karte
         "extra": [],                   # Baustein „Werte“: weitere Entitäten (Wärmepumpe, Rücklauf …); leer = Label „Haus Heizung“
+        # Warmwasser-Reichweite (warmwasser.py): Speicher l, Liter je Dusche, mindestens °C, Nachheizung ab °C (0 = keine), Duschen/Tag
+        "ww": {"liter": 800, "dusche": 50, "min": 45, "gas": 50, "bedarf": 4},
         "pause_from": 22, "pause_to": 5,  # Heizungs-Analyse: Heizpause nachts (Uhr; gleich = keine Pause), heizanalyse.py
         "system": "fbh",               # Heizungsart für die Heizungs-Analyse: "fbh" Fußbodenheizung | "hk" Heizkörper
     },

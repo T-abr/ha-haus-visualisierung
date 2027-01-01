@@ -6,6 +6,7 @@ import { wbPriceHTML } from "./strompreis.js";
 import { evccParts, isWallboxPlatform, labelled, labelledAreas, sameDevice } from "./erkennung.js";
 import { ladeMonateHTML, ladeplanHTML } from "./ladeplan.js";
 import { defCss, useCss } from "./stile.js";
+import { wwData, wwPanelHTML, wwSig } from "./warmwasser.js";
 
 /* Stile dieses Moduls (kommen erst in die Seite, wenn es etwas anzeigt) */
 const STIL = defCss("technik", `
@@ -252,7 +253,8 @@ function updateHeat(el, ctx) {
   const cfg = ctx._model.tech && ctx._model.tech.heat;
   if (!cfg) return;
   const h = ctx._hass, L = ctx._layout, H = L.heating || {};
-  const sig = techWatch(cfg).map((e) => { const s = h.states[e]; return s ? `${s.state}|${s.attributes.outdoor_temperature ?? ""}|${s.attributes.status ?? ""}|${s.attributes.heating_active ?? ""}` : ""; }).join(";") + ctx._isNarrow;
+  const ww = cfg.tank.length ? wwData(ctx, el, () => updateHeat(el, ctx)) : null;
+  const sig = techWatch(cfg).map((e) => { const s = h.states[e]; return s ? `${s.state}|${s.attributes.outdoor_temperature ?? ""}|${s.attributes.status ?? ""}|${s.attributes.heating_active ?? ""}` : ""; }).join(";") + ctx._isNarrow + wwSig(ww);
   if (el._sig === sig) return;
   el._sig = sig;
   const parts = [], status = [];
@@ -339,6 +341,7 @@ function updateHeat(el, ctx) {
   }
   if (circuit && cfg.hpump && (cfg.curve || cfg.manual)) parts[parts.length - 1] = parts[parts.length - 1].replace(/<\/div>$/, `${pumpHTML(h, cfg.hpump, "Heizungspumpe")}</div>`);
   const nMain = parts.length;
+  parts.push(wwPanelHTML(ww));
   // Weitere Werte (Baustein für Wärmepumpe, Gastherme …): Name und Zustand je Entität
   if (cfg.extra && cfg.extra.length) {
     parts.push(`<div class="hpanel hextra"><div class="hpt">${icon("mdi:gauge")}Werte</div><div class="hxl">${cfg.extra.map((e) => {
