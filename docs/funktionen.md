@@ -357,7 +357,7 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Tonnenfarbe. Apple-Kalender einbinden: siehe [Kalender](kalender.md).
 - **Einkaufsliste und Pinnwand:** Seite „Listen“ aus den To-do-Listen von Home Assistant (z. B. Integration
   „Einkaufsliste“ oder „Lokale To-do-Liste“, auch Bring!, Todoist, Google Tasks). Je Liste wählbar: Einkauf zum Abhaken
-  mit „Zuletzt gekauft“ als Vorschlägen, Pinnwand als Zettel oder Liste zum Abhaken; ohne Einstellung nach dem Namen.
+  (Abgehaktes bleibt durchgestrichen unter „Im Korb“ stehen, bis der Korb geleert wird; Antippen holt es zurück), Pinnwand als Zettel oder Liste zum Abhaken; ohne Einstellung nach dem Namen.
   Dazu die Karte „Einkauf“ auf der Übersicht, „Einkauf 3“ in der Kopfzeile und die offenen Einkäufe im Bildschirmschoner.
 - **Essensplan:** auf der Seite „Listen“ über den Umschalter „Listen | Essensplan“ (braucht mindestens eine To-do-Liste). Eigene
   Sammlung von Gerichten mit Zutaten (eine je Zeile, z. B. „250 g Nudeln“), Portionen und auf Wunsch einem Rezept-Link; je Tag ein

@@ -285,13 +285,13 @@ function essenSeite(p, bisher) {
   });
 }
 
-const IM_KORB = 6;  // so viele abgehakte Einträge stehen noch unter den offenen
+const ERLEDIGT_MAX = 6;  // so viele abgehakte Einträge stehen noch unter den offenen; beim Einkauf alle, bis der Korb geleert wird
 function updateListe(el, p) {
   const eid = el.dataset.eid, items = lsItems(p._hass, eid), l = wahlListe(p);
   setText(el, "h2 small", items === null ? "" : `${openOf(items).length} offen`);
   const zeile = (it, ab) => { const d = dueText(it.due), s = ab ? "" : [it.description, d.t].filter(Boolean).join(", "); return `<button class="dnit${ab ? " ab" : ""}" data-act="${ab ? "ls-undo" : "ls-done"}" data-eid="${esc(eid)}" data-uid="${esc(it.uid)}" aria-label="${ab ? "Wieder öffnen" : "Abhaken"}: ${esc(it.summary)}"><i>${icon("mdi:check")}</i><span>${esc(it.summary)}</span>${s ? `<small class="${d.late ? "spaet" : ""}">${esc(s)}</small>` : ""}</button>`; };
   setHtml(el.querySelector(".dnlst"), items === null ? '<p class="dnleer">Lade …</p>'
-    : openOf(items).map((x) => zeile(x, false)).join("") + doneOf(items).slice(-IM_KORB).reverse().map((x) => zeile(x, true)).join("") || `<p class="dnleer">${l && l.kind === "shop" ? "Nichts zu kaufen." : "Alles erledigt."}</p>`);
+    : openOf(items).map((x) => zeile(x, false)).join("") + doneOf(items).slice(l && l.kind === "shop" ? 0 : -ERLEDIGT_MAX).reverse().map((x) => zeile(x, true)).join("") || `<p class="dnleer">${l && l.kind === "shop" ? "Nichts zu kaufen." : "Alles erledigt."}</p>`);
 }
 function updateListenKopf(el, p) {
   const l = wahlListe(p), items = l && lsItems(p._hass, l.eid), n = bretter(p).reduce((s, b) => s + openOf(lsItems(p._hass, b.eid)).length, 0);

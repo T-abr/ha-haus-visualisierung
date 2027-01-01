@@ -79,7 +79,7 @@ ${N} .app.narrow .kwrap{grid-template-columns:minmax(0,1fr)}${N} .app.narrow .km
 ${N} .app .lscard{padding:18px 20px 20px}${N} .app .lshd b{font-size:17px}${N} .app .lshd small{font-size:14px}
 ${N} .app .lsadd .inp{border-radius:99px;padding:12px 18px;font-size:16px}${N} .app .lsadd .pbtn{width:48px;height:48px;padding:0;justify-content:center}
 ${N} .app .lsit{min-height:50px;padding:10px 14px;border-radius:16px;background:var(--hv-surface);font-size:16px}${N} .app .lsit small{font-size:13px}${N} .app .lsov .lsit{min-height:42px;padding:7px 12px;font-size:15px}
-${N} .app .lssub{font-size:14px}${N} .app .lssug{padding:0 14px 0 10px;min-height:40px;font-size:14px;border-color:transparent;background:var(--hv-surface)}
+${N} .app .lssub{font-size:14px}
 ${N} .app .lsnote{border-radius:20px;transform:none;padding:16px 40px 18px 18px;font-size:16px;box-shadow:0 8px 24px rgba(5,6,18,.3)}${N} .app .lsnote p{font-size:14px}
 /* ---------- Pflege, Automationen (Zeilen wie in Listen) ---------- */
 ${N} .app .wrow{font-size:15px}${N} .app .wrow.due .wdone{${WEISS}}
