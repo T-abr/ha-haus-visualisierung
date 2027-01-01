@@ -49,6 +49,7 @@ const STIL = defCss("design-heute", `
 .dhspan i{top:calc(var(--o)*1px + 26px);left:50%;right:auto;width:10px;height:calc(var(--l)*1px + 10px);margin-left:-5px;border-radius:5px;background:var(--hv-cool)}.dhspan i.weit{background:linear-gradient(var(--hv-warm),var(--hv-cool))}
 .dhspan span{top:calc(var(--o)*1px + var(--l)*1px + 39px);line-height:20px}.dhtag .mm{font-size:14px;line-height:18px;height:18px;color:var(--hv-cool);white-space:nowrap}
 .dhpv{display:flex;align-items:center;gap:12px;min-height:44px;font-size:17px;font-weight:500}.dhpv .dhkn{background:var(--hv-warm);color:#1C1608}.dhpv span{flex:1;min-width:0}.dhpv small{display:block;font-size:14px;font-weight:400;color:var(--hv-dim)}.dhpv b{font-size:19px;font-weight:600;white-space:nowrap}
+.dhpt{font-style:normal}.dhpw table{border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}.dhpw th,.dhpw td{padding:1px 0 1px 16px;text-align:right;font-weight:500}.dhpw th{font-size:14px;font-weight:400;color:var(--hv-dim)}.dhpw td:last-child b{color:var(--hv-warm)}
 .dhist{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--hv-dim)}.dhist:empty{display:none}.dhist ha-icon{--mdc-icon-size:18px;color:var(--hv-ok)}.dhist.low ha-icon{color:var(--hv-alert)}
 /* Unterwegs */
 .dhziele{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:20px;padding:8px 0}
@@ -93,7 +94,7 @@ function wetterHTML(p) {
   const h = p._hass, L = p._layout, w = weatherIdOf(h, L);
   if (!fcastShown(h, L)) return "";
   return `<section class="glass dhc" data-u="dhwetter" data-neu="wetter takt" data-eid="${esc(w || "")}">${kopf(w ? "Wetter" : "Solarprognose", "lage", w ? `<button class="dhgrad" data-act="more" data-eid="${esc(w)}" aria-label="Wetter öffnen"></button>` : "")}
-    <div class="dhtage"></div><div class="fuell"></div><div class="dhpv" hidden><i class="dhkn">${icon("mdi:solar-power-variant")}</i><span>Sonne heute<small></small></span><b></b></div><div class="dhist"></div></section>`;
+    <div class="dhtage"></div><div class="fuell"></div><div class="dhpv" hidden><i class="dhkn">${icon("mdi:solar-power-variant")}</i><span><em class="dhpt">Sonne heute</em><small></small></span><div class="dhpw"></div></div><div class="dhist"></div></section>`;
 }
 // Ob eine Karte erscheint, entscheiden die Karten der Fachmodule (Einstellungen „Karte auf der Übersicht“)
 const verkehrAn = (p) => !!vkCardHTML(p._hass, p._layout);
@@ -177,11 +178,16 @@ function updateWetter(el, p) {
   const pv = el.querySelector(".dhpv"), da = !!sv && (fin(sv.today) || fin(sv.tomorrow));
   setHidden(pv, !da);
   if (da) {
-    // „eher“: was nach Erfahrung wirklich kommt (nur bei deutlicher Abweichung)
+    // rechts die Prognose, daneben, was nach Erfahrung wirklich kommt (nur bei deutlicher Abweichung, sonst ein Wert)
     const echt = pvEcht(h, sv, () => { if (el.isConnected) updateWetter(el, p); }), eher = (k) => pvWeicht(echt[k], sv[k]);
+    const beide = eher("today") || eher("tomorrow"), zahl = (v) => (v >= 100 ? NF0 : NF1).format(v);
     const rest = fin(sv.today) && fin(sv.rest) && sv.rest > 0.05 && sv.rest < sv.today - 0.05 ? `noch ${eher("rest") ? "etwa " : ""}${kwhTxt(echt.rest)}` : "";
-    setText(pv, "small", [eher("today") ? `eher ${kwhTxt(echt.today)}` : "", rest, fin(sv.tomorrow) ? `morgen ${kwhTxt(sv.tomorrow)}${eher("tomorrow") ? ` (eher ${kwhTxt(echt.tomorrow)})` : ""}` : ""].filter(Boolean).join(", "));
-    setText(pv, "b", fin(sv.today) ? kwhTxt(sv.today) : "–");
+    setText(pv, ".dhpt", beide ? "Sonne" : "Sonne heute");
+    setText(pv, "small", beide ? rest : [rest, fin(sv.tomorrow) ? `morgen ${kwhTxt(sv.tomorrow)}` : ""].filter(Boolean).join(", "));
+    setHtml(pv.querySelector(".dhpw"), beide
+      ? `<table><thead><tr><th>kWh</th><th>Prognose</th><th>erwartet</th></tr></thead><tbody>${[["today", "Heute"], ["tomorrow", "Morgen"]].filter(([k]) => fin(sv[k]))
+        .map(([k, t]) => `<tr><th>${t}</th><td>${zahl(sv[k])}</td><td><b>${zahl(echt[k])}</b></td></tr>`).join("")}</tbody></table>`
+      : `<b>${fin(sv.today) ? kwhTxt(sv.today) : "–"}</b>`);
   }
   // Ertrag bisher gegen die Stundenprognose (Backend, energiewacht.py)
   const ist = sc ? pvIstHTML(h, L, () => { if (el.isConnected) updateWetter(el, p); }) : { html: "", low: false }, z = el.querySelector(".dhist");

@@ -166,12 +166,13 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   Niveau mit 3 statt 2 K Vorlauf je K Raum, Kurven-Tipps erinnern an weit offene Thermostatventile, und der Abgleich
   empfiehlt Thermostatventil bzw. Voreinstellung höher/niedriger statt Durchfluss am Heizkreisverteiler.
 - **PV-Ertrag gegen Prognose:** der Ertrag seit Mitternacht neben der Stundenprognose bis jetzt („heute bisher 3,1
-  von 8,4 kWh erwartet“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
+  von 8,4 kWh laut Prognose“) in der Vorhersage-Karte. Liegt er deutlich darunter (Standard: unter 60 %, sobald 2 kWh
   erwartet waren) oder liefert die Anlage 30 Minuten lang nichts, obwohl über 500 W erwartet sind, gibt es eine Warnung.
 - **Solarprognose mit Erfahrung:** Die Integration merkt sich je Tag Prognose, vorhergesagtes Wetter und echten PV-Ertrag und lernt
   daraus, wie viel der Prognose je nach Wetterlage und Jahreszeit wirklich kommt (ab 5 Tagen; für den Rest des heutigen Tages
   zählt auch der Ertrag bis jetzt). Damit rechnen der Kamin-Hinweis und die Start-Tipps der Haushaltsgeräte; die Vorhersage-Karte
-  zeigt den Wert bei mindestens 10 % Abweichung neben der Prognose („morgen 20,0 kWh (eher 12,0)“).
+  zeigt den Wert bei mindestens 10 % Abweichung neben der Prognose („morgen 20,0 kWh (eher 12,0)“), im 3D-Haus
+  unter „Heute“ als kleine Gegenüberstellung „Prognose / erwartet“ für heute und morgen.
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
   Autarkie, Stromkosten und Bilanz, Wasser und Gas mit Kosten, Gas je Heizgradtag (Heizverbrauch bereinigt nach
   Kälte) sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.

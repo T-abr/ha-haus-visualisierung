@@ -2894,6 +2894,13 @@ def design_heute():
     check("DH: nichts ragt heraus, am Tablet und am Handy", breit and pg.evaluate(rand))
     he(".dhziel").first.click(); pg.wait_for_timeout(300)
     check("DH: Ziel antippen öffnet die Route", pg.locator(f"{P} .sheet, {P} .modal, {P} [role=dialog]").count() >= 1)
+    # Erfahrung: Prognose und erwarteter Ertrag nebeneinander, auch am Handy im Bild
+    for w in (1112, 390):
+        pg.set_viewport_size({"width": w, "height": 834}); fachseite("haus3d", "", """(() => { const a = window.__api, E = { unit_of_measurement: 'kWh', device_class: 'energy' }; a.ertrag = { today: 0.5, tomorrow: 0.6 };
+            a.set('sensor.energy_production_today', '12.4', E); a.set('sensor.energy_production_today_remaining', '2.8', E); a.set('sensor.energy_production_tomorrow', '20', E); window.__panel._dirty = true; window.__panel._schedule(); })()""")
+        pg.wait_for_timeout(400); v, k = he(".dhpv").bounding_box(), he("[data-u=dhwetter]").bounding_box()
+        check(f"DH: {w} breit: Prognose und erwarteter Ertrag nebeneinander", [" ".join(z.split()) for z in he(".dhpw tr").all_inner_texts()] == ["kWh Prognose erwartet", "Heute 12,4 4,5", "Morgen 20,0 12,0"]
+              and "noch etwa 1,4 kWh" in txt(".dhpv small") and he(".dhpw").bounding_box()["x"] + he(".dhpw").bounding_box()["width"] <= k["x"] + k["width"] and he(".dhpv").evaluate("e => e.scrollWidth <= e.clientWidth"))
 
 
 @gruppe("designseiten")
@@ -6171,7 +6178,7 @@ def grundlast():
       const p = document.querySelector('haus-visualisierung-panel'); p._dirty = true; p._schedule(); })()"""); pg.wait_for_timeout(500)
     ist = fc.locator(".fcist")
     check("GL: Vorhersage – heute bisher von erwartet, zu wenig farbig",
-          "heute bisher 3,1 von 8,4 kWh erwartet" in ist.inner_text() and "(37 %)" in ist.inner_text() and "low" in ist.get_attribute("class"))
+          "heute bisher 3,1 von 8,4 kWh laut Prognose" in ist.inner_text() and "(37 %)" in ist.inner_text() and "low" in ist.get_attribute("class"))
     check("GL: ohne Erfahrung nur die Prognose", "eher" not in fc.locator(".fcpv").inner_text())
     # Erfahrung: Rest heute 50 %, morgen 60 % der Prognose → erwarteter Ertrag daneben, Geräte-Tipp rechnet damit
     from datetime import datetime

@@ -119,14 +119,14 @@ function ewDay(card, ctx, d) {
 }
 
 /* ---------- Vorhersage: PV-Ertrag gegen Prognose ---------- */
-/** HTML der Zeile „heute bisher … von … kWh erwartet“ (leer ohne Daten); cb lädt nach. */
+/** HTML der Zeile „heute bisher … von … kWh laut Prognose“ (leer ohne Daten); cb lädt nach. */
 function pvIstHTML(h, L, cb) {
   useCss(STIL);
   const D = ewData(h, cb), P = D && D.pv;
   if (!P || P.actual === null || P.actual === undefined || !P.expected || P.expected < 0.1) return { html: "", low: false };
   const pct = Math.round((P.actual / P.expected) * 100), lim = ((L && L.alerts) || {}).pv_pct ?? 60;
   const low = !!P.low || pct < lim;
-  return { low, html: `${icon(low ? "mdi:solar-power-variant-outline" : "mdi:check-circle-outline")}<span>heute bisher <b>${kwhTxt(P.actual)}</b> von ${kwhTxt(P.expected)} kWh erwartet <small>(${pct} %)</small></span>` };
+  return { low, html: `${icon(low ? "mdi:solar-power-variant-outline" : "mdi:check-circle-outline")}<span>heute bisher <b>${kwhTxt(P.actual)}</b> von ${kwhTxt(P.expected)} kWh laut Prognose <small>(${pct} %)</small></span>` };
 }
 
 /* ---------- Solarprognose, angepasst an den tatsächlichen Ertrag (solarertrag.py) ---------- */
