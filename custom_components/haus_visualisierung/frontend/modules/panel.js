@@ -21,7 +21,7 @@ import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
 import { msListen, msPageHTML, msPlayers, msUnlisten } from "./musik.js";
 import { planPageHTML } from "./grundriss.js";
 import { MAINT, maintDueCount, setMaint } from "./wartung.js";
-import { bellHTML, navHTML, OLD_VIEWS } from "./navigation.js";
+import { bellHTML, navHTML, navSheet, OLD_VIEWS } from "./navigation.js";
 import { LOGO, pageCss, setCssRoot, STYLES } from "./stile.js";
 import { HvBase } from "./basis.js";
 import { KlingelMixin } from "./panel-klingel.js";
@@ -35,10 +35,11 @@ import { AktionenMixin } from "./panel-aktionen.js";
 import { GuteNachtMixin } from "./gutenacht.js";
 import { SzenenMixin } from "./szenen.js";
 import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
-import { energyPrefs } from "./erkennung.js";
+import { energyPrefs, energyPrefsDa } from "./erkennung.js";
 import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
 import { designAnwenden, formKlassen } from "./design.js";
+import { paketDa, paketHaus, paketLaden } from "./hauspaket.js";
 import { bilderUebernehmen, buehnenBilder } from "./buehne.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
 import { rolloSeite } from "./design-rollos.js";
@@ -48,6 +49,8 @@ import { schliesse } from "./design-tag.js";
 import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
 
 /* Relative module_url fremder Panels wie bisher gegen den Einstiegspunkt auflösen, nicht gegen modules/. */
+/* Beim Start höchstens so lange auf Einstellungen, Gerätevorgaben, Energie-Dashboard und Hauspaket warten */
+const START_MS = 2500;
 const ENTRY_URL = new URL("haus-visualisierung.js", FRONTEND);
 
 class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(AktionenMixin(EinstellungenMixin(KompaktMixin(AnsichtenMixin(
@@ -76,7 +79,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       this._view = v;
       this._arg = arg ? decodeURIComponent(arg) : null;
       this._gp3d = this._gpArt = undefined;  // Grundriss öffnet wieder in 3D
-      this._dirty = true;
+      this._dirty = this._sofort = true;
       this._schedule();
     }
   }
@@ -86,7 +89,10 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     super.hass = h;
     if (!h) return;
     // Energie-Dashboard von Home Assistant einmal lesen (Erkennung der Energiesensoren), danach neu aufbauen
-    if (!old) energyPrefs(h, () => { this._dirty = true; this._schedule(); });
+    if (!old) {
+      this._startWarten();
+      energyPrefs(h, () => { this._dirty = true; this._schedule(); this._startDa("energie"); });
+    }
     if (!this._sub && this._connected) this._subscribe();
     if (!old || h.themes !== old.themes) this._applyTheme();
     if (this._extEl && this._extEl.isConnected) this._extEl.hass = h;
@@ -103,6 +109,22 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     }
   }
   get hass() { return this._hass; }
+
+  /* ---------- Start: erste Daten sammeln ---------- */
+  /* Nach dem ersten Aufbau treffen Einstellungen, Gerätevorgaben, Energie-Dashboard und Hauspaket einzeln ein. Jedes davon
+     baute die ganze Seite neu auf; auf dem iPad blockierte das die Navigation sekundenlang. Jetzt gibt es dafür einen Aufbau. */
+  _startWarten() {
+    this._start = new Set(["layout", "geraet", ...(energyPrefsDa() ? [] : ["energie"])]);
+    this._startT = setTimeout(() => this._startEnde(), START_MS);
+  }
+  _startDa(was) { if (this._start && this._start.delete(was) && !this._start.size) this._startEnde(); }
+  _startEnde() {
+    clearTimeout(this._startT);
+    this._start = null;
+    if (this._dirty) this._schedule();
+  }
+  /** Solange Startdaten fehlen, wartet der zweite Aufbau; was der Benutzer antippt (_sofort), baut gleich auf. */
+  _halten() { return super._halten() || !!(this._start && this._stats.renders && !this._sofort); }
   /** HA-Seitenleiste ausgeblendet (Profil oder Wandpanel): nur über den Menüknopf erreichbar. */
   _sbHidden() { return !!(this._hass && this._hass.dockedSidebar === "always_hidden"); }
 
@@ -223,6 +245,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
   }
   disconnectedCallback() {
     super.disconnectedCallback();
+    this._startEnde();
     this._echoDetached();
     clearInterval(this._clockT);
     clearInterval(this._alertT);
@@ -324,10 +347,16 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
           this._layout = withDefaults(msg.layout);
           this._startCams();
           if (!this._dirtySettings) { this._draft = null; this._dirty = true; this._schedule(); }
+          if (this._start && paketDa(this._layout) && !paketHaus(this._layout)) {
+            this._start.add("paket");
+            paketLaden(this._hass, this._layout).then(() => this._startDa("paket"));
+          }
+          this._startDa("layout");
         }
       }, { type: `${DOMAIN}/subscribe` })
       .catch((err) => {
         console.warn("Haus Visualisierung: Abo fehlgeschlagen", err);
+        this._startDa("layout");
         this._dirty = true;
         this._schedule();
       });
@@ -414,6 +443,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const old = this.shadowRoot.querySelector(".main");
     const gleich = old && this._lastView === `${view}/${this._arg}`;
     const keepScroll = gleich ? old.scrollTop : 0;
+    const blattOffen = gleich && !!this.shadowRoot.querySelector(".msheet.open");  // „Mehr“ bleibt beim Neuaufbau offen
     const bilder = gleich ? buehnenBilder(old, L) : null;  // Bilder des 3D-Hauses behalten, sonst flackern sie
     this._lastView = `${view}/${this._arg}`;
 
@@ -436,6 +466,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     setCssRoot(this.shadowRoot);
     const main = this.shadowRoot.querySelector(".main");
     if (keepScroll) main.scrollTop = keepScroll;
+    if (blattOffen) navSheet(this.shadowRoot, true);
     this._saverMount();
     this._wire(this.shadowRoot);
     esHalten(this);

@@ -10,6 +10,7 @@ import { defCss, useCss } from "./stile.js";
 
 /* Rückmeldung beim Schalten und bei getrennter Verbindung (Kacheln, Knöpfe, Banner) */
 const BUSY_MS = 5000;  // so lange darf ein Gerät brauchen, bevor ein Hinweis kommt
+const KLICK_MS = 400, FINGER_MS = 1500;  // Neuaufbau warten lassen: so lange nach dem Loslassen auf den Klick, höchstens so lange insgesamt
 const VOL_STEP = 2;  // Lautstärke-Stufe in % je Druck auf − / + (wie die Sonos-App)
 const HHMM = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
 const STIL = defCss("rueckmeldung", `
@@ -47,6 +48,7 @@ class HvBase extends HTMLElement {
     this._raf = 0;
     this._stats = { renders: 0, updates: 0 };
     this._onClick = this._onClick.bind(this);
+    this._fingerWeg = this._fingerWeg.bind(this);
     this._onDown = this._onDown.bind(this);
     this._onUp = this._onUp.bind(this);
     this._onChange = this._onChange.bind(this);
@@ -69,6 +71,7 @@ class HvBase extends HTMLElement {
     this._connected = true;
     const r = this.shadowRoot;
     r.addEventListener("click", this._onClick);
+    r.addEventListener("click", this._fingerWeg);
     r.addEventListener("pointerdown", this._onDown);
     r.addEventListener("pointerup", this._onUp);
     r.addEventListener("pointercancel", this._onUp);
@@ -105,6 +108,8 @@ class HvBase extends HTMLElement {
   disconnectedCallback() {
     this._connected = false;
     document.removeEventListener("visibilitychange", this._onVis);
+    clearTimeout(this._finger);
+    this._finger = 0;
     clearInterval(this._camTimer);
     if (this._camObs) this._camObs.disconnect();
     if (this._raf) cancelAnimationFrame(this._raf);
@@ -133,13 +138,24 @@ class HvBase extends HTMLElement {
 
   _schedule() {
     if (this._raf || !this._connected) return;
-    this._raf = requestAnimationFrame(() => { this._raf = 0; this._flush(); });
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this._flush(true); });
   }
 
-  _flush() {
+  /** Neuaufbau zurückstellen? Ein Neuaufbau zwischen Antippen und Klick tauscht den Knopf unter dem Finger aus: Der Browser
+   *  meldet dann keinen Klick, der Tipp geht verloren. Beim Start wartet das Panel außerdem auf seine ersten Daten (panel.js). */
+  _halten() { return !!this._finger; }
+  _fingerWeg() {
+    if (!this._finger) return;
+    clearTimeout(this._finger);
+    this._finger = 0;
+    if (this._dirty) this._schedule();
+  }
+
+  /** leise = aus _schedule: Der Neuaufbau darf warten (_halten), Werte laufen weiter. Direkte Aufrufe bauen sofort neu auf. */
+  _flush(leise = false) {
     if (!this._hass) return;
-    if (this._dirty) {
-      this._dirty = false;
+    if (this._dirty && !(leise && this._halten())) {
+      this._dirty = this._sofort = false;
       this._pending.clear();
       this._model = buildModel(this._hass, this._layout);
       this._render();
@@ -277,6 +293,8 @@ class HvBase extends HTMLElement {
 
   /* ---------- Bedienung ---------- */
   _onDown(e) {
+    clearTimeout(this._finger);
+    this._finger = setTimeout(this._fingerWeg, FINGER_MS);
     const t = e.target.closest("[data-long]");
     if (!t || e.target.closest("button, input")) return;
     if (t.dataset.dim) {
@@ -294,7 +312,10 @@ class HvBase extends HTMLElement {
     else if (t.dataset.long === "raum") this._go(`raum/${t.dataset.area}`);
     else this._more(t.dataset.eid);
   }
-  _onUp() {
+  _onUp(e) {
+    // Der Klick kommt gleich nach dem Loslassen; bei „pointercancel“ (Scrollen) kommt keiner
+    if (e.type === "pointercancel") this._fingerWeg();
+    else if (this._finger) { clearTimeout(this._finger); this._finger = setTimeout(this._fingerWeg, KLICK_MS); }
     clearTimeout(this._longT);
     this._downAt = null;
     const dm = this._dim;
@@ -314,7 +335,11 @@ class HvBase extends HTMLElement {
     if (t.dataset.act === "confirm-ok" || t.dataset.act === "confirm-cancel") { this._closeConfirm(t.dataset.act === "confirm-ok"); return; }
     // „always“: Rückfrage auch ohne Abfrage beim Schnellzugriff (z. B. Hauptventil schließen)
     if (t.dataset.confirm && (this._layout.confirm_quick !== false || t.dataset.confirm === "always")) { this._askConfirm(t); return; }
-    this._action(t.dataset.act, t, e);
+    // Verlangt die Aktion selbst einen Neuaufbau, kommt er auch beim Start gleich; ein schon wartender wartet weiter
+    const vorher = this._dirty;
+    this._dirty = false;
+    try { this._action(t.dataset.act, t, e); }
+    finally { if (this._dirty) this._sofort = true; else this._dirty = vorher; }
   }
 
   /* ---------- Abfrage vor dem Ausführen (Schnellzugriff) ---------- */

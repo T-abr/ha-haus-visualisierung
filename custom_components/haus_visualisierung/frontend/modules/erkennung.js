@@ -112,6 +112,8 @@ function energyPrefs(h, onLoad) {
   }
   return null;
 }
+/** Schon geladen (auch: kein Energie-Dashboard vorhanden)? */
+const energyPrefsDa = () => _prefs !== undefined;
 /** Nur für Tests: Zwischenspeicher leeren. */
 const energyPrefsReset = () => { _prefs = undefined; _prefsLoading = false; _memo = {}; };
 
@@ -260,6 +262,6 @@ function findLink(h, L, re) {
 }
 
 export {
-  activeLinks, energieAuto, evccParts, findLink, haPages, energyPrefs, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
+  activeLinks, energieAuto, evccParts, findLink, haPages, energyPrefs, energyPrefsDa, energyPrefsReset, isEnergyUnit, isPercentBattery, isPower, isPrice, isTemp, isWallboxPlatform, isWastePlatform,
   labelled, labelledAreas, linkInstalled, linkSeg, platformOf, prefsSources, ROLLEN, sameDevice,
 };
