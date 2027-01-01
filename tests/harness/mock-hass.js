@@ -463,6 +463,13 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { items: Array.from({ length: 12 }, (_, i) => { const n = api.ideenRunde * 12 + i + 1, veg = msg.filter === "vegetarisch" || i % 3 === 1; return { name: `${veg ? "Gemüsepfanne" : "Nudelauflauf mit Hähnchen und Lauch"} ${n}`, url: `https://www.kochwiki.org/wiki/Gericht_${n}`, bild: "", portions: 2, min: 20 + i * 15, level: "leicht", veg, kids: false,
           ings: ["250 g Nudeln", "1 Zwiebel", "2–3 EL Öl", "Salz <b>"] }; }) };
       }
+      if (msg.type.endsWith("/tagesrezepte")) { api.log.push(["ws", "tagesrezepte", msg]); return { items: api.tagesrezepte || [] }; }
+      // Rezept per Link (rezeptlink.py); api.linkFehler simuliert eine Seite, die den Abruf nicht erlaubt
+      if (msg.type.endsWith("/rezept_link")) {
+        api.log.push(["ws", "rezept_link", msg]);
+        if (api.linkFehler) throw { code: "unavailable", message: "Die Seite erlaubt den Abruf nicht (403). Zutaten bitte dort kopieren und hier einfügen." };
+        return { name: "Linsensuppe <b>", portions: 3, ings: ["300 g Linsen", "2 Zwiebeln", "Salz"] };
+      }
       // Essensplan (essen.py): Gerichte und Plan, jede Änderung geht ans Abo
       if (msg.type.endsWith("/essen")) {
         api.log.push(["ws", "essen", msg]);
