@@ -17,7 +17,7 @@ def _tag(n=0):
 
 
 def test_einstellungen() -> None:
-    std = {"enabled": True, "card": True, "saver": True, "slots": ["abend"], "persons": 4}
+    std = {"enabled": True, "card": True, "saver": True, "ideas": True, "slots": ["abend"], "persons": 4}
     assert sanitize({})["essen"] == std
     assert sanitize({"essen": {"enabled": "ja", "slots": [], "persons": 0, "evil": 1}})["essen"] == std
     es = sanitize({"essen": {"saver": False, "slots": ["abend", "mittag", "x"], "persons": 3}})["essen"]

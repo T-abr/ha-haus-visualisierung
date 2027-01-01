@@ -205,10 +205,10 @@ function esPlanHTML(cls = "") {
     <div class="dnlst"></div><div class="esfuss"><button class="pbtn" data-act="es-kaufen">${icon("mdi:cart-plus")}Zutaten einkaufen</button></div></section>`;
 }
 const esSammlungHTML = () => `<section class="glass eskarte" data-u="esgerichte" data-neu="listen"><div class="eskopf"><h2>Gerichte</h2><button class="pbtn" data-act="es-neu">${icon("mdi:plus")}Neues Gericht</button></div><div class="esliste"></div></section>`;
-/** oben = Plan steht schon auf der Bühne des 3D-Hauses */
-function esPageHTML(p, oben) {
+/** oben = Plan steht schon auf der Bühne des 3D-Hauses; ideen = Karte „Neue Ideen“ (rezeptideen.js) */
+function esPageHTML(p, oben, ideen = "") {
   useCss(STIL);
-  return `<div class="ptitle"><h1>Essensplan</h1><span class="sp"></span>${oben ? "" : esTabsHTML(p)}</div><div class="esgrid">${oben ? "" : esPlanHTML()}${esSammlungHTML()}</div>`;
+  return `<div class="ptitle"><h1>Essensplan</h1><span class="sp"></span>${oben ? "" : esTabsHTML(p)}</div><div class="esgrid">${oben ? "" : esPlanHTML() + ideen}${esSammlungHTML()}</div>`;
 }
 const wartet = () => `<p class="eshinweis">${S.err ? "Essensplan nicht erreichbar. Nach einem Update Home Assistant einmal neu starten." : "Lade …"}</p>`;
 function updatePlan(el, p) {
@@ -436,6 +436,7 @@ function esSettingsHTML(D) {
     ${tg("enabled", "Essensplan zeigen", "braucht die Seite „Listen“")}
     <div class="srow"><span class="lbl">Mahlzeiten</span><span class="mchips">${SLOTS.map(([k, t]) => `<button class="altab sm${slots.includes(k) ? " on" : ""}" data-act="s-es-slot" data-k="${k}" aria-pressed="${slots.includes(k)}"><span>${t}</span></button>`).join("")}</span></div>
     <div class="srow"><span class="lbl">Personen</span><input class="inp s" type="number" min="1" max="${MAX_P}" data-set="essen.persons" data-num="1" value="${personsOf(D)}" aria-label="Personen"></div>
+    ${tg("ideas", "Neue Ideen zeigen", "Rezepte aus dem Koch-Wiki neben dem Wochenplan")}
     ${tg("card", "Heutiges Gericht auf der Übersicht")}
     ${tg("saver", "Im Bildschirmschoner", "„Heute: Spaghetti Bolognese“")}</div>`;
 }
@@ -455,4 +456,4 @@ const ES_UPD = {
   esheute: { watch: () => [], run: updateHeute },
 };
 
-export { ES_UPD, esAction, esCardHTML, esHalten, esListen, esOn, esPageHTML, esPlanHTML, esSaverHTML, esSeg, esSetAction, esSettingsHTML, esStop, esTabsHTML, esUnlisten, esZeigt, kaufLesen, kaufSchritt, kaufText, vorschlaege, zeileLesen, zeileText, zusammen };
+export { blatt, datum, eintrag, ES_UPD, esAction, esCardHTML, esData, esHalten, esListen, esOn, esPageHTML, esPlanHTML, esSaverHTML, esSeg, esSetAction, esSettingsHTML, esStop, esTabsHTML, esUnlisten, esZeigt, esZu, kaufLesen, kaufSchritt, kaufText, knopf, MAX_P, mengeText, personsOf, send, SLOT_NAME, slotsOf, vorschlaege, zeileLesen, zeileText, zusammen };

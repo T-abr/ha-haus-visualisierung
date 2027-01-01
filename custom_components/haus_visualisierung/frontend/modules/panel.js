@@ -16,6 +16,7 @@ import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
 import { esHalten, esListen, esPageHTML, esStop, esTabsHTML, esUnlisten, esZeigt } from "./essen.js";
+import { ideenHTML } from "./rezeptideen.js";
 import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
 import { msListen, msPageHTML, msPlayers, msUnlisten } from "./musik.js";
 import { planPageHTML } from "./grundriss.js";
@@ -565,7 +566,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "alarme": return alarmSeite(this, () => this._vAlarme());
       case "pflege": return pflegeSeite(this, () => this._vPflege());
       case "kalender": return kalenderSeite(this, () => kalPageHTML(this));
-      case "listen": return esZeigt(this) ? essenSeite(this, (oben) => esPageHTML(this, oben))
+      case "listen": return esZeigt(this) ? essenSeite(this, (oben) => esPageHTML(this, oben, oben ? "" : ideenHTML(this)))
         : listenSeite(this, (oben) => lsPageHTML(this, "liste" in oben ? oben : { tabs: esTabsHTML(this) }));
       case "musik": return musikSeite(this, () => msPageHTML(this, dsBtnHTML(this._hass, this._layout, true)));
       case "grundriss": return planPageHTML(this);

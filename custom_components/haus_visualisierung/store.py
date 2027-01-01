@@ -541,7 +541,7 @@ def _listen(raw: dict) -> dict:
 def _essen(raw: dict) -> dict:
     """Essensplan: Schalter, geplante Mahlzeiten (mindestens eine) und Personenzahl."""
     out = copy.deepcopy(DEFAULT_LAYOUT["essen"])
-    for key in ("enabled", "card", "saver"):
+    for key in ("enabled", "card", "saver", "ideas"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     if isinstance(raw.get("slots"), list) and (slots := [s for s in SLOTS if s in raw["slots"]]):

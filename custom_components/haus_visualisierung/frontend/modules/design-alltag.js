@@ -2,7 +2,7 @@
  * Musik: der Raum, in dem es spielt, mit Schallringen an den Lautsprechern; daneben Player, Mitspieler und Favoriten.
  * Kalender: das Haus von außen, am Vorabend der Abfuhr stehen die passenden Mülltonnen davor; daneben Monat, Woche oder Liste.
  * Listen: die Küche mit dem Einkauf (Korb = abgehakt), die Einkaufsliste und angepinnte Zettel.
- * Essensplan (Umschalter der Listen): dieselbe Küche mit dem Wochenplan (essen.js).
+ * Essensplan (Umschalter der Listen): dieselbe Küche mit dem Wochenplan (essen.js), rechts „Neue Ideen“ (rezeptideen.js).
  * Gleiche Aktionen und Daten wie die bisherigen Seiten (musik.js, kalender.js, listen.js), die darunter stehen. */
 
 import { esc, icon, NF0, setHidden, setHtml, setText } from "./grundlagen.js";
@@ -13,6 +13,7 @@ import { raumBild } from "./design-raum.js";
 import { raumBereich } from "./hauspaket.js";
 import { addDays, colorOf, hm, kalCals, kalLeeren, kalRange, kalState, lastDay, monday, onDay, rangeEvents, wholeDay, ymd } from "./kalender.js";
 import { esPlanHTML, esSeg } from "./essen.js";
+import { ideenHTML } from "./rezeptideen.js";
 import { addHTML, doneOf, dueText, lsItems, lsLists, NOTE, openOf } from "./listen.js";
 import { dsOn } from "./durchsage.js";
 import { msMusic, msPlayers, partnersOf, stageHTML, stageOf } from "./musik.js";
@@ -279,8 +280,8 @@ function essenSeite(p, bisher) {
     useCss(STIL);
     oben = true;
     const teil = teilSeg(p);
-    return rahmenHTML(p, { cls: "dnessen", breite: [430, 334], hoehe: 240, fok: { x: 0.45, y: 0.5, zh: 1.9 }, kopf: kopfHTML(p, "Essensplan", "", teil),
-      bild: buehneHTML(p, v[0], { schilder: true, raum: () => "" }), oben: p._isNarrow ? teil : "", links: esPlanHTML("dzk fuellt") });
+    return rahmenHTML(p, { cls: "dnessen", breite: [430, 400], hoehe: 240, fok: { x: 0.45, y: 0.5, zh: 1.9 }, kopf: kopfHTML(p, "Essensplan", "", teil),
+      bild: buehneHTML(p, v[0], { schilder: true, raum: () => "" }), oben: p._isNarrow ? teil : "", links: esPlanHTML("dzk fuellt"), rechts: ideenHTML(p, "dzk fuellt") });
   });
 }
 

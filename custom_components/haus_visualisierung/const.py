@@ -359,6 +359,7 @@ DEFAULT_LAYOUT: dict = {
         "enabled": True,
         "card": True, "saver": True,   # heutiges Gericht auf der Übersicht und im Bildschirmschoner
         "slots": ["abend"],            # geplante Mahlzeiten: frueh, mittag, abend
+        "ideas": True,                 # Karte „Neue Ideen“ mit Rezepten aus dem Koch-Wiki (rezeptideen.py)
         "persons": 4,                  # Personen, für die gekocht wird (je Mahlzeit änderbar)
     },
     "musik": {                     # Musik und Medien (musik.py, modules/musik.js): Seite „Musik“, Mini-Player, Kopplungen

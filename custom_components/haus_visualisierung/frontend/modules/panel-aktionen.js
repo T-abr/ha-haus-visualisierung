@@ -31,6 +31,7 @@ import { autoCreate, autoForm, autoSet, autoVorschlag } from "./automationen.js"
 import { gwAction } from "./gewohnheiten.js";
 import { kalAction } from "./kalender.js";
 import { esAction, esSetAction } from "./essen.js";
+import { ideenAction } from "./rezeptideen.js";
 import { lsAction, lsClear } from "./listen.js";
 import { msAction, msLoad } from "./musik.js";
 import { gpAction } from "./grundriss.js";
@@ -140,6 +141,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "ls-add": case "ls-done": case "ls-undo": case "ls-del": lsAction(this, act, t); return;
       case "es-zu": case "es-woche": case "es-tag": case "es-anders": case "es-weg": case "es-pers": case "es-nimm": case "es-text": case "es-vorschlag":
       case "es-neu": case "es-gericht": case "es-speichern": case "es-loeschen": case "es-kaufen": case "es-hab": case "es-liste": esAction(this, act, t); return;
+      case "es-ri-filter": case "es-ri-andere": case "es-ri-auf": case "es-ri-pers": case "es-ri-slot": case "es-ri-tag": case "es-ri-plan": case "es-ri-merken": ideenAction(this, act, t); return;
       case "ls-clear": lsClear(this, t); return;
       case "ms-fav": case "ms-mute": case "ms-power": case "ms-join": case "ms-reload": case "ms-stage": case "ms-target": case "ms-tab":
       case "ms-pause-all": case "ms-all": case "ms-unjoin": case "ms-shuffle": case "ms-repeat": msAction(this, act, t); return;
