@@ -14,6 +14,7 @@ const STIL = defCss("rollos", `
 .dzro[hidden]{display:none}
 .dzro>*{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transition:clip-path .8s linear}
 .dzro>canvas{mix-blend-mode:screen;opacity:0;transition:clip-path .8s linear,opacity .35s}
+.dzro>img:not(.da)+canvas{visibility:hidden}
 .dzro.zieht>*{transition:none}
 .dzro>i{background:repeating-linear-gradient(#a7adb4 0 9%,#7b8188 9% 10%)}
 .dzst[data-zeit=abend] .dzro>i{filter:brightness(.62)}.dzst[data-zeit=nacht] .dzro>i{filter:brightness(.32)}
