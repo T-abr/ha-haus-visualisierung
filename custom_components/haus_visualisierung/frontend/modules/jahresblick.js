@@ -2,14 +2,16 @@
  * Wärme, Laden), im Design „3D-Haus“ vor dem eigenen Haus in der passenden Jahreszeit. Geladen wird das Modul erst beim Öffnen (jahrOeffnen in
  * rueckblick.js: Knopf in der Karte „Rückblick“, im Januar auch unter „Hinweise“ auf der Übersicht).
  * Zahlen: Langzeitstatistik des Recorders (Tageswerte; für Strom Stundenwerte, damit Bezug und Einspeisung getrennt bleiben und der Preis der
- * Stunde gilt) und die Ladevorgänge von evcc (Befehl `wallbox_monate` mit `jahr`). Ein Kapitel ohne Sensoren fehlt. Lücken stehen dabei,
- * mit dem Vorjahr verglichen wird nur, wenn beide Jahre fast vollständig sind. */
+ * Stunde gilt) und die Ladevorgänge von evcc (Befehl `wallbox_monate` mit `jahr`). Ist ein Leistungssensor jünger als das Jahr, füllen die
+ * übrigen Sensoren (Verbrauch = PV + Netz − Akku) und die Zähler des Energie-Dashboards die Zeit davor. Ein Kapitel ohne Sensoren fehlt.
+ * Lücken stehen dabei, mit dem Vorjahr verglichen wird nur, wenn beide Jahre fast vollständig sind. */
 
 import { blattAuf, blattWeg } from "./blatt.js";
 import { esc, icon, NF0, NF1, setHtml } from "./grundlagen.js";
 import { ansicht } from "./buehne.js";
 import { aussenWahl, designOf } from "./design.js";
 import { bildZu, paketBild, paketLaden } from "./hauspaket.js";
+import { energyPrefs, energyPrefsDa } from "./erkennung.js";
 import { heatSideCfg } from "./heizung.js";
 import { advent } from "./jahreszeit.js";
 import { climRooms } from "./klima.js";
@@ -71,16 +73,18 @@ const summe = (l, f) => l.reduce((s, x) => s + f(x), 0);
 const mittel = (l, f) => summe(l, f) / l.length;
 const tagDes = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
+const plus = (v) => Math.max(0, v);
+
 /* ---------- Statistik ---------- */
-/** Zeilen je Sensor ab 1. Januar bis Jahresende: Map Zeit → { mean, min, max, std (Stunden) } */
+/** Zeilen je Sensor ab 1. Januar bis Jahresende: Map Zeit → { mean, min, max, std (Stunden) }; mit „change“ (Zähler) → { wh } */
 async function statistik(h, ids, jahr, period, types = ["mean"]) {
   const a = new Date(jahr, 0, 1).getTime(), e = new Date(jahr + 1, 0, 1).getTime(), liste = [...new Set(ids.filter(Boolean))], out = {};
   if (!liste.length) return out;
   const r = await h.callWS({ type: "recorder/statistics_during_period", start_time: new Date(a).toISOString(), end_time: new Date(e).toISOString(),
-    statistic_ids: liste, period, types, units: { power: "W", temperature: "°C" } });
+    statistic_ids: liste, period, types, units: types[0] === "change" ? { energy: "Wh" } : { power: "W", temperature: "°C" } });
   for (const id of liste) {
     const m = out[id] = new Map();
-    for (const x of (r && r[id]) || []) { const t = tsMs(x.start); if (finite(x.mean) && t >= a && t < e) m.set(t, { mean: x.mean, min: x.min, max: x.max, std: x.end ? (tsMs(x.end) - t) / 3600000 : period === "day" ? 24 : 1 }); }
+    for (const x of (r && r[id]) || []) { const t = tsMs(x.start); if (finite(x.change) && t >= a && t < e) m.set(t, { wh: plus(x.change) }); else if (finite(x.mean) && t >= a && t < e) m.set(t, { mean: x.mean, min: x.min, max: x.max, std: x.end ? (tsMs(x.end) - t) / 3600000 : period === "day" ? 24 : 1 }); }
   }
   return out;
 }
@@ -90,9 +94,28 @@ function zusammen(S, quellen) {
   for (const { e, f } of quellen) for (const [t, x] of S[e] || []) { const v = out.get(t) || { w: 0, std: x.std }; v.w += f(x.mean); out.set(t, v); }
   return out;
 }
-const plus = (v) => Math.max(0, v);
-/** Energie je Tag aus Tagesmitteln: [{ t, wh }] */
-const jeTag = (m) => [...m].map(([t, x]) => ({ t, wh: x.w * x.std })).sort((x, y) => x.t - y.t);
+/** Energie je Tag aus Tagesmitteln: [{ t, wh }]. Der erste Tag eines neuen Sensors fällt weg: Sein Mittel gilt nur für die Stunden ab der Einrichtung. */
+function jeTag(m, jahr) {
+  const l = [...m].map(([t, x]) => ({ t, wh: x.w * x.std })).sort((x, y) => x.t - y.t);
+  return l.length && l[0].t > new Date(jahr, 0, 1).getTime() ? l.slice(1) : l;
+}
+/** Zähler des Energie-Dashboards: { pv, bezug, einsp, raus (aus dem Akku), rein }, auch fremde Statistiken wie „tibber:…“ */
+async function zaehler(h) {
+  const P = energyPrefsDa() ? energyPrefs(h) : await new Promise((ok) => { energyPrefs(h, () => ok(energyPrefs(h))); });
+  const Z = { pv: [], bezug: [], einsp: [], raus: [], rein: [] }, add = (k, e) => { if (typeof e === "string" && e) Z[k].push(e); };
+  for (const s of (P && P.energy_sources) || []) {
+    if (s.type === "solar") add("pv", s.stat_energy_from);
+    if (s.type === "battery") { add("raus", s.stat_energy_from); add("rein", s.stat_energy_to); }
+    if (s.type === "grid") { add("bezug", s.stat_energy_from); add("einsp", s.stat_energy_to); (s.flow_from || []).forEach((f) => add("bezug", f.stat_energy_from)); (s.flow_to || []).forEach((f) => add("einsp", f.stat_energy_to)); }
+  }
+  return Z;
+}
+/** Summe der Zähler zu einem Zeitpunkt in Wh; null, wenn keiner einen Wert hat. Ohne Zähler: leer */
+function zWert(S, l, t, leer = null) {
+  if (!l.length) return leer;
+  const v = l.map((e) => (S[e] || new Map()).get(t)).filter(Boolean);
+  return v.length ? summe(v, (x) => x.wh) : null;
+}
 const tageIm = (jahr) => Math.round((new Date(jahr + 1, 0, 1) - new Date(jahr, 0, 1)) / 86400000);
 const voll = (l, jahr) => l.length >= VOLL * tageIm(jahr);
 /** Hinweis bei Lücken: „aufgezeichnet ab 12. März“ oder „an 320 von 365 Tagen aufgezeichnet“; "" = (fast) vollständig */
@@ -114,33 +137,59 @@ const akkuQuellen = (c) => (c.bats && c.bats.length ? c.bats : c.bat ? [{ e: c.b
 const netzQuelle = (c) => [{ e: c.grid, f: (v) => (c.gridInv ? -v : v) }];
 const ids = (...q) => q.flat().map((x) => x.e);
 
+/** PV je Tag aus der Leistung; fehlende Tage aus den Zählern des Energie-Dashboards */
+async function pvTage(p, S, q, jahr) {
+  const T = jeTag(zusammen(S, q), jahr);
+  if (voll(T, jahr)) return T;
+  const Z = (await zaehler(p._hass)).pv, da = new Set(T.map((x) => x.t));
+  const M = await statistik(p._hass, Z, jahr, "day", ["change"]), neu = new Set(Z.flatMap((e) => [...(M[e] || new Map()).keys()]));
+  return [...T, ...[...neu].filter((t) => !da.has(t)).map((t) => ({ t, wh: zWert(M, Z, t) }))].sort((x, y) => x.t - y.t);
+}
 async function wSonne(p, cfg, jahr) {
   const q = pvQuellen(cfg.c), heiz = (heatSideCfg(p._hass, p._layout, p._model.tech) || {}).power || "";
   const [S, A] = await Promise.all([statistik(p._hass, [...ids(q), cfg.c.house, heiz], jahr, "day"), statistik(p._hass, ids(q), jahr - 1, "day")]);
-  const T = jeTag(zusammen(S, q)), alt = jeTag(zusammen(A, q)), ges = summe(T, (x) => x.wh);
+  const [T, alt] = await Promise.all([pvTage(p, S, q, jahr), pvTage(p, A, q, jahr - 1)]), ges = summe(T, (x) => x.wh);
   if (!(ges > 0)) return null;
   const M = MON.map((name, m) => ({ name, wh: summe(T.filter((x) => new Date(x.t).getMonth() === m), (x) => x.wh) }));
-  const haus = cfg.c.house ? jeTag(zusammen(S, [{ e: cfg.c.house, f: plus }])) : [], waerme = heiz ? jeTag(zusammen(S, [{ e: heiz, f: plus }])) : [];
+  const haus = cfg.c.house ? jeTag(zusammen(S, [{ e: cfg.c.house, f: plus }]), jahr) : [], waerme = heiz ? jeTag(zusammen(S, [{ e: heiz, f: plus }]), jahr) : [];
   const verbrauch = summe(haus, (x) => x.wh);
   return { T, ges, tag: best(T, (x) => x.wh), monat: best(M, (x) => x.wh), waerme: summe(waerme, (x) => x.wh), haus,
     anteil: verbrauch > 0 && voll(haus, jahr) && voll(T, jahr) ? ges / verbrauch : null, gegen: gegen(ges, summe(alt, (x) => x.wh), T, alt, jahr), luecke: luecke(T, jahr) };
 }
 
-/** Bezug, Einspeisung und Verbrauch aus Stundenmitteln; gezählt werden nur Stunden mit Netz- und Verbrauchswert */
+/** Bezug, Einspeisung und Verbrauch je Stunde. Netz: Leistung, sonst Zähler. Verbrauch: eigener Sensor, sonst PV + Netz − Akku aus den
+ *  Leistungen, sonst aus den Zählern. Eine Stunde, in der eins davon fehlt, zählt nicht. */
 async function stromJahr(p, cfg, jahr, mitPreis) {
-  const c = cfg.c, pv = pvQuellen(c), bat = akkuQuellen(c);
-  const S = await statistik(p._hass, [c.grid, ...(c.house ? [c.house] : ids(pv, bat)), mitPreis ? cfg.price : ""], jahr, "hour");
-  const netz = zusammen(S, netzQuelle(c)), haus = c.house ? zusammen(S, [{ e: c.house, f: plus }]) : null, P = zusammen(S, pv), B = zusammen(S, bat);
-  const preise = (cfg.price && S[cfg.price]) || new Map(), Z = new Map(), R = { imp: 0, exp: 0, use: 0, ohne: 0, kosten: 0 };
-  for (const [t, { w }] of [...netz].sort((x, y) => x[0] - y[0])) {
-    const u = haus ? (haus.get(t) || {}).w : plus(((P.get(t) || {}).w || 0) + w - ((B.get(t) || {}).w || 0));
-    if (!finite(u)) continue;
-    const x = preise.get(t), preis = x && cfg.pf !== null ? x.mean * cfg.pf + cfg.add : cfg.fixed, imp = plus(w);
-    R.imp += imp; R.exp += plus(-w); R.use += u; R.ohne += (u / 1000) * preis; R.kosten += (imp / 1000) * preis;
-    const d = tagDes(t), z = Z.get(d) || { t: d, imp: 0, n: 0 };
-    z.imp += imp; z.n++; Z.set(d, z);
+  const c = cfg.c, h = p._hass, pv = pvQuellen(c), bat = akkuQuellen(c), stunden = tageIm(jahr) * 24;
+  const S = await statistik(h, [c.grid, c.house, mitPreis ? cfg.price : ""], jahr, "hour");
+  const netz = zusammen(S, netzQuelle(c)), haus = c.house ? zusammen(S, [{ e: c.house, f: plus }]) : new Map();
+  let P = new Map(), B = P, Z = null, M = {};
+  // Die übrigen Sensoren und die Zähler nur laden, wenn Stunden fehlen
+  if ([...netz.keys()].filter((t) => haus.has(t)).length < VOLL * stunden) {
+    Z = await zaehler(h);
+    const [L, K] = await Promise.all([statistik(h, ids(pv, bat), jahr, "hour"), statistik(h, Object.values(Z).flat(), jahr, "hour", ["change"])]);
+    P = zusammen(L, pv); B = zusammen(L, bat); M = K;
   }
-  R.T = [...Z.values()].filter((z) => z.n >= 20);
+  const preise = (cfg.price && S[cfg.price]) || new Map(), tag = new Map(), R = { imp: 0, exp: 0, use: 0, ohne: 0, kosten: 0, n: 0, festN: 0 };
+  const zeiten = new Set([...netz.keys(), ...Object.values(M).flatMap((m) => [...m.keys()])]);
+  for (const t of [...zeiten].sort((x, y) => x - y)) {
+    const n = netz.get(t), zi = Z && !n ? zWert(M, Z.bezug, t) : null, ze = Z && !n ? zWert(M, Z.einsp, t) : null;
+    if (!n && (zi === null || ze === null)) continue;
+    const imp = n ? plus(n.w) : zi, exp = n ? plus(-n.w) : ze;
+    let u = haus.has(t) ? haus.get(t).w : null;
+    if (u === null && P.has(t) && (!bat.length || B.has(t))) u = plus(P.get(t).w + imp - exp - (bat.length ? B.get(t).w : 0));
+    if (u === null && Z) {
+      const s = zWert(M, Z.pv, t), raus = zWert(M, Z.raus, t, 0), rein = zWert(M, Z.rein, t, 0);
+      // ein Akku ohne Zähler im Energie-Dashboard fehlte in der Rechnung
+      if (s !== null && raus !== null && rein !== null && (!bat.length || Z.raus.length)) u = plus(s + imp - exp + raus - rein);
+    }
+    if (u === null) continue;
+    const x = preise.get(t), mit = !!x && cfg.pf !== null, preis = mit ? x.mean * cfg.pf + cfg.add : cfg.fixed;
+    R.imp += imp; R.exp += exp; R.use += u; R.ohne += (u / 1000) * preis; R.kosten += (imp / 1000) * preis; R.n++; if (!mit) R.festN++;
+    const d = tagDes(t), z = tag.get(d) || { t: d, imp: 0, n: 0 };
+    z.imp += imp; z.n++; tag.set(d, z);
+  }
+  R.T = [...tag.values()].filter((z) => z.n >= 20);
   R.autark = R.use > 0 ? Math.max(0, Math.min(1, 1 - R.imp / R.use)) : null;
   return R;
 }
@@ -150,7 +199,7 @@ async function wStrom(p, cfg, jahr) {
   const verguetung = (R.exp / 1000) * cfg.feedIn, frei = MON.map(() => 0);
   for (const z of R.T) if (z.imp < FREI_WH) frei[new Date(z.t).getMonth()]++;
   return { ...R, verguetung, mit: R.kosten - verguetung, gespart: R.ohne - R.kosten + verguetung, frei, freiGes: summe(frei, (x) => x),
-    alt: voll(R.T, jahr) && voll(A.T, jahr - 1) ? A.autark : null, luecke: luecke(R.T, jahr), fest: !cfg.price };
+    alt: voll(R.T, jahr) && voll(A.T, jahr - 1) ? A.autark : null, luecke: luecke(R.T, jahr), festPreis: cfg.fixed, fest: R.festN === R.n ? "ganz" : R.festN > (1 - VOLL) * R.n ? "teils" : "" };
 }
 
 /** Außentemperatur je Tag: [{ t, mean, min, max }]; alte Statistik ohne Tiefst- und Höchstwert nimmt das Mittel */
@@ -231,7 +280,7 @@ const SEITEN = {
   },
   strom: (w) => {
     const mx = Math.max(w.ohne, w.mit, 0.01), b = (t, v, f) => `<div class="jbb" style="--f:${f}"><span>${t}<b>${euro(v)}</b></span><u><i style="width:${Math.max(0, (v / mx) * 100).toFixed(1)}%"></i></u></div>`;
-    return (w.gespart > 0 ? karte(`<div class="jbgr">${NF0.format(Math.round(w.gespart))}<i>€ gespart</i></div>${b("Strom ohne Solaranlage", w.ohne, "rgba(255,255,255,.55)")}${b(w.verguetung > 0 ? "Strom mit Solaranlage, Einspeisung abgezogen" : "Strom mit Solaranlage", w.mit, "var(--hv-ok)")}${w.fest ? "<p>Gerechnet mit dem festen Strompreis aus den Einstellungen.</p>" : ""}`) : "")
+    return (w.gespart > 0 ? karte(`<div class="jbgr">${NF0.format(Math.round(w.gespart))}<i>€ gespart</i></div>${b("Strom ohne Solaranlage", w.ohne, "rgba(255,255,255,.55)")}${b(w.verguetung > 0 ? "Strom mit Solaranlage, Einspeisung abgezogen" : "Strom mit Solaranlage", w.mit, "var(--hv-ok)")}${w.fest ? `<p>${w.fest === "ganz" ? "Gerechnet" : `${NF0.format(Math.round((w.festN / w.n) * 100))} % der Stunden ohne aufgezeichneten Strompreis, dort gerechnet`} mit dem festen Strompreis aus den Einstellungen (${NF1.format(w.festPreis * 100)} ct).</p>` : ""}`) : "")
       + karte(`<h2>${tage(w.freiGes)} fast ohne Netzstrom<small>unter 0,5 kWh</small></h2>${saeulen(w.frei)}`)
       + werte([["Selbst versorgt", `${NF0.format(Math.round(w.autark * 100))} %`, w.alt === null ? "vom Verbrauch" : `${w.vor}: ${NF0.format(Math.round(w.alt * 100))} %`],
         ["Aus dem Netz", `${kwh(w.imp)} kWh`, euro(w.kosten)], ["Eingespeist", `${kwh(w.exp)} kWh`, euro(w.verguetung)]]);

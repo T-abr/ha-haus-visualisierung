@@ -5130,11 +5130,13 @@ JAHR_STAT = """() => { const h = window.__panel._hass, alt = h.callWS, tag = (d)
       if (e === 'sensor.aussen_temperatur') return t === '1-23' ? [-5, -9, 0] : t === '7-16' ? [25, 18, 36] : t === '11-4' ? [4, -0.5, 8] : m >= 4 && m <= 8 ? [18, 12, 24] : [10, 5, 15];
       const i = raeume.indexOf(e); return i < 0 ? null : i === 2 && m > 1 ? null : [i === 0 ? 23 : i === 1 ? 19 : i === 2 ? 30 : 21]; };
     window.__api.hass.callWS = h.callWS = async (m) => {
+      if (m.type === 'energy/get_prefs' && window.__prefs) return window.__prefs;
       if (m.type !== 'recorder/statistics_during_period' || !m.end_time || Date.parse(m.end_time) - Date.parse(m.start_time) < 300 * 864e5) return alt.call(h, m);
       window.__jahrAbfragen.push(m); if (window.__kaputt) throw new Error('weg');
       const out = {}, ende = Date.parse(m.end_time);
       for (const e of m.statistic_ids) { out[e] = []; for (let d = new Date(m.start_time); d.getTime() < ende;) { const n = new Date(d); if (m.period === 'day') n.setDate(n.getDate() + 1); else n.setTime(d.getTime() + 36e5);
-        const v = window.__leer || d < (window.__ab || 0) ? null : wert(e, d); if (v) out[e].push({ start: d.getTime(), end: n.getTime(), mean: v[0], min: v[1] ?? null, max: v[2] ?? null }); d = n; } }
+        const v = window.__leer || d < ((window.__seit || {})[e] || window.__ab || 0) ? null : (window.__zaehler || {})[e] ? null : wert(e, d), z = (window.__zaehler || {})[e];
+        if (z && m.types[0] === 'change') out[e].push({ start: d.getTime(), end: n.getTime(), change: z(d) * (n - d) / 36e5 }); else if (v) out[e].push({ start: d.getTime(), end: n.getTime(), mean: v[0], min: v[1] ?? null, max: v[2] ?? null }); d = n; } }
       return out; }; }"""
 
 
@@ -5183,7 +5185,7 @@ def jahresrueckblick():
     # Lücken: ab 1. Mai aufgezeichnet, kein Vergleich; ganz ohne Werte und mit Fehler ein klarer Hinweis
     auf = lambda js: (dp.evaluate(js), dp.locator(f"{P} .rback [data-act=jahr-auf]").click(), dp.wait_for_timeout(700))
     auf("window.__ab = new Date(2026, 4, 1).getTime(); window.__api.ladeJahr = null"); kap("sonne")
-    check("JB: Lücke – Beginn der Aufzeichnung steht dabei, kein Vergleich, kein Kapitel Laden ohne evcc", "aufgezeichnet ab 1. Mai" in text(".jbkopf") and "2025" not in text() and "Verbrauchs" not in text() and jb.locator('[data-jb="laden"]').count() == 0)
+    check("JB: Lücke – Beginn der Aufzeichnung steht dabei, kein Vergleich, kein Kapitel Laden ohne evcc", "aufgezeichnet ab 2. Mai" in text(".jbkopf") and "2025" not in text() and "Verbrauchs" not in text() and jb.locator('[data-jb="laden"]').count() == 0)
     jb.locator('[data-jb="zu"]').click()
     auf("window.__leer = true")
     check("JB: ohne Aufzeichnung – Hinweis", "Für 2026 gibt es hier keine Aufzeichnungen" in text())
@@ -5191,6 +5193,32 @@ def jahresrueckblick():
     auf("window.__kaputt = true")
     check("JB: Abfrage scheitert – Hinweis statt leerer Seite", "konnten nicht geladen werden" in text())
     dp.close()
+    # Hausverbrauch und Netz erst seit November aufgezeichnet: davor aus PV + Netz − Akku bzw. den Zählern des Energie-Dashboards
+    def strom(js):
+        dp = b.new_page(viewport={"width": 1280, "height": 800}); dp.on("pageerror", lambda e: errs.append(str(e)))
+        dp.clock.set_fixed_time(datetime(2027, 1, 5, 12, 30))
+        dp.goto(dense + "?view=energie"); dp.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); dp.wait_for_timeout(500)
+        dp.evaluate(JAHR_STAT); dp.evaluate("import('/modules/erkennung.js').then(m => m.energyPrefsReset())"); dp.evaluate(js)
+        dp.evaluate("import('/modules/jahresblick.js').then(m => m.jahrAuf(window.__panel, 2026))"); dp.wait_for_timeout(500)
+        out = []
+        for k in ("sonne", "strom"):
+            dp.locator(f'{P} .jb [data-jb="{k}"]').click(); dp.wait_for_timeout(900)
+            out.append(dp.locator(f"{P} .jb .jbkopf").inner_text() + dp.locator(f"{P} .jb .jbin").inner_text())
+        dp.close(); return out
+    akku = "window.__panel._model.energy.bats = []; window.__panel._model.energy.bat = '';"
+    seit = "window.__seit = { 'sensor.hausverbrauch_ac': +new Date(2026, 10, 14) };"
+    # PV 1000 W (14.6. 3000), Netz −300 bzw. +200: ab Mai 700 W, sonst 1200 W, ab 14.11. 500 W
+    t = strom(akku + seit)[1]
+    check("JB: junger Verbrauchssensor – davor aus PV und Netz gerechnet, ganzes Jahr", "aufgezeichnet" not in t and "123 Tage" in t and "1.162 kWh" in t and "86 %" in t)
+    t = strom("window.__panel._model.energy.bats = [{ e: 'sensor.akku_ohne_werte' }];" + seit)[1]
+    check("JB: Akku ohne Werte – keine falsche Rechnung, Lücke steht dabei", "aufgezeichnet ab 14. November" in t)
+    prefs = """window.__prefs = { energy_sources: [{ type: 'solar', stat_energy_from: 'sensor.z_pv' }, { type: 'battery', stat_energy_from: 'sensor.z_raus', stat_energy_to: 'sensor.z_rein' },
+        { type: 'grid', flow_from: [{ stat_energy_from: 'tibber:bezug' }], flow_to: [{ stat_energy_to: 'sensor.z_einsp' }] }] };
+      window.__zaehler = { 'sensor.z_pv': () => 1000, 'sensor.z_raus': () => 100, 'sensor.z_rein': () => 200, 'tibber:bezug': () => 200, 'sensor.z_einsp': () => 400 };"""
+    s, t = strom(prefs + "const n = +new Date(2026, 10, 14); window.__seit = { 'sensor.hausverbrauch_ac': n, 'sensor.netz_leistung': n, 'sensor.growatt_modbus_pv_power': n, 'sensor.growatt_modbus_battery_power': n };")
+    # Zähler bis 13.11.: 317 Tage mit 4,8 kWh Bezug und 9,6 kWh Einspeisung, danach 48 Tage Leistung mit 4,8 kWh Bezug
+    check("JB: alle Leistungssensoren jung – Zähler des Energie-Dashboards füllen Strom und Sonne", "aufgezeichnet" not in t and "1.752 kWh" in t and "3.043 kWh" in t
+          and "aufgezeichnet" not in s and "8.760" in s)
     # 3D-Haus: Hinweis im Januar auf der Übersicht, Bilder des Pakets; im Februar kein Hinweis. Handy ohne Überlauf
     for w, hoch, monat in ((1280, 800, 1), (390, 844, 1), (1280, 800, 2)):
         dp = b.new_page(viewport={"width": w, "height": hoch}); dp.on("pageerror", lambda e: errs.append(str(e)))
