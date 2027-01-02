@@ -182,8 +182,9 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
   *Wärme* (Tiefst- und Höchstwert je Tag, Frost- und Sommertage, wärmster und kühlster Raum, Heiztage) und *Laden* (Energie, Sonnenanteil und
   Kosten aus evcc, je Auto). Öffnen über den Knopf in der Karte „Rückblick“, im Januar auch über „Hinweise“ auf der Übersicht im 3D-Haus; weiter per
   Tippen, Wischen oder Pfeiltasten. Die Ersparnis vergleicht den Verbrauch zum Strompreis der jeweiligen Stunde mit Netzbezug minus Vergütung;
-  Anschaffung und Grundpreis bleiben außen vor. Die Werte kommen aus der Langzeitstatistik: Fehlen Tage, steht es dabei, und der Vergleich mit
-  dem Vorjahr erscheint nur, wenn beide Jahre fast vollständig sind.
+  Anschaffung und Grundpreis bleiben außen vor. Die Werte kommen aus der Langzeitstatistik. Ist ein Sensor jünger als das Jahr, wird der
+  Hausverbrauch davor aus PV, Netz und Akku gerechnet, oder es gelten die Zähler des Energie-Dashboards (Strom und PV). Fehlen trotzdem Tage,
+  steht es dabei, und der Vergleich mit dem Vorjahr erscheint nur, wenn beide Jahre fast vollständig sind.
 - **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
   („PV heute 18,5 kWh · noch 4,3 · morgen 24,5 kWh“).
 - **Mit der Solar-Visualisierung verzahnt** (falls installiert): leere Energiefelder füllt sie automatisch, und die
