@@ -4,6 +4,7 @@
  * still sind, die Zuordnung der Saugerkarte, Alarmanlage und Saugen bei Abwesenheit; hier nur Anzeige aus dem
  * Schnappschuss des Alarmmanagers (ALARMS.sauger) und dem Zustand der vacuum-Entität. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon, NF0, setHidden, setHtml, setText } from "./grundlagen.js";
 import { ALARMS } from "./warnungen.js";
@@ -159,11 +160,10 @@ function openSheet(p, eid) {
     ${chips ? `<div class="sgchips">${chips}</div>` : `<p class="hint">Noch keine Räume zugeordnet: in Home Assistant den Saugroboter öffnen, im Menü „Bereiche zuordnen“ und die Räume der Saugerkarte den Bereichen zuweisen.</p>`}
     <div class="sgfoot"><button class="pbtn" data-act="sg-close">Abbrechen</button><button class="pbtn on" data-act="sg-go" data-eid="${esc(eid)}" disabled>${icon("mdi:play")}Saugen</button></div></div>`;
   m.addEventListener("click", (ev) => { if (ev.target === m) closeSheet(p); });
-  (p.shadowRoot.querySelector(".app") || p.shadowRoot).appendChild(m);
+  blattAuf(p, m, { zu: () => closeSheet(p) });
 }
 function closeSheet(p) {
-  const m = p.shadowRoot && p.shadowRoot.querySelector(".sgbg");
-  if (m) m.remove();
+  blattWeg(p, p.shadowRoot.querySelector(".sgbg"));
 }
 async function call(p, eid, action, areas) {
   try {

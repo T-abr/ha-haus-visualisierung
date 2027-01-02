@@ -31,9 +31,8 @@ import { clientsHTML } from "./verbunden.js";
 import { pinSettingsHTML } from "./pin.js";
 import { wxSettingsHTML } from "./wetterwarnung.js";
 import { problems, systemFile, systemSettingsHTML } from "./system.js";
-import { markDirty, placeTip, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
+import { markDirty, placeTip, secIndex, sectionize, sideHTML, tabOfSec } from "./einstellungen.js";
 import { CALC_IDS, calcOwn, headerOf } from "./solar.js";
-import { autoInput } from "./automationen.js";
 import { waterCfg } from "./wasser.js";
 import { navDesktopHTML, navSet, navSettingsHTML, OLD_VIEWS } from "./navigation.js";
 import { haPages } from "./erkennung.js";
@@ -243,6 +242,9 @@ const EinstellungenMixin = (Base) => class extends Base {
         <button class="pbtn" data-act="s-reset">${icon("mdi:undo")}Verwerfen</button>
         <button class="pbtn primary" data-act="s-save">${icon("mdi:content-save")}Speichern</button></div>`;
   }
+
+  /** Alle Abschnitte je Bereich (Suche in design-haus.js) */
+  _secIndex() { return secIndex(this, SET_TABS); }
 
   /** Inhalt eines Bereichs (auch für die Seitenleiste, die alle Bereiche erfasst). */
   _setBody(tab) {
@@ -1204,11 +1206,10 @@ const EinstellungenMixin = (Base) => class extends Base {
   }
 
   _onChange(e) {
-    useCss(STIL);
     super._onChange(e);
     const t = e.target;
     if (t.dataset && t.dataset.bkFile && e.type === "change") { systemFile(this, t); return; }
-    if (t.dataset && t.dataset.auto) { autoInput(this, t, e); return; }
+    if (t.dataset && t.dataset.auto) return;  // schon in nachladen.js erledigt
     if (t.dataset && (t.dataset.pushExtra || t.dataset.pushPtarget) && e.type === "change" && pushInput(this, t)) return;
     if (t.dataset && t.dataset.sensTgl && e.type === "change" && this._draft) {
       setSensor(this._draft, t.dataset.sensTgl, t.dataset.eid, t.checked, !!t.dataset.det);

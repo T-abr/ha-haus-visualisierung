@@ -6,6 +6,7 @@
  * Modus „directions“; Google rechnet die Route selbst). Waze-Fahrzeiten stehen nie auf
  * einer fremden Karte. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon, NF0, NF1, setHidden, setHtml, setText } from "./grundlagen.js";
 import { ALARMS } from "./warnungen.js";
@@ -136,14 +137,10 @@ function openMap(p, route) {
       <button class="iconbtn" data-act="vk-close" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button></div>
     <iframe src="${esc(url)}" title="${esc(route ? title : "Waze-Live-Karte")}" allowfullscreen referrerpolicy="${route ? "no-referrer-when-downgrade" : "no-referrer"}"></iframe></div>`;
   m.addEventListener("click", (ev) => { if (ev.target === m) closeMap(p); });
-  p._vkKey = (ev) => { if (ev.key === "Escape") closeMap(p); };
-  window.addEventListener("keydown", p._vkKey);
-  (p.shadowRoot.querySelector(".app") || p.shadowRoot).appendChild(m);
+  blattAuf(p, m, { zu: () => closeMap(p) });
 }
 function closeMap(p) {
-  const m = p.shadowRoot && p.shadowRoot.querySelector(".vkbg");
-  if (m) m.remove();  // Rahmen weg = Speicher frei (wichtig am Wandpanel)
-  if (p._vkKey) { window.removeEventListener("keydown", p._vkKey); p._vkKey = null; }
+  blattWeg(p, p.shadowRoot.querySelector(".vkbg"));  // Rahmen weg = Speicher frei (wichtig am Wandpanel)
 }
 
 /* ---------- Einstellungen (Bereich Alltag) ---------- */

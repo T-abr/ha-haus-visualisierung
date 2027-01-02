@@ -132,7 +132,7 @@ function nfZeigen(p) {
     S.el = document.createElement("div");
     S.el.className = "nfbg"; S.el.tabIndex = -1;
     S.el.setAttribute("role", "dialog"); S.el.setAttribute("aria-modal", "true"); S.el.setAttribute("aria-label", "Notfall");
-    S.taste = (ev) => { if (ev.key === "Escape" && !p.shadowRoot.querySelector(".mbg,.bellbg")) nfAction(p, "nf-zu"); };
+    S.taste = (ev) => { if (ev.key === "Escape" && !ev.hvBlatt && !p.shadowRoot.querySelector(".mbg,.bellbg")) nfAction(p, "nf-zu"); };
     window.addEventListener("keydown", S.taste);
   }
   const neu = S.el.parentNode !== app;

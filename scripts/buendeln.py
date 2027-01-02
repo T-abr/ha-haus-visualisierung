@@ -5,7 +5,7 @@ Im Repo bleibt das Frontend in einzelnen Modulen (ohne Build-Schritt, so läuft 
 Installations-ZIP fasst esbuild sie zu wenigen Dateien zusammen, weil das Laden vieler kleiner Dateien der langsamste
 Teil beim Öffnen des Panels ist. Die Adressen bleiben gleich:
 - haus-visualisierung.js (Panel) und karten-loader.js (auf jeder HA-Seite, bleibt klein)
-- modules/karten.js, grundriss-3d.js, grundriss-editor.js: weiterhin erst bei Bedarf
+- modules/karten.js, nachladen-teil.js (Einstellungen), grundriss-3d.js, grundriss-editor.js …: weiterhin erst bei Bedarf
 - modules/teil-<Prüfsumme>.js: gemeinsam genutzte Teile
 - vendor/ unverändert
 """

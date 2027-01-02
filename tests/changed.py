@@ -102,6 +102,9 @@ GRUPPEN_FUER = {
     "modules/alarmanlage.js": {"alarmanlage", "alarme", "zeitleiste"},
     "modules/wetterwarnung.js": {"wetterwarnung", "system"},
     "modules/karten.js": {"karten"},  # Karten für eigene Dashboards
+    "modules/blatt.js": {"fenster", "pin", "listen", "durchsage", "klingel"},  # Fenster über der Seite
+    "modules/nachladen.js": {"einstellungen", "assistent", "automationen"},  # Einstellungen und Assistent erst bei Bedarf
+    "modules/nachladen-teil.js": {"einstellungen", "assistent"},
     "modules/assistent.js": {"assistent"},  # Einrichtungsassistent
     "modules/alarmsensoren.js": {"alarme", "wasser", "lueftung", "kameras", "warnregeln"},
     "modules/briefkasten.js": {"warnregeln", "alarme"},  # Briefkasten „Post ist da“: Kopfzeile, Schoner, Erkennung  # Sensoren der festen Warnregeln (Einstellungen → Alarme)

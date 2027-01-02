@@ -3,6 +3,7 @@
  * 30 Sekunden entsperrt, damit z. B. „Tür öffnen“ und „Zuhause“ hintereinander nicht zweimal fragen.
  * Gedacht gegen Besuch und Kinder an Wandpanels, kein Ersatz für Benutzerrechte in Home Assistant. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { DOMAIN } from "./version.js";
 import { esc, icon, instant, MODE_NAME } from "./grundlagen.js";
 import { ALARMS } from "./warnungen.js";
@@ -36,9 +37,7 @@ function pinOk(p, kind, title) {
 }
 
 function showPad(p, kind, title, resolve) {
-  const root = p.shadowRoot.querySelector(".app") || p.shadowRoot;
-  const old = root.querySelector(".pinbg");
-  if (old) old.remove();
+  if (p._pinZu) p._pinZu();  // eine ältere Frage gilt als abgebrochen
   let val = "", busy = false, done = false;
   const m = document.createElement("div");
   m.className = "pinbg";
@@ -53,8 +52,8 @@ function showPad(p, kind, title, resolve) {
   const finish = (ok) => {
     if (done) return;
     done = true;
-    window.removeEventListener("keydown", onKey, true);
-    m.remove();
+    p._pinZu = null;
+    blattWeg(p, m);
     resolve(ok);
   };
   const submit = async () => {
@@ -83,8 +82,8 @@ function showPad(p, kind, title, resolve) {
     else if (ev.key === "Backspace") press("del");
     else if (ev.key === "Enter") press("ok");
     else if (ev.key === "Escape") press("cancel");
-    else return;
-    ev.preventDefault(); ev.stopPropagation();
+    else return false;
+    return true;
   };
   m.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -92,9 +91,9 @@ function showPad(p, kind, title, resolve) {
     const b = ev.target.closest("[data-pin]");
     if (b) press(b.dataset.pin);
   });
-  window.addEventListener("keydown", onKey, true);
   draw();
-  root.appendChild(m);
+  p._pinZu = () => finish(false);
+  blattAuf(p, m, { zu: p._pinZu, taste: onKey });
 }
 
 /** Abschnitt „PIN für heikle Aktionen“ im Reiter Alarme. */

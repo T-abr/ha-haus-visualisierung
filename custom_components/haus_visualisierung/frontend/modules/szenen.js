@@ -5,6 +5,7 @@
  * die Integration macht daraus scene.haus_<id> (scene.py) – damit auch Kachel am Wanddisplay und Automationen.
  * Vorhandene scene.* des Raums erscheinen ebenso als Knöpfe. Wird in panel.js zur Klasse des Panels gesetzt. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { DOMAIN } from "./version.js";
 import { dom, entName, esc, icon, isOn, UNAV, withDefaults } from "./grundlagen.js";
 import { schieberTouch } from "./regler.js";
@@ -170,17 +171,13 @@ const SzenenMixin = (Base) => class extends Base {
       m.addEventListener("click", (ev) => { if (ev.target === m) this._szClose(); });
       m.addEventListener("input", (ev) => this._szInput(ev));
       m.addEventListener("change", (ev) => this._szInput(ev));
-      this._szKey = (ev) => { if (ev.key === "Escape") this._szClose(); };
-      window.addEventListener("keydown", this._szKey);
-      (this.shadowRoot.querySelector(".app") || this.shadowRoot).appendChild(m);
+      blattAuf(this, m, { zu: () => this._szClose() });
     }
     this._szRender();
   }
 
   _szClose() {
-    const m = this.shadowRoot && this.shadowRoot.querySelector(".szbg");
-    if (m) m.remove();
-    if (this._szKey) { window.removeEventListener("keydown", this._szKey); this._szKey = null; }
+    blattWeg(this, this.shadowRoot && this.shadowRoot.querySelector(".szbg"));
     this._sz = null;
   }
 

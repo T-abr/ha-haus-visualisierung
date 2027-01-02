@@ -3,6 +3,7 @@
  * Schlösser, Garage, Herd & Co.). Jede Zeile lässt sich einzeln schließen bzw. ausschalten, umgeschaltet wird erst
  * auf „Nacht einschalten“ / „Trotzdem …“. Wird in panel.js als äußerster Teil zur Klasse des Panels gesetzt. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { dc, dom, entName, esc, icon, isOn, MODE_ICON, MODE_NAME, UNAV } from "./grundlagen.js";
 import { ALARMS } from "./warnungen.js";
 
@@ -157,9 +158,7 @@ const GuteNachtMixin = (Base) => class extends Base {
     m.className = "mbg gnbg";
     m.innerHTML = `<style>${CSS}</style><div class="modal glass gnmodal" role="dialog" aria-modal="true" aria-label="${esc(TITLE[mode])}"></div>`;
     m.addEventListener("click", (ev) => { if (ev.target === m) this._gnClose(); });
-    this._gnKey = (ev) => { if (ev.key === "Escape") this._gnClose(); };
-    window.addEventListener("keydown", this._gnKey);
-    (this.shadowRoot.querySelector(".app") || this.shadowRoot).appendChild(m);
+    blattAuf(this, m, { zu: () => this._gnClose(), neu: () => this._gnRender() });
     this._gnSig = null;
     this._gnRender();
     this._gnTimer = setInterval(() => this._gnRender(), 600);
@@ -168,9 +167,7 @@ const GuteNachtMixin = (Base) => class extends Base {
   _gnClose() {
     clearInterval(this._gnTimer);
     this._gnTimer = null;
-    const m = this.shadowRoot && this.shadowRoot.querySelector(".gnbg");
-    if (m) m.remove();
-    if (this._gnKey) { window.removeEventListener("keydown", this._gnKey); this._gnKey = null; }
+    blattWeg(this, this.shadowRoot && this.shadowRoot.querySelector(".gnbg"));
     this._gnMode = null;
   }
 

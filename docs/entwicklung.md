@@ -6,6 +6,7 @@ Für alle, die an der Integration mitarbeiten: Tests, CHANGELOG, Version und Rel
 
 - Handbuch: [Handbuch Haus Visualisierung](https://claude.ai/artifact/Y8YKJpYyLXGMfZcZ6wB1Wo) (Claude-Dokument); Änderungen: `CHANGELOG.md`;
   Performance: `PERFORMANCE.md`.
+- Welche Datei was macht: [Aufbau](aufbau.md).
 - CHANGELOG: Jeder Pull Request legt seinen Eintrag als Datei in `changelog.d/` ab (Aufbau: `changelog.d/README.md`),
   so gibt es beim Mergen keine Konflikte. Vorschau des nächsten Versionsabschnitts: `python3 scripts/changelog.py`.
 - Tests: `pytest` (Backend in echter HA-Instanz), `python3 tests/interact.py` (Bedienung im Browser),
@@ -19,10 +20,12 @@ Für alle, die an der Integration mitarbeiten: Tests, CHANGELOG, Version und Rel
   Welche Datei welche Gruppen auslöst, steht in `GRUPPEN_FUER` in `tests/changed.py`; gemeinsam genutzte Module,
   das Harness und neue, dort nicht eingetragene Frontend-Dateien lösen alle Gruppen aus. Die CI prüft immer alles.
 - Frontend: `frontend/haus-visualisierung.js` ist nur der Einstiegspunkt; der Code steckt in ES-Modulen unter
-  `frontend/modules/` (läuft direkt aus dem Repo, ohne Build-Schritt). Das Panel setzt sich aus `panel.js` und den Teilen `panel-*.js` zusammen.
+  `frontend/modules/` (läuft direkt aus dem Repo, ohne Build-Schritt). Das Panel setzt sich aus `panel.js` und den Teilen `panel-*.js` zusammen;
+  Einstellungen und Einrichtungsassistent lädt es erst beim Öffnen (`nachladen.js`).
   Die Versionsnummer des Frontends steht in `frontend/modules/version.js`.
 - CI: GitHub Actions (`.github/workflows/tests.yml`) prüft bei jedem Pull Request und Push auf `main`
-  die Versionen, die Backend-Tests und die Bedienprüfungen. Auf `main` entfallen die Tests, wenn genau dieser Code
+  die Versionen, die Backend-Tests und die Bedienprüfungen. Sechs Läufe arbeiten zugleich: Backend, vier etwa gleich lange
+  Teile der Bedienprüfungen (`interact.py --teil 2/4`) und das zusammengefasste Frontend. Auf `main` entfallen die Tests, wenn genau dieser Code
   schon am Pull Request grün war (`.github/lauf_noetig.sh`; läuft der noch, wird auf ihn gewartet).
 - Zusammengefasstes Frontend: Im Installations-ZIP stecken statt der einzelnen Module wenige, verkleinerte Dateien
   (`scripts/buendeln.py` mit esbuild, braucht Node.js; `build_zip.py` ruft es auf). Panel und nachgeladene Teile behalten

@@ -2,14 +2,17 @@
 
     python3 tests/interact.py                 alle Abschnitte (so läuft es in der CI)
     python3 tests/interact.py klima energie   nur diese Gruppen bzw. Abschnitte
+    python3 tests/interact.py --teil 2/4      zweiter von vier etwa gleich langen Teilen (parallele Läufe der CI)
     python3 tests/interact.py --liste         Gruppen und Abschnitte anzeigen
 
 Jeder Abschnitt ist eine Funktion mit @gruppe("…") und beginnt mit pg.goto(…), damit er auch allein
 läuft. Welche Gruppen zu geänderten Dateien gehören, wählt tests/changed.py aus.
 """
+import inspect
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -4262,7 +4265,13 @@ def essensplan():
     check("EP: Personen je Mahlzeit, Rezept verlinkt", "6 Personen" in heute.inner_text() and ep.locator(f"{P} .esbg a[href='https://example.org/r']").count() == 1)
     akt("es-zu").click(); ep.locator(f"{P} [data-u=esplan] [data-act=es-kaufen]").click(); warte()
     check("EP: Zutaten für sechs Personen", [x.strip() for x in ep.locator(f"{P} .kauf .esm").all_inner_texts()] == ["Hackfleisch (600 g)", "Nudeln (750 g)", "Salz"])
-    ep.locator(f"{P} .kauf .esm", has_text="Salz").click(); akt("es-liste").click(); warte()
+    ep.locator(f"{P} .kauf .esm", has_text="Salz").click()
+    # Eine von zwei gleichzeitigen Eintragungen scheitert: nur sie bleibt zum Wiederholen stehen
+    ep.evaluate(f"(() => {{ const h = {LP}._hass, alt = h.callService; h.callService = (d, s, x) => {{ if (JSON.stringify(x).includes('Nudeln')) {{ h.callService = alt; return Promise.reject(new Error('Test')); }} return alt(d, s, x); }}; }})()")
+    akt("es-liste").click(); warte()
+    check("EP: gescheiterte Zutat bleibt stehen, die andere ist eingetragen", [x.strip() for x in ep.locator(f"{P} .kauf .esm").all_inner_texts()] == ["Nudeln (750 g)", "Salz"]
+          and "Nicht alles eingetragen: Test" in ep.locator(f"{P} .toast").inner_text() and len(todo()) == 1)
+    akt("es-liste").click(); warte()
     check("EP: Vorhandenes bleibt weg, Rest auf der Liste mit Menge", [x[1] for x in todo()] == ["update_item", "update_item"]
           and ep.evaluate("window.__api.todo['todo.einkaufsliste'].map((i) => i.summary + '|' + i.status)") == ["Nudeln (1 kg)|needs_action", "Hackfleisch (600 g)|needs_action"])
     check("EP: gilt als eingekauft, kein zweites Mal", ep.locator(f"{P} .estag.heute ha-icon.da").count() == 1 and ep.locator(f"{P} [data-u=esplan] [data-act=es-kaufen]").is_disabled())
@@ -5609,7 +5618,7 @@ def displays():
 def displays_nspanel_firmware():
     # ---------- NSPanel: eigene Firmware flashen und über das Netz aktualisieren ----------
     pg.set_viewport_size({"width": 1440, "height": 1000})
-    pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(300)
+    pg.goto(dense + "?view=einstellungen/wanddisplays"); pg.wait_for_timeout(600)
     pg.evaluate("""() => {
       window.__api.dispFirmwareNs = { version: '0.2.0', loaded: 1, checked: 1, error: null, note: null, busy: false,
         release: 'https://github.com/T-abr/ha-haus-display/releases/tag/nspanel-v0.2.0',
@@ -7977,6 +7986,77 @@ def aufteilung():
         check(f"AU: Handy 390 px – {v} ohne seitliches Scrollen", not pg.evaluate(WIDE))
 
 
+@gruppe("fenster")
+def fenster():
+    # ---------- Fenster über der Seite (blatt.js): überstehen einen Neuaufbau, Escape schließt das oberste ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    lade = lambda: (pg.goto(dense + "?wandpanel=0"), pg.wait_for_timeout(600))
+    neu = lambda: (pg.evaluate(f"(() => {{ const p = {PP}; p._dirty = true; p._schedule(); }})()"), pg.wait_for_timeout(250))
+    da = lambda c: pg.locator(f"{P} {c}").count() == 1
+    auf_js = {
+        "Alarmanlage": (".anbg", "import('/modules/alarmanlage.js').then((m) => m.anAction(p, 'an-open', t))"),
+        "Saugroboter": (".sgbg", "import('/modules/saugroboter.js').then((m) => { t.dataset.eid = 'vacuum.robbi'; m.sgAction(p, 'sg-raeume', t); })"),
+        "Personen": (".dpbg", "import('/modules/design-personen.js').then((m) => m.dpAction(p, 'dp-open'))"),
+        "Gute Nacht": (".gnbg", "p._gnOpen('nacht')"),
+        "Durchsage": (".dsg-bg", "import('/modules/durchsage.js').then((m) => m.dsAction(p, 'ds-open', t))"),
+        "Klingel": (".bellbg", "p._showBell(true)"),
+    }
+    lade()
+    pg.evaluate(f"""(() => {{ const a = window.__api;
+      a.add('alarm_control_panel.alarmo', 'disarmed', {{ friendly_name: 'Alarmanlage', supported_features: 2 }}, null, {{ platform: 'alarmo' }});
+      a.set('vacuum.robbi', 'docked', {{ friendly_name: 'Robbi', supported_features: 16384 }});
+      a.dsZiele = [{{ id: 'kuche', name: 'Küche', eids: ['media_player.kuche'], ok: true }}]; }})()"""); neu()
+    for name, (css, js) in auf_js.items():
+        pg.evaluate(f"(async () => {{ const p = {PP}, t = document.createElement('button'); await ({js}); }})()"); pg.wait_for_timeout(200)
+        offen = da(css); neu(); steht = da(css)
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+        check(f"FE: {name} bleibt beim Neuaufbau offen, Escape schließt ({offen}, {steht})", offen and steht and not da(css))
+    check("FE: ohne Fenster hört niemand auf Tasten", pg.evaluate(f"!{PP}._blattTaste"))
+    # Rückfrage: bleibt sichtbar, Eingabe führt genau einmal aus; nach dem Schließen nicht mehr
+    frage = f"(() => {{ const t = document.createElement('button'); Object.assign(t.dataset, {{ act: 'run', eid: 'script.testlauf', confirm: 'always', ctitle: 'Test?' }}); {PP}._askConfirm(t); }})()"
+    laeufe = lambda: pg.evaluate("window.__api.log.filter((x) => JSON.stringify(x).includes('script.testlauf')).length")
+    pg.evaluate(frage); neu()
+    check("FE: Rückfrage bleibt beim Neuaufbau offen", da(".mbg") and laeufe() == 0)
+    pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    check("FE: Eingabetaste führt einmal aus", not da(".mbg") and laeufe() == 1)
+    pg.evaluate(frage); pg.keyboard.press("Escape"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    check("FE: Escape bricht ab, danach wirkt die Eingabetaste nicht mehr", not da(".mbg") and laeufe() == 1)
+    # Zwei Fenster übereinander: Escape schließt nur das obere; Seitenwechsel schließt den Rest
+    pg.evaluate(f"{PP}._gnOpen('nacht')"); pg.evaluate(frage); neu(); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+    check("FE: Escape schließt nur das oberste Fenster", da(".gnbg") and not da(".mbg:not(.gnbg)"))
+    pg.evaluate(f"{PP}._go('licht')"); pg.wait_for_timeout(400)
+    check("FE: Wechsel der Seite schließt es", not da(".gnbg") and pg.evaluate(f"{PP}._blaetter.length") == 0)
+    # PIN: Ziffern gelten nach einem Neuaufbau weiter, die Aktion läuft zu Ende; Seitenwechsel bricht ab
+    pg.goto(dense + "?wandpanel=1"); pg.wait_for_timeout(600)
+    pg.evaluate("window.__api.hass.callWS({type:'x/pin_set', pin:'2468'})"); pg.wait_for_timeout(100)
+    pin = f"(async () => {{ const m = await import('/modules/pin.js'); window.__pin = 'offen'; m.pinOk({PP}, 'disarm', 'Test').then((x) => {{ window.__pin = x; }}); }})()"
+    pg.evaluate(pin); pg.wait_for_timeout(150); offen = da(".pinbg"); pg.evaluate(f"{PP}._go('klima')"); pg.wait_for_timeout(400)
+    check("FE: PIN-Feld beim Seitenwechsel abgebrochen", offen and pg.evaluate("window.__pin") is False and not da(".pinbg"))
+    pg.evaluate(pin); pg.wait_for_timeout(150); pg.keyboard.type("24"); neu(); pg.keyboard.type("68"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+    check("FE: PIN über einen Neuaufbau hinweg eingegeben", pg.evaluate("window.__pin") is True and not da(".pinbg"))
+
+
+@gruppe("einstellungen")
+def nachladen():
+    # ---------- Einstellungen und Assistent erst bei Bedarf geladen (nachladen.js) ----------
+    pg.set_viewport_size({"width": 1440, "height": 1000})
+    geladen = []
+    horch = lambda r: geladen.append(r.url) if re.search(r"/(nachladen-teil|panel-einstellungen|assistent)\.js", r.url) else None
+    pg.on("request", horch)
+    pg.goto(dense + "?wandpanel=0"); pg.wait_for_timeout(600)
+    check("NL: Übersicht kommt ohne Einstellungen aus", not geladen and pg.locator(f"{P} .stab").count() == 0)
+    pg.evaluate(f"{PP}._go('einstellungen')"); pg.wait_for_timeout(600)
+    check("NL: beim Öffnen nachgeladen", len(geladen) >= 1 and pg.locator(f"{P} .stab").count() > 3)
+    pg.remove_listener("request", horch)
+    pg.goto(dense + "?wandpanel=0&view=einrichtung"); pg.wait_for_timeout(600)
+    check("NL: Assistent direkt geöffnet", pg.locator(f"{P} [data-act=as-go]").count() > 0)
+    # Laden scheitert (z. B. neue Version gerade eingespielt): Hinweis statt leerer Seite
+    pg.route(re.compile(r"/nachladen-teil\.js"), lambda r: r.abort())
+    pg.goto(dense + "?wandpanel=0&view=einstellungen"); pg.wait_for_timeout(600)
+    check("NL: Laden gescheitert → Hinweis mit „Neu laden“", pg.locator(f"{P} .empty [data-act=neu-laden]").count() == 1)
+    pg.unroute(re.compile(r"/nachladen-teil\.js"))
+
+
 def auswahl(args):
     """Abschnitte zu den Namen (Gruppe oder Abschnitt) auf der Kommandozeile; ohne Namen alle."""
     if not args:
@@ -7988,13 +8068,37 @@ def auswahl(args):
     return [(g, fn) for g, fn in ABSCHNITTE if g in args or fn.__name__ in args]
 
 
+def teil(abschnitte, n, von):
+    """Teil n von ``von``, etwa gleich lang (für parallele Läufe): längster Abschnitt zuerst in den bisher kürzesten Teil.
+    Die Dauer ist aus den Wartezeiten und Seitenaufrufen im Quelltext geschätzt."""
+    def dauer(fn):
+        text = inspect.getsource(fn)
+        return sum(int(x) for x in re.findall(r"(?:wait_for_timeout|warte)\((\d+)\)", text)) + 600 * len(re.findall(r"\.goto\(|\bgeh\(", text)) + 20 * text.count("\n")
+
+    teile = [[0, []] for _ in range(von)]
+    for a in sorted(abschnitte, key=lambda x: -dauer(x[1])):
+        t = min(teile, key=lambda x: x[0])
+        t[0] += dauer(a[1])
+        t[1].append(a)
+    return [a for a in abschnitte if a in teile[n - 1][1]]
+
+
 args = sys.argv[1:]
 if "--liste" in args:
     for g in dict.fromkeys(g for g, _ in ABSCHNITTE):
         print(f"{g}: {', '.join(fn.__name__ for x, fn in ABSCHNITTE if x == g)}")
     sys.exit(0)
+stueck = None
+if "--teil" in args:  # --teil 2/4: zweiter von vier etwa gleich langen Teilen (CI)
+    i = args.index("--teil")
+    stueck = [int(x) for x in args[i + 1].split("/")]
+    if not 1 <= stueck[0] <= stueck[1]:
+        sys.exit(f"Ungültiger Teil: {args[i + 1]}")
+    del args[i:i + 2]
 gewaehlt = auswahl(args)
-if args:
+if stueck:
+    gewaehlt = teil(gewaehlt, *stueck)
+if args or stueck:
     print(f"Nur {len(gewaehlt)} von {len(ABSCHNITTE)} Abschnitten: {', '.join(fn.__name__ for _, fn in gewaehlt)}")
 
 with sync_playwright() as p:
@@ -8004,11 +8108,15 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e)))
     # Seite schon auf dem Harness-Ursprung, damit Abschnitte vor ihrem ersten goto den Speicher leeren können
     pg.goto(f"{ORIGIN}/mock-hass.js")
+    zeiten = []
     for _, abschnitt in gewaehlt:
+        beginn = time.monotonic()
         abschnitt()
+        zeiten.append((time.monotonic() - beginn, abschnitt.__name__))
     check("Keine JS-Fehler" + (f": {errs[:3]}" if errs else ""), not errs)
     b.close()
 srv.shutdown()
+print(f"Dauer {sum(s for s, _ in zeiten):.0f} s, am längsten: " + ", ".join(f"{n} {s:.0f} s" for s, n in sorted(zeiten, reverse=True)[:5]))
 print(f"OK: {len(ok)}  Fehler: {len(fail)}")
 for f in fail: print("  ✗", f)
 sys.exit(1 if fail else 0)
