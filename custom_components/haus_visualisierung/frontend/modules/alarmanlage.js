@@ -9,6 +9,7 @@
  * Vorher fragt die Visu ihre PIN ab (pin.js, „Alarm aus“ bzw. „Abwesend/Urlaub“), geschaltet wird mit dem hinterlegten Code.
  * Alles hängt an einer Bindung (data-u="anlage", Element .anhost auf jeder Seite, panel.js). */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { DOMAIN } from "./version.js";
 import { entName, esc, icon } from "./grundlagen.js";
 import { ALARMO_TXT, ALARMS, clockOf, dayOf } from "./warnungen.js";
@@ -247,19 +248,17 @@ function tick(ctx) {
 function openSheet(ctx, eid) {
   useCss(STIL);
   closeSheet(ctx);
-  const root = ctx.shadowRoot.querySelector(".app") || ctx.shadowRoot;
   const m = document.createElement("div");
   m.className = "anbg";
   m.innerHTML = `<div class="ansheet glass" role="dialog" aria-modal="true" aria-label="Alarmanlage"><div class="anhd">${icon("mdi:shield-home-outline")}<b>Alarmanlage</b><span class="sp"></span><button class="iconbtn" data-act="an-close" aria-label="Schließen">${icon("mdi:close")}</button></div><div class="anbody" data-eid="${esc(eid)}"></div></div>`;
   m.addEventListener("click", (ev) => { if (ev.target === m) closeSheet(ctx); });
-  root.appendChild(m);
+  blattAuf(ctx, m, { zu: () => closeSheet(ctx), neu: () => refresh(ctx) });
   const b = m.querySelector(".anbody");
   b._h = bodyHTML(ctx, eid); b.innerHTML = b._h;
   tick(ctx);
 }
 function closeSheet(ctx) {
-  const s = ctx.shadowRoot.querySelector(".anbg");
-  if (s) s.remove();
+  blattWeg(ctx, ctx.shadowRoot.querySelector(".anbg"));
 }
 function refresh(ctx) {
   const host = ctx.shadowRoot.querySelector(".anhost");

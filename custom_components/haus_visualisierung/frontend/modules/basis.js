@@ -1,5 +1,6 @@
 /* Haus Visualisierung – Basisklasse für Panel und Karten: Bindungen, sparsame Aktualisierung, Aktionen. */
 
+import { blattAlleZu, blattAuf, blattWeg } from "./blatt.js";
 import { dom, entName, esc, icon, isOn, MODE_ICON, MODE_NAME, num, setText, setWidth, UPD, withDefaults } from "./grundlagen.js";
 import { buildModel } from "./modell.js";
 import { updateTile } from "./aktualisierer.js";
@@ -107,6 +108,7 @@ class HvBase extends HTMLElement {
 
   disconnectedCallback() {
     this._connected = false;
+    blattAlleZu(this);
     document.removeEventListener("visibilitychange", this._onVis);
     clearTimeout(this._finger);
     this._finger = 0;
@@ -380,17 +382,17 @@ class HvBase extends HTMLElement {
       <div class="mt">${esc(title)}</div>${text ? `<div class="mx">${esc(text)}</div>` : ""}
       <div class="mb"><button class="pbtn" data-act="confirm-cancel">Abbrechen</button><button class="pbtn primary" data-act="confirm-ok">${esc(ok)}</button></div></div>`;
     m.addEventListener("click", (ev) => { if (ev.target === m) this._closeConfirm(false); });
-    this._confirmKey = (ev) => { if (ev.key === "Escape") this._closeConfirm(false); else if (ev.key === "Enter") { ev.preventDefault(); this._closeConfirm(true); } };
-    window.addEventListener("keydown", this._confirmKey);
-    (this.shadowRoot.querySelector(".app") || this.shadowRoot).appendChild(m);
+    // Eingabetaste führt aus; steht der Fokus auf einem der beiden Knöpfe, drückt sie diesen
+    const taste = (ev) => { if (ev.key !== "Enter" || m.contains(this.shadowRoot.activeElement)) return false; this._closeConfirm(true); return true; };
+    this._confirmEl = m;
+    blattAuf(this, m, { zu: () => this._closeConfirm(false), taste });
     const b = m.querySelector('[data-act="confirm-ok"]');
     if (b) b.focus();
   }
 
   _closeConfirm(run) {
-    const m = this.shadowRoot.querySelector(".mbg");
-    if (m) m.remove();
-    if (this._confirmKey) { window.removeEventListener("keydown", this._confirmKey); this._confirmKey = null; }
+    blattWeg(this, this._confirmEl);
+    this._confirmEl = null;
     const t = this._confirmFor;
     this._confirmFor = null;
     if (run && t) this._action(t.dataset.act, t);

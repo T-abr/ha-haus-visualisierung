@@ -1,6 +1,7 @@
 /* Haus Visualisierung – Klingel-Overlay: Kamerabild, Tür öffnen, Aktionen beim Klingeln.
  * Wird in panel.js mit den anderen Teilen zur Klasse des Panels zusammengesetzt. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { dc, dom, entName, esc, icon, setText } from "./grundlagen.js";
 import { pinOk } from "./pin.js";
 import { findLink, labelled } from "./erkennung.js";
@@ -97,10 +98,8 @@ const KlingelMixin = (Base) => class extends Base {
         <button class="pbtn primary" data-act="bell-close">Schließen</button>
       </div></div>`;
     el.addEventListener("click", (ev) => { if (ev.target === el) this._closeBell(); });
-    (this.shadowRoot.querySelector(".app") || this.shadowRoot).appendChild(el);
+    blattAuf(this, el, { zu: () => this._closeBell(), bleibt: true });
     this._bell = { el, cam, lock, pulse: cfg.pulse ?? 2, left: cfg.timeout || 60, hold: false };
-    this._bellKey = (ev) => { if (ev.key === "Escape") this._closeBell(); };
-    window.addEventListener("keydown", this._bellKey);
     this._bellSnap();
     this._bellTimer = setInterval(() => {
       const b = this._bell;
@@ -128,8 +127,7 @@ const KlingelMixin = (Base) => class extends Base {
 
   _closeBell() {
     clearInterval(this._bellTimer);
-    if (this._bellKey) { window.removeEventListener("keydown", this._bellKey); this._bellKey = null; }
-    if (this._bell) { this._bell.el.remove(); this._bell = null; }
+    if (this._bell) { blattWeg(this, this._bell.el); this._bell = null; }
   }
 
   async _openDoor(eid, pulse, btn) {

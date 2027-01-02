@@ -16,7 +16,6 @@ import { curveFlow, techCfg } from "./modules/technik.js";
 import { absHum, dewPoint, ventAdvice } from "./modules/klima.js";
 import { HausVisualisierungPanel } from "./modules/panel.js";
 import { modeKind, pinNeeded } from "./modules/pin.js";
-import { setupChecks } from "./modules/system.js";
 import { withDefaults } from "./modules/grundlagen.js";
 import "./karten-loader.js";
 import "./modules/waechter.js";
@@ -24,4 +23,4 @@ import "./modules/waechter.js";
 if (!customElements.get("haus-visualisierung-panel")) customElements.define("haus-visualisierung-panel", HausVisualisierungPanel);
 
 // Für Tests
-window.__HAUS_VIS__ = { VERSION, buildModel, classify, DEFAULT_LAYOUT, hideHaChrome, themeFrame, HV_HA_VARS, evalAlertsAll, techCfg, curveFlow, dewPoint, absHum, ventAdvice, addInterval, formConfig, modeKind, pinNeeded, setupChecks, withDefaults };
+window.__HAUS_VIS__ = { VERSION, buildModel, classify, DEFAULT_LAYOUT, hideHaChrome, themeFrame, HV_HA_VARS, evalAlertsAll, techCfg, curveFlow, dewPoint, absHum, ventAdvice, addInterval, formConfig, modeKind, pinNeeded, withDefaults };

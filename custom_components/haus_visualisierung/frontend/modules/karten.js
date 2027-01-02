@@ -2,6 +2,7 @@
  * Geladen erst bei Bedarf über ../karten-loader.js; dessen Hüllen tragen die öffentlichen Namen, die Karten
  * selbst laufen unter eigenen Namen darin. */
 
+import { blattHalten, blattMerken } from "./blatt.js";
 import { DOMAIN } from "./version.js";
 import { DEFAULT_LAYOUT, esc, withDefaults } from "./grundlagen.js";
 import { roomTileHTML } from "./bausteine.js";
@@ -51,8 +52,10 @@ class HausRaumCard extends HvCardBase {
     this._config = this._config || {};
     const a = this._model.areas.get(this._config.area);
     const body = a ? roomTileHTML(a) : `<div class="empty">Bereich „${esc(this._config.area || "")}“ nicht gefunden.</div>`;
+    const blaetter = blattMerken(this, true);
     this.shadowRoot.innerHTML = `<style>${allCss()}</style><ha-card style="padding:0;overflow:hidden;background:none;border:0;box-shadow:none">${body}</ha-card>`;
     this._wire(this.shadowRoot);
+    blattHalten(this, blaetter);
   }
   getCardSize() { return 2; }
 }
@@ -65,8 +68,10 @@ class HausHausschnittCard extends HvCardBase {
     if (this._config.show_energy === false) L.header = { auto: false };
     const body = this._model.visibleAreas.length ? houseHTML(this._model, L, this._hass) : `<div class="empty">Keine Bereiche gefunden.</div>`;
     const title = this._config.title ? `<div class="secttitle" style="margin:4px 4px 10px">${esc(this._config.title)}</div>` : "";
+    const blaetter = blattMerken(this, true);
     this.shadowRoot.innerHTML = `<style>${allCss()}</style><ha-card style="padding:12px">${title}${body}</ha-card>`;
     this._wire(this.shadowRoot);
+    blattHalten(this, blaetter);
   }
   getCardSize() { return 8; }
 }

@@ -33,7 +33,25 @@ jobs:
     needs: vergleich
     if: ${{ !cancelled() && needs.vergleich.outputs.noetig != 'nein' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
+    # Alles zugleich statt nacheinander; die Bedienprüfungen in vier etwa gleich langen Teilen
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Backend
+            befehl: python scripts/check_version.py && pytest -q
+          - { name: Bedienung 1/4, browser: true, befehl: python tests/interact.py --teil 1/4 }
+          - { name: Bedienung 2/4, browser: true, befehl: python tests/interact.py --teil 2/4 }
+          - { name: Bedienung 3/4, browser: true, befehl: python tests/interact.py --teil 3/4 }
+          - { name: Bedienung 4/4, browser: true, befehl: python tests/interact.py --teil 4/4 }
+          # So steckt das Frontend im Release-ZIP (scripts/buendeln.py)
+          - name: Zusammengefasstes Frontend
+            browser: true
+            befehl: >-
+              python scripts/buendeln.py &&
+              HV_FRONTEND=dist/frontend python tests/interact.py basis karten grundriss displays navigation handy einstellungen assistent
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,23 +64,12 @@ jobs:
       - name: Abhängigkeiten installieren
         run: pip install -r tests/requirements.txt
 
-      - name: Versionen gleich (manifest, const.py, Frontend)
-        run: python scripts/check_version.py
-
-      - name: Backend-Tests (pytest)
-        run: pytest -q
-
       - name: Browser installieren (falls kein Chrome vorhanden)
+        if: matrix.browser
         run: |
           if [ ! -x /usr/bin/google-chrome ]; then
             python -m playwright install --with-deps chromium
           fi
 
-      - name: Bedienprüfungen im Browser
-        run: python tests/interact.py
-
-      # So steckt das Frontend im Release-ZIP (scripts/buendeln.py)
-      - name: Zusammengefasstes Frontend prüfen
-        run: |
-          python scripts/buendeln.py
-          HV_FRONTEND=dist/frontend python tests/interact.py basis karten grundriss displays navigation handy einstellungen
+      - name: Prüfen
+        run: ${{ matrix.befehl }}

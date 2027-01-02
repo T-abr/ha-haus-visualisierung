@@ -1,5 +1,6 @@
 /* Haus Visualisierung – Panel: Navigation, Lebenszyklus, Gerüst und Seitenwahl. Die übrigen Methoden kommen aus den panel-*.js-Teilen. */
 
+import { blattHalten, blattMerken } from "./blatt.js";
 import { DOMAIN, FRONTEND, VERSION } from "./version.js";
 import { esc, hideHaChrome, icon, installNavGuard, isDense, panelPathOf, setText, themeFrame, UPD, weit, withDefaults } from "./grundlagen.js";
 import { linkMode } from "./modell.js";
@@ -15,7 +16,7 @@ import { raumSeite } from "./design-raum.js";
 import { termListen, termUnlisten } from "./termine.js";
 import { autoPageHTML } from "./automationen.js";
 import { kalPageHTML } from "./kalender.js";
-import { esHalten, esListen, esPageHTML, esStop, esTabsHTML, esUnlisten, esZeigt } from "./essen.js";
+import { esListen, esPageHTML, esStop, esTabsHTML, esUnlisten, esVerlassen, esZeigt } from "./essen.js";
 import { ideenHTML } from "./rezeptideen.js";
 import { lsListen, lsPageHTML, lsStop, lsUnlisten } from "./listen.js";
 import { msListen, msPageHTML, msPlayers, msUnlisten } from "./musik.js";
@@ -30,11 +31,10 @@ import { EchoMixin } from "./echo.js";
 import { AlarmseiteMixin } from "./panel-alarmseite.js";
 import { AnsichtenMixin } from "./panel-ansichten.js";
 import { KompaktMixin } from "./panel-kompakt.js";
-import { EinstellungenMixin } from "./panel-einstellungen.js";
 import { AktionenMixin } from "./panel-aktionen.js";
 import { GuteNachtMixin } from "./gutenacht.js";
 import { SzenenMixin } from "./szenen.js";
-import { AssistentMixin, asFirstRun, asPageHTML } from "./assistent.js";
+import { asFirstRun, NachladeMixin } from "./nachladen.js";
 import { energyPrefs, energyPrefsDa } from "./erkennung.js";
 import { anBtnHTML, anHostHTML } from "./alarmanlage.js";
 import { clientSubscribe, startView } from "./verbunden.js";
@@ -44,7 +44,7 @@ import { bilderUebernehmen, buehnenBilder } from "./buehne.js";
 import { energieSeite, klimaSeite, sicherSeite } from "./design-fachseiten.js";
 import { rolloSeite } from "./design-rollos.js";
 import { nfWeg, nfZeigen } from "./design-notfall.js";
-import { dsBtnHTML, dsZeigen } from "./durchsage.js";
+import { dsBtnHTML } from "./durchsage.js";
 import { schliesse } from "./design-tag.js";
 import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.js";
 
@@ -53,8 +53,8 @@ import { dzVeraltet, lichtSeite, uebersichtSeite, W2_AB } from "./design-seiten.
 const START_MS = 2500;
 const ENTRY_URL = new URL("haus-visualisierung.js", FRONTEND);
 
-class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(AktionenMixin(EinstellungenMixin(KompaktMixin(AnsichtenMixin(
-  AlarmseiteMixin(EchoMixin(WandpanelMixin(KlingelMixin(HvBase))))))))))) {
+class HausVisualisierungPanel extends NachladeMixin(SzenenMixin(GuteNachtMixin(AktionenMixin(KompaktMixin(AnsichtenMixin(
+  AlarmseiteMixin(EchoMixin(WandpanelMixin(KlingelMixin(HvBase)))))))))) {
   constructor() {
     super();
     this._view = null;
@@ -444,6 +444,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     const gleich = old && this._lastView === `${view}/${this._arg}`;
     const keepScroll = gleich ? old.scrollTop : 0;
     const blattOffen = gleich && !!this.shadowRoot.querySelector(".msheet.open");  // „Mehr“ bleibt beim Neuaufbau offen
+    const blaetter = blattMerken(this, gleich);
     const bilder = gleich ? buehnenBilder(old, L) : null;  // Bilder des 3D-Hauses behalten, sonst flackern sie
     this._lastView = `${view}/${this._arg}`;
 
@@ -469,9 +470,9 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
     if (blattOffen) navSheet(this.shadowRoot, true);
     this._saverMount();
     this._wire(this.shadowRoot);
-    esHalten(this);
+    esVerlassen(this);
     nfZeigen(this);
-    dsZeigen(this);
+    blattHalten(this, blaetter);
     this._restRuhe();
     this._tickClock();
     // Misst (und berechnet damit das Layout) genau einmal, nach allen Änderungen; schaltet auch „w2“ um
@@ -603,7 +604,7 @@ class HausVisualisierungPanel extends AssistentMixin(SzenenMixin(GuteNachtMixin(
       case "grundriss": return planPageHTML(this);
       case "automationen": return this._hass.user && this._hass.user.is_admin ? automationenSeite(this, () => autoPageHTML(this)) : uebersichtSeite(this, () => this._vOverview());
       case "einstellungen": return this._vSettings();
-      case "einrichtung": return asPageHTML(this);
+      case "einrichtung": return this._vAssistent();
       case "extern": return `<div class="extwrap"><div class="extload">${icon("mdi:loading", "spin")}Lade …</div></div>`;
       default: return uebersichtSeite(this, () => this._vOverview());
     }

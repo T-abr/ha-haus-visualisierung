@@ -16,7 +16,7 @@ import { solarCfg } from "./prognose.js";
 import { calKind } from "./termine.js";
 import { priceCfg } from "./strompreis.js";
 import { setupChecks } from "./system.js";
-import { layoutChanges } from "./panel-aktionen.js";
+import { layoutChanges } from "./einstellungen-aktionen.js";
 
 const STEPS = [
   ["raeume", "Räume", "mdi:floor-plan"],
@@ -348,6 +348,8 @@ async function asSave(p, extra) {
 }
 
 const AssistentMixin = (Base) => class extends Base {
+  _vAssistent() { return asPageHTML(this); }
+
   async _actionExtra(act, t) {
     if (!act || !act.startsWith("as-")) return super._actionExtra(act, t);
     const A = asEnsure(this);
@@ -418,7 +420,4 @@ const AssistentMixin = (Base) => class extends Base {
   }
 };
 
-/** Beim ersten Öffnen: Assistent statt Startseite (nur Admins, nicht als Wandpanel). */
-const asFirstRun = (L, isAdmin) => isAdmin && !!L.setup && L.setup.done === false;
-
-export { AssistentMixin, asFirstRun, asPageHTML, STEPS as AS_STEPS };
+export { AssistentMixin };

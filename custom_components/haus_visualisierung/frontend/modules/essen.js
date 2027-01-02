@@ -6,6 +6,7 @@
  * „Vorschlag“ nimmt das Gericht, dessen nächster Termin im Plan am weitesten weg liegt, nie gekochte zuerst.
  * Das heutige Gericht steht auf der Übersicht und im Bildschirmschoner. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { esc, icon, setHidden, setHtml, setText } from "./grundlagen.js";
 import { DOMAIN } from "./version.js";
 import { lsItems, lsOn, shopList } from "./listen.js";
@@ -257,9 +258,8 @@ function esSaverHTML(h, L) {
 
 /* ---------- Blatt ---------- */
 function esZu(p) {
-  if (p._esBlatt) p._esBlatt.remove();
-  if (p._esTaste) window.removeEventListener("keydown", p._esTaste);
-  p._esBlatt = p._esTaste = null;
+  blattWeg(p, p._esBlatt);
+  p._esBlatt = null;
 }
 function blatt(p, titel, rumpf, fuss = "") {
   esZu(p);
@@ -269,17 +269,11 @@ function blatt(p, titel, rumpf, fuss = "") {
   m.innerHTML = `<div class="modal glass esblatt" role="dialog" aria-modal="true" aria-label="${esc(titel)}"><div class="eskopf"><h2>${esc(titel)}</h2><button class="iconbtn" data-act="es-zu" aria-label="Schließen" title="Schließen">${icon("mdi:close")}</button></div>
     <div class="rumpf">${rumpf}</div>${fuss ? `<div class="esfuss">${fuss}</div>` : ""}</div>`;
   m.addEventListener("click", (ev) => { if (ev.target === m && !m.querySelector("textarea")) esZu(p); });  // ein Formular nicht aus Versehen schließen
-  p._esTaste = (ev) => { if (ev.key === "Escape" && !p.shadowRoot.querySelector(".mbg")) esZu(p); };
-  window.addEventListener("keydown", p._esTaste);
-  esHalten(p);
+  blattAuf(p, m, { zu: () => esZu(p) });
   return m;
 }
-/** Nach einem Neuaufbau des Panels das offene Blatt samt Eingaben wieder einhängen; auf einer anderen Seite schließen */
-function esHalten(p) {
-  if (!esZeigt(p)) { p._esWoche = 0; esZu(p); return; }  // beim nächsten Öffnen wieder diese Woche
-  if (!p._esBlatt) return;
-  (p.shadowRoot.querySelector(".app") || p.shadowRoot).appendChild(p._esBlatt);
-}
+/** Seite verlassen: beim nächsten Öffnen wieder diese Woche */
+function esVerlassen(p) { if (!esZeigt(p)) p._esWoche = 0; }
 const knopf = (act, ic, t, attr = "") => `<button class="pbtn" data-act="${act}" ${attr}>${icon(ic)}${t}</button>`;
 const ort = (tag, slot) => `data-tag="${esc(tag)}" data-slot="${esc(slot)}"`;
 const titelOf = (p, tag, slot) => `${lang(tag)}${slotsOf(p._layout).length > 1 ? `, ${SLOT_NAME[slot]}` : ""}`;
@@ -399,21 +393,26 @@ function kaufZeigen(p) {
   setHtml(m.querySelector(".kauf"), K.waren.map((x, i) => `<button class="esm esz${x.an ? "" : " aus"}" data-act="es-hab" data-i="${i}" aria-pressed="${x.an}">${icon(x.an ? "mdi:cart-outline" : "mdi:home-check-outline")}<span>${esc(kaufText(x.w))}</span></button>`).join(""));
   setHtml(b, `${icon("mdi:cart-plus")}${n ? `${n} auf die Einkaufsliste` : "Alles schon da"}`);
 }
+const ZUGLEICH = 6;
 async function einkaufen(p, t) {
   const h = p._hass, K = p._esKauf, l = shopList(h, p._layout), items = l && lsItems(h, l.eid);
   if (!l || !items) { p._toast("Einkaufsliste lädt noch, bitte gleich noch einmal"); return; }
   const ft = Number(h.states[l.eid].attributes.supported_features) || 0, los = K.waren.filter((x) => x.an), stand = structuredClone(items);
   t.disabled = true;
-  for (const x of los) {
+  // Jede Zutat ist ein eigener Aufruf, unabhängig von den anderen: immer einige zugleich
+  const trage = async (x) => {
     const s = kaufSchritt(stand, x.w, !!(ft & 4));
-    try { if (s) await h.callService("todo", s[0], { entity_id: l.eid, ...s[1] }); } catch (err) {
-      // Was schon auf der Liste steht, nicht noch einmal eintragen
-      K.waren = K.waren.filter((y) => !y.drauf);
-      t.disabled = false; kaufZeigen(p);
-      p._toast(`Nicht alles eingetragen: ${err && err.message ? err.message : err}`);
-      return;
-    }
+    if (s) await h.callService("todo", s[0], { entity_id: l.eid, ...s[1] });
     x.drauf = true;
+  };
+  for (let i = 0; i < los.length; i += ZUGLEICH) {
+    const aus = (await Promise.allSettled(los.slice(i, i + ZUGLEICH).map(trage))).find((r) => r.status === "rejected");
+    if (!aus) continue;
+    // Was schon auf der Liste steht, nicht noch einmal eintragen
+    K.waren = K.waren.filter((y) => !y.drauf);
+    t.disabled = false; kaufZeigen(p);
+    p._toast(`Nicht alles eingetragen: ${aus.reason && aus.reason.message ? aus.reason.message : aus.reason}`);
+    return;
   }
   if (!(await send(p, { action: "done", items: K.liste }))) { t.disabled = false; return; }
   if (p._esKauf === K) esZu(p);
@@ -481,4 +480,4 @@ const ES_UPD = {
   esheute: { watch: () => [], run: updateHeute },
 };
 
-export { blatt, datum, eintrag, ES_UPD, esAction, esCardHTML, esData, esHalten, esListen, esOn, esPageHTML, esPlanHTML, esSaverHTML, esSeg, esSetAction, esSettingsHTML, esStop, esTabsHTML, esUnlisten, esZeigt, esZu, gerichtBlatt, kaufLesen, kaufSchritt, kaufText, knopf, MAX_P, mengeText, personsOf, send, SLOT_NAME, slotsOf, vorschlaege, zeileLesen, zeileText, zusammen };
+export { blatt, datum, eintrag, ES_UPD, esAction, esCardHTML, esData, esListen, esOn, esPageHTML, esPlanHTML, esSaverHTML, esSeg, esSetAction, esSettingsHTML, esStop, esTabsHTML, esUnlisten, esVerlassen, esZeigt, esZu, gerichtBlatt, kaufLesen, kaufSchritt, kaufText, knopf, MAX_P, mengeText, personsOf, send, SLOT_NAME, slotsOf, vorschlaege, zeileLesen, zeileText, zusammen };

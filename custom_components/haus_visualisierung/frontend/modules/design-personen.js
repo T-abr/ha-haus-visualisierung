@@ -2,6 +2,7 @@
  * Personen und Modus stehen in der Kopfzeile (Handy: zwei Felder unter dem Hausbild). Antippen öffnet das Blatt „Wer ist da?“
  * mit dem Stand je Person und den vier Modi; geschaltet wird wie auf der Alarmseite (hm-set samt Check, Rückfrage und PIN). */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { entName, esc, HOUSE_MODES, icon, MODE_NAME, setHtml } from "./grundlagen.js";
 import { heimTrips } from "./heimkommen.js";
 import { ortText } from "./standorte.js";
@@ -99,26 +100,22 @@ function updateWer(el, p) {
 }
 const updateBlatt = (p) => { const b = blatt(p); if (b) setHtml(b, blattHTML(p)); };
 function blattZu(p) {
-  const b = p.shadowRoot.querySelector(".dpbg");
-  if (b) b.remove();
-  if (p._dpKey) { window.removeEventListener("keydown", p._dpKey); p._dpKey = null; }
+  blattWeg(p, p.shadowRoot.querySelector(".dpbg"));
 }
-function blattAuf(p) {
+function personenAuf(p) {
   blattZu(p);
   const m = document.createElement("div");
   m.className = "dpbg";
   m.innerHTML = '<div class="dpblatt glass" role="dialog" aria-modal="true" aria-label="Personen und Hausmodus"></div>';
   // Nach der Wahl eines Modus oder einer Person schließt das Blatt; Rückfrage, Check und PIN haben eigene Fenster
   m.addEventListener("click", (ev) => { if (ev.target === m || ev.target.closest('[data-act="hm-set"],[data-act="more"]')) setTimeout(() => blattZu(p)); });
-  p._dpKey = (ev) => { if (ev.key === "Escape") blattZu(p); };
-  window.addEventListener("keydown", p._dpKey);
-  (p.shadowRoot.querySelector(".app") || p.shadowRoot).appendChild(m);
+  blattAuf(p, m, { zu: () => blattZu(p), neu: () => updateBlatt(p) });
   updateBlatt(p);
   const b = m.querySelector(".iconbtn");
   if (b) b.focus();
 }
 /** Klick mit data-act="dp-*" */
-const dpAction = (p, act) => (act === "dp-open" ? blattAuf(p) : blattZu(p));
+const dpAction = (p, act) => (act === "dp-open" ? personenAuf(p) : blattZu(p));
 
 const DP_UPD = { dpwer: { watch: (el, p) => personenIds(p._hass), run: updateWer } };
 

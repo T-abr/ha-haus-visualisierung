@@ -1,9 +1,9 @@
 /* Haus Visualisierung – Durchsage (Backend durchsage.py): Megafon-Knopf auf Übersicht und Seite „Musik“, dazu ein Blatt mit
  * Räumen, Textfeld, Schnelltexten und Aufnahme der eigenen Stimme. Die Aufnahme wird im Browser zu WAV (mono, 16 Bit, 24 kHz)
  * umgerechnet und hochgeladen; das Mikrofon geben Browser und App nur über https frei.
- * Das Blatt (p._ds.el) bleibt als Element erhalten und wird nach einem Neuaufbau der Seite wieder eingehängt (dsZeigen),
- * damit Text und laufende Aufnahme nicht verloren gehen. */
+ * Das Blatt bleibt auch beim Wechsel der Seite offen (blatt.js), damit Text und laufende Aufnahme nicht verloren gehen. */
 
+import { blattAuf, blattWeg } from "./blatt.js";
 import { entName, esc, icon } from "./grundlagen.js";
 import { msMusic } from "./musik.js";
 import { defCss, useCss } from "./stile.js";
@@ -81,7 +81,7 @@ function oeffnen(p) {
   useCss(STIL);
   schliessen(p);
   const g = gemerkt(), texte = (dc(p._layout).texte || []).filter(Boolean), el = document.createElement("div");
-  const S = p._ds = { el, ziele: null, tts: true, alle: g === "alle", sel: new Set(g === "alle" ? [] : g), rec: null, clip: null, warte: false, sendet: false, getippt: 0 };
+  const S = p._ds = { el, ziele: null, tts: true, alle: g === "alle", sel: new Set(g === "alle" ? [] : g), rec: null, clip: null, warte: false, sendet: false };
   el.className = "dsg-bg";
   el.innerHTML = `<div class="dsg-blatt glass" role="dialog" aria-modal="true" aria-label="Durchsage" tabindex="-1">
     <div class="dsg-kopf">${icon("mdi:bullhorn-outline")}<b>Durchsage</b><button class="iconbtn" data-act="ds-close" aria-label="Schließen">${icon("mdi:close")}</button></div>
@@ -92,12 +92,11 @@ function oeffnen(p) {
     <div class="dsg-aufn"></div>
     <button class="pbtn primary" data-act="ds-senden">${icon("mdi:send")}<span>Senden</span></button></div>`;
   el.addEventListener("click", (ev) => { if (ev.target === el) schliessen(p); });
-  el.addEventListener("input", () => { S.getippt = Date.now(); update(p); });
+  el.addEventListener("input", () => update(p));
   el.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") { ev.stopPropagation(); schliessen(p); }
     if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing && ev.target.matches("textarea")) { ev.preventDefault(); el.querySelector('[data-act="ds-senden"]').click(); }
   });
-  dsZeigen(p);
+  blattAuf(p, el, { zu: () => schliessen(p), bleibt: true });
   el.querySelector(".dsg-blatt").focus();  // für Escape; nicht das Textfeld, sonst klappt am Handy die Tastatur auf
   update(p);
   p._hass.callWS({ type: `${DOMAIN}/durchsage_ziele` }).then((r) => {
@@ -114,14 +113,7 @@ function schliessen(p) {
   p._ds = null;
   if (S.rec) S.rec.ende(true);
   if (S.clip) URL.revokeObjectURL(S.clip.url);
-  S.el.remove();
-}
-/** Nach jedem Aufbau der Seite: offenes Blatt wieder einhängen */
-function dsZeigen(p) {
-  const S = p._ds;
-  if (!S || S.el.isConnected) return;
-  (p.shadowRoot.querySelector(".app") || p.shadowRoot).appendChild(S.el);
-  if (Date.now() - S.getippt < 5000) S.el.querySelector("textarea").focus();
+  blattWeg(p, S.el);
 }
 
 /* ---------- Aufnahme ---------- */
@@ -238,4 +230,4 @@ function dsSettingsHTML(p, D) {
   </div>`;
 }
 
-export { dsAction, dsBtnHTML, dsOn, dsSettingsHTML, dsZeigen };
+export { dsAction, dsBtnHTML, dsOn, dsSettingsHTML };

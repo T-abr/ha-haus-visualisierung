@@ -12,7 +12,6 @@ import { alltagAktion } from "./design-alltag.js";
 import { fachStil, punktEntitaeten } from "./design-fachseiten.js";
 import { buehnenSeite, ersteAnsicht, kopfHTML, mitte, raeumeVon, rahmenHTML, rahmenStil, schildHTML, segHTML, setzeSchild } from "./design-rahmen.js";
 import { etageVon } from "./design-seiten.js";
-import { secIndex } from "./einstellungen.js";
 import { paketDa, paketHaus, paketLaden, raumBereich } from "./hauspaket.js";
 import { lsItems, openOf, shopList } from "./listen.js";
 import { LV_MODES, ventMode } from "./lueftung.js";
@@ -306,7 +305,7 @@ function updateSuche(el, p) {
     const q = inp.value.trim().toLowerCase();
     box.hidden = !q;
     if (!q) return;
-    const l = Object.entries(secIndex(p, p._setTabs())).flatMap(([tab, s]) => s.map((x) => ({ tab, k: x.k, t: klar(x.h2), b: (p._setTabs().find(([k]) => k === tab) || [])[1] }))).filter((x) => `${x.t} ${x.b}`.toLowerCase().includes(q)).slice(0, 12);
+    const l = Object.entries(p._secIndex()).flatMap(([tab, s]) => s.map((x) => ({ tab, k: x.k, t: klar(x.h2), b: (p._setTabs().find(([k]) => k === tab) || [])[1] }))).filter((x) => `${x.t} ${x.b}`.toLowerCase().includes(q)).slice(0, 12);
     setHtml(box, l.map((x) => `<button role="option" data-act="s-go" data-tab="${x.tab}" data-sk="${x.k}"><b>${esc(x.t)}</b><small>${esc(x.b)}</small></button>`).join("") || "<p>Nichts gefunden.</p>");
   };
   inp.addEventListener("input", zeige);
