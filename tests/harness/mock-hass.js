@@ -486,7 +486,7 @@ export function makeHass({ big = false, komfort = false, ov = "haus", hs = "komp
         return { ok: true, ...(msg.action === "dish_save" ? { dish_id: did } : {}) };
       }
       if (msg.type.endsWith("/wecken")) { api.log.push(["ws", "wecken", msg]); return { ok: true }; }
-      if (msg.type.endsWith("/wallbox_monate")) return { monate: api.ladeMonate || [], cur: "€" };
+      if (msg.type.endsWith("/wallbox_monate")) return msg.jahr ? { jahr: api.ladeJahr || null, cur: "€" } : { monate: api.ladeMonate || [], cur: "€" };
       if (msg.type.endsWith("/wallbox")) { api.log.push(["ws", "wallbox", msg]); return { ok: true }; }
       if (msg.type.endsWith("/sauger")) { api.log.push(["ws", "sauger", msg]); return { ok: true }; }
       if (msg.type.endsWith("/verkehr_refresh")) { api.log.push(["ws", "verkehr_refresh", msg]); return { ok: true }; }

@@ -1,5 +1,5 @@
 /* Haus Visualisierung – Rückblick: Monat gegen Vormonat und Vorjahresmonat (Energie, Kosten, Wasser und Gas, Klima),
-   Rekorde des Jahres. */
+   Rekorde des Jahres. Dazu der Knopf zum Jahresrückblick (jahresblick.js, wird erst beim Öffnen geladen). */
 
 import { icon, NF0, NF1, setHidden, setHtml, setText } from "./grundlagen.js";
 import { finite, tsMs } from "./verlauf.js";
@@ -36,6 +36,7 @@ const STIL = defCss("rueckblick", `
 .rbrec .cts.cold b{color:#63c7ff}
 .rbnote:empty{display:none}
 .rbnote{margin-top:6px}
+.rbjahr{margin-top:12px;align-self:flex-start}
 .narrow .rbr{gap:2px 8px}
 .narrow .rbc b{font-size:14px}
 .narrow .rbl{font-size:12px}
@@ -269,6 +270,16 @@ function rbRecords(cfg, rows, year) {
   return R;
 }
 
+/* ---------- Jahresrückblick ---------- */
+/** Das letzte abgeschlossene Jahr */
+const letztesJahr = () => new Date().getFullYear() - 1;
+/** Im Januar steht der Jahresrückblick zusätzlich unter „Hinweise“ auf der Übersicht */
+const jahrHinweis = (ctx) => (new Date().getMonth() === 0 && ctx._layout.show_trends !== false && rbCfg(ctx) ? `Jahresrückblick ${letztesJahr()}` : "");
+function jahrOeffnen(p) {
+  return import("./jahresblick.js").then((m) => m.jahrAuf(p, letztesJahr()))
+    .catch((err) => { console.warn("Jahresrückblick nicht geladen", err); p._toast("Der Jahresrückblick konnte nicht geladen werden"); });
+}
+
 /* ---------- Karte ---------- */
 function rbCardHTML() {
   useCss(STIL);
@@ -278,7 +289,8 @@ function rbCardHTML() {
     <div class="rbtab"></div>
     <div class="rbmsg">${icon("mdi:loading", "spin")}Lade Rückblick …</div>
     <div class="rbrecw" hidden><div class="trh"><span class="trt">${icon("mdi:trophy-outline")}<span class="rbry">Rekorde</span></span></div><div class="ctstats rbrec"></div></div>
-    <div class="enhint rbnote"></div></div>`;
+    <div class="enhint rbnote"></div>
+    <button class="pbtn rbjahr" data-act="jahr-auf">${icon("mdi:calendar-star")}Jahresrückblick ${letztesJahr()}</button></div>`;
 }
 
 function updateRback(el, ctx) {
@@ -343,4 +355,4 @@ function rbShift(el, ctx, d) {
 
 const rbCard = (ctx) => (rbCfg(ctx) ? rbCardHTML() : "");
 
-export { rbCard, rbCfg, rbFigures, rbShift, rbWindows, updateRback };
+export { jahrHinweis, jahrOeffnen, rbCard, rbCfg, rbFigures, rbShift, rbWindows, updateRback };

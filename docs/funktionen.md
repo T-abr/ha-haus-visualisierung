@@ -176,6 +176,14 @@ Alles, was die Haus Visualisierung kann, nach Themen. Die Kurzfassung steht im [
 - **Rückblick:** dieser Monat gegen Vormonat und Vorjahresmonat für PV, Verbrauch, Netzbezug, Einspeisung,
   Autarkie, Stromkosten und Bilanz, Wasser und Gas mit Kosten, Gas je Heizgradtag (Heizverbrauch bereinigt nach
   Kälte) sowie Außen- und Innentemperatur und Heizgradtage; Rekorde des Jahres.
+- **Jahresrückblick:** das letzte abgeschlossene Jahr bildschirmfüllend in bis zu fünf Kapiteln, im 3D-Haus vor dem eigenen Haus in der
+  passenden Jahreszeit. *Das Jahr* (kälteste Nacht, bester Sonnentag, erster Frost, höchster Verbrauch im Advent), *Sonne* (Ertrag, jeder Tag als
+  Feld, bester Tag und Monat, Solarwärme), *Strom* (Ersparnis durch die Solaranlage, Tage mit weniger als 0,5 kWh Netzbezug, Selbstversorgung),
+  *Wärme* (Tiefst- und Höchstwert je Tag, Frost- und Sommertage, wärmster und kühlster Raum, Heiztage) und *Laden* (Energie, Sonnenanteil und
+  Kosten aus evcc, je Auto). Öffnen über den Knopf in der Karte „Rückblick“, im Januar auch über „Hinweise“ auf der Übersicht im 3D-Haus; weiter per
+  Tippen, Wischen oder Pfeiltasten. Die Ersparnis vergleicht den Verbrauch zum Strompreis der jeweiligen Stunde mit Netzbezug minus Vergütung;
+  Anschaffung und Grundpreis bleiben außen vor. Die Werte kommen aus der Langzeitstatistik: Fehlen Tage, steht es dabei, und der Vergleich mit
+  dem Vorjahr erscheint nur, wenn beide Jahre fast vollständig sind.
 - **Vorhersage-Karte** auf der Startseite: Wetter für fünf Tage und Solarprognose aus Forecast.Solar oder Solcast
   („PV heute 18,5 kWh · noch 4,3 · morgen 24,5 kWh“).
 - **Mit der Solar-Visualisierung verzahnt** (falls installiert): leere Energiefelder füllt sie automatisch, und die

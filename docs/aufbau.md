@@ -19,7 +19,7 @@ Je Datei ein Thema (der Docstring am Dateianfang erklärt es):
 - `standort.py` Standorte der Personen (Alter je GPS-Tracker, stille Abfrage, Rückfrage „Bist du zuhause?“, Regel „standort“, Befehl
   `standort`; `place()` liefert dem Hausmodus den Ort, `before_away()` die Wartezeit vor „Abwesend“); Frontend `modules/standorte.js`
 - `wallbox.py` Ladeplan der Wallbox über evcc (`evcc_intg`; evcc regelt selbst, hier nur Plan eintragen: % per `set_vehicle_plan`, sonst kWh
-  per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`; `fahrten.py` Abfahrten aus dem Kalender mit Waze, `startklar.py` bei Frost vor der Abfahrt vorheizen/erinnern (`wallbox.plan.heat`), `ladebilanz.py` Kosten/Sonnenanteil je Monat,
+  per `set_loadpoint_plan`; Wochenplan `wallbox.plan`, Regel „wallbox“, Befehl `wallbox`; `fahrten.py` Abfahrten aus dem Kalender mit Waze, `startklar.py` bei Frost vor der Abfahrt vorheizen/erinnern (`wallbox.plan.heat`), `ladebilanz.py` Kosten/Sonnenanteil je Monat und je Kalenderjahr (`wallbox_monate` mit `jahr`),
   Befehl `wallbox_monate`); Frontend `modules/ladeplan.js`, Erkennung `evccParts`
 - `aufwachen.py` Sanft aufwachen je Schlafzimmer (Layout `wecken.rooms`, Felder in `ROOM`; Weckzeit aus Wochenplan, Kalender, Workday; Ablauf
   Licht/Rollos/Musik, Stand übersteht Neustarts, Befehl `wecken`); Frontend `modules/aufwachen.js` (Karte Raumseite/Übersicht, Leiste beim Wecken, Einstellungen)
@@ -136,6 +136,7 @@ Je Datei ein Thema (der Docstring am Dateianfang erklärt es):
   wieder jedes Gerät beim Start.
 - Fenster über der Seite (Rückfrage, PIN, Blätter): `blatt.js`. Element selbst bauen, mit `blattAuf` zeigen, mit `blattWeg` schließen; das Wiedereinhängen
   nach einem Neuaufbau, Escape und Schließen beim Seitenwechsel gehören dorthin, keine eigenen Tasten-Listener auf `window`.
+- `jahresblick.js` (Jahresrückblick über der Seite, Blatt `p._jb`; erst beim Öffnen geladen über `jahrOeffnen` in `rueckblick.js`, Knopf `jahr-auf`; eigene Klicks über `data-jb`, Farben fest am Element `.jb`, Größen per `@container`).
 - Fachmodule je Thema: `energie`, `klima`, `verlauf`, `rueckblick`, `strompreis`, `prognose`, `wetter`,
   `wetterwarnung`, `zeitleiste`, `termine`, `heizung` (Karten Heizung/Lüftung rechts im Cockpit, Erkennung Solarthermie), `kalender` (Seite Familienkalender), `listen` (Seite „Listen“: Einkauf, Pinnwand, To-do-Listen per Abo `todo/item/subscribe`; Karte, Kopfzeile, Schoner), `automationen`, `wartung`, `geraete`, `gutenacht`, `anwesenheit`, `pin`, `system`, `standard`,
   `technik`, `wanddisplay`, `warnungen`, `szenen` (Mixin: Raumkopf-Knöpfe und Editor). Gemeinsam genutzt: `basis`, `grundlagen`, `bausteine`, `modell`,

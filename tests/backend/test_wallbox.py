@@ -9,6 +9,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from test_push import _setup
 
+from custom_components.haus_visualisierung.ladebilanz import jahresbilanz
 from custom_components.haus_visualisierung.store import sanitize
 
 EVCC = "evcc_intg"
@@ -408,3 +409,27 @@ async def test_monate(hass: HomeAssistant, evcc, hass_ws_client) -> None:
     assert (await ws.receive_json())["result"]["monate"] == [
         {"m": "2026-03", "n": 2, "kwh": 40.0, "sun": 40, "cost": 8.0, "ct": 20.0},
         {"m": "2026-01", "n": 1, "kwh": 5.0, "sun": None, "cost": None, "ct": None}]
+    # Jahresrückblick: ein Kalenderjahr, auch wenn es länger als zwölf Monate her ist
+    await ws.send_json({"id": 3, "type": "haus_visualisierung/wallbox_monate", "jahr": 2025})
+    assert (await ws.receive_json())["result"] == {"cur": "€", "jahr": {
+        "n": 1, "kwh": 50.0, "sun": None, "cost": None, "ct": None, "best": None, "autos": [{"name": "", "n": 1, "kwh": 50.0, "sun": None}]}}
+    await ws.send_json({"id": 4, "type": "haus_visualisierung/wallbox_monate", "jahr": 2024})
+    assert (await ws.receive_json())["result"] == {"cur": "€", "jahr": None}
+
+
+async def test_jahresbilanz(hass: HomeAssistant):
+    """Kalenderjahr in Ortszeit, Summen, sonnigster Monat und Aufteilung nach Auto."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+
+    def s(at, kwh, sun=None, price=None, auto=None, lp="Garage"):
+        return {"created": at, "chargedEnergy": kwh, "solarPercentage": sun, "price": price, "vehicle": auto, "loadpoint": lp}
+
+    alle = [s("2025-12-31T23:30:00Z", 10, 0, 3, "Kombi"),  # Ortszeit: 1. Januar 2026
+            s("2026-06-10T10:00:00+02:00", 30, 90, 3, "Kombi"), s("2026-06-20T10:00:00+02:00", 10, 50, 2, "Stadtauto"),
+            s("2026-07-01T10:00:00+02:00", 50, auto=None), s("2026-07-02T10:00:00+02:00", 99, lp="Heizstab"),
+            s("2026-12-31T23:30:00Z", 70, 100, 1, "Kombi")]  # Ortszeit: 1. Januar 2027
+    assert jahresbilanz(alle, 2026, {"Heizstab"}) == {
+        "n": 4, "kwh": 100.0, "sun": 64, "cost": 8.0, "ct": 16.0, "best": {"m": 6, "sun": 80},
+        "autos": [{"name": "", "n": 1, "kwh": 50.0, "sun": None}, {"name": "Kombi", "n": 2, "kwh": 40.0, "sun": 68},
+                  {"name": "Stadtauto", "n": 1, "kwh": 10.0, "sun": 50}]}
+    assert jahresbilanz(alle, 2024) is None

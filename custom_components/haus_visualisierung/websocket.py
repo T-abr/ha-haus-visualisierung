@@ -752,15 +752,18 @@ def ws_wallbox(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
                                                                   msg.get("car")))
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/wallbox_monate"})
+@websocket_api.websocket_command({
+    vol.Required("type"): f"{DOMAIN}/wallbox_monate",
+    vol.Optional("jahr"): vol.All(int, vol.Range(min=2000, max=2100)),
+})
 @websocket_api.async_response
 async def ws_wallbox_monate(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    """Kosten und Sonnenanteil der Ladungen je Monat (ladebilanz.py). Ergebnis {monate: […], cur}."""
+    """Kosten und Sonnenanteil der Ladungen je Monat (ladebilanz.py). Ergebnis {monate: […], cur}, mit jahr {jahr: {…}, cur}."""
     monitor = _monitor(hass)
     if monitor is None:
         connection.send_error(msg["id"], "not_ready", "Alarmmanager nicht bereit")
         return
-    connection.send_result(msg["id"], await monitor.wallbox.async_months())
+    connection.send_result(msg["id"], await monitor.wallbox.async_months(msg.get("jahr")))
 
 
 @websocket_api.websocket_command({
