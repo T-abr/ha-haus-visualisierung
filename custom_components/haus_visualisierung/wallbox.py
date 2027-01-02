@@ -33,7 +33,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .fahrten import Fahrten
-from .ladebilanz import bilanz
+from .ladebilanz import bilanz, jahresbilanz
 from .startklar import Startklar
 from .takt import takt
 
@@ -496,17 +496,20 @@ class Ladeplan:
         hold = _val(self.hass.states.get(self.akku.get("modus", ""))) == "holddischarge"
         return {"eid": st.entity_id, "on": st.state == "on", "hold": hold, "ctl": self._steuerbar()}  # type: ignore[union-attr]
 
-    async def async_months(self) -> dict:
-        """Kosten und Sonnenanteil je Monat; leer, wenn die Integration keine Ladevorgänge liefert."""
+    async def async_months(self, jahr: int | None = None) -> dict:
+        """Kosten und Sonnenanteil je Monat; leer, wenn die Integration keine Ladevorgänge liefert. Mit jahr stattdessen die Bilanz
+        dieses Kalenderjahrs unter „jahr“ (None ohne Ladungen)."""
+        leer: dict = {"monate": []} if jahr is None else {"jahr": None}
         try:
             co = self._coordinator()
             sessions = await co.bridge.evcc_card_read_sessions_raw()
             others = {p["name"] for n, p in co._loadpoint.items() if self.lp is not None and str(n) != str(self.lp)}  # noqa: SLF001
             own = {p["name"] for n, p in co._loadpoint.items() if str(n) == str(self.lp)}  # noqa: SLF001
-            return {"monate": bilanz(sessions, dt_util.now(), others - own), "cur": str(getattr(co, "currency", None) or "€")}
+            werte = {"monate": bilanz(sessions, dt_util.now(), others - own)} if jahr is None else {"jahr": jahresbilanz(sessions, jahr, others - own)}
+            return {**werte, "cur": str(getattr(co, "currency", None) or "€")}
         except Exception as err:  # noqa: BLE001 – ältere oder umgebaute Integration: Zeile bleibt einfach weg
             _LOGGER.debug("Ladevorgänge von evcc nicht lesbar: %s", err)
-            return {"monate": [], "cur": "€"}
+            return {**leer, "cur": "€"}
 
     @staticmethod
     def _day(at: float, now: float) -> str:

@@ -5120,6 +5120,107 @@ def rueckblick():
     mp.close(); pg.close()
 
 
+# Ein Jahr Langzeitstatistik mit bekannten Werten (Stunden- und Tagesmittel) für den Jahresrückblick; window.__ab: erster Tag mit Daten
+JAHR_STAT = """() => { const h = window.__panel._hass, alt = h.callWS, tag = (d) => `${d.getMonth() + 1}-${d.getDate()}`; window.__jahrAbfragen = [];
+    const raeume = window.__panel._model.visibleAreas.map((a) => a.tempId).filter(Boolean);
+    const wert = (e, d) => { const t = tag(d), heuer = d.getFullYear() === 2026, m = d.getMonth();
+      if (e === 'sensor.growatt_modbus_pv_power') return [heuer ? (t === '6-14' ? 3000 : 1000) : 800];
+      if (e === 'sensor.hausverbrauch_ac') return [t === '12-24' ? 1500 : 500];
+      if (e === 'sensor.netz_leistung') return [m >= 4 && m <= 7 ? -300 : 200];
+      if (e === 'sensor.aussen_temperatur') return t === '1-23' ? [-5, -9, 0] : t === '7-16' ? [25, 18, 36] : t === '11-4' ? [4, -0.5, 8] : m >= 4 && m <= 8 ? [18, 12, 24] : [10, 5, 15];
+      const i = raeume.indexOf(e); return i < 0 ? null : i === 2 && m > 1 ? null : [i === 0 ? 23 : i === 1 ? 19 : i === 2 ? 30 : 21]; };
+    window.__api.hass.callWS = h.callWS = async (m) => {
+      if (m.type !== 'recorder/statistics_during_period' || !m.end_time || Date.parse(m.end_time) - Date.parse(m.start_time) < 300 * 864e5) return alt.call(h, m);
+      window.__jahrAbfragen.push(m); if (window.__kaputt) throw new Error('weg');
+      const out = {}, ende = Date.parse(m.end_time);
+      for (const e of m.statistic_ids) { out[e] = []; for (let d = new Date(m.start_time); d.getTime() < ende;) { const n = new Date(d); if (m.period === 'day') n.setDate(n.getDate() + 1); else n.setTime(d.getTime() + 36e5);
+        const v = window.__leer || d < (window.__ab || 0) ? null : wert(e, d); if (v) out[e].push({ start: d.getTime(), end: n.getTime(), mean: v[0], min: v[1] ?? null, max: v[2] ?? null }); d = n; } }
+      return out; }; }"""
+
+
+@gruppe("rueckblick")
+def jahresrueckblick():
+    from datetime import datetime
+    # ---------- Jahresrückblick: Einstieg, Werte aus bekannter Statistik, Bedienung ----------
+    dp = b.new_page(viewport={"width": 1280, "height": 800}); dp.on("pageerror", lambda e: errs.append(str(e)))
+    dp.clock.set_fixed_time(datetime(2027, 1, 5, 12, 30))
+    dp.goto(dense + "?view=energie"); dp.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); dp.wait_for_timeout(500)
+    dp.evaluate(f"(() => {{ const p = {PP}; p._layout = {{ ...p._layout, price: {{ ...p._layout.price, use_sensor: false, fixed_ct: 30 }} }}; p._dirty = true; p._flush(); }})()"); dp.wait_for_timeout(300)
+    dp.evaluate(JAHR_STAT)
+    dp.evaluate("""window.__api.ladeJahr = { n: 96, kwh: 1840, sun: 58, cost: 309, ct: 16.8, best: { m: 6, sun: 89 }, autos: [{ name: 'Kombi <b>', n: 58, kwh: 1390, sun: 61 }, { name: '', n: 38, kwh: 450, sun: null }] }""")
+    jb = dp.locator(f"{P} .jb"); text = lambda s=".jbin": jb.locator(s).inner_text()
+    kap = lambda k: (jb.locator(f'[data-jb="{k}"]').click(), dp.wait_for_timeout(350))
+    knopf = dp.locator(f"{P} .rback [data-act=jahr-auf]")
+    check("JB: Knopf in der Karte Rückblick nennt das letzte volle Jahr", knopf.inner_text().strip() == "Jahresrückblick 2026")
+    check("JB: Modul wird erst beim Öffnen geladen", not dp.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('jahresblick'))"))
+    knopf.click(); dp.wait_for_timeout(900)
+    t = text()
+    check("JB: Titel – vier besondere Tage", all(w in t for w in ("−9,0°", "23. Januar", "72,0 kWh", "14. Juni", "4. November", "bei −0,5°", "36,0 kWh", "24. Dezember")))
+    check("JB: fünf Kapitel, Laden sobald evcc Ladungen meldet", jb.locator(".jbnav button").evaluate_all("b => b.map(x => x.dataset.jb)") == ["titel", "sonne", "strom", "waerme", "laden"])
+    check("JB: Stundenwerte erst mit dem Kapitel Strom", dp.evaluate("window.__jahrAbfragen.every(m => m.period === 'day')"))
+    kap("sonne"); t = text()
+    check("JB: Sonne – Summe, Vorjahr, Anteil am Verbrauch, bester Tag und Monat", all(w in t for w in ("8.808", "26 % mehr als 2025", "200 %", "72,0 kWh", "768 kWh", "Juni")))
+    check("JB: Sonne – ein Feld je Tag", jb.locator("svg[data-jbz=felder] rect[fill-opacity]").count() == 365)
+    box = jb.locator("svg[data-jbz=felder]").bounding_box(); k = box["width"] / 456
+    dp.mouse.move(box["x"] + (34 + 13.5 * 422 / 31) * k, box["y"] + (5 * 16 + 7) * k)
+    check("JB: Sonne – Zeiger auf einem Feld nennt Tag und Ertrag", "14. Juni: 72,0 kWh" in jb.locator(".jblese").text_content())
+    kap("strom"); t = text()
+    verg = dp.evaluate(f"{PP}._model.price.feedIn")
+    gespart = round((4404 - 1161.6) * 0.3 + 885.6 * verg)
+    check("JB: Strom – Ersparnis, Selbstversorgung, Tage fast ohne Netzstrom, Bezug", all(w in t for w in (f"{gespart:,}".replace(",", "."), "74 %", "123 Tage", "1.162 kWh", "886 kWh", "festen Strompreis")))
+    kap("waerme"); t = text()
+    check("JB: Wärme – kälteste Nacht, Frost- und Sommertage, Heiztage", all(w in t for w in ("−9,0°", "23. Januar", "2025: 2", "ab 25°", "212 Tage")))
+    namen = dp.evaluate("window.__panel._model.visibleAreas.filter(a => a.tempId).map(a => a.name)")
+    check("JB: Wärme – wärmster und kühlster Raum, kurz aufgezeichneter Raum zählt nicht", namen[0] in t and namen[1] in t and namen[2] not in t and "23,0°" in t and "19,0°" in t)
+    kap("laden"); t = text()
+    check("JB: Laden – Energie, Sonne, Kosten und je Auto, Namen ohne HTML", all(w in t for w in ("1.840", "58 %", "1.067 kWh", "309 €", "16,8 ct", "89 %", "Kombi <b>", "Ohne Zuordnung", "58 Ladungen, 61 % Sonne")))
+    dp.keyboard.press("ArrowLeft"); dp.wait_for_timeout(200)
+    check("JB: Pfeiltaste wechselt das Kapitel", jb.locator("[aria-current]").get_attribute("data-jb") == "waerme")
+    dp.evaluate(f"(() => {{ const p = {PP}; p._dirty = true; p._flush(); }})()"); dp.wait_for_timeout(200)
+    check("JB: bleibt beim Neuaufbau der Seite offen", jb.count() == 1 and "Frosttage" in text())
+    dp.keyboard.press("Escape"); dp.wait_for_timeout(200)
+    check("JB: Escape schließt", jb.count() == 0)
+    # Lücken: ab 1. Mai aufgezeichnet, kein Vergleich; ganz ohne Werte und mit Fehler ein klarer Hinweis
+    auf = lambda js: (dp.evaluate(js), dp.locator(f"{P} .rback [data-act=jahr-auf]").click(), dp.wait_for_timeout(700))
+    auf("window.__ab = new Date(2026, 4, 1).getTime(); window.__api.ladeJahr = null"); kap("sonne")
+    check("JB: Lücke – Beginn der Aufzeichnung steht dabei, kein Vergleich, kein Kapitel Laden ohne evcc", "aufgezeichnet ab 1. Mai" in text(".jbkopf") and "2025" not in text() and "Verbrauchs" not in text() and jb.locator('[data-jb="laden"]').count() == 0)
+    jb.locator('[data-jb="zu"]').click()
+    auf("window.__leer = true")
+    check("JB: ohne Aufzeichnung – Hinweis", "Für 2026 gibt es hier keine Aufzeichnungen" in text())
+    jb.locator('[data-jb="zu"]').click()
+    auf("window.__kaputt = true")
+    check("JB: Abfrage scheitert – Hinweis statt leerer Seite", "konnten nicht geladen werden" in text())
+    dp.close()
+    # 3D-Haus: Hinweis im Januar auf der Übersicht, Bilder des Pakets; im Februar kein Hinweis. Handy ohne Überlauf
+    for w, hoch, monat in ((1280, 800, 1), (390, 844, 1), (1280, 800, 2)):
+        dp = b.new_page(viewport={"width": w, "height": hoch}); dp.on("pageerror", lambda e: errs.append(str(e)))
+        dp.clock.set_fixed_time(datetime(2027, monat, 5, 12, 30))
+        dp.goto(dense + "?wandpanel=0&echo=0"); dp.wait_for_function("window.__panel && window.__panel._model && !!window.__api.clientCb"); dp.wait_for_timeout(300)
+        dp.evaluate("""async () => { window.__api.hpId = '0123456789ab';
+            window.__api.layoutCb({ layout: { ...window.__panel._layout, overview_style: 'cockpit', hauspaket: { id: '0123456789ab', autos: {}, raeume: { wohnen: 'wohnzimmer', kueche: 'kuche', schlafen: 'schlafzimmer' } } } });
+            window.__api.clientCb({ config: { id: window.__api.clientId, name: 'x', role: null, cfg: { design: 'haus3d' } } });
+            const { paketHaus, paketLaden } = await import('/modules/hauspaket.js'); await paketLaden(window.__panel._hass, window.__panel._layout);
+            const A = paketHaus(window.__panel._layout).aussen; for (const a of [A.wand, A.handy]) { a.jahr = { winter: { tag: 'haus-nacht.png' }, herbst: { tag: 'haus-morgen.png' } }; } }""")
+        dp.wait_for_timeout(600)
+        hin = dp.locator(f"{P} .dhh [data-act=jahr-auf]")
+        if monat == 2:
+            check("JB: im Februar kein Hinweis auf der Übersicht", dp.locator(f"{P} .dzhe").count() == 1 and hin.count() == 0)
+            dp.close(); continue
+        check(f"JB: {w} px – im Januar Hinweis auf der Übersicht", hin.count() == 1)
+        dp.evaluate(JAHR_STAT); dp.evaluate("window.__api.ladeJahr = { n: 2, kwh: 40, sun: 50, cost: null, ct: null, best: { m: 6, sun: 50 }, autos: [{ name: 'Kombi', n: 2, kwh: 40, sun: 50 }] }")
+        hin.click(); dp.wait_for_timeout(900)
+        jb = dp.locator(f"{P} .jb")
+        check(f"JB: {w} px – Titelbild aus Winter, Sommer und Herbst", jb.locator(".jbst img.da").count() == 3)
+        schlecht = []
+        for k in ("titel", "sonne", "strom", "waerme", "laden"):
+            jb.locator(f'[data-jb="{k}"]').click(); dp.wait_for_timeout(350)
+            zu_breit = dp.evaluate(f"""() => {{ const j = {R}.querySelector('.jb'), r = j.getBoundingClientRect(); return [...j.querySelectorAll('.jbk, .jbk b, .jbk h2, .jbgr, .jbnav button')].filter(e => {{ const q = e.getBoundingClientRect();
+                return q.right > r.right + 1 || q.left < r.left - 1 || (e.matches('.jbk') && e.scrollWidth > e.clientWidth + 1); }}).length; }}""")
+            if zu_breit or jb.locator(".jbst img.da").count() == 0: schlecht.append(k)
+        check(f"JB: {w} px – alle Kapitel mit Bild und ohne Überlauf {schlecht}", not schlecht)
+        dp.close()
+
+
 @gruppe("energie")
 def energie_jahreswechsel():
     from datetime import datetime

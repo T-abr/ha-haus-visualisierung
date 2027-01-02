@@ -5,7 +5,7 @@ import { dnAction } from "./design-haus.js";
 import { DOMAIN } from "./version.js";
 import { MODE_NAME, UPD } from "./grundlagen.js";
 import { rangeSet } from "./verlauf.js";
-import { rbShift } from "./rueckblick.js";
+import { jahrOeffnen, rbShift } from "./rueckblick.js";
 import { ewDay } from "./grundlast.js";
 import { haReload } from "./heizanalyse.js";
 import { SOLL_KEY } from "./design-seiten.js";
@@ -56,6 +56,7 @@ const AktionenMixin = (Base) => class extends Base {
       case "zl-days": case "zl-kind": case "zl-reload": case "zl-img": case "zl-close": zlAction(act, t, this); return;
       case "ha-reload": { const card = t.closest('[data-u="heizanalyse"]'); if (card) haReload(card, this); return; }
       case "ew-day": { const card = t.closest('[data-u="grundlast"]'); if (card) ewDay(card, this, t.dataset.d); return; }
+      case "jahr-auf": jahrOeffnen(this); return;
       case "rb-month": { const card = t.closest('[data-u="rback"]'); if (card) rbShift(card, this, Number(t.dataset.d) || 0); return; }
       case "clim-kind": this._ck = t.dataset.k === "h" ? "h" : "t"; try { localStorage.setItem("hv-clim-kind", this._ck); } catch (err) { /* egal */ } this._render(); return;
       case "ptab": {

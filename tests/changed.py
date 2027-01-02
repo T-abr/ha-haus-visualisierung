@@ -56,6 +56,7 @@ GRUPPEN_FUER = {
     "modules/musik.js": {"musik", "displays"},
     "modules/durchsage.js": {"durchsage"},  # Durchsage: Megafon, Blatt, Aufnahme, Einstellungen
     "modules/rueckblick.js": {"rueckblick"},
+    "modules/jahresblick.js": {"rueckblick"},  # Jahresrückblick, beim Öffnen geladen
     "modules/zeitleiste.js": {"zeitleiste", "kameras"},
     "modules/geraete.js": {"geraete"},
     "modules/wartung.js": {"wartung", "aufteilung"},
